@@ -7,11 +7,12 @@ Market positioning for v1 is **EU-friendly (HR + EN)**, with no global expansion
 
 Launch species: **Medauroidea extradentata** (Vietnamese/Korean stick insect). The architecture must support adding more species over time.
 
-Commercial model (v1):
+Commercial model (v2):
 - **Burza (Phasmida Exchange)** is the single sales channel for all categories.
 - **Phasmida Brand Seller** and **Verified Partner Seller** both list products through the same Burza listing architecture.
 - Live stick insects, eggs, equipment, ready-made terrariums, and branded care essentials are all represented as listings with explicit seller labels.
-- Payment and payout infrastructure must be **EU-native**, with Mangopay as the preferred v1 marketplace payments provider.
+- Payment and payout infrastructure must be **EU-native** — Stripe Connect and Mangopay are both viable options for v2 marketplace split payments.
+- **Flat 10% platform fee** on all partner seller transactions. No bonus mechanics.
 
 The platform also supports:
 - vetted partner breeders selling live insects and eggs through a controlled marketplace layer ("Burza")
@@ -19,14 +20,15 @@ The platform also supports:
 - transparent buyer protection policies and care-first partner guidelines
 - an official Discord community channel for beginner support, announcements, and retention
 
-Fulfillment model (v1):
-- Platform designs the entire delivery process but does **not** handle physical logistics.
-- Sellers must purchase **Phasmida Shipping Kits** (branded boxes + pre-printed QR labels) before activating live insect/egg listings.
-- Each QR code is a unique shipment identity with full lifecycle tracking (PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED), visible to seller, buyer, and platform.
-- Sellers choose their own delivery method (personal pickup, personal delivery, or any carrier) and bear full responsibility for shipment.
-- Buyers confirm delivery; platform provides immutable audit trail and dispute workflow.
-- Fee bonuses reward sellers who use Phasmida kits, deliver personally, and close orders cleanly.
-- Details: see [burza-dostava-v1.md](burza-dostava-v1.md).
+Fulfillment model (v2 — fully digital, zero physical ops):
+- Platform designs and documents the entire delivery process but has **zero physical operations** — no kit production, no branded packaging, no warehouse.
+- Sellers use their own packaging materials and follow free **Phasmida Packing Protocols** (downloadable PDFs: Standard, Summer heat-shield, Winter cold-shield).
+- Sellers must upload a **photo of the packed shipment** before marking an order as sent (mandatory per order).
+- Live insect/egg listings are gated behind **packaging proof** (3 photo submissions reviewed by founder) instead of physical kit purchase.
+- Shipment tracking is simplified to 3 states: **SENT → DELIVERED → CLOSED** (plus DISPUTED). Seller can optionally add carrier tracking number.
+- Buyers confirm delivery; if no response within **48h** of estimated delivery date, system auto-accepts.
+- Sellers choose their own delivery method (personal pickup, personal delivery, or any carrier) and bear full responsibility.
+- Details: see [burza-fulfillment-v2.md](burza-fulfillment-v2.md).
 
 The brand ethos is rooted in responsible, informed insect-keeping with a contemporary, Korean-inspired minimalist aesthetic.
 
@@ -149,17 +151,15 @@ Use or adapt these starter labels so Stitch preserves tone consistency.
 | Guide tag | Vodič | Guide |
 | Article tag | Članak | Article |
 | Search placeholder | Pretražite enciklopediju... | Search the encyclopedia... |
-| Shipping kit badge | Phasmida certificirano pakiranje | Phasmida certified shipping |
-| Verified shipper | Verificirani pošiljatelj | Verified Shipper |
+| Verified packer | Verificirano pakiranje | Verified Packer |
 | Order tracking | Praćenje pošiljke | Track shipment |
-| Shipment status: packed | Zapakirano | Packed |
-| Shipment status: handed over | Predano | Handed over |
-| Shipment status: in transit | U prijevozu | In transit |
+| Shipment status: sent | Poslano | Sent |
 | Shipment status: delivered | Isporučeno | Delivered |
 | Confirm delivery | Potvrdi primitak | Confirm delivery |
 | Delivery method: pickup | Osobno preuzimanje | Personal pickup |
 | Delivery method: personal | Osobna dostava | Personal delivery |
 | Delivery method: carrier | Kurir/pošta | Carrier/postal |
+| Packing photo | Foto pakiranja | Packing photo |
 | Dispute CTA | Prijavi problem | Report an issue |
 
 ## Reference Constraint
@@ -363,7 +363,7 @@ The homepage must follow this exact sequence. Do not add extra sections or reord
 - Each card: featured image, title, reading time, topic tag.
 
 **Section 8 — Trust & values**
-- Compact trust strip: ethical care, beginner guidance, QR-tracked delivery, expert support.
+- Compact trust strip: ethical care, beginner guidance, verified delivery, expert support.
 - Icon + short label format. No more than 4 items.
 
 **Section 9 — Newsletter / community CTA**
@@ -383,7 +383,7 @@ Homepage compact visual specs (for Stitch):
 5. Section 5 Species spotlight: split layout 50/50 desktop and stacked mobile, key stats in compact chip row, one dominant CTA only.
 6. Section 6 Life cycle: 3 equal stages desktop and vertical timeline mobile, icon size 56-72px, connector line subtle (10-15% contrast).
 7. Section 7 Learn teaser: 3 editorial cards with mixed image crops, card title max 2 lines, meta row for tag + reading time.
-8. Section 8 Trust strip: exactly 4 items, monochrome line icons, concise labels (2-4 words — e.g. "QR praćenje", "Sigurna dostava"), high contrast on light background.
+8. Section 8 Trust strip: exactly 4 items, monochrome line icons, concise labels (2-4 words — e.g. "Provjerena dostava", "Sigurna dostava"), high contrast on light background.
 9. Section 9 Newsletter CTA: single input + primary button in one row desktop and stacked mobile, short supportive copy under title.
 10. Section 9 Discord CTA: secondary action in the same block, button label clearly says Discord (avoid generic "Join").
 11. Section 10 Footer: 4 logical columns desktop and accordion mobile, legal links smallest hierarchy, language switcher persistent.
@@ -396,19 +396,19 @@ Homepage compact visual specs (for Stitch):
   - key specs
   - care level
   - what is included
-  - delivery section: seller's offered delivery methods, cost, timeframe, and "Phasmida certificirano pakiranje" badge (if seller uses Phasmida Shipping Kit)
-  - "Verified Shipper" badge on sellers who have completed kit activation
+  - delivery section: seller's offered delivery methods, cost, timeframe
+  - "Verified Packer" badge on sellers who have completed packaging proof review
   - compatibility suggestions ("Often bought together")
 
 ### 2b) Community Exchange / Burza Governance
 - Controlled marketplace for partner breeders; not a free-form classifieds board.
 - All listings require partner verification and Phasmida moderation workflow.
 - Burza is the exclusive sales channel for all categories in v1.
-- Listing cards include: breeder profile, trust badge, "Verified Shipper" badge, location region, hatch date/stage, care score, delivery options.
+- Listing cards include: breeder profile, trust badge, "Verified Packer" badge, location region, hatch date/stage, care score, delivery options.
 - Seller identity is always explicit: Phasmida Brand Seller or Verified Partner Seller.
-- Live insect/egg listings require seller to have purchased and activated a Phasmida Shipping Kit (QR-verified).
+- Live insect/egg listings require seller to have completed packaging proof review.
 - Payment logic should assume Phasmida checkout + partner fulfillment with EU-native marketplace split payouts.
-- Payments provider assumption for v1: Mangopay primary, Lemonway fallback.
+- Payments provider assumption: Stripe Connect or Mangopay (both EU-native options).
 - Buyers can filter by: species, life stage, breeder rating, delivery method, region.
 - Each listing must link to relevant encyclopedia and care guides before purchase.
 - Include clear marketplace policy page: eligibility, prohibited practices, welfare standards, refund rules.
@@ -473,7 +473,7 @@ This is **not a secondary feature**. The Learn section is a core pillar of the s
 
 ### 5) Help / FAQ / Pomoć
 - Accordion-style FAQ organized by topic:
-  - **Narudžba i dostava** (Ordering & Shipping): how QR-tracked Phasmida Shipping Kits work, what the buyer sees during tracking (PACKED → DELIVERED), how to confirm delivery, delivery methods (personal pickup, personal delivery, carrier), seller responsibility model, and dispute process.
+  - **Narudžba i dostava** (Ordering & Shipping): how Phasmida Packing Protocols work, what the buyer sees during tracking (SENT → DELIVERED), packing photo verification, how to confirm delivery, delivery methods (personal pickup, personal delivery, carrier), seller responsibility model, 48h auto-accept window, and dispute process.
   - **Briga o paličnjacima** (Stick insect care): quick answers linking to full guides in Learn.
   - **Jajašca i izlijeganje** (Eggs & Hatching): what to expect, timelines, storage.
   - **Oprema** (Equipment): sizing, compatibility, setup.
@@ -484,15 +484,15 @@ This is **not a secondary feature**. The Learn section is a core pillar of the s
 
 ### 6) Partner Program / Standardi
 - Dedicated page describing Phasmida Partner Standard (care, ethics, packaging, communication, legal compliance).
-- Transparent onboarding stages: Apply -> Review -> Kit Purchase -> Kit Activation (QR scan) -> Trial listing -> Verified Shipper badge -> Verified status.
+- Transparent onboarding stages: Apply → Founder Review → Packaging Proof → Terms Acceptance → Trial (5 orders) → Verified Packer badge → Verified status.
 - Public trust framework:
   - Verified breeder badge
-  - "Verified Shipper" badge (earned after kit purchase and activation)
+  - "Verified Packer" badge (earned after packaging proof review)
   - Response-time and fulfillment metrics
   - Quality score influenced by delivery outcomes and buyer feedback
-  - Fee bonus transparency: sellers who use Phasmida kits, deliver personally, and maintain clean delivery records earn reduced platform fees
+  - Flat 10% platform fee — simple, transparent, no hidden mechanics
 - Explain that Phasmida remains the central curator and may remove listings that violate standards.
-- Explain that live insect/egg listings are gated behind Shipping Kit purchase and activation.
+- Explain that live insect/egg listings are gated behind packaging proof review.
 
 ## Commerce and Marketplace UX Requirements
 - Very clear purchase flow with minimal friction.
@@ -506,10 +506,9 @@ This is **not a secondary feature**. The Learn section is a core pillar of the s
 - Partner profiles show only trust-relevant data, avoiding clutter.
 - Report-listing flow for welfare, fraud, or inaccurate listing details.
 - Governance UX should feel fair but firm: community-driven, founder-controlled quality.
-- **Order tracking page**: after purchase, buyer sees real-time QR-based shipment status (PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED) with timestamps, "Confirm delivery" button, and "Report an issue" option.
+- **Order tracking page**: after purchase, buyer sees shipment status (SENT → DELIVERED) with packing photo, carrier tracking link (if available), estimated delivery date, "Confirm delivery" button, and "Report an issue" option.
 - **Delivery method display**: on listing detail and checkout, clearly show seller's offered delivery methods (personal pickup, personal delivery, carrier) with associated costs and timeframes.
-- **Verified Shipper badge**: visible on listing cards, listing detail, seller profile, and order tracking — signals seller has completed kit activation.
-- **Phasmida certified shipping indicator**: visible on listings shipped in Phasmida branded boxes (QR-verified).
+- **Verified Packer badge**: visible on listing cards, listing detail, seller profile, and order tracking — signals seller has completed packaging proof review.
 
 ## Content Tone
 - Expert but warm
@@ -536,8 +535,8 @@ Design a modern, minimalist, and highly original hybrid website for **Phasmida**
 - A rich **Learn section** (Enciklopedija + Beginner Guides + Blog) that is equal in visual weight and prominence to the Burza marketplace. This is a core differentiator.
 - Include a dedicated **Burza / Exchange** section for vetted partner listings with trust badges and moderation states.
 - Enforce single-channel commerce in v1: **all purchasable items go through Burza listings**, with clear seller labels (Phasmida Brand Seller vs Verified Partner Seller).
-- **Fulfillment model**: sellers must purchase Phasmida Shipping Kits (branded boxes + pre-printed QR labels) to activate live listings. Platform provides full QR-based shipment tracking. Seller handles packing and shipping. Include **"Verified Shipper" badge** and **"Phasmida certified shipping" indicator** throughout listing cards, detail pages, and order tracking.
-- **Order tracking page**: buyers see QR-based real-time shipment status (PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED), confirm delivery, and can open disputes.
+- **Fulfillment model**: sellers follow free Phasmida Packing Protocols and upload packing photos per order. Platform provides simplified tracking (SENT → DELIVERED → CLOSED). Seller handles packing and shipping. Include **"Verified Packer" badge** throughout listing cards, detail pages, and order tracking.
+- **Order tracking page**: buyers see shipment status (SENT → DELIVERED), packing photo, carrier tracking (if available), and can confirm delivery or open disputes.
 - **EU-friendly bilingual** (Croatian and English) with persistent language switcher.
 - **Original art direction** — must not look like a standard e-commerce template.
 - Respect the "Homepage compact visual specs (for Stitch)" block as implementation guidance for sections 1-10.
@@ -557,25 +556,25 @@ Design a modern, minimalist, and highly original hybrid website for **Phasmida**
 5. Species spotlight (Medauroidea extradentata profile preview bridging marketplace ↔ wiki)
 6. Life cycle visual (Jaje → Nimfa → Odrasla jedinka)
 7. Learn teaser (2-3 editorial cards to top wiki/blog articles)
-8. Trust & values strip (4 icons: ethical care, beginner guidance, QR-tracked delivery, expert support)
+8. Trust & values strip (4 icons: ethical care, beginner guidance, verified delivery, expert support)
 9. Newsletter / community CTA
 10. Structured footer
 
 ### Pages to Generate
 1. **Homepage** — follow the 10-section blueprint above.
 2. **Burza listing marketplace** — card-based listing catalog with filters (category, seller type, difficulty, availability), care difficulty badges, stock indicators.
-3. **Product detail** — specs, care level, what's included, delivery section (seller's methods, costs, timeframe, Phasmida certified shipping badge, Verified Shipper badge), cross-sell ("Often bought together"), contextual link to species wiki page.
+3. **Product detail** — specs, care level, what's included, delivery section (seller's methods, costs, timeframe, Verified Packer badge), cross-sell ("Often bought together"), contextual link to species wiki page.
 4. **Learn hub** — central landing with featured article, species grid, beginner guides, latest blog posts, search with autocomplete.
 5. **Burza listing hub** — vetted partner listings with filters, trust indicators, listing status, and policy links.
-6. **Partner breeder profile** — bio, standards compliance, ratings, active listings, shipping methods, "Verified Shipper" badge status, Phasmida kit usage indicator.
+6. **Partner breeder profile** — bio, standards compliance, ratings, active listings, shipping methods, "Verified Packer" badge status.
 7. **Species profile** (Medauroidea extradentata) — hero photo, quick-reference stats, full care guide, life cycle visual, breeding info, photo gallery, "Buy this species" CTA.
 8. **Beginner guide** — step-by-step article layout with inline product recommendations.
 9. **Blog listing** — tag filtering, search, article cards with reading time.
 10. **About / O nama** — story-driven, philosophy, values.
 11. **Help / FAQ** — accordion by topic, contact CTA.
-12. **Partner Program / Standardi** — onboarding workflow (including Kit Purchase + Activation steps), trust framework, governance rules, fee bonus explanation.
+12. **Partner Program / Standardi** — onboarding workflow (Apply → Founder Review → Packaging Proof → Trial → Verified), trust framework, governance rules, flat 10% fee explanation.
 13. **Community / Zajednica** — lightweight landing with official Discord invite, community rules summary, and expectations.
-14. **Order Tracking** — QR-based shipment status page showing lifecycle states (PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED) with timestamps, delivery confirmation button, and dispute option.
+14. **Order Tracking** — shipment status page showing SENT → DELIVERED states with packing photo, carrier tracking link, estimated delivery date, delivery confirmation button, and dispute option.
 
 ### UX Principles Throughout
 - Every product links to relevant care knowledge.
