@@ -24,6 +24,13 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 - Branded dodaci (upute, pakiranja, setovi dodataka)
 - Po potrebi i testirani SKU-ovi iz nabave (npr. Temu) nakon internog QA procesa
 
+### A2) Phasmida Shipping Kits (B2B — sold to sellers)
+- Branded kutijice s unaprijed generiranim QR naljepnicama (isprintano na Zebra pisacu).
+- Kit varijante: Standard, Summer (heat-shield), Winter (insulation + heat pack slots).
+- Kupnja kita je obavezna za aktivaciju live insect/egg listinga.
+- Kit je fizicki proizvod koji platforma sastavlja i salje selleru; QR kodovi se aktiviraju skeniranjem.
+- Detalji procesa: vidi [burza-dostava-v1.md](burza-dostava-v1.md).
+
 ### B) Verified Partner Seller listings
 - Zivi kukci (nimfe, subadult, adult)
 - Jaja (oothecae)
@@ -45,14 +52,21 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 - Verificira partnere digitalno i odobrava trial/verified status.
 - Moderira listinge (approve/reject/needs changes).
 - Vodi dispute i policy proces.
-- Naplacuje proviziju kroz EU-native marketplace payment rail i definira payout schedule partnerima.
+- Naplacuje proviziju kroz EU-native marketplace payment rail i definira payout pravila koja provider (preferirano Mangopay) automatski provodi.
 - Aktivno objavljuje vlastite Burza listinge kao Phasmida Brand Seller.
+- Dizajnira i dokumentira cijeli fulfillment proces za sellere (SOP-ovi, protokoli, upute).
+- Generira QR kodove, printa naljepnice (Zebra pisac), sastavlja i salje Shipping Kite sellerima.
+- Pruza digitalni QR tracking sustav s potpunim audit trailom (imutabilan log, blockchain-level transparentnost).
 
 ### Partner breeder
 - Odrzava tocne podatke listinga (stadij, hatch date, broj jedinki, uvjeti).
 - Postuje welfare i shipping pravila.
 - Ispunjava SLA za odgovor i isporuku.
 - Prihvaca sankcije kod ponovljenih prekrsaja.
+- Kupuje Phasmida Shipping Kit prije aktivacije live listinga.
+- Aktivira QR kodove skeniranjem po primitku kita.
+- Pakira narudzbe u Phasmida kutijice s QR naljepnicama i azurira status u platformi.
+- Sam bira nacin dostave i snosi potpunu odgovornost za isporuku.
 
 ### Buyer
 - Kupuje uz transparentan seller label i trust status.
@@ -61,6 +75,8 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 ## Digital-Only Partner Verification (No Field Visits)
 - KYC-lite onboarding: identitet, kontakt, lokacija, osnovni dokaz uzgoja.
 - Obavezni foto/video dokazi: setup, uvjeti drzanja, pakiranje prije slanja.
+- Obavezna kupnja Phasmida Shipping Kita i aktivacija QR kodova — gating uvjet za live insect/egg listinge.
+- Po zavrsetku aktivacije seller dobiva "Verified Shipper" badge vidljiv kupcima.
 - Trial period: prvih 5-10 narudzbi pod pojacanom kontrolom.
 - Verified status nakon praga KPI rezultata.
 - Nema fizickih pregleda u v1 osim iznimno i opcionalno.
@@ -73,11 +89,15 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 
 ## Order and Settlement Model (v1)
 - Checkout se odvija na Phasmida platformi.
-- Fulfillment radi seller koji je naveden na listingu (Phasmida ili partner), uz dokaz slanja i status tracking.
+- Fulfillment radi seller koji je naveden na listingu (Phasmida ili partner).
+- Svaka posiljka se prati kroz QR tracking sustav: ASSIGNED_TO_ORDER → PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED.
+- Settlement release selleru triggera jedan od dva uvjeta: buyer potvrdi primitak/ispravno stanje posiljke ili buyer ne reagira unutar 24h od statusa DELIVERED.
+- Ako buyer otvori dispute prije releasea, payout se automatski stavlja na hold dok dispute nije rijesen.
 - Payment split i payout orkestrira EU-native provider (preferirano Mangopay) preko marketplace wallet / split-payment modela.
-- Platform fee se uzima automatski pri transakciji, a seller dio ide na partner wallet/balance prema definiranom payout scheduleu.
-- V1 payout model nije instant-by-default; koristi se kontrolirani payout cadence radi dispute i risk managementa.
+- Platform fee se uzima automatski pri transakciji, a seller dio ide na partner wallet/balance prema payout pravilima konfiguriranima u provideru.
+- V1 payout model nije instant-by-default na checkoutu; release partneru se dogadja automatski kroz provider nakon settlement uvjeta i eventualnog dispute/risk hold prozora.
 - Za Phasmida Brand Seller listinge nema settlement prijenosa partneru (in-house prihod).
+- Prodaja Shipping Kitova sellerima takoder ide kroz Mangopay kao zasebna B2B transakcija.
 
 ## Payment Infrastructure Principle (v1)
 - Payment stack mora biti EU-native i uskladena s marketplace use caseom.
@@ -87,9 +107,12 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 - Ova odluka je i operativni i brand/messaging signal: Phasmida gradi EU-native trust-first infrastrukturu.
 
 ## Monetization (v1)
-- Burza provizija po uspjesnoj transakciji: 10-15%.
+- Bazni platform fee: 12% po uspjesnoj transakciji.
+- Bonus model smanjuje fee za sellere koji koriste Phasmida kutijice (-2pp), rade osobnu dostavu (-2pp) i zatvaraju isporuke bez reklamacija (-1pp). Minimalni fee floor: 7%.
+- Prihod od prodaje Phasmida Shipping Kitova (B2B) — dodatni revenue stream.
 - Optional uplift nakon v1: promoted listings i partner planovi.
 - Marza na Phasmida Brand Seller listinge ostaje in-house profitni kanal.
+- Detalji fee modela: vidi [burza-dostava-v1.md](burza-dostava-v1.md).
 
 ## Trust and Penalty Ladder
 - Warning: prvo krsenje ili niska tezina incidenta.
@@ -106,6 +129,10 @@ Zakljucati poslovni i operativni model za Phasmida Burzu kao potpuno digitalni, 
 - Repeat equipment purchase rate nakon prve Burza kupnje
 - Discord join rate (web -> Discord invite conversion)
 - Community response time za pocetnicka pitanja
+- Kit purchase rate (postotak registriranih sellera koji kupe kit)
+- QR activation rate (postotak kupljenih kitova koji se aktiviraju)
+- Clean delivery rate (isporuke bez dispute-a, per seller)
+- Average effective fee rate (koliko fee zapravo naplatimo nakon bonusa)
 
 ## Community Channel (Discord) - v1 Scope
 - Uvodi se sluzbeni Discord server kao community layer za okupljanje i retention.
@@ -154,12 +181,16 @@ Jednostavan konfigurator gotovog terarija kao Burza listing flow:
 - Svi prodajni tokovi (kukci, jaja, oprema, terariji, dodaci) idu kroz Burzu.
 - Seller tip je eksplicitno vidljiv na svim listing detail stranicama.
 - Partner onboarding, listing moderation i payout flow rade end-to-end digitalno.
-- Seller trust status je vidljiv na svim listing detail stranicama.
+- Seller trust status i "Verified Shipper" badge su vidljivi na svim listing detail stranicama.
+- Shipping Kit purchase i QR aktivacija rade end-to-end (narudzba kita → dostava → scan → aktivacija u backendu).
+- QR tracking flow radi end-to-end (ASSIGNED_TO_ORDER → PACKED → HANDED_OVER → DELIVERED).
+- Kupac moze pratiti status posiljke i potvrditi primitak.
 - Operativni workload je izvediv za solo-founder mode.
 - Discord community kanal je live s definiranim pravilima i osnovnim kanalima.
 - Na webu postoji jasan Discord invite entry point bez mijesanja s checkout flowom.
 
 ## Next Document Dependencies
+- Delivery & Fulfillment Protocol: [burza-dostava-v1.md](burza-dostava-v1.md) — definira kit model, QR tracking, fee bonuse i seller activation flow.
 - Update [stitch-prompt-phasmida-ecommerce.md](stitch-prompt-phasmida-ecommerce.md) da odrazi single-channel Burza model.
 - Keep taxonomy source of truth in [burza-taxonomy-v1.md](burza-taxonomy-v1.md).
 - Dodati policy dokument: Burza Terms, Welfare Policy, Dispute Policy.

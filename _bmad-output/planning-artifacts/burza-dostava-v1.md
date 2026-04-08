@@ -1,254 +1,198 @@
-﻿# Phasmida Burza — Protokol Dostave v1
+﻿# Phasmida Burza — Delivery & Fulfillment Protocol v1
 
-## Svrha
-Definirati točan operativni proces dostave za sve Burza narudžbe: žive kukce, jaja i opremu. Model je jednostavan: seller definira koje metode dostave nudi, kupac bira pri checkoutu. Za međugradsko slanje živih kukaca ne postoji alternativa — UPS je jedina legal mainstream opcija u HR i EU.
+## Purpose
 
-Referentni uzor: [Insektenliebe Shipping](https://insektenliebe.com/en/shop/shipping/)
-Geografski fokus v1: Hrvatska (primarno) + SI/EU (sekundarno)
+Define the delivery model for Phasmida Burza marketplace. The platform is a fully digital IT infrastructure that designs the entire fulfillment process, provides branded packaging with pre-generated QR tracking, and offers complete shipment visibility. Sellers pack and ship — that is their only physical responsibility.
 
----
-
-## Napomena: Koji prijevoznici smiju slati žive kukce
-
-Istraženo i verificirano — **ne pretpostavka**:
-
-| Prijevoznik | Živi kukci | Status |
-|---|---|---|
-| **HP (Hrvatska pošta)** | ❌ Zabranjeno | Pravila HP-a |
-| **GLS** | ❌ Zabranjeno | Prohibited items: "live or dead animals" |
-| **DPD Croatia** | ❌ Zabranjeno | dpd.com/hr: "live animals excluded" |
-| **DHL Express** | ❌ Zabranjeno (standardno) | "Animals including insects — not accepted"; B2B ugovor moguć samo za veće parterstvo — faza 2 |
-| **Wolt Drive / Bolt** | ❌ Nije opcija | Food/restaurant last-mile, nije prikladan za žive insekte |
-| **UPS** | ✅ **Jedina opcija** | Live Animals policy: "Insects (beneficial only)" — next-day only, uz uvjete |
-
-**Zaključak: za bilo kakvo slanje živih kukaca izvan lokalnog područja — UPS ili ništa.**
+This document aligns with the Burza Operating Model v1 (digital-only platform, seller responsibility, Mangopay settlement, founder governance).
 
 ---
 
-## 1. Model dostave — kako funkcionira
+## 1) Core Model
 
-### Seller definira, kupac bira
-
-Seller pri postavljanju listinga određuje koje metode dostave može ponuditi. Kupac pri checkoutu bira između dostupnih opcija za taj listing.
-
-| Metoda | Tko nudi | Geografija | Trošak kupcu |
-|---|---|---|---|
-| **Osobno preuzimanje** | Seller koji ima fizičku lokaciju ili dogovor | Isti grad / regija | Besplatno ili simbolično |
-| **UPS Next Day** | Seller koji je opremljen shipping kitom | Hrvatska, Slovenija | ~8–12 EUR |
-| **UPS Standard** | Za opremu i pribor (ne živi kukci) | HR + EU | ~3–5 EUR (HR) |
-
-> Seller ne mora nuditi oboje. Neki selleri mogu nuditi **samo osobno preuzimanje** — to je legitimna opcija, pogotovo za hobbyiste koji ne žele logistiku. Kupac to vidi na listingu prije narudžbe.
-
-### Zašto kupac bira, ne seller
-
-- Kupac zna svoju lokaciju i može li preuzeti osobno
-- Transparentnost troška pri checkoutu — nema iznenađenja
-- Platforma može prikazati "Dostava dostupna u tvoj grad" za filtriranje listinga
+1. Phasmida is an IT platform. We design the fulfillment process end-to-end for sellers.
+2. Seller must purchase Phasmida Shipping Kits before activating any live listing.
+3. Each kit includes branded boxes + pre-printed QR labels (generated and printed by platform on Zebra printer).
+4. Seller receives the physical kit, scans a QR code to activate it in the backend, and the system links everything to their seller account.
+5. Seller sets their own prices, chooses delivery methods, packs, and ships.
+6. Platform provides full digital tracking — every event is logged and visible to seller, buyer, and platform (immutable audit trail, blockchain-level transparency).
+7. Buyer chooses only from delivery methods the seller has enabled.
 
 ---
 
-## 2. UPS — jedini prijevoznik za žive kukce
+## 2) Phasmida Shipping Kits
 
-**UPS (Next Day / Express Saver)** jedini mainstream prijevoznik koji eksplicitno dopušta slanje živih kukaca:
+### What Seller Receives
 
-- Isključivo **next-day delivery** (dostava sljedeći radni dan — garantirana)
-- Pravilno pakiranje prema UPS Live Animals standardima
-- Oznaka "LIVE ANIMALS" na kutiji
-- **B2B ugovor platforme s UPS Croatia** — platforma sklapa jednom za sve sellere
+Each kit is a physical package shipped to the seller containing:
+- Branded Phasmida boxes (species-appropriate sizes)
+- Pre-printed QR label sheets (one QR per box, printed on Zebra thermal printer by platform)
+- Quick-start card with packing instructions and QR activation guide
 
-UPS prihvaća: **beneficial insects** — pčele, leptiri, cvrčci, štapni kukci (phasmidi su neotrovni, neagresivni).
-UPS ne prima: muhe, komarci, skakavci, žohari, termiti.
+### Kit Variants
 
-### Za opremu i pribor (ne živi kukci)
+| Kit | Contents | Use Case |
+|-----|----------|----------|
+| Standard | Boxes + QR labels + instructions | Normal conditions (spring/autumn) |
+| Summer | Standard + heat-shield inserts + summer protocol | Hot weather shipping |
+| Winter | Standard + insulation inserts + heat pack slots + winter protocol | Cold weather shipping |
 
-| Prijevoznik | Usluga | Dostava |
-|---|---|---|
-| **UPS Standard** | standardna | 1–3 radna dana HR |
-| **GLS** | GLS Parcel | 1–3 radna dana HR + EU |
+### How It Works
 
----
+1. Seller orders a kit through the platform (paid, prices TBD).
+2. Platform generates unique QR codes for each box, prints labels on Zebra printer, packs kit, ships to seller.
+3. Seller receives kit and scans the activation QR — this links all box QR codes to their seller account in the backend.
+4. Each box QR is now a shipment identity: tied to seller, ready to be assigned to an order.
 
-## 3. Dani slanja
-
-### Živi kukci i jaja
-- **Isključivo ponedjeljak–četvrtak**
-- UPS pravilo: "Shipments must not be offered to UPS on Fridays or before a holiday"
-- Narudžba potvrđena → slanje sljedeći radni dan koji je dopušten (max 48h)
-- Blagdanski tjedan: platforma automatski blokira termine i prikazuje kupcu sljedeći dostupni datum
-
-### Oprema i pribor
-- Sva radna dana (pon–pet), bez ograničenja
+### Rules
+- Kit purchase is mandatory for live insect/egg listings.
+- QR codes are non-transferable — locked to purchasing seller's account.
+- Seller can reorder kits at any time through the platform.
+- One QR = one shipment. Used QR codes cannot be reused.
 
 ---
 
-## 4. Phasmida Shipping Kit — što seller dobiva
+## 3) QR Tracking System
 
-Svaki verificirani seller koji aktivira UPS dostavu dobiva od platforme:
+### QR Lifecycle
 
-| Stavka | Detalj |
-|---|---|
-| **Kutije S/M/L** | Karton, min. 275-pound bursting strength (UPS zahtjev), ventilacijske rupice |
-| **Unutarnje posudice** | Plastične bočice s ventilacijom — jedan kukac / jedna posudica |
-| **LIVE ANIMALS naljepnice** | Na dvije strane kutije — UPS zahtjev |
-| **Protokol-kartica** | Ilustrirana uputa (ljetni/zimski protokol, vlaga, supstrat) |
-| **Stiropor ulošci** | Temperaturna izolacija |
-| **Ice/heat packovi** | Sezonski — platforma definira koji su aktualni po temperaturi |
+Each QR code goes through these states:
 
-> Selleri koji nude samo osobno preuzimanje dobivaju isti protokol pakiranja, ali bez UPS materijala.
+```
+GENERATED → SHIPPED_TO_SELLER → ACTIVATED → ASSIGNED_TO_ORDER → PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED
+```
 
----
+| State | Triggered By | Description |
+|-------|-------------|-------------|
+| GENERATED | Platform | QR created and printed on Zebra label |
+| SHIPPED_TO_SELLER | Platform | Kit dispatched to seller |
+| ACTIVATED | Seller scans QR | Seller received kit, QR linked to account |
+| ASSIGNED_TO_ORDER | Platform auto | Buyer places order, QR assigned to that shipment |
+| PACKED | Seller confirms | Seller packed the order with the QR-labeled box |
+| HANDED_OVER | Seller confirms | Seller handed package to carrier or started personal delivery |
+| IN_TRANSIT | System/carrier | Package is in transit (manual or integrated update) |
+| DELIVERED | Buyer confirms or timeout rule | Buyer confirms receipt, or the system treats delivery as accepted after 24h without dispute |
 
-## 5. Protokol pakiranja
+### Visibility
 
-### 5a. Osnovna pravila (cijela godina)
+- **Seller dashboard**: sees all their QR codes, statuses, assigned orders, and delivery history.
+- **Buyer order page**: sees shipment status from PACKED through DELIVERED.
+- **Platform admin**: full audit trail of every QR event with timestamps. Immutable log — like blockchain transparency but without the blockchain.
 
-- Svaki kukac → **zasebna plastična bočica s ventilacijom**
-- Bočice u kutiji s punjenjem da se **ne miču**
-- Ventilacijski otvori **minimalni** — sprečavanje bijega (UPS zahtjev)
-- Oznaka "LIVE ANIMALS" na **dvije nasuprot strane kutije**
-- Vlaga: minimalan sloj vlažnog supstrata — **lagano vlažno, ne mokro**
+### Dispute Trigger
 
-### 5b. Ljetni protokol (prognoza >27°C)
+If buyer opens a dispute before payout release, the payout is automatically placed on hold until resolution.
 
-- **Ice pack** zamotati u papir — **ne smije direktno dodirivati kukca**
-- Stiropor uložak obavezan
-- Slanje što ranije ujutro
-- Prognoza >35°C → platforma **automatski blokira slanje** i obavještava kupca i sellera
-
-### 5c. Zimski protokol (prognoza <8°C)
-
-- **Heat pack** (40h verzija) — ne smije direktno dodirivati kukca
-- Suharije pakiranje nego uobičajeno — vlaga + hladnoća = kondenzat koji ubija kukce
-- Stiropor uložak obavezan
-- Prognoza <0°C duže od trajanja transporta → platforma **automatski blokira slanje**
-
-### 5d. Oprema i pribor
-
-- Standardno kartonsko pakiranje, mjehurasta folija za krhko
+Settlement rule:
+- Buyer confirm = payout release to seller
+- No buyer action for 24h after DELIVERED = automatic payout release to seller
+- Buyer dispute within that 24h window = payout hold until dispute resolution
 
 ---
 
-## 6. Troškovi dostave
+## 4) Delivery Methods
 
-| Kategorija | Metoda | Trošak kupcu |
-|---|---|---|
-| Živi kukci / jaja | UPS Next Day | ~8–12 EUR (HR), ~15–20 EUR (SI/EU) |
-| Živi kukci / jaja | Osobno preuzimanje / osobna dostava (lokalno) | Besplatno ili lokalna naknada po selleru |
-| Oprema / pribor | UPS Standard ili GLS | ~3–5 EUR (HR), ~5–8 EUR (EU) |
+Seller enables one or more methods on their listings:
 
-> UPS Next Day je skuplja opcija, ali jedina legalna za žive kukce na daljinu. Trošak se prikazuje kupcu transparentno pri checkoutu.
+| Method | Description | Who Handles |
+|--------|-------------|-------------|
+| Personal pickup | Buyer picks up from seller's location | Seller |
+| Personal delivery | Seller delivers directly to buyer | Seller |
+| Carrier / postal service | Seller ships via any carrier of their choice | Seller |
 
-### 6.1 Stimulacija osobne dostave (pilot)
-
-Za lokalne narudžbe platforma potiče osobno preuzimanje i osobnu dostavu jer imaju najkraći transit i najmanji DOA rizik.
-
-| Mjera | Pravilo v1 (pilot) |
-|---|---|
-| **Fee bonus selleru** | +2 do +4 postotna boda veći neto payout za narudžbe zaključene kao osobna dostava/preuzimanje |
-| **Ranking bonus** | Listing s lokalnom osobnom dostavom dobiva bolju vidljivost u local rezultatima |
-| **Buyer poticaj** | Platforma može aktivirati kupon za kupca pri odabiru osobne dostave/preuzimanja |
-| **Brži payout** | Payout odmah nakon buyer potvrde preuzimanja (nema čekanja UPS delivery webhooka) |
-
-Anti-abuse uvjeti za bonus:
-- Seller mora definirati lokalnu zonu (grad/radijus) i dostupne termine
-- Buyer potvrda preuzimanja je obavezna (PIN/QR ili eksplicitna potvrda u aplikaciji)
-- Ako nema buyer potvrde u zadanom roku, payout i bonus se ne otpuštaju automatski
+- Platform does **not** mandate or restrict which carrier the seller uses.
+- Platform does **not** manage carrier contracts or logistics.
+- All shipping responsibility (method choice, cost, timing, condition on arrival) is on the seller.
+- Seller communicates delivery terms and costs clearly on their listing.
 
 ---
 
-## 7. Odgovornosti — platforma vs. seller
+## 5) Responsibilities
 
-| Zadatak | Phasmida (platforma) | Seller |
-|---|---|---|
-| Ugovor s UPS-om | ✅ Jednom, za sve sellere | — |
-| Generiranje UPS labela | ✅ Automatski po narudžbi | Prima label digitalno |
-| Shipping kit (kutije, materijali) | ✅ Šalje selleru pri aktivaciji UPS metode | Prima i koristi |
-| Pakiranje kukaca | — | ✅ Seller pakira prema protokolu |
-| Foto dokaz pakiranja | — | ✅ Obavezan upload pred slanje |
-| Predaja UPS-u | — | ✅ Seller predaje na UPS točku ili zakazuje pickup |
-| Sezonski blok slanja | ✅ Platforma automatski blokira | — |
-| Tracking webhook | ✅ Automatski | — |
-| Osobno preuzimanje / osobna dostava — koordinacija | — | ✅ Seller i kupac dogovaraju direktno |
+### Seller
+- Purchase Phasmida Shipping Kit before listing live insects/eggs.
+- Activate QR codes upon receiving the kit.
+- Pack orders using Phasmida boxes with QR labels affixed.
+- Choose delivery method and manage the shipment.
+- Communicate with buyer about timing and delivery details.
+- Bear full responsibility for package contents and live animal condition on arrival.
+- Update shipment status in the platform (PACKED → HANDED_OVER).
 
----
+### Platform
+- Design and document the entire fulfillment process (SOPs, protocols, guides).
+- Generate QR codes, print labels (Zebra), assemble and ship kits to sellers.
+- Provide the digital tracking system with full event audit trail.
+- Provide seller dashboard, buyer tracking page, and admin oversight.
+- Sell shipping kits as a platform product via Mangopay.
+- Handle dispute workflow and enforce trust/penalty ladder.
+- Provide seasonal packing protocols (summer heat, winter cold).
 
-## 8. Neuspjela dostava (UPS)
-
-1. UPS pokušava dostavu na upisanu adresu
-2. Drugi pokušaj sljedeći radni dan
-3. Nakon dva neuspjela pokušaja → **paket se vraća selleru**
-
-- Živi kukci koji su preživjeli → seller ih vraća u stock
-- Živi kukci koji nisu preživjeli → DOA, **odgovornost na kupcu** koji nije bio dostupan
-- Troškovi ponovnog slanja snosi kupac, osim ako je greška prijevoznika
-
-Kupac se pri checkoutu obvezuje na dostupnost za preuzimanje. UPS šalje SMS/email kupcu s opcijom promjene termina.
+### Buyer
+- Select delivery method at checkout from seller's offered options.
+- Confirm delivery (DELIVERED status) upon receipt.
+- Open dispute if there is an issue with the shipment.
 
 ---
 
-## 9. Paketomat / UPS Access Point
+## 6) Fee & Bonus Model
 
-- **Živi kukci**: ❌ Nije dopušteno — temperatura nekontrolirana, UPS zahtjev
-- **Oprema**: ✅ Podržano
+Goal: reward sellers who follow the process and deliver successfully.
 
----
+| Component | Effect | Condition |
+|-----------|--------|-----------|
+| Base platform fee | 12% | All transactions |
+| Phasmida Box bonus | -2 pp | Order shipped in purchased Phasmida box (QR verified) |
+| Personal delivery bonus | -2 pp | Seller delivers personally (no carrier) |
+| Clean delivery bonus | -1 pp | Order closed without dispute or complaint |
+| **Fee floor** | **7%** | Minimum fee regardless of bonuses |
 
-## 10. DOA garantija i reklamacije
-
-**Platforma garantira živu isporuku** za sve narudžbe s UPS Next Day dostavom.
-
-**Postupak:**
-1. Vidljiva vanjska šteta pri preuzimanju → odbiti paket, bilješka kod dostavljača
-2. Šteta vidljiva po otvaranju:
-   - Fotografirati odmah (timestamp)
-   - Reklamacija na platformi unutar **24h od dostave**
-   - Platforma orkestrira UPS claim — kupac ne kontaktira UPS samostalno
-3. DOA potvrđen → zamjena ili puni povrat
-
-**DOA se ne odobrava ako:**
-- Kupac nije bio dostupan (2+ neuspjela pokušaja)
-- Paket otvoren 24h+ nakon dostave
-- Nema fotografije dokaza
+### Examples
+- No bonuses: 12%
+- Phasmida box only: 10%
+- Phasmida box + personal delivery: 8%
+- Phasmida box + personal delivery + clean delivery: 7% (floor)
+- Phasmida box + carrier + clean delivery: 9%
 
 ---
 
-## 11. Tracking i komunikacija
+## 7) Seller Activation Flow
 
-- Dan slanja → kupac automatski prima e-mail s UPS tracking linkom
-- UPS šalje kupcu SMS s opcijama promjene dostave
-- Platforma prima UPS delivery webhook → automatski ažurira status narudžbe
-- Payout selleru: automatski **24h po delivery confirmation** + bez otvorenog dispute-a
+A seller can publish live insect/egg listings only after completing all steps:
 
-Za osobno preuzimanje/osobnu dostavu: seller označava "predano" na platformi, kupac potvrđuje preuzimanje.
+1. **Registration** — create seller account, complete KYC-lite verification (as per Operating Model v1).
+2. **Kit Purchase** — buy at least one Phasmida Shipping Kit through the platform.
+3. **Kit Activation** — receive physical kit, scan activation QR to link boxes to account.
+4. **Badge Earned** — system grants "Verified Shipper" badge on seller profile (visible to buyers).
+5. **Terms Accepted** — seller explicitly accepts delivery responsibility terms.
+6. **Live listings unlocked** — seller can now create and publish live insect/egg listings.
 
----
-
-## 12. Geografski doseg — v1
-
-| Destinacija | Živi kukci | Oprema |
-|---|---|---|
-| Hrvatska | ✅ UPS Next Day + osobno preuzimanje/osobna dostava | ✅ |
-| Slovenija | ✅ UPS Next Day | ✅ |
-| Ostale EU | ⚠️ Zahtijeva UPS International Special Commodities ugovor — faza 2 | ✅ |
-| Izvan EU | ❌ | ❌ |
+Note: Equipment and non-live product listings do not require kit purchase.
 
 ---
 
-## 13. Što seller mora definirati na listingu
+## 8) What the Buyer Sees
 
-- `delivery_methods`: lista dostupnih metoda (osobno preuzimanje, osobna dostava, UPS Next Day) — obavezno polje, listing bez njega ne prolazi moderaciju
-- Za osobno preuzimanje/osobnu dostavu: grad/lokacija (ili radijus), dostupni termini i napomena kupcu
-- Za UPS: platforma prikazuje automatski dostupne termine (pon–čet) i okvirni trošak
+On the listing page:
+- Seller's offered delivery methods and costs
+- Seller's stated shipping timeframe
+- Seller's "Verified Shipper" badge (if active)
+- Note: "Seller handles packaging and delivery using Phasmida certified shipping kits"
+
+On the order tracking page:
+- Real-time shipment status (PACKED → HANDED_OVER → IN_TRANSIT → DELIVERED)
+- QR-based shipment identity
+- Confirm delivery button
+- Open dispute option
+- Clear 24h countdown after DELIVERED before automatic payout release to seller
 
 ---
 
-## Otvorena pitanja
+## 9) Open Questions
 
-- [ ] B2B ugovor s UPS Croatia — **mora biti potpisan prije prvog UPS slanja**
-- [ ] Točan UPS produkt za HR: UPS Express Saver vs. UPS Standard Plus — provjera next-day pokrivenosti po ZIP kodovima
-- [ ] International Special Commodities ugovor za EU — faza 2
-- [ ] Temperatura threshold za automatski blok — weather API integracija ili ručni override foundera?
-- [ ] Dimenzije kutija S/M/L za shipping kit — prema UPS Live Animals specifikacijama
-- [ ] Reorder process za shipping kit (koliko kutija pri onboardingu, kako naručiti više)
-- [ ] Kako seller koordinira osobno preuzimanje/osobnu dostavu — platformski chat ili vanjski dogovor?
-- [ ] DHL Express B2B ugovor za žive životinje — istražiti kad platforma naraste (Insektenliebe model)
+- Final pricing for Standard / Summer / Winter kits
+- Kit sizing: how many boxes per kit (e.g. 5-pack, 10-pack, 20-pack)
+- Exact threshold for "Clean delivery" bonus eligibility (e.g. rolling 30-day window?)
+- Seller Terms text — exact legal wording for delivery responsibility acceptance
+- Exact UX wording for the 24h buyer confirmation/dispute window
+- Zebra printer model and label format specification
+- Kit shipping logistics: who ships kits to sellers (platform direct or third-party fulfillment?)
