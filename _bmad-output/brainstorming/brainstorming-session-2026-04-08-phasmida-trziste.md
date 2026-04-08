@@ -4,11 +4,16 @@ inputDocuments: []
 session_topic: 'Tržišna isplativost Phasmida brenda u Hrvatskoj - paličnjaci, branded oprema, gotovi terariji za djecu i škole'
 session_goals: 'Realna procjena tržišta, prihoda, konkurencije, rizika i prilika za nišni e-commerce s paličnjacima u HR'
 selected_approach: 'ai-recommended'
-techniques_used: ['Six Thinking Hats', 'First Principles Thinking']
-ideas_generated: ['zero-competition-first-mover', 'schools-b2b', 'viral-kids-effect', 'seo-content-engine', 'regional-expansion', 'premium-adult-insectarium', 'egg-subscription', 'school-program-formal', 'youtube-tiktok-content', 'gift-packages', 'authentic-content-brand-dna', 'timelapse-viral', 'origin-story-blog']
+techniques_used: ['Six Thinking Hats', 'First Principles Thinking', 'Ecosystem Thinking', 'Concept Blending']
+ideas_generated: ['zero-competition-first-mover', 'schools-b2b', 'viral-kids-effect', 'seo-content-engine', 'regional-expansion', 'premium-adult-insectarium', 'egg-subscription', 'school-program-formal', 'youtube-tiktok-content', 'gift-packages', 'authentic-content-brand-dna', 'timelapse-viral', 'origin-story-blog', 'phasmida-standard-protocol', 'verified-breeder-badge', 'partner-onboarding-funnel', 'hybrid-checkout-routing', 'trust-score-led-ranking', 'care-content-gated-purchase', 'escrow-light-settlement', 'regional-micro-hub-model']
 context_file: '_bmad-output/planning-artifacts/stitch-prompt-phasmida-ecommerce.md'
 technique_execution_complete: true
 session_verdict: 'GO — low risk, high potential side hustle'
+session_continued: true
+continuation_date: '2026-04-08'
+scope_locked: true
+scope_lock_date: '2026-04-08'
+mvp_target_release: '2026-09'
 ---
 
 # Brainstorming Session: Phasmida — Tržišna isplativost u Hrvatskoj
@@ -224,6 +229,240 @@ Marko is already filming iPad time-lapses and photos of different growth stages.
 2. Premium adult insectarium line
 3. YouTube/TikTok content channel
 4. Egg subscription box
+
+---
+
+## Session Extension: Community-Driven Hybrid Model
+
+### Extension Goal
+Shift Phasmida positioning from pure webshop toward a hybrid model: curated webshop + partner-enabled insect exchange (burza) with strong quality standards and founder-led governance.
+
+## Technique Selection (Extension)
+
+**Approach:** AI-Recommended Techniques
+**Analysis Context:** Existing GO-validated webshop model is expanded into a controlled, community-driven ecosystem where partners can sell through Phasmida standards.
+
+**Techniques selected for extension:**
+1. **Ecosystem Thinking** — map all actors, incentives, trust loops, and failure points
+2. **Concept Blending** — merge webshop + exchange + community into a distinct category model
+
+## Technique Execution Results (Extension)
+
+### Technique 3: Ecosystem Thinking
+
+#### Actor Map and Value Exchange
+
+1. **Phasmida (platform owner / standard setter)**
+	- Value captured: margin from direct sales, commission from partner sales, brand authority.
+	- Value provided: trust framework, moderation, education engine, customer support umbrella.
+
+2. **Partner breeders**
+	- Value captured: demand access without building their own storefront, standardized credibility.
+	- Value provided: inventory diversity, local species/life-stage availability, community depth.
+
+3. **Beginner buyers (parents + kids)**
+	- Value captured: simpler and safer buying decisions, transparent care guidance, reduced fear.
+	- Value provided: feedback loops, ratings, repeat purchases in equipment and upgrades.
+
+4. **Schools and teachers (B2B)**
+	- Value captured: reliable classroom-ready kits and educational workflows.
+	- Value provided: predictable seasonal demand, institutional trust signals.
+
+5. **Logistics and care support layer**
+	- Value captured: recurring shipment volume and service specialization.
+	- Value provided: live-animal-safe delivery confidence and reduced failed deliveries.
+
+#### Ecosystem Control Principles
+
+- Community-enabled, standards-controlled.
+- Open contribution, closed trust protocol.
+- Buyer trust is centralized at brand level, not delegated to random sellers.
+- Education is mandatory context, not optional content.
+
+#### Key Failure Modes and Countermeasures
+
+1. **Quality drift across partner listings** -> enforce Phasmida Standard + probation period.
+2. **Platform seen as generic classifieds** -> curated listing templates + strict category constraints.
+3. **Buyer confusion over seller responsibility** -> explicit seller labels: Phasmida Brand Seller / Verified Partner Seller.
+4. **Reputation risk from poor partner behavior** -> reversible badge status + violation penalty ladder.
+
+### Technique 4: Concept Blending
+
+#### New Category Definition
+
+**Phasmida is not webshop + not oglasnik + not forum.**
+
+It is a **Curated Insect Care Exchange**:
+- commerce infrastructure of a premium shop
+- trust architecture of a governed marketplace
+- knowledge and identity layer of an education-first community
+
+#### Core Blend Architecture
+
+1. **Marketplace Core**
+	- Single Burza catalog with seller-labeled listings for products, starter kits, curated equipment, and flagship species.
+
+2. **Exchange Layer (Burza)**
+	- Partner breeder listings and Phasmida-owned listings under one eligibility and welfare standard.
+
+3. **Knowledge Spine**
+	- Encyclopedia, beginner workflows, care checklists tied to every SKU/listing.
+
+4. **Trust Engine**
+	- Verification badges, fulfillment metrics, complaint workflow, moderation states.
+
+5. **Founder Governance**
+	- You define and update standards, approve partners, and keep strategic control.
+
+#### Concept Candidates (Positioning Names)
+
+1. **Phasmida Exchange**
+2. **Phasmida Standard Market**
+3. **Phasmida Care Exchange**
+4. **Verified Insect Exchange by Phasmida**
+
+#### Prioritized High-Impact Extension Ideas
+
+**[Category #1]**: Phasmida Standard Protocol
+_Concept_: A public rulebook that defines listing quality, insect welfare, shipping criteria, response SLAs, and communication standards.
+_Novelty_: Converts trust from “personal promise” into an auditable product feature.
+
+**[Category #2]**: Verified Breeder Badge Ladder
+_Concept_: Multi-level partner status (Trial, Verified, Elite) tied to fulfillment and buyer satisfaction.
+_Novelty_: Gamifies quality while preserving strict central control.
+
+**[Category #3]**: Hybrid Checkout Routing
+_Concept_: Unified checkout where buyer can purchase Phasmida products and partner listings in one flow with clear fulfillment split.
+_Novelty_: Maintains single-brand experience across mixed inventory sources.
+
+**[Category #4]**: Care-First Purchase Gate
+_Concept_: For sensitive listings, buyer must complete a short care-readiness checklist before checkout confirmation.
+_Novelty_: Uses educational UX as quality and welfare enforcement mechanism.
+
+**[Category #5]**: Escrow-Light Settlement
+_Concept_: Partner payout is released after delivery confirmation and no immediate welfare/accuracy dispute.
+_Novelty_: Introduces platform-level trust without full fintech complexity.
+
+**[Category #6]**: Regional Micro-Hub Expansion
+_Concept_: Activate city/regional partner hubs (Zagreb, Split, Rijeka, Osijek) before cross-border scaling.
+_Novelty_: Scales supply density and delivery reliability through local mesh instead of centralized inventory.
+
+## Extension Mini-Verdict
+
+### Strategic Direction: ✅ GO (Controlled Hybrid)
+
+The strongest direction is a **controlled hybrid model**:
+- keep webshop simplicity and authority
+- add partner supply through strict Phasmida standards
+- avoid becoming an unmanaged classifieds platform
+
+This preserves brand trust while unlocking ecosystem scale.
+
+---
+
+## MVP Scope Lock (v1)
+
+### Scope Statement
+Phasmida v1 is a **controlled hybrid** product: single-channel Burza marketplace + education-first content layer. Community participation is enabled, but all trust and quality control remain centralized under Phasmida governance.
+
+### IN Scope (Must-Have for v1 Launch)
+
+#### 1) Commerce Core (Single Burza Marketplace)
+- Product catalog through a single listing architecture (starter kits + equipment + launch species + partner supply)
+- Product detail pages with care level, stock clarity, and beginner guidance
+- Cart + checkout + basic shipping/payment flow
+
+#### 2) Burza Core (Partner Exchange, Controlled)
+- Partner application form and manual approval process
+- Partner profile (basic trust fields)
+- Listing submission form with mandatory structured fields
+- Manual moderation queue (approve/reject/needs changes)
+- Listing status visibility: pending / approved / paused
+- Seller labeling on listings: "Phasmida Brand Seller" vs "Verified Partner Seller"
+
+#### 3) Trust and Governance Core
+- Public "Phasmida Standard Protocol" page
+- Initial badge model: Trial Partner, Verified Partner
+- Violation ladder policy: warning -> temporary pause -> removal
+- Clear buyer policy for partner listings (responsibility, disputes, response times)
+
+#### 4) Education Core
+- Learn hub live
+- Minimum 3 cornerstone HR articles:
+	- beginner setup
+	- feeding basics
+	- first 7 days after arrival
+- Species profile page for Medauroidea extradentata
+- Mandatory contextual links between listings/products and care content
+
+#### 5) Operations and Analytics Core
+- Manual payout process (weekly settlement)
+- Basic issue reporting flow for inaccurate/welfare-risk listings
+- KPI dashboard baseline (manual or simple admin panel):
+	- partner approval rate
+	- listing approval cycle time
+	- Phasmida vs partner conversion share
+	- complaint rate by source
+	- repeat purchase rate (equipment after first insect purchase)
+
+### OUT of Scope (Explicitly Deferred)
+
+- Fully automated escrow and payout engine
+- Advanced trust-score ranking algorithm
+- Multi-country tax/shipping automation
+- In-app chat and messaging between buyer and breeder
+- Native mobile app
+- Subscription box workflows
+- Regional micro-hub logistics orchestration
+- Complex recommendation engine
+
+### v1.1 Candidate Scope (After Initial Validation)
+
+- Semi-automated payout workflow
+- Expanded partner analytics and response-time tracking
+- Additional species onboarding workflow
+- Enhanced Burza filtering and trust sorting
+
+### Acceptance Criteria (Scope Lock Gate)
+
+Scope is considered respected only if all are true:
+1. Launch can run end-to-end without automation dependencies.
+2. No feature outside IN Scope blocks go-live.
+3. Partner trust model is visible and enforceable before first partner sale.
+4. Core content layer is live and connected to all purchasable entities.
+5. Manual operational workload remains feasible for solo-founder mode.
+
+### Change Control Rule
+
+Any new feature request after this lock enters one of three buckets:
+1. **Now (v1)** only if it removes launch blocker.
+2. **Next (v1.1)** if it improves conversion/trust but is not blocker.
+3. **Later (v2+)** for scale/automation ambitions.
+
+If uncertain, default to **defer**.
+
+### Launch Decision Trigger
+
+Proceed to September launch when:
+1. Minimum 5 approved partner listings are live.
+2. Direct catalog has at least 5 reliable SKUs.
+3. 3 cornerstone guides + species profile are published.
+4. Manual moderation and payout cadence has been dry-run at least once.
+5. Legal baseline check for HR/EU live invertebrate sale is completed.
+
+---
+
+## Decision Update (Post-Session Alignment)
+
+After the initial scope lock, the operating principle was refined for execution clarity:
+
+- Commerce model is now **single-channel Burza** (no separate Direct shop).
+- Phasmida sells as **Phasmida Brand Seller** inside Burza.
+- Partners sell as **Verified Partner Seller** inside Burza.
+- All categories (live insects, eggs, equipment, ready-made terrariums, branded add-ons) are sold through Burza listings.
+- v1 remains EU-friendly (HR + EN), with no global expansion outside EU.
+
+This update keeps founder governance and trust controls intact while simplifying catalog operations into one marketplace architecture.
 
 ---
 
