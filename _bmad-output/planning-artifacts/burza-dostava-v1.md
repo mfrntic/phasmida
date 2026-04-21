@@ -105,6 +105,41 @@ Seller enables one or more methods on their listings:
 - All shipping responsibility (method choice, cost, timing, condition on arrival) is on the seller.
 - Seller communicates delivery terms and costs clearly on their listing.
 
+### Equipment-Only Fast Start (no live animals)
+
+For equipment-only shipments in Croatia, the simplest launch path is:
+
+1. **HP Paket24** for day-1 shipping without contracts (walk-in capable).
+2. **Overseas Express (OEX)** as soon as volume is stable (better parcel-shop/paketomat convenience).
+3. **DPD EasyShip** when process matures and label workflow needs tighter e-commerce flow.
+
+Boxme is **not** recommended for this stage or geography (designed for SEA fulfillment operations). For Phase 0 and low volume, direct local carriers are simpler, cheaper, and faster to start.
+
+#### Default Decision Rules (equipment-only)
+
+| Situation | Recommended Choice | Why |
+|-----------|--------------------|-----|
+| 0-20 shipments/month | HP Paket24 + OEX | No heavy setup, immediate operations |
+| 20-100 shipments/month | OEX primary, HP backup | Better pickup network and predictable routine |
+| 100+ shipments/month | Negotiate B2B rates (OEX/DPD/GLS) | Unit economics improve only at sustained volume |
+
+#### Customer-Facing Shipping Offer (simple)
+
+- Home delivery (carrier standard)
+- Pickup point / paketomat delivery
+- Personal pickup (local)
+
+Keep checkout options minimal. Avoid too many carrier choices until order volume justifies extra complexity.
+
+#### Equipment Packaging SOP (minimal)
+
+1. Use double-wall carton for fragile gear where possible.
+2. Keep 3-5 cm cushioning space from all box edges.
+3. Prevent internal movement (paper fill / bubble wrap / foam).
+4. For glass parts: separate with dividers and wrap individually.
+5. Add "Fragile" and orientation stickers when needed.
+6. Capture one packing photo before handover (useful for claims).
+
 ---
 
 ## 5) Responsibilities
