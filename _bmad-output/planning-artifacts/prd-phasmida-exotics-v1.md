@@ -1,7 +1,7 @@
 ---
 title: "Phasmida Exotics — Product Requirements Document v1"
-version: "1.0"
-date: "2026-04-21"
+version: "1.1"
+date: "2026-04-22"
 status: "draft"
 author: "Marko"
 stepsCompleted: []
@@ -78,7 +78,7 @@ Phasmida Exotics is structured around four interconnected pillars:
 | # | Pillar | Core Value Prop | MVP? |
 |---|--------|----------------|------|
 | 1 | **Phasmida Smart Cloud** | Monitor your terrarium from anywhere — live data, always-on | Beta (Sep 2026) |
-| 2 | **Smart Gadgets (Arduino IoT)** | Affordable plug & play hardware that connects to the cloud | Beta (Sep 2026) |
+| 2 | **Smart Gadgets (M5Stack IoT)** | Affordable plug & play hardware that connects to the cloud | Beta (Sep 2026) |
 | 3 | **Bio Shop** | Curated, tested equipment + live animals from trusted sources | Yes (Sep 2026) |
 | 4 | **Education Hub** | Species wiki, care guides, blog, school program | Yes (Sep 2026, partial) |
 
@@ -156,20 +156,83 @@ A web-based dashboard where registered users can view real-time sensor data from
 
 ### Design Principles
 - Plug & play: arrives configured, user only needs to add WiFi credentials.
-- EU-made or EU-sourced where possible; assembled by Phasmida.
+- M5Stack-first hardware platform for v1: professional enclosure quality and modular Grove ecosystem.
 - Each unit pre-flashed with Phasmida firmware, pre-assigned pairing code.
-- Enclosure: 3D-printed or sourced case; small footprint, terrarium-friendly.
-- Connectivity: WiFi 2.4 GHz (Arduino + ESP8266/ESP32 based).
+- Minimal custom electronics for MVP; assembly focuses on cable routing, mounting, labeling, QA, and packaging.
+- Connectivity: WiFi 2.4 GHz via ESP32-based M5Stack controllers.
+
+### v1 Hardware Platform Decision (Locked)
+
+Phasmida Smart Cloud v1 will be built on M5Stack components. Hardware for v1 is ready-to-integrate, reducing custom PCB complexity and accelerating software-first delivery.
+
+| Layer | Selected Components | Why This Matters |
+|---|---|---|
+| Edge controller | M5Stack CoreS3 SE + M5GO Battery Bottom3 | Production-grade base, battery-backed operation for setup and short outages |
+| Environmental sensing | ENV III (SHT30 + QMP6988), ENV Pro (BME688), Earth Moisture Unit, Dlight Unit (BH1750) | Covers core terrarium climate and substrate signals with modular swaps |
+| Imaging | ESP32 PSRAM Timer Camera Fisheye (OV3660) | Dedicated camera path for live visual monitoring |
+| Signaling | RGB LED Unit (SK6812) | Local device status and setup guidance (pairing, online, alert states) |
+| Expansion | 1-to-3 HUB Expansion Unit + Grove cables (100 cm, 50 cm) | Fast LEGO-like sensor topology changes during prototyping and support |
+
+### Development Procurement (April 2026)
+
+| Item | Qty | Line Cost (USD) |
+|---|---|---|
+| Unbuckled Grove Cable 100 cm (1 pcs pack) | 2 | 3.90 |
+| Unbuckled Grove Cable 50 cm (2 pcs pack) | 2 | 3.90 |
+| 1 to 3 HUB Expansion Unit | 1 | 3.50 |
+| Dlight Unit (BH1750FVI-TR) | 1 | 5.50 |
+| Earth Moisture Sensor Unit | 1 | 3.50 |
+| ESP32 PSRAM Timer Camera Fisheye (OV3660) | 1 | 19.95 |
+| ENV III Unit (SHT30 + QMP6988) | 1 | 5.95 |
+| ENV Pro Unit (BME688) | 1 | 19.95 |
+| M5GO Battery Bottom3 (CoreS3) | 1 | 8.95 |
+| M5Stack CoreS3 SE IoT Controller | 1 | 38.90 |
+| RGB LED Unit (SK6812) | 4 | 15.80 |
+| **Total procurement** |  | **129.80** |
+
+### Development Procurement Reality Check
+
+Current purchase is a development starter set, not a production-ready MVP batch.
+
+- Core controller with display is present (`M5Stack CoreS3 SE`), but quantity is 1 and only supports one primary edge prototype at a time.
+- Camera is present as a separate component (`ESP32 PSRAM Timer Camera Fisheye`), but quantity is 1 and only supports one camera prototype.
+- For parallel firmware work (cloud node + camera node + regression testing), v1 should plan at least 2 CoreS3 units and 2 camera units in development.
+
+### MVP Hardware Quantity Estimate (Realistic)
+
+Based on MVP targets (10 `GAD-CLIMATE-01`, 3 `GAD-CLIMATE-PRO-01`, 5 `GAD-CAM-01`):
+
+| Component | Estimated Qty | Unit Cost (USD) | Est. Cost (USD) |
+|---|---|---|---|
+| M5Stack CoreS3 SE | 13-18* | 38.90 | 505.70-700.20 |
+| M5GO Battery Bottom3 | 13-18* | 8.95 | 116.35-161.10 |
+| ENV III | 10 | 5.95 | 59.50 |
+| ENV Pro | 3 | 19.95 | 59.85 |
+| Camera Fisheye (OV3660) | 5 | 19.95 | 99.75 |
+| RGB LED Unit equivalent | 18 | 3.95 | 71.10 |
+| Cables/HUB/mounting allowance | batch | — | 70-140 |
+| **Estimated component subtotal** |  |  | **982.25-1,291.50** |
+
+\* Lower bound assumes camera node operates as standalone camera hardware; upper bound assumes each camera SKU also includes a CoreS3-based controller/display path.
+
+Planning allowance for real launch readiness:
+- Add 10-15% buffer for failures, DOA, and replacements.
+- Add assembly, QA, and packaging cost per unit before final retail pricing.
 
 ### v1 Gadget Catalog
 
-| SKU | Name | Sensors | Cloud Data | Launch Price (est.) |
+| SKU | Name | Sensors / Modules | Cloud Data | Launch Price (est.) |
 |---|---|---|---|---|
-| `GAD-TEMP-01` | Phasmida Temp Probe | DS18B20 waterproof temp sensor | Temperature (°C) | ~15–19 € |
-| `GAD-HUM-01` | Phasmida Humidity Sensor | DHT22 temp + humidity | Temperature + Humidity (%) | ~19–25 € |
-| `GAD-COMBO-01` | Phasmida Climate Monitor | DHT22 + DS18B20 | Temp (air + substrate) + Humidity | ~29–35 € |
-| `GAD-CAM-01` | Phasmida Live Camera | ESP32-CAM module | Live video stream (480p) | ~29–39 € |
-| `GAD-STARTER-KIT` | Phasmida Smart Start Kit | GAD-COMBO-01 + GAD-CAM-01 | All of above | ~49–65 € |
+| `GAD-CLIMATE-01` | Phasmida Climate Node | CoreS3 SE + ENV III | Temperature, Humidity, Air Pressure | ~79–99 € |
+| `GAD-CLIMATE-PRO-01` | Phasmida Climate Pro Node | CoreS3 SE + ENV Pro | Temperature, Humidity, Pressure, Gas Index | ~99–129 € |
+| `GAD-SUBSTRATE-01` | Phasmida Substrate Node | CoreS3 SE + Earth Moisture + ENV III | Substrate moisture + ambient climate | ~89–119 € |
+| `GAD-LUX-01` | Phasmida Light Monitor | CoreS3 SE + Dlight (BH1750) + ENV III | Ambient lux + climate correlation | ~89–115 € |
+| `GAD-CAM-01` | Phasmida Live Camera | ESP32 Fisheye Camera + LED status (plus CoreS3 option) | Live video stream (480p baseline) | ~69–109 € |
+| `GAD-STARTER-KIT` | Phasmida Smart Start Kit | `GAD-CLIMATE-01` + `GAD-CAM-01` | Climate + visual monitoring | ~149–199 € |
+
+Pricing assumptions:
+- Ranges include hardware BOM, assembly, QA, packaging, warranty reserve, and sustainable margin for low-volume v1 production.
+- Camera SKU has two viable models: camera-only node (lower bound) or camera + CoreS3 display/control bundle (upper bound).
 
 ### v1 Firmware Features
 - WiFi provisioning via captive portal (first boot)
@@ -177,12 +240,15 @@ A web-based dashboard where registered users can view real-time sensor data from
 - MQTT over TLS to Phasmida Cloud broker
 - OTA (over-the-air) firmware update capability
 - Heartbeat signal every 60s (offline detection in dashboard)
+- Sensor abstraction layer supporting ENV III / ENV Pro / Earth / Dlight module profiles
+- LED state machine for on-device UX (pairing, healthy, warning, offline)
 
 ### Hardware Production Model (MVP)
 - Marko assembles and flashes units manually for v1 (low volume, 10–50 units)
 - Quality tested per unit before shipping
-- Component sourcing: EU distributors preferred (Mouser EU, TME.eu)
+- Component sourcing: M5Stack official store for baseline modules; EU distributors as secondary path
 - v2 consideration: partner with local electronics workshop for scale
+- Mechanical scope in v1: cable management, mounting adapters, enclosure fit checks, and packaging standardization
 
 ---
 
@@ -348,7 +414,7 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 ### System Components
 
 ```
-[Arduino Gadget]
+[M5Stack Edge Device]
      │
      │ MQTT over TLS (WiFi 2.4GHz)
      ▼
@@ -378,11 +444,13 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 - No US-based cloud services for primary data (no AWS, no GCP, no Azure for core storage)
 - GDPR compliance: EU data residency enforced by default
 
-### Arduino Stack
-- **MCU:** ESP32 (preferred over ESP8266 — more RAM, TLS support native)
-- **Sensors:** DHT22 (temp+humidity), DS18B20 (waterproof temp), OV2640 (camera via ESP32-CAM)
-- **Firmware:** Arduino framework + PubSubClient (MQTT) + ArduinoJSON + WiFiManager (provisioning)
-- **OTA:** ArduinoOTA or custom HTTP OTA endpoint
+### Edge Device Stack (M5Stack)
+- **MCU baseline:** ESP32-S3 (CoreS3 SE family for primary node)
+- **Sensor modules:** ENV III, ENV Pro, Earth Moisture, Dlight, RGB LED via Grove
+- **Camera module:** ESP32 PSRAM Timer Camera Fisheye (OV3660) for visual stream node
+- **Firmware SDK:** Arduino framework on M5Unified / M5GFX stack for rapid delivery; migration path to ESP-IDF if needed
+- **Comms:** MQTT telemetry + secure device identity for per-device pairing and ownership binding
+- **OTA:** Signed OTA package flow with rollback-safe update policy
 
 ### Security Considerations
 - MQTT: TLS required (port 8883); device uses unique client cert or token per device
@@ -433,10 +501,12 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 - [ ] Camera stream (if GAD-CAM-01 ready; otherwise defer to v1.1)
 
 #### Smart Gadgets (beta)
-- [ ] GAD-COMBO-01 (temp + humidity) — 10 units assembled and tested
+- [ ] GAD-CLIMATE-01 (CoreS3 + ENV III) — 10 units assembled and tested
+- [ ] GAD-CLIMATE-PRO-01 pilot batch — 3 units assembled and tested
 - [ ] GAD-CAM-01 — 5 units assembled and tested (if firmware stable)
 - [ ] Pairing code system functional
 - [ ] OTA update mechanism live
+- [ ] Grove cable routing standard documented (50 cm default, 100 cm extension option)
 
 #### Bio Shop
 - [ ] 10–14 equipment SKUs listed and orderable (including bioactive containers)
@@ -472,6 +542,8 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 |---|---|---|---|
 | Cloud stability issues in beta | Medium | High | Soft-launch with limited users; manual monitoring |
 | Gadget firmware bugs | Medium | Medium | Beta label; OTA updates; manual testing every unit |
+| M5Stack module supply volatility | Medium | Medium | Keep secondary distributor list; maintain 4-week safety stock for CoreS3 and key sensors |
+| Single-controller prototype bottleneck | Medium | Medium | Prioritize automated test harness and add second CoreS3 dev unit before integration freeze |
 | Live animal mortality in shipping | Medium | High | Ship HR-only; strict temperature window; clear welfare policy |
 | Low initial bio shop traffic | High | Low | SEO content published 6–8 weeks before launch; Instagram started earlier |
 | Temu/AliExpress supply quality | Medium | Medium | Sample every SKU before listing; only list tested products |
@@ -483,6 +555,7 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 - [ ] GDPR privacy policy and cookie notice live
 - [ ] Payment provider KYC completed
 - [ ] At least 10 gadgets assembled + tested
+- [ ] CoreS3 + ENV III reference firmware validated on 72h continuous run
 - [ ] At least 10–14 bio shop SKUs with own photography
 - [ ] Medauroidea extradentata species page live (primary visual focus)
 - [ ] Isopod and springtail species/care pages live with own photography or authentic sourcing
