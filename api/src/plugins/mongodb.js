@@ -17,6 +17,15 @@ async function ensureCollections (db, log) {
   } else {
     log.debug('Collection test_entries already exists, skipping creation')
   }
+
+  const devicesExists = await db.listCollections({ name: 'devices' }).toArray()
+  if (devicesExists.length === 0) {
+    await db.createCollection('devices')
+    await db.collection('devices').createIndex({ api_key: 1 }, { unique: true })
+    log.info('Created collection: devices (with unique index on api_key)')
+  } else {
+    log.debug('Collection devices already exists, skipping creation')
+  }
 }
 
 module.exports = fp(

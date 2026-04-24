@@ -12,8 +12,11 @@ async function buildApp (opts = {}) {
 
   await fastify.register(require('./plugins/env'))
   await fastify.register(require('./plugins/mongodb'))
+  await fastify.register(require('./plugins/device-auth'))
 
   await fastify.register(require('./routes/test'), { prefix: '/test' })
+  await fastify.register(require('./routes/admin'), { prefix: '/admin' })
+  await fastify.register(require('./routes/telemetry'), { prefix: '/telemetry' })
 
   return fastify
 }
