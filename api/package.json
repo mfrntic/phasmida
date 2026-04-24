@@ -5,19 +5,25 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "dev": "nodemon src/server.js"
+    "dev": "nodemon src/server.js",
+    "test": "node --test",
+    "bootstrap:admin": "node scripts/bootstrap-admin.js"
   },
   "engines": {
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@fastify/jwt": "^9.1.0",
     "@fastify/env": "^5.0.3",
+    "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.7",
     "fastify": "^5.8.5",
     "fastify-plugin": "^5.1.0",
-    "mongodb": "^6.15.0"
+    "mongodb": "^6.15.0",
+    "nodemailer": "^6.10.1"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^10.1.4",
     "nodemon": "^3.1.10"
   }
 }

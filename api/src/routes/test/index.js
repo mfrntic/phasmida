@@ -5,6 +5,7 @@
 const META_FIELDS = new Set(['macaddress', 'device_id', 'firmware_version', 'ssid'])
 
 async function testRoutes (fastify) {
+  // Diagnostics route stays intentionally public for local/dev health checks.
   fastify.get('/', async (request, reply) => {
     return {
       service: fastify.config.SERVICE_NAME,

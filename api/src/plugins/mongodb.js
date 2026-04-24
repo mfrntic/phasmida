@@ -42,6 +42,28 @@ async function ensureCollections (db, log) {
   } else {
     log.debug('Collection devices already exists, skipping creation')
   }
+
+  const usersExists = await db.listCollections({ name: 'users' }).toArray()
+  if (usersExists.length === 0) {
+    await db.createCollection('users')
+    log.info('Created collection: users')
+  }
+  await db.collection('users').createIndex({ email: 1 }, { unique: true })
+
+  const verificationTokensExists = await db.listCollections({ name: 'email_verification_tokens' }).toArray()
+  if (verificationTokensExists.length === 0) {
+    await db.createCollection('email_verification_tokens')
+    log.info('Created collection: email_verification_tokens')
+  }
+
+  await db.collection('email_verification_tokens').createIndex(
+    { token_hash: 1 },
+    { unique: true }
+  )
+  await db.collection('email_verification_tokens').createIndex(
+    { expires_at: 1 },
+    { expireAfterSeconds: 0 }
+  )
 }
 
 module.exports = fp(

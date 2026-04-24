@@ -2,12 +2,15 @@
 
 const crypto = require('node:crypto')
 const { ObjectId } = require('mongodb')
+const { sendError } = require('../../utils/http-errors')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
+  const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
 
   // POST /admin/devices — issue a new API key
   fastify.post('/devices', {
+    preHandler: adminGuard,
     schema: {
       body: {
         type: 'object',
@@ -50,12 +53,12 @@ async function adminRoutes (fastify) {
   })
 
   // GET /admin/devices — list all devices
-  fastify.get('/devices', async (request, reply) => {
+  fastify.get('/devices', { preHandler: adminGuard }, async (request, reply) => {
     const docs = await devices().find({}).sort({ created_at: -1 }).toArray()
 
     return docs.map(d => ({
       id: d._id,
-      api_key: d.api_key,
+      api_key: maskApiKey(d.api_key),
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
@@ -68,16 +71,16 @@ async function adminRoutes (fastify) {
   })
 
   // GET /admin/devices/:id — single device
-  fastify.get('/devices/:id', async (request, reply) => {
+  fastify.get('/devices/:id', { preHandler: adminGuard }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
     const d = await devices().findOne({ _id: id })
-    if (!d) return reply.code(404).send({ error: 'Device not found' })
+    if (!d) return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
 
     return {
       id: d._id,
-      api_key: d.api_key,
+      api_key: maskApiKey(d.api_key),
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
@@ -90,7 +93,7 @@ async function adminRoutes (fastify) {
   })
 
   // PATCH /admin/devices/:id/revoke
-  fastify.patch('/devices/:id/revoke', async (request, reply) => {
+  fastify.patch('/devices/:id/revoke', { preHandler: adminGuard }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
@@ -101,14 +104,14 @@ async function adminRoutes (fastify) {
     )
 
     if (!result) {
-      return reply.code(404).send({ error: 'Device not found' })
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
     }
 
     return { id: result._id, status: result.status }
   })
 
   // PATCH /admin/devices/:id/unbind
-  fastify.patch('/devices/:id/unbind', async (request, reply) => {
+  fastify.patch('/devices/:id/unbind', { preHandler: adminGuard }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
@@ -119,7 +122,7 @@ async function adminRoutes (fastify) {
     )
 
     if (!result) {
-      return reply.code(404).send({ error: 'Device not found' })
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
     }
 
     return { id: result._id, mac_address: result.mac_address, bound_at: result.bound_at }
@@ -128,10 +131,15 @@ async function adminRoutes (fastify) {
 
 function parseObjectId (raw, reply) {
   if (!ObjectId.isValid(raw)) {
-    reply.code(400).send({ error: 'Invalid device id' })
+    sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
     return null
   }
   return new ObjectId(raw)
+}
+
+function maskApiKey (apiKey) {
+  if (!apiKey || typeof apiKey !== 'string') return ''
+  return `${apiKey.slice(0, 8)}...`
 }
 
 module.exports = adminRoutes

@@ -1,0 +1,222 @@
+'use strict'
+
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const bcrypt = require('bcryptjs')
+const { MongoMemoryServer } = require('mongodb-memory-server')
+
+let mongod
+let app
+
+before(async () => {
+  mongod = await MongoMemoryServer.create()
+
+  process.env.PORT = '3000'
+  process.env.NODE_ENV = 'test'
+  process.env.MONGO_URI = mongod.getUri()
+  process.env.MONGO_DB = 'phasmida_test'
+  process.env.SERVICE_NAME = 'phasmida-api'
+  process.env.VERSION = '0.1.0'
+  process.env.JWT_SECRET = 'test-super-secret-jwt-key-123'
+  process.env.JWT_EXPIRES_IN = '1h'
+  process.env.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES = '60'
+  process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
+
+  const buildApp = require('../src/app')
+  app = await buildApp({ logger: false })
+})
+
+after(async () => {
+  if (app) {
+    await app.close()
+  }
+  if (mongod) {
+    await mongod.stop()
+  }
+})
+
+test('register blocks duplicate email', async () => {
+  const first = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: {
+      email: 'user@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  assert.equal(first.statusCode, 201)
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: {
+      email: 'user@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  assert.equal(second.statusCode, 409)
+  assert.equal(second.json().error.code, 'EMAIL_ALREADY_EXISTS')
+})
+
+test('login requires verified email, then succeeds after verification', async () => {
+  const register = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: {
+      email: 'verify@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  assert.equal(register.statusCode, 201)
+  const registerBody = register.json()
+  assert.ok(registerBody.verification_token)
+
+  const preVerifyLogin = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: {
+      email: 'verify@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  assert.equal(preVerifyLogin.statusCode, 403)
+  assert.equal(preVerifyLogin.json().error.code, 'EMAIL_NOT_VERIFIED')
+
+  const verify = await app.inject({
+    method: 'GET',
+    url: `/auth/verify-email?token=${registerBody.verification_token}`
+  })
+
+  assert.equal(verify.statusCode, 200)
+
+  const reusedToken = await app.inject({
+    method: 'GET',
+    url: `/auth/verify-email?token=${registerBody.verification_token}`
+  })
+
+  assert.equal(reusedToken.statusCode, 400)
+  assert.equal(reusedToken.json().error.code, 'TOKEN_ALREADY_USED')
+
+  const login = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: {
+      email: 'verify@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  assert.equal(login.statusCode, 200)
+  assert.ok(login.json().access_token)
+})
+
+test('admin endpoints enforce jwt and role', async () => {
+  const users = app.mongo.db.collection('users')
+  const passwordHash = await bcrypt.hash('AdminPass!1', 12)
+
+  await users.insertOne({
+    email: 'admin@example.com',
+    password_hash: passwordHash,
+    role: 'admin',
+    email_verified: true,
+    email_verified_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date()
+  })
+
+  const regularRegister = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: {
+      email: 'basic@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+  const regularToken = regularRegister.json().verification_token
+  await app.inject({ method: 'GET', url: `/auth/verify-email?token=${regularToken}` })
+  const regularLogin = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: {
+      email: 'basic@example.com',
+      password: 'Secur3Pass!'
+    }
+  })
+
+  const adminLogin = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: {
+      email: 'admin@example.com',
+      password: 'AdminPass!1'
+    }
+  })
+
+  const noToken = await app.inject({ method: 'GET', url: '/admin/devices' })
+  assert.equal(noToken.statusCode, 401)
+
+  const userToken = regularLogin.json().access_token
+  const userRoleAttempt = await app.inject({
+    method: 'GET',
+    url: '/admin/devices',
+    headers: {
+      authorization: `Bearer ${userToken}`
+    }
+  })
+  assert.equal(userRoleAttempt.statusCode, 403)
+  assert.equal(userRoleAttempt.json().error.code, 'INSUFFICIENT_ROLE')
+
+  const adminToken = adminLogin.json().access_token
+  const adminAttempt = await app.inject({
+    method: 'GET',
+    url: '/admin/devices',
+    headers: {
+      authorization: `Bearer ${adminToken}`
+    }
+  })
+
+  assert.equal(adminAttempt.statusCode, 200)
+
+  const createDevice = await app.inject({
+    method: 'POST',
+    url: '/admin/devices',
+    headers: {
+      authorization: `Bearer ${adminToken}`
+    },
+    payload: {
+      device_type: 'GAD-CLIMATE-01',
+      key_type: 'bundled'
+    }
+  })
+
+  assert.equal(createDevice.statusCode, 201)
+  const created = createDevice.json()
+
+  const listDevices = await app.inject({
+    method: 'GET',
+    url: '/admin/devices',
+    headers: {
+      authorization: `Bearer ${adminToken}`
+    }
+  })
+
+  assert.equal(listDevices.statusCode, 200)
+  const listed = listDevices.json()
+  assert.ok(Array.isArray(listed))
+  assert.ok(listed[0].api_key.endsWith('...'))
+
+  const detail = await app.inject({
+    method: 'GET',
+    url: `/admin/devices/${created.id}`,
+    headers: {
+      authorization: `Bearer ${adminToken}`
+    }
+  })
+
+  assert.equal(detail.statusCode, 200)
+  assert.ok(detail.json().api_key.endsWith('...'))
+})
