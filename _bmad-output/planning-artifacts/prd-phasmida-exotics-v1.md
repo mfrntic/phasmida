@@ -16,10 +16,9 @@ Phasmida Exotics is a premium EU-native brand dedicated to exotic invertebrate k
 
 ### Problem Statement
 Exotic invertebrate keeping (stick insects, isopods, springtails) in Croatia and the broader EU has a significant gap:
-- No trustworthy, branded, local source for quality equipment and diverse livestock.
-- No affordable smart monitoring solution tailored to small terrariums and invertebrates.
+- **No affordable, purpose-built smart monitoring system for small terrariums and invertebrates.** Existing solutions are either generic (Xiaomi, Govee — not terrarium-specific, poor EU support) or industrial-grade and overpriced. There is no EU-native cloud platform designed specifically for invertebrate keepers.
+- No trustworthy, branded, local source for quality equipment, natural materials, and diverse livestock.
 - Beginners and schools lack accessible, in-language educational material on multiple species.
-- Existing solutions are either generic (Amazon, Temu — no expertise), overly complex (industrial-grade climate controllers), or unavailable in HR/EU.
 - Isopods and springtails are often treated as afterthoughts; they deserve equal educational respect as main display species.
 
 ### Mission
@@ -37,13 +36,14 @@ Build a smart terrarium ecosystem that anyone can afford — hardware that talks
 
 ## 2. Target Personas
 
-### Persona 1: Hobbyist Beginner (Primary)
+### Persona 1: Hobbyist Beginner (Primary for Bio Shop)
 **Name:** Luka (or his mother Ivana, the buyer)
 **Age:** 9–14 (Luka); 30–45 (Ivana)
 **Context:** Luka saw a stick insect (or isopod, or springtail) at school and wants one at home. Ivana searches online, finds nothing local and trusted. She worries it will die, it will be complicated, or no support will exist.
 **Needs:** Trusted source, clear instructions, starter kit option, live chat or easy contact. Wants to explore multiple species beyond just stick insects.
 **Trigger to buy:** Any combination of — "ships from Croatia", "instructions included", "someone actually knows about this", "different species to try".
 **Pain Points:** Fear of doing it wrong, fear of the animal dying, language barrier on foreign sites, overwhelmed by species choice.
+**Smart Cloud path:** Bio shop purchase → care guide → "monitor your terrarium with a Phasmida Climate Node" CTA → entry point for Smart Cloud upsell.
 
 ### Persona 2: Teacher / School (B2B)
 **Name:** Maja, biology teacher, Zagreb primary school
@@ -53,13 +53,14 @@ Build a smart terrarium ecosystem that anyone can afford — hardware that talks
 **Trigger to buy:** "Insektarij u učionici" packaged offer with lesson plan.
 **Pain Points:** No time to research, needs to justify expense, school procurement bureaucracy.
 
-### Persona 3: Smart Home Enthusiast (Early Adopter for IoT)
+### Persona 3: Smart Home Enthusiast (Primary for Smart Cloud)
 **Name:** Tomislav, hobbyist keeper, intermediate level
 **Age:** 25–40
 **Context:** Already keeps terrariums. Has multiple enclosures. Tired of manually checking temperature and humidity. Interested in tech. Willing to pay for convenience and data.
 **Needs:** Affordable, easy-to-install sensor that sends data to an app or dashboard. Clean UI. Reliable cloud.
 **Trigger to buy:** "Plug in, pair, see your data in minutes."
 **Pain Points:** Most smart home solutions are generic (Xiaomi, Govee) — not terrarium-specific, poor EU support.
+**Smart Cloud path:** Lands on terrarium monitoring content → reads about Phasmida Climate Node → buys gadget → pairs → active dashboard user → converts to Keeper subscription after 6-month trial.
 
 ### Persona 4: Partner Breeder
 **Name:** Ivan, advanced hobbyist breeder, Slavonija
@@ -82,11 +83,16 @@ Phasmida Exotics is structured around four interconnected pillars:
 | 3 | **Bio Shop** | Curated, tested equipment + live animals from trusted sources | Yes (Sep 2026) |
 | 4 | **Education Hub** | Species wiki, care guides, blog, school program | Yes (Sep 2026, partial) |
 
+### Product Priority (Locked)
+- **Primary product:** Phasmida Smart Cloud + M5Stack Smart Gadgets (integrated hardware-software system).
+- **Commercial support layer:** Bio Shop accelerates acquisition and trust, but does not replace cloud-first roadmap.
+- **Growth engine:** Education Hub drives inbound traffic and converts users into shop buyers and Smart Cloud device owners.
+
 ### Pillar Relationships
-- Smart Gadgets are the hardware entry point → each gadget connects to Smart Cloud.
-- Bio Shop sells equipment (including gadgets) and live animals → drives user acquisition.
-- Education Hub is the SEO and trust engine → attracts organic traffic → converts to shop.
-- Smart Cloud creates recurring revenue and user lock-in → subscription model.
+- **Smart Cloud is the core product** → recurring revenue, user retention, product identity.
+- Smart Gadgets are the hardware entry point → every sold gadget must activate in Smart Cloud within minutes.
+- Education Hub is the demand engine → attracts organic traffic → converts readers to Smart Cloud device buyers → bio shop is secondary conversion.
+- Bio Shop supports acquisition (gadgets cross-listed prominently) and generates supporting revenue; shop buyers are a secondary Smart Cloud onramp.
 
 ---
 
@@ -94,6 +100,11 @@ Phasmida Exotics is structured around four interconnected pillars:
 
 ### Overview
 A web-based dashboard where registered users can view real-time sensor data from their connected Phasmida gadgets. Account-based, device-paired, subscription-supported.
+
+### v1 Product Focus (Locked)
+- Smart Cloud is the core IT product in v1; hardware and shop are go-to-market channels that feed Cloud activation.
+- Every sold M5Stack gadget must be pairable to one user account in under 10 minutes.
+- v1 success is measured first by reliable data flow and retention, then by shop volume.
 
 ### v1 Feature Scope
 
@@ -142,13 +153,20 @@ A web-based dashboard where registered users can view real-time sensor data from
 ### Subscription Model
 | Tier | Price | What's Included |
 |---|---|---|
-| **Free** | 0 €/mo | 1 device, 7-day history, no camera |
-| **Keeper** | ~3–5 €/mo | Up to 5 devices, 30-day history, camera stream |
-| **Advanced** | ~8–10 €/mo | Unlimited devices, 90-day history, camera, email alerts |
+| **Free** | 0 €/mo | 1 device, 7-day history, no camera, no email alerts |
+| **Keeper** | ~3–5 €/mo | Up to 5 devices, 30-day history, camera stream, email alerts |
+| **Advanced** | ~8–10 €/mo | Unlimited devices, 90-day history, camera, email alerts, priority support |
 
-**Free period for gadget buyers:** Every physical gadget purchase includes a 6-month Keeper tier access code (printed on box insert). After 6 months, user converts to paid or downgrades to Free.
+**Free period for gadget buyers:** Every physical gadget purchase includes a 6-month Keeper tier access code (printed on box insert). Camera stream features in the Keeper tier are only active if a GAD-CAM-01 is paired to the account; otherwise the tier functions as a non-camera Keeper. After 6 months, user converts to paid or downgrades to Free.
 
 *Note: Exact subscription pricing to be validated before launch.*
+
+### Cloud Success Metrics (Launch + First 90 Days)
+- Pairing success rate: >= 90% on first attempt for non-technical users.
+- Median time-to-first-telemetry after pairing: <= 120 seconds.
+- 7-day device activity retention (devices online at least once/day): >= 70%.
+- Dashboard uptime target: >= 99.0% during beta window.
+- Alert delivery success (email): >= 98% for triggered events.
 
 ---
 
@@ -160,6 +178,7 @@ A web-based dashboard where registered users can view real-time sensor data from
 - Each unit pre-flashed with Phasmida firmware, pre-assigned pairing code.
 - Minimal custom electronics for MVP; assembly focuses on cable routing, mounting, labeling, QA, and packaging.
 - Connectivity: WiFi 2.4 GHz via ESP32-based M5Stack controllers.
+- **v1 MVP SKUs are GAD-CLIMATE-01, GAD-CLIMATE-PRO-01, and GAD-CAM-01 only.** GAD-SUBSTRATE-01 and GAD-LUX-01 are catalogued but deferred to v1.1 — firmware and procurement are out of v1 scope.
 
 ### v1 Hardware Platform Decision (Locked)
 
@@ -172,6 +191,26 @@ Phasmida Smart Cloud v1 will be built on M5Stack components. Hardware for v1 is 
 | Imaging | ESP32 PSRAM Timer Camera Fisheye (OV3660) | Dedicated camera path for live visual monitoring |
 | Signaling | RGB LED Unit (SK6812) | Local device status and setup guidance (pairing, online, alert states) |
 | Expansion | 1-to-3 HUB Expansion Unit + Grove cables (100 cm, 50 cm) | Fast LEGO-like sensor topology changes during prototyping and support |
+
+### Why M5Stack is the Right Platform — Modular & Powerful
+
+M5Stack is not a generic Arduino clone. It is a fully integrated, production-grade IoT ecosystem built around the ESP32-S3 — and its Grove connector system is the key differentiator for Phasmida.
+
+**Modularity in practice:**
+- Every sensor plugs in via a standardised 4-pin Grove connector. No soldering, no breadboards, no custom PCBs in v1.
+- Swapping from ENV III (basic climate) to ENV Pro (gas index + finer humidity) is a physical hot-swap and a single firmware config change.
+- A single CoreS3 SE controller can host up to 3 sensors simultaneously via the HUB Expansion Unit — temperature + humidity + substrate moisture on one device.
+- Sensors can be repositioned inside a terrarium (cable extended to 100 cm) without touching the controller.
+
+**Power as a platform:**
+- ESP32-S3 is a dual-core 240 MHz processor with 8 MB PSRAM and hardware crypto acceleration — more than enough for MQTT telemetry, TLS encryption, OTA updates, and a live UI on the built-in display simultaneously.
+- The CoreS3 SE has a built-in 2" IPS display: on-device readout without needing the cloud dashboard.
+- M5GO Battery Bottom3 adds battery-backed operation: the node survives brief power outages without data loss or repairing.
+- Over-the-air firmware updates are natively supported — every deployed unit in the field can be updated remotely.
+
+**Scalability path:**
+- The same CoreS3 SE firmware can be reconfigured per sensor profile (climate, substrate, lux) without new hardware — enabling future SKU variants without new controller development.
+- When volume justifies it, custom PCBs can replace the Grove modules while reusing 100% of the firmware stack.
 
 ### Development Procurement (April 2026)
 
@@ -257,6 +296,11 @@ Pricing assumptions:
 ### Overview
 A curated e-commerce shop selling tested equipment (physical goods) and live animals (via Phasmida Brand + Partner Breeders). No marketplace architecture — simple product catalog with orders.
 
+**Live animal product hierarchy:**
+- **Primary live offerings (year-round):** Dwarf White isopods (*Trichorhina tomentosa*) and Tropical Springtails — these are always in stock, always listed, always shippable.
+- **Secondary live offering (seasonal, individual specimens):** *Medauroidea extradentata* nymphs and adults, sold by developmental stage/size. No terrarium or enclosure supplied — buyer sources their own housing. We supply the animal, care guide link, and substrate.
+- Partner breeders may expand the isopod and springtail range in v2.
+
 ### Shop Architecture
 - Single storefront under Phasmida Exotics brand
 - Products are either **Phasmida Brand** (sourced/labeled by Marko) or **Partner Listing** (fulfilled by partner under Phasmida standard)
@@ -271,56 +315,68 @@ A curated e-commerce shop selling tested equipment (physical goods) and live ani
 | `SUB-COCO-1L` | Coconut substrate 1 L | stand-up pouch | 4–5 € |
 | `SUB-HUMUS-1L` | Sterilized forest humus 1 L | stand-up pouch | 4–5 € |
 | `SUB-OAK-1L` | Dried oak leaf litter 1 L | stand-up pouch | 4–5 € |
-| `SUB-VERM-1L` | Vermiculite 1 L | stand-up pouch | 3–4 € |
-| `SUB-CHAR-05L` | Crushed charcoal 0.5 L | stand-up pouch | 3–4 € |
+| `SUB-ZEOL-1L` | Zeolite 0.5 L | stand-up pouch | 2–3 € |
+| `SUB-CHAR-05L` | Crushed charcoal 0.5 L | stand-up pouch | 2–3 € |
+ 
+**Category: Prirodni ukrasi i sastojci — Natural Decorations & Ingredients**
 
-**Category: Enclosures**
-| SKU | Name | Notes | Est. Price |
+Premium sterilized natural materials collected from Croatian and EU forests — sold in small stand-up pouches. No resale from generic suppliers; every item is sourced, cleaned, and sterilized in-house. Ideal for bioactive setups, natural terrarium decoration, and enrichment.
+
+| SKU | Name | Format | Est. Price |
 |---|---|---|---|
-| `EQ-BOX-S` | Ventilated rearing box S | for nymphs / small colonies | 8–12 € |
-| `EQ-BOX-M` | Ventilated insectarium box M | main beginner enclosure / isopod home | 12–18 € |
-| `EQ-BOX-BIOACTIVE` | Bioactive terrarium container | for live soil + isopod/springtail substrate | 15–22 € |
+| `NAT-CORK-S` | Cork bark pieces S (sterilized) | 250 ml pouch | 5–7 € |
+| `NAT-CORK-L` | Cork bark panel / large piece | single piece | 7–10 € |
+| `NAT-BRANCH-LICHEN` | Lichen-covered branch section | single piece | 6–9 € |
+| `NAT-OAK-LEAF-S` | Dried oak leaves (sterilized) | 500 ml pouch | 4–6 € |
+| `NAT-MOSS-DRY-S` | Dried forest moss (sterilized) | 250 ml pouch | 5–7 € |
+| `NAT-ALDER-CONE` | Alder cones — johini plodovi (sterilized) | 100 ml pouch | 4–6 € |
+| `NAT-LIQUIDAMBAR` | Liquidambar fruits — plodovi likvidambara (sterilized) | 100 ml pouch | 4–6 € |
+| `NAT-ACORN` | Acorn caps & acorns — žirevi (sterilized) | 100 ml pouch | 4–6 € |
+| `NAT-DECOR-MIX` | Forest floor mix — assorted natural décor | 500 ml pouch | 8–11 € |
 
-**Category: Tools & Accessories**
-| SKU | Name | Est. Price |
-|---|---|---|
-| `EQ-SPRAY-500` | Fine mist sprayer 500 ml | 5–7 € |
-| `EQ-BRANCH-HOLDER` | Branch holder / feeding bottle | 4–6 € |
-| `EQ-CLIMB-CORK` | Cork bark climbing panel | 6–9 € |
-| `EQ-HIDE-CAVE` | Natural hide cave / shelter | 5–8 € |
+*All natural items are oven-sterilized or heat-treated before sale. Wild-collected by founder from local forests; no pesticide exposure confirmed before collection.*
 
 **Category: Live Support Cultures**
 | SKU | Name | Format | Est. Price |
 |---|---|---|---|
-| `CUL-SPRING-S` | Springtail culture S | small deli cup | 7–9 € |
-| `CUL-SPRING-M` | Springtail culture M | medium deli cup | 12–15 € |
+| `CUL-SPRING-S` | Tropical Springtail culture S (*Collembola sp*) | 150 ml (150 cm³) | 7–9 € |
+| `CUL-SPRING-M` | Tropical Springtail culture M (*Collembola sp*) | 300 ml (300 cm³) | 12–15 € |
+| `CUL-DWARF-WHITE-S` | Dwarf White isopod culture S (*Trichorhina tomentosa*) | 150 ml (150 cm³) | 8–10 € |
+| `CUL-DWARF-WHITE-M` | Dwarf White isopod culture M (*Trichorhina tomentosa*) | 300 ml (300 cm³) | 14–18 € |
 
 **Category: Bundles**
 | SKU | Name | Contents | Est. Price |
 |---|---|---|---|
 | `BND-SUB-START` | Substrate Starter Bundle | Coco 1L + Humus 1L + Oak Leaf 1L | 10–13 € |
-| `BND-SETUP-MEDEX` | Beginner Setup — Medauroidea | Box M + Coco 1L + Oak 0.5L + Branch holder + Sprayer | 29–39 € |
-| `BND-SETUP-ISOPOD` | Beginner Setup — Isopod Colony | Box M + Humus 1L + Cork 1pc + Hide cave + Starter culture | 25–35 € |
+| `BND-MEDEX-SUBSTART` | Medauroidea Substrate & Decor Kit | Coco 1L + Oak Leaf 1L + Cork bark S + Lichen branch | 18–24 € |
+| `BND-SETUP-ISOPOD` | Isopod Colony Starter | Ventilated isopod container (not a webshop SKU; included in bundle only) + Humus 1L + Cork bark S + Alder cones + Dwarf White culture S | 27–37 € |
 
 **Category: Smart Gadgets** (cross-listed from Pillar 2)
-All GAD-* SKUs also available in Bio Shop with prominent positioning.
+All GAD-* SKUs also available in Bio Shop with prominent positioning. Each gadget listing prominently features the Smart Cloud subscription CTA — the cloud dashboard is what makes the gadget valuable beyond a standalone sensor.
 
 ### Live Animals — Phasmida Brand
 
-**Stick Insects:**
-- Medauroidea extradentata nymphs (L1–L3): seasonal availability, hatched from own colony
-- M. extradentata eggs (oothecae): pre-order during off-season
+**Isopods (primary year-round offering):**
+- *Trichorhina tomentosa* (Dwarf White isopods): year-round availability
+- Pre-packaged starter colonies (10–20 individuals) in ventilated container with substrate
+- Available as cultures (CUL-DWARF-WHITE-S/M) or as standalone starter colony
 
-**Isopods:**
-- Porcellio scaber (Common rough woodlouse): year-round availability
-- Armadillidium species (pill bugs): seasonal availability
-- Pre-packaged starter colonies (10–20 individuals)
+**Springtails (primary year-round offering):**
+- Tropical Springtails (*Collembola sp*): year-round availability
+- Packaged in 150 ml containers, ready for bioactive setup or independent culture
+- Available as cultures (CUL-SPRING-S/M)
 
-**Springtails:**
-- Collembola mixed cultures: year-round availability
-- Packaged in small deli cups, ready for bioactive setup or independent culture
+**Stick Insects (seasonal individual specimens):**
+- *Medauroidea extradentata* — sold as individual live specimens by developmental stage and size:
+  - Early nymphs (L1–L2): small, suitable for experienced keepers
+  - Mid nymphs (L3–L4): most popular, active and visible
+  - Late nymphs / subadults (L5+): nearly full size
+  - Adults: seasonal, limited availability
+- Eggs (oothecae): pre-order during off-season, sold per batch of 10
+- **No terrarium, enclosure, or housing supplied** — buyer sources their own. Our care guide and substrate kit (BND-MEDEX-SUBSTART) are the companion products.
+- Available only when stock confirmed; no permanent listing when out of season
 
-- Available only when stock confirmed; no permanent listing when unavailable
+- All live animals: available only when stock confirmed; no permanent listing when unavailable
 
 ### Live Animals — Partner Breeders
 - Additional stick insect species, isopod species, or springtail strains (to be defined as partners onboard)
@@ -366,45 +422,48 @@ Partners are vetted breeders who fulfill live animal orders under the Phasmida E
 ## 8. Education Hub
 
 ### Purpose
-SEO engine, trust builder, and community anchor. All content is authentic — written and photographed by the founder using real animals.
+Smart Cloud demand and activation engine, plus trust builder and community anchor. All content is authentic — written and photographed by the founder using real animals, and each core content piece should guide users toward device pairing and dashboard usage.
 
 ### Content Architecture
 
 #### Species Wiki
 - Species page template: taxonomy, origin, appearance, care difficulty, temperature, humidity, lifespan, feeding, breeding, legal status in EU
+- Each species page includes a **"Monitor this species with Smart Cloud"** callout linking to the appropriate gadget (climate node for humidity-sensitive species, substrate node for soil-dwelling species)
 - **Launch species (visual focus):** Medauroidea extradentata (complete page, rich photography, authentic visual documentation)
-- **v1 secondary species (educational content):** Common isopod species (Porcellio, Armadillidium), springtail care guide
+- **v1 secondary species (educational content):** Dwarf White isopod (*Trichorhina tomentosa*) and Tropical Springtails (Collembola sp) care guide
 - **v2 additions:** Additional Phasmatodea species, expanded isopod/springtail species profiles
 
 #### Care Guides
-- "How to set up your first stick insect terrarium" (beginner guide)
-- "Feeding your stick insect — what plants work" (with photos)
-- "Understanding molting — what to expect and what to do"
-- "Temperature and humidity — why it matters and how to monitor" → natural bridge to Smart Gadgets
-- "Getting started with isopods — setup and care" (dedicated guide)
-- "Isopod species profiles — Porcellio vs. Armadillidium" (educational deep-dive)
-- "All about springtails — keeping and culturing" (isopod companion species)
-- School guide: "Insektarij u učionici — vodič za nastavnike" (includes stick insects, isopods, springtails)
+- "How to set up your first stick insect terrarium" (beginner guide; buyer sources their own terrarium — guide recommends suitable box types) → closes with Smart Cloud CTA: "Want to know if your setup stays in range overnight?"
+- "Feeding your stick insect — what plants work" (with photos) → sidebar mention of humidity monitoring for plant freshness
+- "Understanding molting — what to expect and what to do" → cloud CTA: "Humidity spikes before molting — see it on your dashboard before it happens."
+- "Temperature and humidity — why it matters and how to monitor" → primary Smart Cloud and gadget landing guide; direct link to GAD-CLIMATE-01 product page and pairing explainer
+- "Getting started with isopods — setup and care" (dedicated guide) → substrate moisture monitoring CTA
+- "Dwarf White isopod profile — setup, feeding, and breeding" (educational deep-dive) → cloud CTA: "Monitor colony moisture automatically with a Phasmida Substrate Node."
+- "All about springtails — keeping and culturing" (isopod companion species) → humidity stability note with cloud monitoring bridge
+- School guide: "Insektarij u učionici — vodič za nastavnike" (includes stick insects, isopods, springtails) → mentions optional classroom Smart Cloud node as live demonstration upgrade
 
 #### Blog
 - Founder diary format: authentic, personal, documented with original photos/video
-- Topics: colony updates, molting time-lapses, IoT build log, ordering process transparency
+- Topics: colony updates, molting time-lapses, IoT and firmware build log (primary content pillar), Smart Cloud dashboard tour, device pairing walkthrough, sensor calibration notes, ordering process transparency
 - Posting cadence: 1–2 posts/month (sustainable for solo operation)
 
-#### SEO Strategy
-- Primary HR terms: "paličnjak", "kupiti paličnjaka", "terarij za paličnjaka", "njega paličnjaka"
-- Primary EN terms: "stick insect care", "Medauroidea extradentata care", "terrarium smart monitor"
-- Long-tail domination: no competition in HR; target all relevant queries
-- Schema markup: species pages use structured data (animal taxonomy)
+#### Smart Cloud Acquisition Strategy (Content-Led)
+- Primary objective: convert educational traffic into Smart Cloud users (device sale -> pairing -> active dashboard user).
+- Each major guide includes clear Smart Cloud CTA: "Monitor this setup in real time with Phasmida Smart Cloud + M5Stack node."
+- Priority topics are chosen by cloud onboarding friction: humidity control, sensor placement, interpreting trends, and alert thresholds.
+- HR/EN search remains a channel, but keyword selection is cloud-intent first (terrarium monitoring, humidity alerts, smart terrarium dashboard).
+- Schema markup and internal linking prioritize conversion paths toward gadget pages, pairing flow, and subscription explainer.
 
 ### School Program — "Insektarij u učionici"
 **Package contents:**
-- Ventilated classroom terrarium (Box M equivalent)
-- Starter substrate bundle
-- 10–15 nymphs (class observation quantity)
-- Printed teacher guide (A4, laminated) with curriculum notes
+- Substrate starter bundle (Coco 1L + Humus 1L + Oak Leaf 1L)
+- 10–15 *Medauroidea extradentata* nymphs (class observation quantity)
+- Printed teacher guide (A4, laminated) with curriculum notes and terrarium sourcing recommendation
 - 1-month email support
-**Pricing:** 59–79 € (B2B invoice, PDV)
+- *Note: terrarium/enclosure not supplied — school sources their own (standard ventilated insect rearing box, widely available); guide includes specification*
+- Optional upgrade: Phasmida Climate Node (GAD-CLIMATE-01) for live classroom temperature and humidity monitoring; positions Smart Cloud as an in-class science tool
+**Pricing:** 45–59 € (B2B invoice, PDV); Smart Cloud node optional add-on +79–99 €
 **Acquisition:** direct outreach to biology teachers via school email lists + teacher Facebook groups
 
 ---
@@ -425,12 +484,13 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
      │
      ├── PostgreSQL (user data, device registry, subscription state)
      ├── TimescaleDB or InfluxDB (time-series sensor data)
-     └── MinIO or local storage (camera snapshots)
+     └── MinIO or local storage (live camera snapshots — single-frame only; no recording per v1 scope)
      │
      ▼
-[Web Dashboard] ─── React / Next.js (SSR for SEO on Education Hub)
+[Web Dashboard] ——— React / Next.js (SSR for performance and cloud-intent content pages)
      │
-     └── Served from own hosting (EU server, Hetzner or equivalent)
+     └—— Served from own hosting (EU server, Hetzner or equivalent)
+     └—— Single Next.js app serves both Education Hub content pages and Cloud Dashboard SPA views (route-split; dashboard routes require auth)
 
 [Camera Module]
      │ HLS/MJPEG stream
@@ -467,24 +527,26 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 
 | Stream | Type | Est. v1 Revenue Potential |
 |---|---|---|
-| Smart Gadget sales | One-time physical | 15–65 € per unit |
+| Smart Gadget sales | One-time physical | 69–199 € per unit |
 | Smart Cloud subscription | Recurring monthly/annual | 3–10 €/month per user |
 | Bio Shop — equipment | One-time physical | avg. basket 20–40 € |
 | Bio Shop — live animals | Seasonal, one-time | 15–35 € per order |
 | School B2B packages | Project-based | 59–79 € per school kit |
 
 ### Financial Model Principles
+- Smart Cloud + gadgets are the core value engine; hardware margin is important, but cloud activation is strategic KPI #1
 - Gadget sales drive user acquisition into the subscription funnel
 - 6-month free Keeper tier for gadget buyers converts to subscription (or free tier retention)
-- Bio shop is standalone revenue, not dependent on Smart Cloud adoption
+- Bio shop is supporting revenue and trust layer, while Smart Cloud remains primary product direction
 - School B2B is high-value, low-volume — treated as bonus revenue in v1
 
 ### MVP Revenue Target (Sep–Dec 2026)
 - Bio shop: 10–20 orders/month → ~200–600 € monthly revenue
-- Gadgets: 5–15 units sold in first quarter → ~300–900 € one-time
+- Gadgets: 5–15 units sold in first quarter → ~345–1,800 € one-time
 - School kits: 2–5 kits → ~150–400 €
-- Subscription: negligible in v1 (free period active for all early gadget buyers)
-- **Conservative total v1 revenue: ~1,000–2,500 €** (side-hustle justified)
+- Subscription: mostly deferred in v1 (6-month free period), but activation and retention tracked from day one
+- **Smart Cloud activation target (primary KPI):** 20+ unique paired devices and 15+ accounts with at least one active device by end of Q1 (Dec 2026). This is the leading indicator for subscription conversion.
+- **Conservative total v1 revenue: ~1,300–3,500 €** (side-hustle justified)
 
 ---
 
@@ -509,21 +571,29 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 - [ ] Grove cable routing standard documented (50 cm default, 100 cm extension option)
 
 #### Bio Shop
-- [ ] 10–14 equipment SKUs listed and orderable (including bioactive containers)
-- [ ] Substrate bundle + stick insect setup bundle + isopod setup bundle
-- [ ] M. extradentata nymphs listed (seasonal window Sep–Nov)
-- [ ] Isopod starter colonies available (year-round or seasonal)
+- [ ] Substrate SKUs listed (5 SKUs: coco, humus, oak leaf, zeolite, charcoal)
+- [ ] Natural Decorations & Ingredients SKUs listed (9 NAT-* SKUs, sterilized, pouched)
+- [ ] Substrate starter bundle (BND-SUB-START) live
+- [ ] Medauroidea substrate & decor kit (BND-MEDEX-SUBSTART) live
+- [ ] Isopod colony starter bundle (BND-SETUP-ISOPOD) live
+- [ ] *M. extradentata* individual specimens listed by stage (L3–L5 + subadults) — seasonal window Sep–Nov
+- [ ] *M. extradentata* eggs (oothecae) listed for pre-order
+- [ ] Isopod starter colonies available — Dwarf White only (*Trichorhina tomentosa*)
 - [ ] Springtail cultures available (year-round)
+- [ ] Dwarf White isopod cultures listed (CUL-DWARF-WHITE-S and -M)
 - [ ] EU-native payment processor live (Stripe)
 - [ ] Shipping to HR; flat rate for dry goods
 - [ ] Basic order confirmation emails
 
 #### Education Hub (partial)
-- [ ] Medauroidea extradentata full species page (visual brand focus, original photography)
-- [ ] Isopod species overview + care guide (Porcellio, Armadillidium)
+- [ ] Medauroidea extradentata full species page (visual brand focus, original photography; includes "which terrarium to source" guidance)
+- [ ] Dwarf White isopod species page + care guide (*Trichorhina tomentosa*)
 - [ ] Springtail care and culturing guide
 - [ ] 5–6 core care guides live (stick insect setup, feeding, molting, isopod setup, springtail basics)
+- [ ] Every published care guide reviewed for Smart Cloud CTA placement before go-live
 - [ ] Homepage + About page with authentic founder story
+- [ ] Gadget product pages live with Smart Cloud subscription CTA visible above the fold
+- [ ] Smart Cloud landing/explainer page live (what it is, how pairing works, subscription tiers)
 
 ### Can Wait (v1.1 or v2)
 - Mobile app
@@ -544,9 +614,11 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 | Gadget firmware bugs | Medium | Medium | Beta label; OTA updates; manual testing every unit |
 | M5Stack module supply volatility | Medium | Medium | Keep secondary distributor list; maintain 4-week safety stock for CoreS3 and key sensors |
 | Single-controller prototype bottleneck | Medium | Medium | Prioritize automated test harness and add second CoreS3 dev unit before integration freeze |
+| Smart Cloud security incident (auth/token misuse) | Low | High | Enforce JWT expiry/rotation, rate limits, audit logs, and monthly credential review |
 | Live animal mortality in shipping | Medium | High | Ship HR-only; strict temperature window; clear welfare policy |
-| Low initial bio shop traffic | High | Low | SEO content published 6–8 weeks before launch; Instagram started earlier |
-| Temu/AliExpress supply quality | Medium | Medium | Sample every SKU before listing; only list tested products |
+| Low initial bio shop traffic | High | Low | Smart Cloud content and gadget demand drives primary acquisition; bio shop traffic is secondary; first 6–8 weeks of content focus on cloud-intent topics (terrarium monitoring, humidity alerts) before launch |
+| Low Smart Cloud activation rate | Medium | High | Pairing funnel tested on beta cohort pre-launch; onboarding guide printed in box; pairing walkthroughs published in blog and social media |
+| Natural material contamination variability (wild collection) | Medium | High | Define collection zones, pre-clean protocol, batch sterilization log, and reject criteria per batch |
 | School program traction slow | High | Low | Not in MVP; soft launch Oct/Nov with 2–3 target schools |
 | Isopod/springtail stock availability | Medium | Medium | Ensure own breeding stock is stocked before MVP; monitor partner pipeline |
 
@@ -556,11 +628,14 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 - [ ] Payment provider KYC completed
 - [ ] At least 10 gadgets assembled + tested
 - [ ] CoreS3 + ENV III reference firmware validated on 72h continuous run
-- [ ] At least 10–14 bio shop SKUs with own photography
+- [ ] Smart Cloud beta SLO validated: >=99.0% uptime over 14-day prelaunch window
+- [ ] Pairing funnel validated on test cohort: >=90% success, <=10 min completion
+- [ ] At least 18 bio shop SKUs with own photography (5 substrate + 9 NAT + 4 culture SKUs = 18 dry/culture goods minimum)
+- [ ] Smart Cloud landing page and gadget product pages live with clear subscription CTA
 - [ ] Medauroidea extradentata species page live (primary visual focus)
 - [ ] Isopod and springtail species/care pages live with own photography or authentic sourcing
 - [ ] 5–6 core care guides published
-- [ ] Social media (Instagram) active with 15+ posts pre-launch (mix of stick insects, isopods, springtails, behind-the-scenes)
+- [ ] Social media (Instagram) active with 15+ posts pre-launch (mix of: stick insects, isopods, springtails, behind-the-scenes, gadget unboxing/pairing demo, Smart Cloud dashboard screenshots, live data from real terrarium)
 - [ ] Cloud infrastructure stress-tested (10 concurrent devices minimum)
 - [ ] Email support address configured and monitored
 
@@ -570,10 +645,11 @@ SEO engine, trust builder, and community anchor. All content is authentic — wr
 
 | Decision | Rationale |
 |---|---|
+| **Smart Cloud + M5Stack as primary product** | IoT monitoring is the differentiated product with recurring revenue potential and no local EU competitor; bio shop and education hub are acquisition and retention channels supporting Cloud adoption |
 | Self-hosted EU infrastructure | Existing Marko infra, zero cost, brand signal, GDPR simplicity |
 | Plug & play gadgets (assembled by Marko) | Lower barrier to entry for buyers; premium feel; manageable at low volume |
 | Subscription with gadget free period | Drives cloud adoption; revenue deferred is acceptable at side-hustle scale |
 | Bio shop: Phasmida Brand + simplified partner model | Trust control without marketplace complexity |
-| HR primary + EU reach | Croatian market = zero competition; EU reach via EN content and EU-native payments |
+| HR primary + EU reach | Croatian market has zero bio shop competition; for Smart Cloud, EU-native IoT competitors exist (Govee, Xiaomi, SensorPush) but none serve the invertebrate niche specifically — niche focus is the differentiator |
 | No marketplace architecture | Eliminated complexity: no trust score, seller dashboard, dispute/payout engine |
 | September 2026 MVP target | Timing aligned with egg hatching cycle (April eggs → Sep nymphs) |
