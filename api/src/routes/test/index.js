@@ -1,5 +1,9 @@
 'use strict'
 
+// Fields extracted from device payload into the time-series meta object.
+// Everything else is treated as a sensor measurement.
+const META_FIELDS = new Set(['macaddress', 'device_id', 'firmware_version', 'ssid'])
+
 async function testRoutes (fastify) {
   fastify.get('/', async (request, reply) => {
     return {
@@ -17,6 +21,7 @@ async function testRoutes (fastify) {
       schema: {
         body: {
           type: 'object',
+          minProperties: 1,
           additionalProperties: true
         }
       }
@@ -24,9 +29,21 @@ async function testRoutes (fastify) {
     async (request, reply) => {
       const collection = fastify.mongo.db.collection('test_entries')
 
+      const meta = {}
+      const measurements = {}
+
+      for (const [key, value] of Object.entries(request.body)) {
+        if (META_FIELDS.has(key)) {
+          meta[key] = value
+        } else {
+          measurements[key] = value
+        }
+      }
+
       const doc = {
-        ...request.body,
-        _inserted_at: new Date()
+        timestamp: new Date(),
+        meta,
+        ...measurements
       }
 
       const result = await collection.insertOne(doc)
