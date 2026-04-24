@@ -1,0 +1,23 @@
+{
+  "name": "phasmida-api",
+  "version": "0.1.0",
+  "description": "Phasmida Exotics — Backend API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@fastify/env": "^5.0.3",
+    "dotenv": "^16.4.7",
+    "fastify": "^5.8.5",
+    "fastify-plugin": "^5.1.0",
+    "mongodb": "^6.15.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}
