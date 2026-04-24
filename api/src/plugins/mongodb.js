@@ -3,20 +3,36 @@
 const fp = require('fastify-plugin')
 const { MongoClient } = require('mongodb')
 
-async function ensureCollections (db, log) {
-  const existing = await db.listCollections({ name: 'test_entries' }).toArray()
+async function ensureTimeSeriesCollection (db, log, name) {
+  const existing = await db.listCollections({ name }).toArray()
+
   if (existing.length === 0) {
-    await db.createCollection('test_entries', {
+    await db.createCollection(name, {
       timeseries: {
         timeField: 'timestamp',
         metaField: 'meta',
         granularity: 'seconds'
       }
     })
-    log.info('Created time-series collection: test_entries')
-  } else {
-    log.debug('Collection test_entries already exists, skipping creation')
+    log.info(`Created time-series collection: ${name}`)
+    return
   }
+
+  const options = existing[0].options || {}
+  if (!options.timeseries) {
+    log.warn(
+      { collection: name },
+      'Collection exists but is not time-series. Recreate it to use time-series features.'
+    )
+    return
+  }
+
+  log.debug(`Collection ${name} already exists as time-series, skipping creation`)
+}
+
+async function ensureCollections (db, log) {
+  await ensureTimeSeriesCollection(db, log, 'test_entries')
+  await ensureTimeSeriesCollection(db, log, 'telemetry')
 
   const devicesExists = await db.listCollections({ name: 'devices' }).toArray()
   if (devicesExists.length === 0) {

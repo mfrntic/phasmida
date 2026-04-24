@@ -23,7 +23,10 @@ async function telemetryRoutes (fastify) {
     async (request, reply) => {
       const collection = fastify.mongo.db.collection('telemetry')
 
-      const meta = {}
+      const meta = {
+        device_id: request.device._id,
+        device_type: request.device.device_type
+      }
       const measurements = {}
 
       for (const [key, value] of Object.entries(request.body)) {
@@ -36,8 +39,6 @@ async function telemetryRoutes (fastify) {
 
       const doc = {
         timestamp: new Date(),
-        device_id: request.device._id,
-        device_type: request.device.device_type,
         meta,
         ...measurements
       }
