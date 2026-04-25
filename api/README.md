@@ -36,6 +36,25 @@ MONGO_URI=<your-mongo-uri>
 MONGO_DB=phasmida
 SERVICE_NAME=phasmida-api
 VERSION=0.1.0
+JWT_SECRET=<at-least-16-chars>
+JWT_EXPIRES_IN=1h
+
+EMAIL_VERIFICATION_TOKEN_TTL_MINUTES=60
+AUTH_EXPOSE_VERIFICATION_TOKEN=false
+
+AUTH_LOGIN_RATE_LIMIT_MAX=10
+AUTH_LOGIN_RATE_LIMIT_WINDOW_MS=60000
+AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX=30
+AUTH_VERIFY_EMAIL_RATE_LIMIT_WINDOW_MS=60000
+
+SMTP_HOST=
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+EMAIL_FROM=
+
+APP_BASE_URL=http://localhost:3000
 ```
 
 3. Run service:
@@ -43,6 +62,35 @@ VERSION=0.1.0
 ```bash
 npm run dev
 ```
+
+## User Auth And Email Verification Config
+
+The API supports user registration, login, JWT authorization, and email verification.
+
+Required for auth:
+- `JWT_SECRET`: secret used to sign access tokens.
+
+Auth behavior settings:
+- `JWT_EXPIRES_IN`: JWT lifetime (for example `1h`).
+- `EMAIL_VERIFICATION_TOKEN_TTL_MINUTES`: verification token lifetime in minutes.
+- `AUTH_EXPOSE_VERIFICATION_TOKEN`: when `true` and not in production, register response includes verification token for local/testing flows.
+
+Rate limiting for auth endpoints:
+- `AUTH_LOGIN_RATE_LIMIT_MAX`
+- `AUTH_LOGIN_RATE_LIMIT_WINDOW_MS`
+- `AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX`
+- `AUTH_VERIFY_EMAIL_RATE_LIMIT_WINDOW_MS`
+
+Email delivery settings (all required to actually send mail):
+- `SMTP_HOST`
+- `SMTP_PORT`
+- `SMTP_SECURE`
+- `SMTP_USER`
+- `SMTP_PASS`
+- `EMAIL_FROM`
+
+Verification link base URL:
+- `APP_BASE_URL` (for example `http://localhost:3000`)
 
 ## Collections
 

@@ -46,6 +46,22 @@ const schema = {
       type: 'boolean',
       default: false
     },
+    AUTH_LOGIN_RATE_LIMIT_MAX: {
+      type: 'integer',
+      default: 10
+    },
+    AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: {
+      type: 'integer',
+      default: 60000
+    },
+    AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX: {
+      type: 'integer',
+      default: 30
+    },
+    AUTH_VERIFY_EMAIL_RATE_LIMIT_WINDOW_MS: {
+      type: 'integer',
+      default: 60000
+    },
     SMTP_HOST: {
       type: 'string',
       default: ''

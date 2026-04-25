@@ -11,6 +11,7 @@ async function buildApp (opts = {}) {
   })
 
   await fastify.register(require('./plugins/env'))
+  await fastify.register(require('./plugins/rate-limit'))
   await fastify.register(require('./plugins/mongodb'))
   await fastify.register(require('./plugins/user-auth'))
   await fastify.register(require('./plugins/device-auth'))

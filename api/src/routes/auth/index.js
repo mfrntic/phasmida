@@ -15,7 +15,7 @@ async function authRoutes (fastify) {
         required: ['email', 'password'],
         additionalProperties: false,
         properties: {
-          email: { type: 'string', minLength: 3 },
+          email: { type: 'string', format: 'email', minLength: 3 },
           password: { type: 'string', minLength: 8 }
         }
       }
@@ -37,7 +37,7 @@ async function authRoutes (fastify) {
       }
 
       if (!verification.email_sent) {
-        response.delivery = 'email_not_configured'
+        response.delivery = verification.delivery
       }
 
       return reply.code(201).send(response)
@@ -50,6 +50,12 @@ async function authRoutes (fastify) {
   })
 
   fastify.get('/verify-email', {
+    config: {
+      rateLimit: {
+        max: fastify.config.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX,
+        timeWindow: fastify.config.AUTH_VERIFY_EMAIL_RATE_LIMIT_WINDOW_MS
+      }
+    },
     schema: {
       querystring: {
         type: 'object',
@@ -80,13 +86,19 @@ async function authRoutes (fastify) {
   })
 
   fastify.post('/login', {
+    config: {
+      rateLimit: {
+        max: fastify.config.AUTH_LOGIN_RATE_LIMIT_MAX,
+        timeWindow: fastify.config.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS
+      }
+    },
     schema: {
       body: {
         type: 'object',
         required: ['email', 'password'],
         additionalProperties: false,
         properties: {
-          email: { type: 'string', minLength: 3 },
+          email: { type: 'string', format: 'email', minLength: 3 },
           password: { type: 'string', minLength: 1 }
         }
       }

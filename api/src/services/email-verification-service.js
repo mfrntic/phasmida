@@ -47,20 +47,38 @@ function buildEmailVerificationService (fastify, authService) {
       consumed_at: null
     })
 
+    let emailSent = false
+    let delivery = 'email_not_configured'
+
     if (transporter) {
       const verificationUrl = `${fastify.config.APP_BASE_URL}/auth/verify-email?token=${rawToken}`
-      await transporter.sendMail({
-        from: fastify.config.EMAIL_FROM,
-        to: user.email,
-        subject: 'Verify your email address',
-        text: `Verify your account by opening this link: ${verificationUrl}`
-      })
+      try {
+        await transporter.sendMail({
+          from: fastify.config.EMAIL_FROM,
+          to: user.email,
+          subject: 'Verify your email address',
+          text: `Verify your account by opening this link: ${verificationUrl}`
+        })
+
+        emailSent = true
+        delivery = 'email_sent'
+      } catch (err) {
+        delivery = 'email_failed'
+        fastify.log.warn(
+          {
+            err,
+            email: user.email
+          },
+          'Failed to send verification email'
+        )
+      }
     }
 
     return {
       token: rawToken,
       expires_at: expiresAt,
-      email_sent: Boolean(transporter)
+      email_sent: emailSent,
+      delivery
     }
   }
 
@@ -91,7 +109,21 @@ function buildEmailVerificationService (fastify, authService) {
     )
 
     if (updateResult.modifiedCount !== 1) {
-      return { ok: false, reason: 'TOKEN_ALREADY_USED' }
+      const latestTokenDoc = await tokens().findOne({ _id: tokenDoc._id })
+
+      if (!latestTokenDoc) {
+        return { ok: false, reason: 'TOKEN_EXPIRED' }
+      }
+
+      if (latestTokenDoc.consumed_at) {
+        return { ok: false, reason: 'TOKEN_ALREADY_USED' }
+      }
+
+      if (latestTokenDoc.expires_at <= now) {
+        return { ok: false, reason: 'TOKEN_EXPIRED' }
+      }
+
+      return { ok: false, reason: 'TOKEN_INVALID' }
     }
 
     await authService.markEmailVerified(tokenDoc.user_id)
