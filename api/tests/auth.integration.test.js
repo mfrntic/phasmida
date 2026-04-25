@@ -389,7 +389,7 @@ test('admin endpoints enforce jwt and role', async () => {
   assert.equal(listDevices.statusCode, 200)
   const listed = listDevices.json()
   assert.ok(Array.isArray(listed))
-  assert.ok(listed[0].api_key.endsWith('...'))
+  assert.match(listed[0].api_key, /^[a-f0-9]{64}$/)
 
   const detail = await app.inject({
     method: 'GET',
@@ -400,5 +400,5 @@ test('admin endpoints enforce jwt and role', async () => {
   })
 
   assert.equal(detail.statusCode, 200)
-  assert.ok(detail.json().api_key.endsWith('...'))
+  assert.match(detail.json().api_key, /^[a-f0-9]{64}$/)
 })
