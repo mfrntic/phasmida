@@ -1,0 +1,380 @@
+'use strict'
+
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const bcrypt = require('bcryptjs')
+const { MongoMemoryServer } = require('mongodb-memory-server')
+const { ObjectId } = require('mongodb')
+
+let mongod
+let app
+
+before(async () => {
+  mongod = await MongoMemoryServer.create()
+
+  process.env.PORT = '3001'
+  process.env.NODE_ENV = 'test'
+  process.env.MONGO_URI = mongod.getUri()
+  process.env.MONGO_DB = 'phasmida_devices_test'
+  process.env.SERVICE_NAME = 'phasmida-api'
+  process.env.VERSION = '0.1.0'
+  process.env.JWT_SECRET = 'test-super-secret-jwt-key-456'
+  process.env.JWT_EXPIRES_IN = '1h'
+  process.env.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES = '60'
+  process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
+  process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '200'
+  process.env.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX = '200'
+
+  const buildApp = require('../src/app')
+  app = await buildApp({ logger: false })
+})
+
+after(async () => {
+  if (app) await app.close()
+  if (mongod) await mongod.stop()
+})
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+async function createVerifiedUser (email, role = 'user') {
+  const passwordHash = await bcrypt.hash('TestPass!1', 12)
+  const result = await app.mongo.db.collection('users').insertOne({
+    email,
+    password_hash: passwordHash,
+    role,
+    email_verified: true,
+    email_verified_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date()
+  })
+  return result.insertedId
+}
+
+async function loginAs (email) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email, password: 'TestPass!1' }
+  })
+  assert.equal(response.statusCode, 200, `Login failed for ${email}`)
+  return response.json().access_token
+}
+
+async function issueDevice (adminToken, overrides = {}) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/admin/devices',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: {
+      device_type: overrides.device_type ?? 'GAD-CLIMATE-01',
+      key_type: overrides.key_type ?? 'bundled'
+    }
+  })
+  assert.equal(response.statusCode, 201, 'Device creation failed')
+  return response.json()
+}
+
+// ─── Tests ───────────────────────────────────────────────────────────────────
+
+test('POST /admin/devices returns pairing_code (8 uppercase alphanumeric)', async () => {
+  await createVerifiedUser('admin-pairing@example.com', 'admin')
+  const adminToken = await loginAs('admin-pairing@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  assert.ok(device.pairing_code, 'pairing_code is present')
+  assert.equal(device.pairing_code.length, 8, 'pairing_code length is 8')
+  assert.match(device.pairing_code, /^[A-Z0-9]+$/, 'pairing_code is uppercase alphanumeric')
+})
+
+test('POST /admin/devices pairing_code not exposed in GET /admin/devices listing', async () => {
+  await createVerifiedUser('admin-list@example.com', 'admin')
+  const adminToken = await loginAs('admin-list@example.com')
+  await issueDevice(adminToken)
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/admin/devices',
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const devices = response.json()
+  for (const d of devices) {
+    assert.equal(d.pairing_code, undefined, 'pairing_code must not be in GET listing')
+  }
+})
+
+test('POST /devices/claim — success flow', async () => {
+  await createVerifiedUser('admin-claim@example.com', 'admin')
+  await createVerifiedUser('user-claim@example.com', 'user')
+
+  const adminToken = await loginAs('admin-claim@example.com')
+  const userToken = await loginAs('user-claim@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  assert.equal(claim.statusCode, 200)
+  const body = claim.json()
+  assert.ok(body.id)
+  assert.ok(body.claimed_at)
+  assert.equal(body.device_type, 'GAD-CLIMATE-01')
+})
+
+test('POST /devices/claim — 409 when device already claimed', async () => {
+  await createVerifiedUser('admin-claim2@example.com', 'admin')
+  await createVerifiedUser('user-claim2a@example.com', 'user')
+  await createVerifiedUser('user-claim2b@example.com', 'user')
+
+  const adminToken = await loginAs('admin-claim2@example.com')
+  const userTokenA = await loginAs('user-claim2a@example.com')
+  const userTokenB = await loginAs('user-claim2b@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userTokenA}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(first.statusCode, 200)
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userTokenB}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(second.statusCode, 409)
+  assert.equal(second.json().error.code, 'DEVICE_ALREADY_CLAIMED')
+})
+
+test('POST /devices/claim — 404 for unknown pairing_code', async () => {
+  await createVerifiedUser('user-badcode@example.com', 'user')
+  const userToken = await loginAs('user-badcode@example.com')
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: 'XXXXXXXX' }
+  })
+
+  assert.equal(response.statusCode, 404)
+  assert.equal(response.json().error.code, 'PAIRING_CODE_NOT_FOUND')
+})
+
+test('POST /devices/claim — 400 for revoked device', async () => {
+  await createVerifiedUser('admin-revoke@example.com', 'admin')
+  await createVerifiedUser('user-revoke@example.com', 'user')
+
+  const adminToken = await loginAs('admin-revoke@example.com')
+  const userToken = await loginAs('user-revoke@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  // Revoke the device
+  const revoke = await app.inject({
+    method: 'PATCH',
+    url: `/admin/devices/${device.id}/revoke`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+  assert.equal(revoke.statusCode, 200)
+
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  assert.equal(claim.statusCode, 400)
+  assert.equal(claim.json().error.code, 'DEVICE_REVOKED')
+})
+
+test('GET /devices — returns only the requesting user\'s claimed devices with api_key', async () => {
+  await createVerifiedUser('admin-get@example.com', 'admin')
+  await createVerifiedUser('user-get@example.com', 'user')
+  await createVerifiedUser('user-other@example.com', 'user')
+
+  const adminToken = await loginAs('admin-get@example.com')
+  const userToken = await loginAs('user-get@example.com')
+  const otherToken = await loginAs('user-other@example.com')
+
+  const deviceA = await issueDevice(adminToken)
+  const deviceB = await issueDevice(adminToken)
+
+  // user-get claims deviceA
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: deviceA.pairing_code }
+  })
+
+  // user-other claims deviceB
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${otherToken}` },
+    payload: { pairing_code: deviceB.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/devices',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const devices = response.json()
+  assert.equal(devices.length, 1)
+  assert.equal(devices[0].id.toString(), deviceA.id.toString())
+  // api_key must be present and full (64-char hex)
+  assert.ok(devices[0].api_key, 'api_key is present')
+  assert.equal(devices[0].api_key.length, 64)
+  // pairing_code must not be exposed
+  assert.equal(devices[0].pairing_code, undefined)
+})
+
+test('GET /devices — returns empty array when user has no claimed devices', async () => {
+  await createVerifiedUser('user-empty@example.com', 'user')
+  const userToken = await loginAs('user-empty@example.com')
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/devices',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.deepEqual(response.json(), [])
+})
+
+test('DELETE /devices/:id — user can unclaim their own device', async () => {
+  await createVerifiedUser('admin-unclaim@example.com', 'admin')
+  await createVerifiedUser('user-unclaim@example.com', 'user')
+
+  const adminToken = await loginAs('admin-unclaim@example.com')
+  const userToken = await loginAs('user-unclaim@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const unclaim = await app.inject({
+    method: 'DELETE',
+    url: `/devices/${device.id}`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(unclaim.statusCode, 204)
+
+  // Device is now available for re-claim
+  const reclaim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  assert.equal(reclaim.statusCode, 200)
+})
+
+test('DELETE /devices/:id — 404 when trying to unclaim a device owned by another user', async () => {
+  await createVerifiedUser('admin-ownercheck@example.com', 'admin')
+  await createVerifiedUser('user-ownera@example.com', 'user')
+  await createVerifiedUser('user-ownerb@example.com', 'user')
+
+  const adminToken = await loginAs('admin-ownercheck@example.com')
+  const tokenA = await loginAs('user-ownera@example.com')
+  const tokenB = await loginAs('user-ownerb@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${tokenA}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'DELETE',
+    url: `/devices/${device.id}`,
+    headers: { authorization: `Bearer ${tokenB}` }
+  })
+
+  assert.equal(response.statusCode, 404)
+})
+
+test('PATCH /admin/devices/:id/unclaim — admin can reset ownership', async () => {
+  await createVerifiedUser('admin-adminunclaim@example.com', 'admin')
+  await createVerifiedUser('user-adminunclaim@example.com', 'user')
+
+  const adminToken = await loginAs('admin-adminunclaim@example.com')
+  const userToken = await loginAs('user-adminunclaim@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const unclaim = await app.inject({
+    method: 'PATCH',
+    url: `/admin/devices/${device.id}/unclaim`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(unclaim.statusCode, 200)
+  const body = unclaim.json()
+  assert.equal(body.owner_id, null)
+  assert.equal(body.claimed_at, null)
+})
+
+test('PATCH /admin/devices/:id/unclaim — 404 for non-existent device', async () => {
+  await createVerifiedUser('admin-unclaim404@example.com', 'admin')
+  const adminToken = await loginAs('admin-unclaim404@example.com')
+
+  const fakeId = new ObjectId().toString()
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/admin/devices/${fakeId}/unclaim`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(response.statusCode, 404)
+})
+
+test('/devices routes require JWT authentication', async () => {
+  const noAuth = await app.inject({ method: 'GET', url: '/devices' })
+  assert.equal(noAuth.statusCode, 401)
+
+  const noAuthClaim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    payload: { pairing_code: 'ABCD2345' }
+  })
+  assert.equal(noAuthClaim.statusCode, 401)
+
+  const fakeId = new ObjectId().toString()
+  const noAuthDelete = await app.inject({ method: 'DELETE', url: `/devices/${fakeId}` })
+  assert.equal(noAuthDelete.statusCode, 401)
+})

@@ -1,6 +1,6 @@
 {
   "name": "phasmida-api",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Phasmida Exotics — Backend API",
   "main": "src/server.js",
   "scripts": {
@@ -16,6 +16,8 @@
     "@fastify/env": "^5.0.3",
     "@fastify/jwt": "^9.1.0",
     "@fastify/rate-limit": "^10.3.0",
+    "@fastify/swagger": "^9.7.0",
+    "@fastify/swagger-ui": "^5.2.6",
     "bcryptjs": "^2.4.3",
     "dotenv": "^16.4.7",
     "fastify": "^5.8.5",

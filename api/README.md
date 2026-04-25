@@ -63,6 +63,16 @@ APP_BASE_URL=http://localhost:3000
 npm run dev
 ```
 
+4. Open Swagger UI:
+
+```text
+http://localhost:3000/swagger
+```
+
+OpenAPI JSON is also exposed at `/swagger/json`.
+
+Root path `/` redirects to `/swagger`.
+
 ## User Auth And Email Verification Config
 
 The API supports user registration, login, JWT authorization, and email verification.

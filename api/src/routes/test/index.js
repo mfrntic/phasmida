@@ -6,7 +6,13 @@ const META_FIELDS = new Set(['macaddress', 'device_id', 'firmware_version', 'ssi
 
 async function testRoutes (fastify) {
   // Diagnostics route stays intentionally public for local/dev health checks.
-  fastify.get('/', async (request, reply) => {
+  fastify.get('/', {
+    schema: {
+      tags: ['Testing/Dev'],
+      summary: 'Service health check',
+      description: 'Returns basic service metadata and uptime. Public endpoint, no authentication required.'
+    }
+  }, async (request, reply) => {
     return {
       service: fastify.config.SERVICE_NAME,
       version: fastify.config.VERSION,
@@ -20,6 +26,9 @@ async function testRoutes (fastify) {
     '/',
     {
       schema: {
+        tags: ['Testing/Dev'],
+        summary: 'Store a test entry',
+        description: 'Accepts any arbitrary JSON body and stores it in the `test_entries` collection. Useful for verifying MongoDB connectivity and payload parsing during development.',
         body: {
           type: 'object',
           minProperties: 1,

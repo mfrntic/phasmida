@@ -3,6 +3,7 @@
 const crypto = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
+const { deviceProvisionResponse, deviceAdminFullView } = require('../../schemas/device')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
@@ -12,29 +13,46 @@ async function adminRoutes (fastify) {
   fastify.post('/devices', {
     preHandler: adminGuard,
     schema: {
+      tags: ['Admin'],
+      summary: 'Provision a new device and issue an API key',
+      description: 'Creates a device record, generates a cryptographically random 64-hex-character API key, and produces an 8-character pairing code for the end user to claim the device.',
+      security: [{ bearerUserAuth: [] }],
       body: {
         type: 'object',
         required: ['device_type', 'key_type'],
         additionalProperties: false,
         properties: {
-          device_type: { type: 'string', minLength: 1 },
-          key_type: { type: 'string', enum: ['bundled', 'purchased'] }
+          device_type: { type: 'string', minLength: 1, example: 'GAD-CLIMATE-01', description: 'Hardware model identifier.' },
+          key_type: { type: 'string', enum: ['bundled', 'purchased'], description: '`bundled` — shipped with hardware; `purchased` — sold separately.' },
+          label: { type: 'string', nullable: true, description: 'Human-readable label for the device.' },
+          notes: { type: 'string', nullable: true, description: 'Internal notes about the device.' }
+        }
+      },
+      response: {
+        201: {
+          description: 'Device provisioned. The `api_key` and `pairing_code` are returned in plain text only at creation time.',
+          ...deviceProvisionResponse
         }
       }
     }
   }, async (request, reply) => {
-    const { device_type, key_type } = request.body
+    const { device_type, key_type, label = null, notes = null } = request.body
     const api_key = crypto.randomBytes(32).toString('hex')
+    const pairing_code = generatePairingCode()
     const now = new Date()
 
     const doc = {
       api_key,
+      pairing_code,
       status: 'active',
       device_type,
       key_type,
       mac_address: null,
       bound_at: null,
-      label: null,
+      owner_id: null,
+      claimed_at: null,
+      label,
+      notes,
       created_at: now,
       last_seen_at: null
     }
@@ -45,6 +63,7 @@ async function adminRoutes (fastify) {
     return {
       id: result.insertedId,
       api_key,
+      pairing_code,
       device_type,
       key_type,
       status: 'active',
@@ -53,25 +72,63 @@ async function adminRoutes (fastify) {
   })
 
   // GET /admin/devices — list all devices
-  fastify.get('/devices', { preHandler: adminGuard }, async (request, reply) => {
+  fastify.get('/devices', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'List all provisioned devices',
+      description: 'Returns all devices in the registry, ordered by creation date descending.',
+      security: [{ bearerUserAuth: [] }],
+      response: {
+        200: {
+          description: 'Full device list.',
+          type: 'array',
+          items: deviceAdminFullView
+        }
+      }
+    }
+  }, async (request, reply) => {
     const docs = await devices().find({}).sort({ created_at: -1 }).toArray()
 
     return docs.map(d => ({
       id: d._id,
-      api_key: maskApiKey(d.api_key),
+      api_key: d.api_key,
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
       mac_address: d.mac_address,
       bound_at: d.bound_at,
+      owner_id: d.owner_id,
+      claimed_at: d.claimed_at,
       label: d.label,
+      notes: d.notes,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }))
   })
 
   // GET /admin/devices/:id — single device
-  fastify.get('/devices/:id', { preHandler: adminGuard }, async (request, reply) => {
+  fastify.get('/devices/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Get a single device by ID',
+      description: 'Returns full details for a specific device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Device details.',
+          ...deviceAdminFullView
+        }
+      }
+    }
+  }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
@@ -80,20 +137,45 @@ async function adminRoutes (fastify) {
 
     return {
       id: d._id,
-      api_key: maskApiKey(d.api_key),
+      api_key: d.api_key,
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
       mac_address: d.mac_address,
       bound_at: d.bound_at,
+      owner_id: d.owner_id,
+      claimed_at: d.claimed_at,
       label: d.label,
+      notes: d.notes,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }
   })
 
   // PATCH /admin/devices/:id/revoke
-  fastify.patch('/devices/:id/revoke', { preHandler: adminGuard }, async (request, reply) => {
+  fastify.patch('/devices/:id/revoke', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Revoke a device API key',
+      description: 'Sets the device status to `revoked`. Revoked devices are permanently rejected by the device authentication middleware and cannot be claimed.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      response: {
+        200: {
+          description: 'Device revoked.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            status: { type: 'string', example: 'revoked' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
@@ -111,7 +193,30 @@ async function adminRoutes (fastify) {
   })
 
   // PATCH /admin/devices/:id/unbind
-  fastify.patch('/devices/:id/unbind', { preHandler: adminGuard }, async (request, reply) => {
+  fastify.patch('/devices/:id/unbind', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Unbind MAC address from a device',
+      description: 'Clears the stored MAC address and bind timestamp. The next valid request from this device will re-bind to whatever MAC address it reports.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      response: {
+        200: {
+          description: 'MAC binding cleared.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            mac_address: { type: 'string', nullable: true, example: null },
+            bound_at: { type: 'string', format: 'date-time', nullable: true, example: null }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
@@ -127,6 +232,47 @@ async function adminRoutes (fastify) {
 
     return { id: result._id, mac_address: result.mac_address, bound_at: result.bound_at }
   })
+
+  // PATCH /admin/devices/:id/unclaim
+  fastify.patch('/devices/:id/unclaim', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Reset device ownership (admin force-unclaim)',
+      description: 'Clears the `owner_id` and `claimed_at` fields, returning the device to an unclaimed state regardless of current ownership. Use this to reassign a device without user cooperation.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      response: {
+        200: {
+          description: 'Ownership reset.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            owner_id: { type: 'string', nullable: true, example: null },
+            claimed_at: { type: 'string', format: 'date-time', nullable: true, example: null }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseObjectId(request.params.id, reply)
+    if (!id) return
+
+    const result = await devices().findOneAndUpdate(
+      { _id: id },
+      { $set: { owner_id: null, claimed_at: null } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+    }
+
+    return { id: result._id, owner_id: null, claimed_at: null }
+  })
 }
 
 function parseObjectId (raw, reply) {
@@ -136,10 +282,16 @@ function parseObjectId (raw, reply) {
   }
   return new ObjectId(raw)
 }
+ 
+const PAIRING_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
-function maskApiKey (apiKey) {
-  if (!apiKey || typeof apiKey !== 'string') return ''
-  return `${apiKey.slice(0, 8)}...`
+function generatePairingCode () {
+  let code = ''
+  const bytes = crypto.randomBytes(8)
+  for (let i = 0; i < 8; i++) {
+    code += PAIRING_CODE_CHARS[bytes[i] % PAIRING_CODE_CHARS.length]
+  }
+  return code
 }
 
 module.exports = adminRoutes

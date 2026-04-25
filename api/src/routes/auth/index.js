@@ -10,13 +10,28 @@ async function authRoutes (fastify) {
 
   fastify.post('/register', {
     schema: {
+      tags: ['Auth'],
+      summary: 'Register a new user account',
+      description: 'Creates a new user account and sends an email verification link. The account cannot be used to log in until the email is verified.',
       body: {
         type: 'object',
         required: ['email', 'password'],
         additionalProperties: false,
         properties: {
-          email: { type: 'string', format: 'email', minLength: 3 },
-          password: { type: 'string', minLength: 8 }
+          email: { type: 'string', format: 'email', minLength: 3, example: 'user@example.com' },
+          password: { type: 'string', minLength: 8, example: 'Secur3Pass!' }
+        }
+      },
+      response: {
+        201: {
+          description: 'Registration successful. Verification email sent (or queued).',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            message: { type: 'string' },
+            delivery: { type: 'string', example: 'email_failed', description: 'Present only when email delivery failed.' },
+            verification_token: { type: 'string', description: 'Present only in non-production when AUTH_EXPOSE_VERIFICATION_TOKEN is true.' }
+          }
         }
       }
     }
@@ -57,12 +72,25 @@ async function authRoutes (fastify) {
       }
     },
     schema: {
+      tags: ['Auth'],
+      summary: 'Verify email address',
+      description: 'Consumes a one-time verification token sent to the user\'s email. The token expires after the configured TTL. Each token can only be used once.',
       querystring: {
         type: 'object',
         required: ['token'],
         additionalProperties: false,
         properties: {
-          token: { type: 'string', minLength: 1 }
+          token: { type: 'string', minLength: 1, description: 'One-time verification token from the email link.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Email successfully verified.',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            message: { type: 'string' }
+          }
         }
       }
     }
@@ -93,13 +121,35 @@ async function authRoutes (fastify) {
       }
     },
     schema: {
+      tags: ['Auth'],
+      summary: 'Log in and obtain a JWT access token',
+      description: 'Authenticates the user with email and password. Returns a signed JWT access token valid for the configured duration. The account must have a verified email address.',
       body: {
         type: 'object',
         required: ['email', 'password'],
         additionalProperties: false,
         properties: {
-          email: { type: 'string', format: 'email', minLength: 3 },
-          password: { type: 'string', minLength: 1 }
+          email: { type: 'string', format: 'email', minLength: 3, example: 'user@example.com' },
+          password: { type: 'string', minLength: 1, example: 'Secur3Pass!' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Login successful. Returns a JWT access token.',
+          type: 'object',
+          properties: {
+            access_token: { type: 'string', description: 'Signed JWT. Use as Bearer token in subsequent requests.' },
+            token_type: { type: 'string', example: 'Bearer' },
+            expires_in: { type: 'string', example: '1h' },
+            user: {
+              type: 'object',
+              properties: {
+                id: { type: 'string', description: 'MongoDB ObjectId of the user.' },
+                email: { type: 'string', format: 'email' },
+                role: { type: 'string', example: 'user' }
+              }
+            }
+          }
         }
       }
     }

@@ -42,6 +42,8 @@ async function ensureCollections (db, log) {
     log.debug('Collection devices already exists, skipping creation')
   }
   await db.collection('devices').createIndex({ api_key: 1 }, { unique: true })
+  await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
+  await db.collection('devices').createIndex({ owner_id: 1 })
 
   const usersExists = await db.listCollections({ name: 'users' }).toArray()
   if (usersExists.length === 0) {

@@ -36,6 +36,24 @@ after(async () => {
   }
 })
 
+test('swagger ui and OpenAPI json are exposed', async () => {
+  const docsResponse = await app.inject({
+    method: 'GET',
+    url: '/swagger/'
+  })
+
+  assert.equal(docsResponse.statusCode, 200)
+  assert.match(docsResponse.headers['content-type'], /text\/html/)
+
+  const specResponse = await app.inject({
+    method: 'GET',
+    url: '/swagger/json'
+  })
+
+  assert.equal(specResponse.statusCode, 200)
+  assert.equal(specResponse.json().openapi, '3.0.3')
+})
+
 test('register succeeds even when verification email delivery fails', async () => {
   const originalCreateTransport = nodemailer.createTransport
   let localApp

@@ -1,0 +1,143 @@
+'use strict'
+
+const { ObjectId } = require('mongodb')
+const { sendError } = require('../../utils/http-errors')
+const { deviceClaimResponse, deviceListItem } = require('../../schemas/device')
+
+async function deviceRoutes (fastify) {
+  const col = () => fastify.mongo.db.collection('devices')
+
+  // POST /devices/claim — claim a device by pairing_code
+  fastify.post('/claim', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Claim a device using a pairing code',
+      description: 'Atomically assigns ownership of an unclaimed, active device to the authenticated user. The pairing code is an 8-character alphanumeric string printed on the device or included in the packaging.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['pairing_code'],
+        additionalProperties: false,
+        properties: {
+          pairing_code: { type: 'string', minLength: 8, maxLength: 8, pattern: '^[A-Z2-9]{8}$', example: 'AB3DEFGH', description: '8-character uppercase alphanumeric pairing code from the device.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Device successfully claimed.',
+          ...deviceClaimResponse
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const { pairing_code } = request.body
+    const now = new Date()
+    const owner_id = request.authUser._id
+
+    // Atomic claim: only succeeds if device is active and unclaimed
+    const claimed = await col().findOneAndUpdate(
+      { pairing_code, owner_id: null, status: 'active' },
+      { $set: { owner_id, claimed_at: now } },
+      { returnDocument: 'after' }
+    )
+
+    if (claimed) {
+      return {
+        id: claimed._id,
+        device_type: claimed.device_type,
+        key_type: claimed.key_type,
+        label: claimed.label,
+        claimed_at: now
+      }
+    }
+
+    // Determine why the claim failed
+    const existing = await col().findOne({ pairing_code })
+    if (!existing) {
+      return sendError(reply, 404, 'PAIRING_CODE_NOT_FOUND', 'Pairing code not found')
+    }
+    if (existing.status !== 'active') {
+      return sendError(reply, 400, 'DEVICE_REVOKED', 'Device is revoked and cannot be claimed')
+    }
+    return sendError(reply, 409, 'DEVICE_ALREADY_CLAIMED', 'Device is already claimed by another account')
+  })
+
+  // GET /devices — list all devices owned by the authenticated user
+  fastify.get('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'List your claimed devices',
+      description: 'Returns all devices currently owned by the authenticated user, ordered by claim date descending. The full API key is included so the user can configure their device firmware.',
+      security: [{ bearerUserAuth: [] }],
+      response: {
+        200: {
+          description: 'List of claimed devices.',
+          type: 'array',
+          items: deviceListItem
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const owner_id = request.authUser._id
+
+    const docs = await col().find({ owner_id }).sort({ claimed_at: -1 }).toArray()
+
+    return docs.map(d => ({
+      id: d._id,
+      api_key: d.api_key,
+      device_type: d.device_type,
+      key_type: d.key_type,
+      status: d.status,
+      mac_address: d.mac_address,
+      bound_at: d.bound_at,
+      label: d.label,
+      notes: d.notes,
+      claimed_at: d.claimed_at,
+      last_seen_at: d.last_seen_at,
+      created_at: d.created_at
+    }))
+  })
+
+  // DELETE /devices/:id — unclaim a device (owner only)
+  fastify.delete('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Release ownership of a device',
+      description: 'Removes the authenticated user\'s ownership from the specified device. The device returns to an unclaimed state and can be claimed by another user. Only the current owner can perform this action.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        204: { description: 'Device ownership released. No content returned.' }
+      }
+    }
+  }, async (request, reply) => {
+    const raw = request.params.id
+    if (!ObjectId.isValid(raw)) {
+      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+    }
+    const _id = new ObjectId(raw)
+    const owner_id = request.authUser._id
+
+    const result = await col().findOneAndUpdate(
+      { _id, owner_id },
+      { $set: { owner_id: null, claimed_at: null } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+    }
+
+    reply.code(204).send()
+  })
+}
+
+module.exports = deviceRoutes

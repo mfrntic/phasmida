@@ -6,6 +6,10 @@ async function telemetryRoutes (fastify) {
     {
       preHandler: fastify.verifyDeviceKey,
       schema: {
+        tags: ['Telemetry'],
+        summary: 'Ingest sensor readings',
+        description: 'Accepts a Universal Payload Standard v1 document from an authenticated IoT device. Each call inserts a single time-series document into MongoDB. Duplicate metric names within one request are rejected.',
+        security: [{ bearerDeviceKey: [] }],
         body: {
           type: 'object',
           required: ['apiVersion', 'macaddress', 'sensorType', 'timestampMs', 'measurements'],
@@ -28,6 +32,16 @@ async function telemetryRoutes (fastify) {
                   unit: { type: 'string', minLength: 1 }
                 }
               }
+            }
+          }
+        },
+        response: {
+          201: {
+            description: 'Telemetry record stored.',
+            type: 'object',
+            properties: {
+              success: { type: 'boolean', example: true },
+              insertedId: { type: 'string', description: 'MongoDB ObjectId of the inserted document.' }
             }
           }
         }
