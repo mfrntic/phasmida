@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { MdCloudOff } from 'react-icons/md';
 import styles from './page.module.css';
-import { CORE_API_UNAVAILABLE_MESSAGE } from '@/lib/core-auth-api';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 
 const pillars = [
@@ -108,13 +108,20 @@ export default function HomePage() {
                 Sign in
               </Link>
             ) : (
-              <button
-                type="button"
-                className={`${styles.button} ${styles.primary}`}
-                onClick={() => openProto(CORE_API_UNAVAILABLE_MESSAGE)}
-              >
-                Smart Cloud unavailable
-              </button>
+              <div className={styles.availabilityWrap}>
+                <button
+                  type="button"
+                  className={styles.statusIndicator}
+                  aria-label="Smart Cloud is currently unavailable"
+                  aria-describedby="smart-cloud-status-tooltip"
+                >
+                  <MdCloudOff aria-hidden="true" />
+                  <span>Smart Cloud</span>
+                </button>
+                <span id="smart-cloud-status-tooltip" role="tooltip" className={styles.statusTooltip}>
+                  Smart Cloud is currently unavailable. Sign in appears here only when the service is enabled.
+                </span>
+              </div>
             )}
           </div>
 
@@ -143,13 +150,10 @@ export default function HomePage() {
           {coreApiAvailable ? (
             <Link href="/login" className={`${styles.button} ${styles.primary}`}>Login to Smart Cloud</Link>
           ) : (
-            <button
-              type="button"
-              className={`${styles.button} ${styles.primary}`}
-              onClick={() => openProto(CORE_API_UNAVAILABLE_MESSAGE)}
-            >
-              Smart Cloud unavailable
-            </button>
+            <div className={styles.mobileStatusNote}>
+              <MdCloudOff aria-hidden="true" />
+              <span>Smart Cloud is currently unavailable</span>
+            </div>
           )}
         </div>
       </div>
