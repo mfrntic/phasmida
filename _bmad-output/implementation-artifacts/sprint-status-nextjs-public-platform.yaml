@@ -36,17 +36,17 @@ backlog → in-progress → (review | blocked) → done
 
 | # | Task | Description | Dependencies | Owner | Status |
 |---|------|-------------|--------------|-------|--------|
-| 1 | Setup NextJS baseline | Create NextJS app with App Router, plain JS, folder structure | None | Dev | backlog |
-| 2 | Boundary documentation | Create `ARCHITECTURE_BOUNDARY.md` with ownership matrix | Task 1 | Architect | backlog |
-| 3 | Environment configuration | Setup `.env.local.example` and config validation | Task 1 | Dev | backlog |
+| 1 | Setup NextJS baseline | Create NextJS app with App Router, plain JS, folder structure | None | Dev | done |
+| 2 | Boundary documentation | Create `ARCHITECTURE_BOUNDARY.md` with ownership matrix | Task 1 | Architect | done |
+| 3 | Environment configuration | Setup `.env.local.example` and config validation | Task 1 | Dev | done |
 
 ### Phase 2: Backend Data Layer (Week 2–3)
 
 | # | Task | Description | Dependencies | Owner | Status |
 |---|------|-------------|--------------|-------|--------|
-| 4 | Mongo connection layer | Implement `lib/mongo.js` with singleton pattern | Task 1 | Dev | backlog |
-| 5 | Public read APIs | Implement GET endpoints for blog/products | Task 4 | Dev | backlog |
-| 6 | Public write APIs | Implement POST endpoints for forms with validation | Task 4 | Dev | backlog |
+| 4 | Mongo connection layer | Implement `lib/mongo.js` with singleton pattern | Task 1 | Dev | done |
+| 5 | Public read APIs | Implement GET endpoints for blog/products | Task 4 | Dev | done |
+| 6 | Public write APIs | Implement POST endpoints for forms with validation | Task 4 | Dev | done |
 
 ### Phase 3: Auth Integration (Week 3–4)
 
@@ -132,7 +132,7 @@ Week 5–6:
 ```yaml
 epic-1:
   title: "Platform Foundation and Boundaries"
-  status: backlog
+  status: done
   start_date: null
   end_date: null
   owner: null
@@ -148,7 +148,7 @@ epic-1:
 ```yaml
 story-1-1-nextjs-foundation:
   title: "Setup NextJS App Baseline with App Router and Plain JS"
-  status: backlog
+  status: done
   epic: epic-1
   owner: null
   task: 1
@@ -169,7 +169,7 @@ story-1-1-nextjs-foundation:
 ```yaml
 story-1-2-boundary-ownership-doc:
   title: "Define Architecture Boundary and Ownership Documentation"
-  status: backlog
+  status: done
   epic: epic-1
   owner: null
   task: 2
@@ -190,7 +190,7 @@ story-1-2-boundary-ownership-doc:
 ```yaml
 story-1-3-env-config-contract:
   title: "Implement Environment Configuration Strategy"
-  status: backlog
+  status: done
   epic: epic-1
   owner: null
   task: 3
@@ -211,7 +211,7 @@ story-1-3-env-config-contract:
 ```yaml
 epic-2:
   title: "NextJS Backend Public Data Layer"
-  status: backlog
+  status: done
   start_date: null
   end_date: null
   owner: null
@@ -227,7 +227,7 @@ epic-2:
 ```yaml
 story-2-1-mongo-connector:
   title: "Create Mongo Connection Layer for NextJS Backend"
-  status: backlog
+  status: done
   epic: epic-2
   owner: null
   task: 4
@@ -247,7 +247,7 @@ story-2-1-mongo-connector:
 ```yaml
 story-2-2-public-read-apis:
   title: "Implement Public Content Read APIs for Blog and Products"
-  status: backlog
+  status: done
   epic: epic-2
   owner: null
   task: 5
@@ -270,7 +270,7 @@ story-2-2-public-read-apis:
 ```yaml
 story-2-3-public-write-apis:
   title: "Implement Public Form Write APIs with Validation and Rate Limiting"
-  status: backlog
+  status: done
   epic: epic-2
   owner: null
   task: 6

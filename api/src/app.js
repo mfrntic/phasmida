@@ -17,6 +17,7 @@ async function buildApp (opts = {}) {
   })
 
   await fastify.register(require('./plugins/env'))
+  await fastify.register(require('./plugins/cors'))
   await fastify.register(require('./plugins/swagger'))
   await fastify.register(require('./plugins/rate-limit'))
   await fastify.register(require('./plugins/mongodb'))
