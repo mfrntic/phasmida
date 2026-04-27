@@ -355,6 +355,10 @@
   background: var(--bg-secondary);
 }
 
+.developersSection {
+  background: var(--surface);
+}
+
 .sectionDark {
   background: var(--dark);
   color: #fff;
@@ -483,6 +487,52 @@
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-card);
   padding: 14px;
+}
+
+.bioShopSection {
+  background: var(--bg-secondary);
+}
+
+.bioIntro {
+  max-width: 900px;
+}
+
+.bioGrid {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.bioCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
+.bioCard .sectionBody {
+  font-size: 16px;
+}
+
+.productNote {
+  color: var(--accent-forest);
+  font-size: 12px;
+  margin: 10px 0 8px;
+}
+
+.priceTag {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.bioActions {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .trustBar {
@@ -669,7 +719,8 @@
 @media (max-width: 1024px) {
   .grid4,
   .trustGrid,
-  .scrollCards {
+  .scrollCards,
+  .bioGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -704,6 +755,7 @@
   .grid4,
   .grid3,
   .scrollCards,
+  .bioGrid,
   .trustGrid,
   .footerGrid {
     grid-template-columns: 1fr;

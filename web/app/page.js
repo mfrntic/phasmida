@@ -63,6 +63,45 @@ const products = [
   '/assets/images/product-smart-controller.webp',
 ];
 
+const bioProducts = [
+  {
+    title: 'Forest Floor Premium Substrate',
+    text: 'Ready-to-use mix for tropical and temperate setups.',
+    note: 'Yellow pouch + clear window + 3 cm Phasmida sticker',
+    price: 'From 14 EUR',
+    image: '/assets/images/bio-substrate.jpg',
+    ctaLabel: 'Open Bio Shop',
+    target: 'Prepared substrates catalog',
+  },
+  {
+    title: 'Oak Leaf Litter - Clean & Dried',
+    text: 'Hand-sorted leaves for humidity buffering and natural cover.',
+    note: 'Yellow pouch + clear window + 3 cm Phasmida sticker',
+    price: 'From 9 EUR',
+    image: '/assets/images/bio-oak-leaf.jpg',
+    ctaLabel: 'Open Bio Shop',
+    target: 'Prepared substrates catalog',
+  },
+  {
+    title: 'Springtail Culture Boost Pack',
+    text: 'Active colony for mold control in bioactive setups.',
+    note: 'Yellow pouch + clear window + 3 cm Phasmida sticker',
+    price: 'From 11 EUR',
+    image: '/assets/images/bio-springtails.jpg',
+    ctaLabel: 'Join Waitlist',
+    target: 'Springtails waitlist',
+  },
+  {
+    title: 'Isopods - Dwarf White Starter',
+    text: 'Trichorhina tomentosa starter for cleanup crew and substrate health.',
+    note: 'Yellow pouch + clear window + 3 cm Phasmida sticker',
+    price: 'From 16 EUR',
+    image: '/assets/images/bio-isopods-dwarf-white.jpg',
+    ctaLabel: 'Join Waitlist',
+    target: 'Dwarf white isopods waitlist',
+  },
+];
+
 export default function HomePage() {
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -272,7 +311,45 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.sectionAlt}`} id="developers">
+        <section className={`${styles.section} ${styles.bioShopSection}`} id="bio-shop">
+          <div className={styles.container}>
+            <div className={styles.bioIntro}>
+              <p className={styles.sectionLabel}>BIO SHOP ESSENTIALS</p>
+              <h2 className={styles.sectionTitle}>Premium Bio Supplies for Healthy Enclosures.</h2>
+              <p className={styles.sectionBody}>
+                Substrates, oak leaf litter, springtails, and isopods. Packed in signature yellow stand-up pouches.
+              </p>
+            </div>
+
+            <div className={styles.bioGrid}>
+              {bioProducts.map((item) => (
+                <article className={styles.bioCard} key={item.title}>
+                  <div className={styles.cardImage} style={{ backgroundImage: `url(${item.image})` }} />
+                  <div className={styles.cardBody}>
+                    <h3 className={styles.cardTitle}>{item.title}</h3>
+                    <p className={styles.sectionBody}>{item.text}</p>
+                    <p className={styles.productNote}>{item.note}</p>
+                    <p className={styles.priceTag}>{item.price}</p>
+                    <button className={`${styles.button} ${styles.primary}`} onClick={() => openProto(item.target)}>
+                      {item.ctaLabel}
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <div className={styles.bioActions}>
+              <button className={`${styles.button} ${styles.ghostDark}`} onClick={() => openProto('Prepared substrates catalog')}>
+                Prepared Substrates
+              </button>
+              <button className={`${styles.button} ${styles.ghostDark}`} onClick={() => openProto('Microfauna waitlist')}>
+                Springtails & Isopods Waitlist
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.developersSection}`} id="developers">
           <div className={`${styles.container} ${styles.split}`}>
             <div>
               <p className={styles.sectionLabel}>FOR DEVELOPERS</p>

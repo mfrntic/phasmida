@@ -1,4 +1,10 @@
+import { Cinzel } from "next/font/google";
 import "./globals.css";
+
+const cinzel = Cinzel({
+  variable: "--font-cinzel",
+  subsets: ["latin"],
+});
 
 export const metadata = {
   title: "Phasmida - Smart Terrarium Monitoring",
@@ -7,7 +13,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en">
+    <html lang="en" className={cinzel.variable}>
       <body>{children}</body>
     </html>
   );
