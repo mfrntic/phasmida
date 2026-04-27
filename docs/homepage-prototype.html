@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="hr">
 <head>
   <meta charset="UTF-8" />
@@ -6,7 +6,7 @@
   <title>Phasmida Exotics - HomePage Prototype</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <style>
     :root {
@@ -43,7 +43,7 @@
       scroll-behavior: smooth;
       background: var(--bg-primary);
       color: var(--text-primary);
-      font-family: "Manrope", sans-serif;
+      font-family: "Source Sans 3", sans-serif;
       line-height: 1.6;
     }
 
@@ -84,11 +84,11 @@
     }
 
     .h2 {
-      font-family: "Fraunces", serif;
+      font-family: "Cinzel", serif;
       font-weight: 400;
-      font-size: clamp(28px, 4vw, 44px);
-      letter-spacing: 0.02em;
-      line-height: 1.15;
+      font-size: clamp(22px, 3.4vw, 38px);
+      letter-spacing: 0.05em;
+      line-height: 1.25;
       margin-bottom: 16px;
     }
 
@@ -202,10 +202,10 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      font-family: "Fraunces", serif;
-      font-size: 26px;
-      font-weight: 400;
-      letter-spacing: 0.02em;
+      font-family: "Cinzel", serif;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
     }
 
     .wordmark img {
@@ -401,11 +401,11 @@
     }
 
     .hero h1 {
-      font-family: "Fraunces", serif;
-      font-weight: 300;
-      font-size: clamp(40px, 6vw, 68px);
-      letter-spacing: 0.02em;
-      line-height: 1.1;
+      font-family: "Cinzel", serif;
+      font-weight: 400;
+      font-size: clamp(34px, 5.2vw, 58px);
+      letter-spacing: 0.07em;
+      line-height: 1.18;
       margin-bottom: 20px;
     }
 
@@ -460,13 +460,29 @@
       border: 1px solid var(--border-subtle);
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-soft);
-      padding: 28px;
+      padding: 0;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      text-align: center;
-      gap: 12px;
+      align-items: stretch;
+      text-align: left;
+      gap: 0;
       transition: transform var(--transition), box-shadow var(--transition);
+    }
+
+    .pillar-img {
+      width: 100%;
+      aspect-ratio: 3 / 2;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .pillar-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
     }
 
     .pillar-card:hover {
@@ -549,9 +565,9 @@
     }
 
     .pillar-title {
-      font-size: 22px;
+      font-size: 18px;
       font-weight: 600;
-      margin-bottom: 8px;
+      margin-bottom: 0;
       line-height: 1.25;
     }
 
@@ -720,9 +736,11 @@
     }
 
     .article-title {
-      font-family: "Fraunces", serif;
+      font-family: "Source Sans 3", sans-serif;
       font-size: 24px;
-      line-height: 1.2;
+      font-weight: 700;
+      letter-spacing: 0;
+      line-height: 1.25;
       margin: 10px 0 8px;
     }
 
@@ -864,6 +882,8 @@
     }
 
     .product-name {
+      font-family: "Source Sans 3", sans-serif;
+      font-size: 21px;
       font-weight: 700;
       margin-bottom: 8px;
     }
@@ -1023,6 +1043,7 @@
     }
 
     .footer-title {
+      font-family: "Source Sans 3", sans-serif;
       color: #fff;
       font-weight: 700;
       margin-bottom: 12px;
@@ -1044,7 +1065,7 @@
       margin-top: 24px;
       padding-top: 16px;
       display: flex;
-      justify-content: space-between;
+      justify-content: center;
       gap: 16px;
       flex-wrap: wrap;
       font-size: 12px;
@@ -1081,8 +1102,9 @@
     }
 
     .proto-card h3 {
-      font-family: "Fraunces", serif;
-      font-size: 30px;
+      font-family: "Cinzel", serif;
+      font-size: 28px;
+      letter-spacing: 0.04em;
       margin-bottom: 8px;
     }
 
@@ -1292,8 +1314,8 @@
       <div class="container">
         <div class="hero-content fade-up">
           <p class="hero-eyebrow">SMART CLOUD - SMART TERRARIUM MONITORING</p>
-          <h1>Your terrarium, understood.</h1>
-          <p class="hero-sub">Real-time terrarium telemetry, clear insights, and confident decisions - without guesswork.</p>
+          <h1>Your Terrarium, Understood.</h1>
+          <p class="hero-sub">Real-time terrarium telemetry. Clear insights. No guesswork.</p>
           <div class="hero-cta">
             <button class="btn btn-primary proto-trigger" data-proto-target="Smart Cloud page">Explore Smart Cloud</button>
             <button class="btn btn-ghost-light proto-trigger" data-proto-target="How it works page">See How It Works</button>
@@ -1307,36 +1329,36 @@
       <div class="container">
         <div class="fade-up" style="text-align:center; max-width: 860px; margin: 0 auto;">
           <p class="section-label">WHY SMART CLOUD</p>
-          <h2 class="h2">Monitoring that knows what matters in a terrarium.</h2>
+          <h2 class="h2">Built for Terrarium Reality.</h2>
         </div>
         <div class="pillars-grid">
           <article class="pillar-card pillar-1 fade-up">
-            <div class="icon-wrap">
-              <i class="fa-solid fa-temperature-half" aria-hidden="true"></i>
+            <div class="pillar-img" style="background-image:url('assets/images/pillar-sensing.jpg');"></div>
+            <div class="pillar-body">
+              <h3 class="pillar-title">Terrarium-specific sensing</h3>
+              <p class="body-large">Calibrated for the micro-climate inside your enclosure. Not generic room air.</p>
             </div>
-            <h3 class="pillar-title">Terrarium-specific sensing</h3>
-            <p class="body-large">Not generic room sensors. Calibrated for the micro-climate inside your enclosure.</p>
           </article>
           <article class="pillar-card pillar-2 fade-up">
-            <div class="icon-wrap">
-              <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+            <div class="pillar-img" style="background-image:url('assets/images/pillar-insights.jpg');"></div>
+            <div class="pillar-body">
+              <h3 class="pillar-title">Reliable daily insights</h3>
+              <p class="body-large">Clear readings on a visual timeline. No log files or configuration overhead.</p>
             </div>
-            <h3 class="pillar-title">Reliable daily insights</h3>
-            <p class="body-large">Consistent readings, surfaced in a clear timeline - without log files or configuration headaches.</p>
           </article>
           <article class="pillar-card pillar-3 fade-up">
-            <div class="icon-wrap">
-              <i class="fa-solid fa-wifi" aria-hidden="true"></i>
+            <div class="pillar-img" style="background-image:url('assets/images/pillar-pairing.jpg');"></div>
+            <div class="pillar-body">
+              <h3 class="pillar-title">Easy pairing, zero friction</h3>
+              <p class="body-large">Power on. Connect to Wi-Fi. Your device is in Smart Cloud automatically.</p>
             </div>
-            <h3 class="pillar-title">Easy pairing, zero friction</h3>
-            <p class="body-large">Power on, connect to Wi-Fi, and your device joins your Smart Cloud account automatically.</p>
           </article>
           <article class="pillar-card pillar-4 fade-up">
-            <div class="icon-wrap">
-              <i class="fa-solid fa-clock" aria-hidden="true"></i>
+            <div class="pillar-img" style="background-image:url('assets/images/pillar-awareness.jpg');"></div>
+            <div class="pillar-body">
+              <h3 class="pillar-title">Calm, continuous awareness</h3>
+              <p class="body-large">A living picture of your terrarium health, week over week.</p>
             </div>
-            <h3 class="pillar-title">Calm, continuous awareness</h3>
-            <p class="body-large">Not just alerts - a living picture of how your terrarium is doing, week over week.</p>
           </article>
         </div>
       </div>
@@ -1346,18 +1368,18 @@
       <div class="container split-grid">
         <div class="fade-up">
           <p class="section-label">THE PROBLEM</p>
-          <h2 class="h2">Generic sensors were not built for terrariums.</h2>
-          <p class="body-large">Most devices measure ambient air. Smart Cloud measures terrarium reality.</p>
+          <h2 class="h2">Without Internet Access, You Only See Your Terrarium When You Are Home.</h2>
+          <p class="body-large">Local-only setups keep your enclosure blind the moment you leave home.</p>
           <ul class="pinpoints">
-            <li>Micro-climate context, not generic room metrics.</li>
-            <li>Readable trends for faster daily decisions.</li>
-            <li>Purpose-built workflow for enclosure care.</li>
+            <li>Live terrarium telemetry on mobile and web, anywhere with internet.</li>
+            <li>Camera live feed adds visual context, not just sensor numbers.</li>
+            <li>Optional stream sharing unlocks community showcases and collaborative care.</li>
           </ul>
-          <button class="inline-link proto-trigger" data-proto-target="Smart Cloud differentiation page">Learn how Smart Cloud is different <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+          <button class="inline-link proto-trigger" data-proto-target="Remote live monitoring and camera features page">See remote monitoring and live feed features <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
         </div>
         <div class="split-visual fade-up" aria-label="Comparison visual">
-          <div class="visual-pane wrong">Generic weather sensor / wrong context</div>
-          <div class="visual-pane right">Phasmida node / terrarium-native context</div>
+          <div class="visual-pane wrong">Local-only setup / viewable only at home</div>
+          <div class="visual-pane right">Smart Cloud + camera / live on mobile and web</div>
         </div>
       </div>
     </section>
@@ -1366,7 +1388,7 @@
       <div class="container">
         <div class="fade-up" style="max-width:780px;">
           <p class="section-label">WHO IT IS FOR</p>
-          <h2 class="h2">Smart Cloud fits where you are.</h2>
+          <h2 class="h2">Smart Cloud Fits Where You Are.</h2>
         </div>
         <div class="cards-3">
           <article class="generic-card fade-up">
@@ -1398,7 +1420,7 @@
       <div class="container">
         <div class="fade-up" style="max-width:900px;">
           <p class="section-label">FROM THE KNOWLEDGE HUB</p>
-          <h2 class="h2">Education is how we earn trust.</h2>
+          <h2 class="h2">Education Is How We Earn Trust.</h2>
           <p class="body-large">Short, practical guides for better terrarium outcomes.</p>
         </div>
         <div class="article-grid">
@@ -1464,45 +1486,45 @@
     <section class="section dark-section" id="shop">
       <div class="container">
         <p class="section-label">SMART COMPONENTS</p>
-        <h2 class="h2">The hardware. Built for what is inside the glass.</h2>
-        <p class="dark-sub">Precision-engineered, Phasmida-firmware, Smart Cloud-ready. Pre-release - join the waitlist for early access.</p>
+        <h2 class="h2">The Hardware. Built for What Is Inside the Glass.</h2>
+        <p class="dark-sub">Phasmida firmware. Smart Cloud-ready. Pre-release - join the waitlist for early access.</p>
 
         <div class="product-row">
           <article class="product-card fade-up">
-            <div class="product-image" style="background-image:url('assets/images/product-1.jpg');"></div>
-            <h3 class="product-name">Phasmida Climate Node</h3>
-            <p class="dark-sub">Temperature, humidity, and pressure sensing for terrarium micro-climate monitoring.</p>
-            <p class="product-note">Smart Cloud compatible</p>
-            <p class="price-tag">From 129 EUR - pre-release</p>
+            <div class="product-image" style="background-image:url('assets/images/product-smart-controller.webp'); background-size:contain; background-color:#1a1a1a;"></div>
+            <h3 class="product-name">Phasmida Smart Controller</h3>
+            <p class="dark-sub">All-in-one terrarium monitor. Pre-assembled and pre-configured - plug into power, connect to Wi-Fi. Temperature, humidity, and air pressure stream live to Smart Cloud. View from any phone or browser.</p>
+            <p class="product-note">Smart Cloud compatible - Phasmida firmware - GAD-CLIMATE-01</p>
+            <p class="price-tag">Launch target: 99 EUR</p>
             <button class="btn btn-ghost-dark" style="width:100%;">Join Waitlist</button>
           </article>
           <article class="product-card fade-up">
-            <div class="product-image" style="background-image:url('assets/images/product-2.jpg');"></div>
-            <h3 class="product-name">Phasmida Climate Pro</h3>
-            <p class="dark-sub">High-precision environmental sensing for demanding or sensitive species.</p>
-            <p class="product-note">Smart Cloud compatible</p>
-            <p class="price-tag">From 189 EUR - pre-release</p>
+            <div class="product-image" style="background-image:url('assets/images/product-sensor-pro.webp'); background-size:contain; background-color:#1a1a1a;"></div>
+            <h3 class="product-name">Phasmida Pro Controller</h3>
+            <p class="dark-sub">Everything in the Smart Controller, plus advanced air quality monitoring with gas index. Built for sensitive or demanding species where standard temperature and humidity readings are not enough.</p>
+            <p class="product-note">Smart Cloud compatible - Phasmida firmware - GAD-CLIMATE-PRO-01</p>
+            <p class="price-tag">Launch target: 129 EUR</p>
             <button class="btn btn-ghost-dark" style="width:100%;">Join Waitlist</button>
           </article>
           <article class="product-card fade-up">
-            <div class="product-image" style="background-image:url('assets/images/product-3.jpg');"></div>
-            <h3 class="product-name">Phasmida Visual Node</h3>
-            <p class="dark-sub">Live visual monitoring with motion detection and cloud-connected snapshot logging.</p>
-            <p class="product-note">Smart Cloud compatible</p>
-            <p class="price-tag">From 169 EUR - pre-release</p>
+            <div class="product-image" style="background-image:url('assets/images/product-live-camera.jpg'); background-size:contain; background-color:#1a1a1a;"></div>
+            <h3 class="product-name">Phasmida Live Camera</h3>
+            <p class="dark-sub">Wide-angle fisheye camera with live stream to Smart Cloud. Watch your terrarium in real time from your phone or browser. Share a private stream link with your community.</p>
+            <p class="product-note">Smart Cloud compatible - Phasmida firmware - GAD-CAM-01</p>
+            <p class="price-tag">Launch target: 99 EUR</p>
             <button class="btn btn-ghost-dark" style="width:100%;">Join Waitlist</button>
           </article>
           <article class="product-card fade-up">
-            <div class="product-image" style="background-image:url('assets/images/product-4.jpg');"></div>
-            <h3 class="product-name">Smart Accessories</h3>
-            <p class="dark-sub">Grove-compatible add-ons for extended sensing range and enclosure layouts.</p>
-            <p class="product-note">Smart Cloud compatible</p>
-            <p class="price-tag">From 99 EUR - pre-release</p>
+            <div class="product-image" style="background-image:url('assets/images/product-smart-controller.webp'); background-size:contain; background-color:#1a1a1a;"></div>
+            <h3 class="product-name">Phasmida Smart Start Kit</h3>
+            <p class="dark-sub">Smart Controller and Live Camera in one box. Full environmental telemetry plus live visual monitoring - everything you need to set up your first Smart Cloud terrarium workspace.</p>
+            <p class="product-note">Smart Cloud compatible - Phasmida firmware - 6-month Keeper tier included</p>
+            <p class="price-tag">Launch target: 199 EUR</p>
             <button class="btn btn-ghost-dark" style="width:100%;">Join Waitlist</button>
           </article>
         </div>
 
-        <p class="small-print">Pre-release pricing. Indicative only. Starting from 99 EUR. Up to 50% discount available for selected pre-release batches.</p>
+        <p class="small-print">Pre-release policy: hardware discounts are capped at 15% for strictly limited founder batches. Up to 50% promotions apply only to first subscription months (Keeper), never to device MSRP.</p>
         <div style="margin-top: 20px;">
           <button class="btn btn-ghost-light proto-trigger" data-proto-target="Smart Components catalog">Browse Smart Components <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
         </div>
@@ -1513,15 +1535,15 @@
       <div class="container">
         <div class="bio-shop-intro fade-up">
           <p class="section-label">BIO SHOP ESSENTIALS</p>
-          <h2 class="h2" style="font-size:clamp(28px,3.4vw,38px); margin-bottom:10px;">Premium bio supplies for healthy enclosures.</h2>
-          <p class="body-large">Substrates, oak leaf litter, springtails, and dwarf white isopods - packed in signature yellow stand-up pouches with a clear window and a 3 cm Phasmida sticker label.</p>
+          <h2 class="h2" style="font-size:clamp(20px,2.8vw,32px); margin-bottom:10px;">Premium Bio Supplies for Healthy Enclosures.</h2>
+          <p class="body-large">Substrates, oak leaf litter, springtails, and isopods. Packed in signature yellow stand-up pouches.</p>
         </div>
 
         <div class="product-row" style="margin-top: 24px;">
           <article class="bio-card fade-up">
             <div class="product-image" style="background-image:url('assets/images/bio-substrate.jpg');"></div>
             <h3 class="product-name">Forest Floor Premium Substrate</h3>
-            <p class="body-large">Ready mix for tropical and temperate setups: structure, moisture retention, and airflow balance.</p>
+            <p class="body-large">Ready-to-use mix for tropical and temperate setups.</p>
             <p class="product-note">Yellow pouch + clear window + 3 cm Phasmida sticker</p>
             <p class="price-tag">From 14 EUR</p>
             <button class="btn btn-primary" style="width:100%;">Open Bio Shop</button>
@@ -1529,7 +1551,7 @@
           <article class="bio-card fade-up">
             <div class="product-image" style="background-image:url('assets/images/bio-oak-leaf.jpg');"></div>
             <h3 class="product-name">Oak Leaf Litter - Clean &amp; Dried</h3>
-            <p class="body-large">Hand-sorted hrastovo lisce for humidity buffering, microfauna nutrition, and natural cover.</p>
+            <p class="body-large">Hand-sorted leaves for humidity buffering and natural cover.</p>
             <p class="product-note">Yellow pouch + clear window + 3 cm Phasmida sticker</p>
             <p class="price-tag">From 9 EUR</p>
             <button class="btn btn-primary" style="width:100%;">Open Bio Shop</button>
@@ -1537,7 +1559,7 @@
           <article class="bio-card fade-up">
             <div class="product-image" style="background-image:url('assets/images/bio-springtails.jpg');"></div>
             <h3 class="product-name">Springtail Culture Boost Pack</h3>
-            <p class="body-large">Active springtail colony for mold control and active soil support in bioactive terrariums.</p>
+            <p class="body-large">Active colony for mold control in bioactive setups.</p>
             <p class="product-note">Yellow pouch + clear window + 3 cm Phasmida sticker</p>
             <p class="price-tag">From 11 EUR</p>
             <button class="btn btn-primary proto-trigger" data-proto-target="Springtails waitlist" style="width:100%;">Join Waitlist</button>
@@ -1545,7 +1567,7 @@
           <article class="bio-card fade-up">
             <div class="product-image" style="background-image:url('assets/images/bio-isopods-dwarf-white.jpg');"></div>
             <h3 class="product-name">Isopods - Dwarf White Starter</h3>
-            <p class="body-large">Stable Trichorhina tomentosa starter culture for cleanup crew and substrate health.</p>
+            <p class="body-large">Trichorhina tomentosa starter for cleanup crew and substrate health.</p>
             <p class="product-note">Yellow pouch + clear window + 3 cm Phasmida sticker</p>
             <p class="price-tag">From 16 EUR</p>
             <button class="btn btn-primary proto-trigger" data-proto-target="Dwarf white isopods waitlist" style="width:100%;">Join Waitlist</button>
@@ -1563,11 +1585,10 @@
       <div class="container dev-grid">
         <div class="fade-up">
           <p class="section-label">FOR DEVELOPERS</p>
-          <h2 class="h2">Build on top of Smart Cloud.</h2>
+          <h2 class="h2">Build on Top of Smart Cloud.</h2>
           <p class="body-large">A focused API for telemetry, integrations, and controlled BYOH onboarding.</p>
           <ul class="pinpoints">
             <li>Public docs: quickstart, auth, errors, limits, changelog.</li>
-            <li>Admin key lifecycle stays private in v1.</li>
             <li>BYOH access is manual and review-based.</li>
           </ul>
           <div style="margin-top:22px; display:flex; gap:12px; flex-wrap:wrap;">
@@ -1593,15 +1614,13 @@ Authorization: Bearer &lt;api_key&gt;
         <div class="founder-photo fade-up" aria-label="Founder portrait placeholder"></div>
         <div class="fade-up">
           <p class="section-label">THE STORY BEHIND PHASMIDA</p>
-          <h2 class="h2">Built by someone who actually keeps terrariums.</h2>
+          <h2 class="h2">Built by Someone Who Actually Keeps Terrariums.</h2>
           <p class="body-large">Phasmida began with species-first field experience, not trend-chasing hardware.</p>
           <ul class="pinpoints">
             <li>Ecology-rooted decisions, tested in real enclosures.</li>
-            <li>Terrarium-first assumptions in every product choice.</li>
             <li>Practical guidance for everyday keepers.</li>
           </ul>
           <div class="tag-row">
-            <span class="pill">Forestry background</span>
             <span class="pill">Species research</span>
             <span class="pill">Terrarium ecology</span>
             <span class="pill">10+ years hands-on</span>
@@ -1635,7 +1654,7 @@ Authorization: Bearer &lt;api_key&gt;
     <section class="cta-final">
       <div class="container cta-wrap fade-up">
         <p class="section-label" style="color:#9a9a90;">GET STARTED</p>
-        <h2 class="h2" style="font-weight:300; font-size:clamp(34px,5vw,52px);">Where do you want to start?</h2>
+        <h2 class="h2" style="font-size:clamp(26px,4.2vw,44px);">Where Do You Want to Start?</h2>
         <div class="cta-buttons">
           <div>
             <button class="btn btn-primary proto-trigger" data-proto-target="Smart Cloud page">Explore Smart Cloud</button>
@@ -1702,7 +1721,6 @@ Authorization: Bearer &lt;api_key&gt;
 
       <div class="footer-bottom">
         <span>Copyright 2026 Phasmida Exotics. All rights reserved.</span>
-        <button class="footer-login proto-trigger" data-proto-target="Smart Cloud backend login">Login to Smart Cloud</button>
       </div>
     </div>
   </footer>

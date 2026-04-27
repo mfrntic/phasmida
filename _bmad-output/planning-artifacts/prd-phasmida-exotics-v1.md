@@ -273,6 +273,12 @@ Pricing assumptions:
 - Ranges include hardware BOM, assembly, QA, packaging, warranty reserve, and sustainable margin for low-volume v1 production.
 - Camera SKU has two viable models: camera-only node (lower bound) or camera + CoreS3 display/control bundle (upper bound).
 
+Commercial pricing policy (locked for v1):
+- Public launch anchor prices: `GAD-CLIMATE-01` = 99 €, `GAD-CLIMATE-PRO-01` = 129 €, `GAD-CAM-01` = 99 €, `GAD-STARTER-KIT` = 199 €.
+- Pre-release hardware discount cap: standard early-access up to 10%; founder batch up to 15% with strict quantity limits.
+- Up to 50% promotional discounts are allowed only on subscription onboarding offers (e.g., first 1-3 months of Keeper), never on gadget MSRP.
+- Hardware pricing floor rule: do not sell below a 25% gross margin after BOM + assembly + QA + packaging + warranty reserve.
+
 ### v1 Firmware Features
 - WiFi provisioning via captive portal (first boot)
 - Automatic reconnect on WiFi drop
