@@ -2,67 +2,19 @@ import Button from '@/app/components/Button';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import ProtoModal from '@/app/components/ProtoModal';
+import { pillars, useCases } from '@/app/homepage-content';
 import { getDatabase } from '@/lib/mongo';
 import styles from './page.module.css';
 
 // ISR: revalidate homepage data from DB every hour
 export const revalidate = 3600;
 
-const pillars = [
-  {
-    title: 'Terrarium-specific sensing',
-    text: 'Calibrated for the micro-climate inside your enclosure. Not generic room air.',
-    image: '/assets/images/pillar-sensing.jpg',
-  },
-  {
-    title: 'Reliable daily insights',
-    text: 'Clear readings on a visual timeline. No log files or configuration overhead.',
-    image: '/assets/images/pillar-insights.jpg',
-  },
-  {
-    title: 'Easy pairing, zero friction',
-    text: 'Power on. Connect to Wi-Fi. Your device is in Smart Cloud automatically.',
-    image: '/assets/images/pillar-pairing.jpg',
-  },
-  {
-    title: 'Calm, continuous awareness',
-    text: 'A living picture of your terrarium health, week over week.',
-    image: '/assets/images/pillar-awareness.jpg',
-  },
-];
-
-const useCases = [
-  {
-    title: 'Start confident. Stay informed.',
-    text: 'Know what matters from day one with plain-language insights.',
-    image: '/assets/images/usecase-beginner.jpg',
-  },
-  {
-    title: 'A living science lesson.',
-    text: 'Turn every enclosure into real-time classroom data.',
-    image: '/assets/images/usecase-classroom.jpg',
-  },
-  {
-    title: 'Full visibility across every enclosure.',
-    text: 'One workspace. Multiple enclosures. Faster intervention.',
-    image: '/assets/images/usecase-advanced.jpg',
-  },
-];
-
-const blogPosts = [
-  '/assets/images/blog-1.jpg',
-  '/assets/images/blog-2.jpg',
-  '/assets/images/blog-3.jpg',
-  '/assets/images/blog-4.jpg',
-  '/assets/images/blog-5.jpg',
-  '/assets/images/blog-6.jpg',
-];
-
 export default async function HomePage() {
   // Fetch live data from MongoDB directly (server component - no HTTP round-trip)
   let products = [];
   let bioProducts = [];
   let blogPostsFromDb = [];
+  let homeDataAvailable = true;
 
   try {
     const db = await getDatabase();
@@ -74,27 +26,9 @@ export default async function HomePage() {
     products = smartComponents;
     bioProducts = bioShop;
     blogPostsFromDb = posts;
-  } catch {
-    // DB not available - fall back to static placeholder data
-    products = [
-      { _id: '1', name: 'Smart Controller', description: 'Live telemetry and reliable enclosure awareness.', image: '/assets/images/product-smart-controller.webp', price: null },
-      { _id: '2', name: 'Sensor Pro', description: 'Live telemetry and reliable enclosure awareness.', image: '/assets/images/product-sensor-pro.webp', price: null },
-      { _id: '3', name: 'Live Camera', description: 'Live telemetry and reliable enclosure awareness.', image: '/assets/images/product-live-camera.jpg', price: null },
-      { _id: '4', name: 'Smart Controller', description: 'Live telemetry and reliable enclosure awareness.', image: '/assets/images/product-smart-controller.webp', price: null },
-    ];
-    bioProducts = [
-      { _id: 'b1', name: 'Forest Floor Premium Substrate', description: 'Ready-to-use mix for tropical and temperate setups.', image: '/assets/images/bio-substrate.jpg', price: 14 },
-      { _id: 'b2', name: 'Oak Leaf Litter - Clean & Dried', description: 'Hand-sorted leaves for humidity buffering and natural cover.', image: '/assets/images/bio-oak-leaf.jpg', price: 9 },
-      { _id: 'b3', name: 'Springtail Culture Boost Pack', description: 'Active colony for mold control in bioactive setups.', image: '/assets/images/bio-springtails.jpg', price: 11 },
-      { _id: 'b4', name: 'Isopods - Dwarf White Starter', description: 'Trichorhina tomentosa starter for cleanup crew and substrate health.', image: '/assets/images/bio-isopods-dwarf-white.jpg', price: 16 },
-    ];
-    blogPostsFromDb = blogPosts.slice(0, 3).map((image, idx) => ({
-      _id: String(idx),
-      title: `Knowledge Article #${idx + 1}`,
-      excerpt: 'Practical terrarium guidance with clear steps and no noise.',
-      image,
-      slug: null,
-    }));
+  } catch (error) {
+    homeDataAvailable = false;
+    console.error('[HomePage] Failed to load MongoDB homepage data:', error?.message || error);
   }
 
   return (
@@ -106,14 +40,14 @@ export default async function HomePage() {
           <div className={styles.heroMedia} />
           <div className={styles.container}>
             <div className={styles.heroContent}>
-              <p className={styles.eyebrow}>SMART CLOUD - SMART TERRARIUM MONITORING</p>
-              <h1 className={styles.heroTitle}>Your Terrarium, Understood.</h1>
-              <p className={styles.heroSub}>Real-time terrarium telemetry. Clear insights. No guesswork.</p>
+              <p className={styles.eyebrow}>SMART CLOUD — FOR SERIOUS KEEPERS</p>
+              <h1 className={styles.heroTitle}>One Smart Cloud. For Every Terrarium You Keep.</h1>
+              <p className={styles.heroSub}>A software studio building the dashboard, alerts and history layer your collection deserves. Reachable from any browser or phone. Backed by our own hardware - because nobody else made it right.</p>
               <div className={styles.heroCta}>
                 <Button variant="primary" size="lg" href="/smartcloud">
-                  Explore Smart Cloud
+                  See Smart Cloud
                 </Button>
-                <ProtoModal label="See How It Works" target="How it works page" variant="ghostLight" size="lg" />
+                <ProtoModal label="How it works" target="How it works page" variant="ghostLight" size="lg" />
               </div>
             </div>
           </div>
@@ -122,7 +56,7 @@ export default async function HomePage() {
         <section className={styles.section} id="smart-cloud">
           <div className={styles.container}>
             <p className={styles.sectionLabel}>WHY SMART CLOUD</p>
-            <h2 className={styles.sectionTitle}>Built for Terrarium Reality.</h2>
+            <h2 className={styles.sectionTitle}>Smart Cloud — Built Around Your Whole Collection.</h2>
             <div className={styles.grid4}>
               {pillars.map((pillar) => (
                 <article className={styles.card} key={pillar.title}>
@@ -143,16 +77,24 @@ export default async function HomePage() {
         <section className={`${styles.section} ${styles.sectionAlt}`}>
           <div className={`${styles.container} ${styles.split}`}>
             <div>
-              <p className={styles.sectionLabel}>THE PROBLEM</p>
-              <h2 className={styles.sectionTitle}>Without Internet Access, You Only See Your Terrarium When You Are Home.</h2>
-              <p className={styles.sectionBody}>Local-only setups keep your enclosure blind the moment you leave home.</p>
-              <Button variant="ghostDark" size="md" href="/smartcloud">
-                See remote monitoring
-              </Button>
+              <p className={styles.sectionLabel}>WHY WE BUILT THIS</p>
+              <h2 className={styles.sectionTitle}>Precise Readings. Live View. From Anywhere.</h2>
+              <p className={styles.sectionBody}>We wanted to know what is actually happening inside our bioactive setups — exact temperature, exact humidity — and see it from wherever we are. That is the whole idea. Smart Cloud makes it work.</p>
+              <div style={{ marginTop: '32px' }}>
+                <Button variant="ghostDark" size="md" href="/smartcloud">
+                  Explore Smart Cloud
+                </Button>
+              </div>
             </div>
-            <div className={styles.visualSplit}>
-              <div className={`${styles.visualPane} ${styles.visualWrong}`}>Local-only setup / viewable only at home</div>
-              <div className={`${styles.visualPane} ${styles.visualRight}`}>Smart Cloud + camera / live on mobile and web</div>
+            <div className={styles.visualCard}>
+              <div className={styles.liveReadout}>
+                <span className={styles.liveDot} />
+                <span>26.4 °C</span>
+                <span className={styles.liveReadoutSep}>·</span>
+                <span>78% RH</span>
+                <span className={styles.liveReadoutSep}>·</span>
+                <span>Live</span>
+              </div>
             </div>
           </div>
         </section>
@@ -160,7 +102,7 @@ export default async function HomePage() {
         <section className={styles.section}>
           <div className={styles.container}>
             <p className={styles.sectionLabel}>WHO IT IS FOR</p>
-            <h2 className={styles.sectionTitle}>Smart Cloud Fits Where You Are.</h2>
+            <h2 className={styles.sectionTitle}>For Keepers Who Take It Seriously.</h2>
             <div className={styles.grid3}>
               {useCases.map((item) => (
                 <article className={styles.card} key={item.title}>
@@ -173,48 +115,60 @@ export default async function HomePage() {
               ))}
             </div>
             <div style={{ textAlign: 'center', marginTop: '32px' }}>
-              <Button variant="ghostDark" size="md" href="/smartcloud">See All Features</Button>
+              <Button variant="ghostDark" size="md" href="/smartcloud">All Smart Cloud features</Button>
             </div>
           </div>
         </section>
 
         <section className={styles.section} id="blog">
           <div className={styles.container}>
-            <p className={styles.sectionLabel}>FROM THE KNOWLEDGE HUB</p>
-            <h2 className={styles.sectionTitle}>Education Is How We Earn Trust.</h2>
-            <div className={styles.grid3}>
-              {blogPostsFromDb.map((post) => (
-                <article className={styles.card} key={String(post._id)}>
-                  {post.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${post.image})` }} />}
-                  <div className={styles.cardBody}>
-                    <h3 className={styles.cardTitle}>{post.title}</h3>
-                    <p className={styles.sectionBody}>{post.excerpt}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <p className={styles.sectionLabel}>FIELD NOTES</p>
+            <h2 className={styles.sectionTitle}>What We Have Learned, Written Down.</h2>
+            {blogPostsFromDb.length > 0 ? (
+              <div className={styles.grid3}>
+                {blogPostsFromDb.map((post) => (
+                  <article className={styles.card} key={String(post._id)}>
+                    {post.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${post.image})` }} />}
+                    <div className={styles.cardBody}>
+                      <h3 className={styles.cardTitle}>{post.title}</h3>
+                      <p className={styles.sectionBody}>{post.excerpt}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.sectionBody}>
+                {homeDataAvailable ? 'No published posts yet.' : 'Field notes are temporarily unavailable.'}
+              </p>
+            )}
             <div style={{ textAlign: 'center', marginTop: '32px' }}>
-              <Button variant="ghostDark" size="md" href="/blog">Browse Knowledge Hub</Button>
+              <Button variant="ghostDark" size="md" href="/blog">Read the field notes</Button>
             </div>
           </div>
         </section>
 
         <section className={`${styles.section} ${styles.sectionDark}`} id="shop">
           <div className={styles.container}>
-            <p className={styles.sectionLabel}>SMART COMPONENTS</p>
-            <h2 className={styles.sectionTitle}>The Hardware. Built for What Is Inside the Glass.</h2>
-            <p className={styles.sectionBody}>Phasmida firmware. Smart Cloud-ready. Pre-release waitlist is open.</p>
-            <div className={styles.grid4}>
-              {products.map((product) => (
-                <article className={styles.darkCard} key={String(product._id)}>
-                  {product.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${product.image})` }} />}
-                  <h3 className={styles.cardTitle}>{product.name}</h3>
-                  <p className={styles.sectionBody}>{product.description}</p>
-                </article>
-              ))}
-            </div>
+            <p className={styles.sectionLabel}>THE HARDWARE</p>
+            <h2 className={styles.sectionTitle}>Devices That Speak Smart Cloud Out of the Box.</h2>
+            <p className={styles.sectionBody}>We are a software studio first - but we make our own sensors and controllers because nobody else built them right for terrariums. Pre-release waitlist is open.</p>
+            {products.length > 0 ? (
+              <div className={styles.grid4}>
+                {products.map((product) => (
+                  <article className={styles.darkCard} key={String(product._id)}>
+                    {product.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${product.image})` }} />}
+                    <h3 className={styles.cardTitle}>{product.name}</h3>
+                    <p className={styles.sectionBody}>{product.description}</p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.sectionBody}>
+                {homeDataAvailable ? 'No hardware products are published yet.' : 'Hardware catalog is temporarily unavailable.'}
+              </p>
+            )}
             <div style={{ textAlign: 'center', marginTop: '40px' }}>
-              <Button variant="ghostLight" size="lg" href="/shop">Browse Devices &amp; Join Waitlist</Button>
+              <Button variant="ghostLight" size="lg" href="/shop">See all devices</Button>
             </div>
           </div>
         </section>
@@ -222,28 +176,34 @@ export default async function HomePage() {
         <section className={`${styles.section} ${styles.bioShopSection}`} id="bio-shop">
           <div className={styles.container}>
             <div className={styles.bioIntro}>
-              <p className={styles.sectionLabel}>BIO SHOP ESSENTIALS</p>
-              <h2 className={styles.sectionTitle}>Premium Bio Supplies for Healthy Enclosures.</h2>
+              <p className={styles.sectionLabel}>BIO SUPPLIES</p>
+              <h2 className={styles.sectionTitle}>The Other Half of a Healthy Enclosure.</h2>
               <p className={styles.sectionBody}>
-                Substrates, oak leaf litter, springtails, and isopods. Packed in signature yellow stand-up pouches.
+                Substrates we mix ourselves. Cleanup crews we keep alive in our own colonies. Packed in our yellow pouches.
               </p>
             </div>
 
-            <div className={styles.bioGrid}>
-              {bioProducts.map((item) => (
-                <article className={styles.bioCard} key={String(item._id)}>
-                  {item.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${item.image})` }} />}
-                  <div className={styles.cardBody}>
-                    <h3 className={styles.cardTitle}>{item.name}</h3>
-                    <p className={styles.sectionBody}>{item.description}</p>
-                    {item.price != null && <p className={styles.priceTag}>From {item.price} EUR</p>}
-                  </div>
-                </article>
-              ))}
-            </div>
+            {bioProducts.length > 0 ? (
+              <div className={styles.bioGrid}>
+                {bioProducts.map((item) => (
+                  <article className={styles.bioCard} key={String(item._id)}>
+                    {item.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${item.image})` }} />}
+                    <div className={styles.cardBody}>
+                      <h3 className={styles.cardTitle}>{item.name}</h3>
+                      <p className={styles.sectionBody}>{item.description}</p>
+                      {item.price != null && <p className={styles.priceTag}>From {item.price} EUR</p>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.sectionBody}>
+                {homeDataAvailable ? 'No bio supplies are published yet.' : 'Bio supplies are temporarily unavailable.'}
+              </p>
+            )}
 
             <div style={{ textAlign: 'center', marginTop: '40px' }}>
-              <Button variant="primary" size="lg" href="/shop">Browse All Products</Button>
+              <Button variant="primary" size="lg" href="/shop">Open the shop</Button>
             </div>
           </div>
         </section>
@@ -252,10 +212,10 @@ export default async function HomePage() {
           <div className={`${styles.container} ${styles.split}`}>
             <div>
               <p className={styles.sectionLabel}>FOR DEVELOPERS</p>
-              <h2 className={styles.sectionTitle}>Build on Top of Smart Cloud.</h2>
-              <p className={styles.sectionBody}>A focused API for telemetry, integrations, and controlled BYOH onboarding.</p>
+              <h2 className={styles.sectionTitle}>Open API. Your Data Is Yours.</h2>
+              <p className={styles.sectionBody}>Pull telemetry into your own dashboards. Bring your own hardware. We are developers too - we hate locked ecosystems as much as you do.</p>
               <Button variant="ghostDark" size="md" href="/developers">
-                Explore API Docs
+                Read the API docs
               </Button>
             </div>
             <pre className={styles.cardBody} style={{ background: '#1c1c1a', color: '#e8e6e1', borderRadius: 10 }}>
@@ -276,11 +236,11 @@ Authorization: Bearer <api_key>
           <div className={`${styles.container} ${styles.split}`}>
             <div className={styles.cardImage} style={{ minHeight: 320, backgroundImage: "url('/assets/images/founder.jpg')" }} />
             <div>
-              <p className={styles.sectionLabel}>THE STORY BEHIND PHASMIDA</p>
-              <h2 className={styles.sectionTitle}>Built by Someone Who Actually Keeps Terrariums.</h2>
-              <p className={styles.sectionBody}>Phasmida began with species-first field experience, not trend-chasing hardware.</p>
+              <p className={styles.sectionLabel}>WHO WE ARE</p>
+              <h2 className={styles.sectionTitle}>A Software Studio. Run by Keepers.</h2>
+              <p className={styles.sectionBody}>Phasmida is a small software company. We build Smart Cloud, write the firmware, design the hardware, and answer support emails ourselves. We keep terrariums and breed species - which is why we knew exactly what was missing.</p>
               <div style={{ marginTop: '24px' }}>
-                <Button variant="ghostDark" size="md" href="/about">Read Our Story</Button>
+                <Button variant="ghostDark" size="md" href="/about">Meet the studio</Button>
               </div>
             </div>
           </div>
@@ -289,20 +249,20 @@ Authorization: Bearer <api_key>
         <section className={styles.trustBar}>
           <div className={`${styles.container} ${styles.trustGrid}`}>
             <article>
-              <h3 className={styles.trustTitle}>EU-native orientation</h3>
-              <p>Built and operated from within the EU.</p>
+              <h3 className={styles.trustTitle}>Made in the EU</h3>
+              <p>Designed, assembled and shipped from within the EU.</p>
             </article>
             <article>
               <h3 className={styles.trustTitle}>Phasmida firmware</h3>
-              <p>Every device ships with validated software.</p>
+              <p>Our own software. No third-party cloud lock-in.</p>
             </article>
             <article>
-              <h3 className={styles.trustTitle}>Quality process</h3>
-              <p>Devices are tested before shipping.</p>
+              <h3 className={styles.trustTitle}>Tested before shipping</h3>
+              <p>Each device runs through our bench before it leaves.</p>
             </article>
             <article>
-              <h3 className={styles.trustTitle}>Real support</h3>
-              <p>You are talking to the people who built it.</p>
+              <h3 className={styles.trustTitle}>Talk to the makers</h3>
+              <p>Support replies come from the people who built it.</p>
             </article>
           </div>
         </section>
@@ -310,11 +270,11 @@ Authorization: Bearer <api_key>
         <section className={styles.ctaFinal}>
           <div className={styles.container}>
             <p className={styles.sectionLabel}>GET STARTED</p>
-            <h2 className={styles.sectionTitle}>Where Do You Want to Start?</h2>
+            <h2 className={styles.sectionTitle}>Pick Your Way In.</h2>
             <div className={styles.ctaRow}>
-              <Button variant="primary" size="lg" href="/smartcloud">Explore Smart Cloud</Button>
-              <Button variant="ghostLight" size="lg" href="/shop">Join Components Waitlist</Button>
-              <Button variant="ghostLight" size="lg" href="/developers">Developers & API Docs</Button>
+              <Button variant="primary" size="lg" href="/smartcloud">Open Smart Cloud</Button>
+              <Button variant="ghostLight" size="lg" href="/shop">Browse the shop</Button>
+              <Button variant="ghostLight" size="lg" href="/developers">Read the API</Button>
             </div>
           </div>
         </section>

@@ -14,6 +14,19 @@ import { config } from './config.js';
 let mongoClient = null;
 let database = null;
 
+async function createIndexSafely(collection, keys, options = {}) {
+  try {
+    await collection.createIndex(keys, options);
+  } catch (err) {
+    if (err?.codeName === 'IndexOptionsConflict' || err?.codeName === 'IndexKeySpecsConflict') {
+      console.warn(`[Mongo] Keeping existing index on ${collection.collectionName}: ${err.message}`);
+      return;
+    }
+
+    throw err;
+  }
+}
+
 async function ensureCollections(db) {
   const collections = await db.listCollections().toArray();
   const existing = new Set(collections.map((c) => c.name));
@@ -35,18 +48,19 @@ async function ensureCollections(db) {
     }
   }
 
-  await db.collection('blog_posts').createIndex({ slug: 1, locale: 1 }, { unique: true });
-  await db.collection('blog_posts').createIndex({ locale: 1, published: 1, publishedAt: -1 });
-  await db.collection('blog_posts').createIndex({ locale: 1, category: 1, published: 1 });
-  await db.collection('blog_posts').createIndex(
+  await createIndexSafely(db.collection('blog_posts'), { slug: 1 }, { unique: true });
+  await createIndexSafely(db.collection('blog_posts'), { published: 1, publishedAt: -1 });
+  await createIndexSafely(db.collection('blog_posts'), { category: 1, published: 1 });
+  await createIndexSafely(
+    db.collection('blog_posts'),
     { title: 'text', excerpt: 'text', body: 'text' },
     { default_language: 'none' }
   );
-  await db.collection('blog_categories').createIndex({ slug: 1 }, { unique: true });
-  await db.collection('products').createIndex({ sku: 1, locale: 1 }, { unique: true });
-  await db.collection('products').createIndex({ locale: 1, category: 1, available: 1 });
-  await db.collection('waitlist_entries').createIndex({ email: 1 }, { unique: true });
-  await db.collection('newsletter_subscriptions').createIndex({ email: 1 }, { unique: true });
+  await createIndexSafely(db.collection('blog_categories'), { slug: 1 }, { unique: true });
+  await createIndexSafely(db.collection('products'), { sku: 1 }, { unique: true });
+  await createIndexSafely(db.collection('products'), { category: 1, available: 1 });
+  await createIndexSafely(db.collection('waitlist_entries'), { email: 1 }, { unique: true });
+  await createIndexSafely(db.collection('newsletter_subscriptions'), { email: 1 }, { unique: true });
 }
 
 /**
