@@ -17,6 +17,7 @@ function getRawConfig() {
     'NEXT_PUBLIC_SITE_URL',
     'NEXT_PUBLIC_CORE_API_BASE_URL',
     'MONGODB_URI',
+    'MONGO_DB',
   ];
 
   const missing = requiredVars.filter((key) => !process.env[key]);
@@ -35,6 +36,7 @@ function getRawConfig() {
 
     // Server-side (secret)
     mongoUri: process.env.MONGODB_URI,
+    mongoDb: process.env.MONGO_DB,
     nodeEnv: process.env.NODE_ENV || 'development',
 
     // Derived flags

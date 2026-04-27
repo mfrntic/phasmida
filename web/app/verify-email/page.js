@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CORE_API_UNAVAILABLE_MESSAGE, verifyEmailWithCoreApi } from '@/lib/core-auth-api';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 
-export default function VerifyEmailPage() {
+function VerifyEmailPageContent() {
   const searchParams = useSearchParams();
   const [error, setError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
@@ -85,5 +85,13 @@ export default function VerifyEmailPage() {
         </p>
       ) : null}
     </main>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <Suspense fallback={<main style={{ maxWidth: 480, margin: '3rem auto', padding: '0 1rem' }}>Loading...</main>}>
+      <VerifyEmailPageContent />
+    </Suspense>
   );
 }

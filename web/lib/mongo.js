@@ -14,26 +14,39 @@ import { config } from './config.js';
 let mongoClient = null;
 let database = null;
 
-function getDatabaseName() {
-  const connectionString = config.mongoUri;
+async function ensureCollections(db) {
+  const collections = await db.listCollections().toArray();
+  const existing = new Set(collections.map((c) => c.name));
 
-  try {
-    const normalizedUri = connectionString.startsWith('mongodb://') || connectionString.startsWith('mongodb+srv://')
-      ? connectionString
-      : `mongodb://${connectionString}`;
-    const parsedUri = new URL(normalizedUri);
-    const databaseName = parsedUri.pathname.replace(/^\//, '');
+  const toCreate = [
+    'blog_posts',
+    'blog_categories',
+    'products',
+    'waitlist_entries',
+    'contact_submissions',
+    'newsletter_subscriptions',
+    'byoh_leads',
+  ];
 
-    if (!databaseName) {
-      throw new Error('missing database name');
+  for (const name of toCreate) {
+    if (!existing.has(name)) {
+      await db.createCollection(name);
+      console.log(`[Mongo] Created collection: ${name}`);
     }
-
-    return decodeURIComponent(databaseName);
-  } catch {
-    throw new Error(
-      'MONGODB_URI must include a database name, e.g. mongodb://localhost:27017/phasmida_public'
-    );
   }
+
+  await db.collection('blog_posts').createIndex({ slug: 1, locale: 1 }, { unique: true });
+  await db.collection('blog_posts').createIndex({ locale: 1, published: 1, publishedAt: -1 });
+  await db.collection('blog_posts').createIndex({ locale: 1, category: 1, published: 1 });
+  await db.collection('blog_posts').createIndex(
+    { title: 'text', excerpt: 'text', body: 'text' },
+    { default_language: 'none' }
+  );
+  await db.collection('blog_categories').createIndex({ slug: 1 }, { unique: true });
+  await db.collection('products').createIndex({ sku: 1, locale: 1 }, { unique: true });
+  await db.collection('products').createIndex({ locale: 1, category: 1, available: 1 });
+  await db.collection('waitlist_entries').createIndex({ email: 1 }, { unique: true });
+  await db.collection('newsletter_subscriptions').createIndex({ email: 1 }, { unique: true });
 }
 
 /**
@@ -48,7 +61,7 @@ async function getDatabase() {
     return database;
   }
 
-  const databaseName = getDatabaseName();
+  const databaseName = config.mongoDb;
 
   if (!mongoClient) {
     mongoClient = new MongoClient(config.mongoUri, {
@@ -68,6 +81,7 @@ async function getDatabase() {
         console.log(`[Mongo] Connecting (attempt ${attempt}/3)...`);
         await mongoClient.connect();
         database = mongoClient.db(databaseName);
+        await ensureCollections(database);
         console.log(`[Mongo] Connected to database: ${databaseName}`);
         return database;
       } catch (err) {

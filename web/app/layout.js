@@ -20,9 +20,9 @@ export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${sourceSans.variable} ${cinzel.variable} h-full antialiased`}
+      className={`${sourceSans.variable} ${cinzel.variable}`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
