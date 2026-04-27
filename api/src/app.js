@@ -24,7 +24,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./plugins/user-auth'))
   await fastify.register(require('./plugins/device-auth'))
 
-  await fastify.register(require('./routes/test'), { prefix: '/test' })
+  await fastify.register(require('./routes/health'), { prefix: '/health' })
   await fastify.register(require('./routes/auth'), { prefix: '/auth' })
   await fastify.register(require('./routes/devices'), { prefix: '/devices' })
   await fastify.register(require('./routes/admin'), { prefix: '/admin' })
