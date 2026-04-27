@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 
 const originalBaseUrl = process.env.NEXT_PUBLIC_CORE_API_BASE_URL;
-const originalHealthPath = process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH;
 const originalFetch = global.fetch;
 
 async function loadCoreAuthModule() {
@@ -12,7 +11,6 @@ async function loadCoreAuthModule() {
 
 test('checkCoreApiAvailability returns false when base URL is missing', async () => {
   delete process.env.NEXT_PUBLIC_CORE_API_BASE_URL;
-  delete process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH;
 
   const module = await loadCoreAuthModule();
   const available = await module.checkCoreApiAvailability();
@@ -22,7 +20,6 @@ test('checkCoreApiAvailability returns false when base URL is missing', async ()
 
 test('checkCoreApiAvailability uses health endpoint and returns true for ok response', async () => {
   process.env.NEXT_PUBLIC_CORE_API_BASE_URL = 'https://api.phasmida.eu';
-  process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH = '/healthz';
 
   let requestedUrl = '';
   global.fetch = async (url) => {
@@ -34,12 +31,11 @@ test('checkCoreApiAvailability uses health endpoint and returns true for ok resp
   const available = await module.checkCoreApiAvailability();
 
   assert.equal(available, true);
-  assert.equal(requestedUrl, 'https://api.phasmida.eu/healthz');
+  assert.equal(requestedUrl, 'https://api.phasmida.eu/health');
 });
 
 test('checkCoreApiAvailability returns false on network error', async () => {
   process.env.NEXT_PUBLIC_CORE_API_BASE_URL = 'https://api.phasmida.eu';
-  delete process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH;
 
   global.fetch = async () => {
     throw new Error('network down');
@@ -56,12 +52,6 @@ after(() => {
     delete process.env.NEXT_PUBLIC_CORE_API_BASE_URL;
   } else {
     process.env.NEXT_PUBLIC_CORE_API_BASE_URL = originalBaseUrl;
-  }
-
-  if (typeof originalHealthPath === 'undefined') {
-    delete process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH;
-  } else {
-    process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH = originalHealthPath;
   }
 
   global.fetch = originalFetch;

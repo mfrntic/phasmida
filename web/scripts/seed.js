@@ -5,8 +5,29 @@
 
 const { MongoClient } = require('mongodb');
 
-const MONGO_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017';
-const DB_NAME = process.env.MONGODB_DB_NAME || 'phasmida_public';
+const MONGO_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/phasmida_public';
+
+function getDatabaseName(connectionString) {
+  try {
+    const normalizedUri = connectionString.startsWith('mongodb://') || connectionString.startsWith('mongodb+srv://')
+      ? connectionString
+      : `mongodb://${connectionString}`;
+    const parsedUri = new URL(normalizedUri);
+    const databaseName = parsedUri.pathname.replace(/^\//, '');
+
+    if (!databaseName) {
+      throw new Error('missing database name');
+    }
+
+    return decodeURIComponent(databaseName);
+  } catch {
+    throw new Error(
+      'MONGODB_URI must include a database name, e.g. mongodb://localhost:27017/phasmida_public'
+    );
+  }
+}
+
+const DB_NAME = getDatabaseName(MONGO_URI);
 
 async function seedDatabase() {
   const client = new MongoClient(MONGO_URI);

@@ -16,9 +16,7 @@ function getRawConfig() {
   const requiredVars = [
     'NEXT_PUBLIC_SITE_URL',
     'NEXT_PUBLIC_CORE_API_BASE_URL',
-    'NEXT_PUBLIC_SMART_CLOUD_APP_URL',
     'MONGODB_URI',
-    'MONGODB_DB_NAME',
   ];
 
   const missing = requiredVars.filter((key) => !process.env[key]);
@@ -26,7 +24,7 @@ function getRawConfig() {
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variables: ${missing.join(', ')}\n` +
-      `Please copy .env.local.example to .env.local and fill in all required values.`
+      `Please copy .env.example to .env and fill in all required values.`
     );
   }
 
@@ -34,11 +32,9 @@ function getRawConfig() {
     // Public (client-side)
     siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
     coreApiBaseUrl: process.env.NEXT_PUBLIC_CORE_API_BASE_URL,
-    smartCloudAppUrl: process.env.NEXT_PUBLIC_SMART_CLOUD_APP_URL,
 
     // Server-side (secret)
     mongoUri: process.env.MONGODB_URI,
-    mongoDbName: process.env.MONGODB_DB_NAME,
     nodeEnv: process.env.NODE_ENV || 'development',
 
     // Derived flags

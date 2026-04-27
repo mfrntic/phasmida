@@ -14,6 +14,28 @@ import { config } from './config.js';
 let mongoClient = null;
 let database = null;
 
+function getDatabaseName() {
+  const connectionString = config.mongoUri;
+
+  try {
+    const normalizedUri = connectionString.startsWith('mongodb://') || connectionString.startsWith('mongodb+srv://')
+      ? connectionString
+      : `mongodb://${connectionString}`;
+    const parsedUri = new URL(normalizedUri);
+    const databaseName = parsedUri.pathname.replace(/^\//, '');
+
+    if (!databaseName) {
+      throw new Error('missing database name');
+    }
+
+    return decodeURIComponent(databaseName);
+  } catch {
+    throw new Error(
+      'MONGODB_URI must include a database name, e.g. mongodb://localhost:27017/phasmida_public'
+    );
+  }
+}
+
 /**
  * Get MongoDB database instance
  * Creates connection on first call, reuses on subsequent calls
@@ -25,6 +47,8 @@ async function getDatabase() {
   if (database) {
     return database;
   }
+
+  const databaseName = getDatabaseName();
 
   if (!mongoClient) {
     mongoClient = new MongoClient(config.mongoUri, {
@@ -43,8 +67,8 @@ async function getDatabase() {
       try {
         console.log(`[Mongo] Connecting (attempt ${attempt}/3)...`);
         await mongoClient.connect();
-        database = mongoClient.db(config.mongoDbName);
-        console.log(`[Mongo] Connected to database: ${config.mongoDbName}`);
+        database = mongoClient.db(databaseName);
+        console.log(`[Mongo] Connected to database: ${databaseName}`);
         return database;
       } catch (err) {
         lastError = err;

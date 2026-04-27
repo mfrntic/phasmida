@@ -1,8 +1,7 @@
 import { mapAuthError } from './auth-error-model.js';
 
 const coreApiBaseUrl = process.env.NEXT_PUBLIC_CORE_API_BASE_URL;
-const smartCloudAppUrl = process.env.NEXT_PUBLIC_SMART_CLOUD_APP_URL;
-const coreApiHealthPath = process.env.NEXT_PUBLIC_CORE_API_HEALTH_PATH || '/health';
+const coreApiHealthPath = '/health';
 
 export const CORE_API_UNAVAILABLE_MESSAGE = 'Smart Cloud is currently unavailable. Please try again in a few minutes.';
 
@@ -112,8 +111,4 @@ export async function checkCoreApiAvailability(timeoutMs = 4000) {
 
 export function getCoreApiBaseUrl() {
   return coreApiBaseUrl || '';
-}
-
-export function getSmartCloudAppUrl() {
-  return smartCloudAppUrl || '/';
 }

@@ -28,7 +28,7 @@ A modular, multilingual NextJS application serving as the public face of Phasmid
 
 2. **Configure environment:**
    ```bash
-   cp .env.local.example .env.local
+   cp .env.example .env
    ```
 
 3. **Start development server:**
@@ -57,7 +57,7 @@ web/
 │   └── mongo.js             # MongoDB connection
 ├── docs/                    # Documentation
 │   └── ARCHITECTURE_BOUNDARY.md
-└── .env.local              # Local dev config (don't commit)
+└── .env                    # Local config (don't commit)
 ```
 
 ## Scripts
@@ -70,7 +70,7 @@ web/
 ## Internal API Protection
 
 - Routes under `/api/internal/*` are protected by a shared secret.
-- Set `INTERNAL_API_KEY` in your `.env.local`.
+- Set `INTERNAL_API_KEY` in your `.env`.
 - Send header `x-internal-api-key: <INTERNAL_API_KEY>` when calling internal routes.
 - Example internal endpoint: `/api/internal/health`.
 

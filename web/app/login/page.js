@@ -4,7 +4,6 @@ import { useState } from 'react';
 import {
   CORE_API_UNAVAILABLE_MESSAGE,
   loginWithCoreApi,
-  getSmartCloudAppUrl,
 } from '@/lib/core-auth-api';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 
@@ -37,7 +36,7 @@ export default function LoginPage() {
         return;
       }
 
-      window.location.href = getSmartCloudAppUrl();
+      window.location.href = '/';
     } catch {
       setError({
         code: 'UNKNOWN_ERROR',
