@@ -1,11 +1,16 @@
 'use client';
 
+import Image from 'next/image';
+import Link from 'next/link';
 import { useState } from 'react';
+import { FiArrowLeft } from 'react-icons/fi';
 import {
   CORE_API_UNAVAILABLE_MESSAGE,
   loginWithCoreApi,
 } from '@/lib/core-auth-api';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
+import Button from '@/app/components/Button';
+import styles from './page.module.css';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -48,56 +53,105 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 480, margin: '3rem auto', padding: '0 1rem' }}>
-      <h1>Login</h1>
-      <p>Sign in to Smart Cloud.</p>
+    <main className={styles.page}>
+      <div className={styles.shell}>
+        <section className={styles.brandPanel} aria-label="Phasmida Smart Cloud overview">
+          <Link href="/" className={styles.wordmark}>
+            <Image src="/phasmida_sticker_new.png" alt="Phasmida logo" width={56} height={56} className={styles.wordmarkImage} priority />
+            <span>Phasmida</span>
+          </Link>
 
-      {!coreApiAvailable ? (
-        <p role="status" style={{ color: '#8b3a3a', marginBottom: 12 }}>
-          {CORE_API_UNAVAILABLE_MESSAGE}
-        </p>
-      ) : null}
-
-      {!coreApiAvailable ? (
-        <button type="button" onClick={refreshAvailability} disabled={checkingAvailability} style={{ marginBottom: 12 }}>
-          {checkingAvailability ? 'Checking Smart Cloud...' : 'Retry connection'}
-        </button>
-      ) : null}
-
-      <form onSubmit={onSubmit} style={{ display: 'grid', gap: 12 }}>
-        <label>
-          Email
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            style={{ width: '100%' }}
-          />
-        </label>
-
-        <label>
-          Password
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            minLength={8}
-            style={{ width: '100%' }}
-          />
-        </label>
-
-        <button type="submit" disabled={loading || !coreApiAvailable}>
-          {loading ? 'Signing in...' : 'Sign In'}
-        </button>
-
-        {error ? (
-          <p role="alert" style={{ color: 'crimson' }}>
-            {error.message}
+          <p className={styles.eyebrow}>SMART CLOUD ACCESS</p>
+          <h1 className={styles.title}>Sign in to your terrarium workspace.</h1>
+          <p className={styles.intro}>
+            Access device telemetry, monitor enclosure health, and stay connected to every Smart Cloud deployment from one place.
           </p>
-        ) : null}
-      </form>
+
+          <div className={styles.featureList}>
+            <div className={styles.featureItem}>
+              <strong>Real-time overview</strong>
+              <span>Readings, status changes, and daily trends without switching between tools.</span>
+            </div>
+            <div className={styles.featureItem}>
+              <strong>Secure account access</strong>
+              <span>Email-based authentication tied to the Smart Cloud backend availability.</span>
+            </div>
+            <div className={styles.featureItem}>
+              <strong>Operational clarity</strong>
+              <span>Built for monitoring live terrarium environments with minimal friction.</span>
+            </div>
+          </div>
+        </section>
+
+        <section className={styles.formPanel}>
+          <div className={styles.formCard}>
+            <Link href="/" className={styles.backLink} aria-label="Back to home" title="Back to home">
+              <FiArrowLeft aria-hidden="true" />
+            </Link>
+
+            <div className={styles.formHeader}>
+              <p className={styles.formEyebrow}>Account Access</p>
+              <h2 className={styles.formTitle}>Welcome back</h2>
+              <p className={styles.formSubtitle}>Use your Smart Cloud credentials to continue.</p>
+            </div>
+
+            {!coreApiAvailable ? (
+              <div className={`${styles.notice} ${styles.noticeWarning}`} role="status">
+                <p>{CORE_API_UNAVAILABLE_MESSAGE}</p>
+                <Button type="button" variant="ghostDark" size="sm" onClick={refreshAvailability} disabled={checkingAvailability}>
+                  {checkingAvailability ? 'Checking Smart Cloud...' : 'Retry connection'}
+                </Button>
+              </div>
+            ) : null}
+
+            <form onSubmit={onSubmit} className={styles.form}>
+              <label className={styles.field}>
+                <span>Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className={styles.input}
+                />
+              </label>
+
+              <label className={styles.field}>
+                <span>Password</span>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className={styles.input}
+                />
+              </label>
+
+              <Button type="submit" size="md" fullWidth disabled={loading || !coreApiAvailable}>
+                {loading ? 'Signing in...' : 'Sign In'}
+              </Button>
+
+              {error ? (
+                <p role="alert" className={styles.errorMessage}>
+                  {error.message}
+                </p>
+              ) : null}
+            </form>
+
+            <div className={styles.formFooter}>
+              <p className={styles.formFooterText}>Need an account?</p>
+              <Button href="/register" variant="neutral" size="md" fullWidth>
+                Sign Up (Register)
+              </Button>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

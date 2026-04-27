@@ -1,0 +1,127 @@
+
+.base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 10px);
+  font-family: var(--font-sans);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease, transform 160ms ease, box-shadow 180ms ease;
+  white-space: nowrap;
+}
+
+.base:hover {
+  transform: translateY(-1px);
+}
+
+.base:active {
+  transform: translateY(0);
+}
+
+.base:disabled,
+.base[aria-disabled='true'] {
+  opacity: 0.58;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.xs {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
+.sm {
+  height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.md {
+  height: 48px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+
+.lg {
+  height: 52px;
+  padding: 0 24px;
+  font-size: 16px;
+}
+
+.primary {
+  background: var(--accent-forest);
+  color: #fff;
+}
+
+.primary:hover {
+  background: var(--accent-forest-light);
+}
+
+.ghostDark {
+  background: transparent;
+  border-color: var(--accent-forest);
+  color: var(--accent-forest);
+}
+
+.ghostDark:hover {
+  background: rgba(61, 90, 62, 0.08);
+}
+
+.ghostLight {
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.9);
+  color: #fff;
+}
+
+.ghostLight:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.neutral {
+  background: #fff;
+  border-color: rgba(28, 28, 26, 0.16);
+  color: var(--text-primary, #1c1c1a);
+}
+
+.neutral:hover {
+  border-color: rgba(61, 90, 62, 0.36);
+}
+
+.success {
+  background: #2f7d4a;
+  border-color: #2f7d4a;
+  color: #fff;
+}
+
+.success:hover {
+  background: #27663c;
+  border-color: #27663c;
+}
+
+.danger {
+  background: #a33a3a;
+  border-color: #a33a3a;
+  color: #fff;
+}
+
+.danger:hover {
+  background: #872f2f;
+  border-color: #872f2f;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+.icon {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
+}
