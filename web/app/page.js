@@ -2,9 +2,11 @@ import Button from '@/app/components/Button';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import ProtoModal from '@/app/components/ProtoModal';
-import { pillars, useCases } from '@/app/homepage-content';
+import { pillars } from '@/app/homepage-content';
 import { getDatabase } from '@/lib/mongo';
 import styles from './page.module.css';
+import { FaAngleRight, FaLeaf, FaMicroscope, FaCloud } from 'react-icons/fa6';
+ 
 
 // ISR: revalidate homepage data from DB every hour
 export const revalidate = 3600;
@@ -13,19 +15,16 @@ export default async function HomePage() {
   // Fetch live data from MongoDB directly (server component - no HTTP round-trip)
   let products = [];
   let bioProducts = [];
-  let blogPostsFromDb = [];
   let homeDataAvailable = true;
 
   try {
     const db = await getDatabase();
-    const [smartComponents, bioShop, posts] = await Promise.all([
+    const [smartComponents, bioShop] = await Promise.all([
       db.collection('products').find({ category: 'smart-components', available: true }).limit(4).toArray(),
       db.collection('products').find({ category: 'bio-shop', available: true }).limit(4).toArray(),
-      db.collection('blog_posts').find({ published: true }).sort({ publishedAt: -1 }).limit(3).toArray(),
     ]);
     products = smartComponents;
     bioProducts = bioShop;
-    blogPostsFromDb = posts;
   } catch (error) {
     homeDataAvailable = false;
     console.error('[HomePage] Failed to load MongoDB homepage data:', error?.message || error);
@@ -49,6 +48,36 @@ export default async function HomePage() {
                 </Button>
                 <ProtoModal label="How it works" target="How it works page" variant="ghostLight" size="lg" />
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.developersSection}`} id="who-it-is-for">
+          <div className={styles.container}>
+            <p className={styles.sectionLabel}>WHO IT IS FOR</p>
+            <h2 className={styles.sectionTitle}>For Anyone Who Needs Real Data.</h2>
+            <div className={styles.audienceGrid}>
+              <article className={styles.audienceCard}>
+                <div className={styles.audienceIconWrapper}>
+                  <FaLeaf className={styles.audienceIcon} />
+                </div>
+                <h3 className={styles.cardTitle}>For Your First Setup</h3>
+                <p className={styles.sectionBody}>Know your terrarium from day one. Real data instead of guessing. Track temperature, humidity, and learn what works.</p>
+              </article>
+              <article className={styles.audienceCard}>
+                <div className={styles.audienceIconWrapper}>
+                  <FaMicroscope className={styles.audienceIcon} />
+                </div>
+                <h3 className={styles.cardTitle}>For Precise Tracking</h3>
+                <p className={styles.sectionBody}>Real-time readings you can trust. Keep 2+ years of history. Spot patterns across seasons and breeding cycles.</p>
+              </article>
+              <article className={styles.audienceCard}>
+                <div className={styles.audienceIconWrapper}>
+                  <FaCloud className={styles.audienceIcon} />
+                </div>
+                <h3 className={styles.cardTitle}>For Monitoring Everywhere</h3>
+                <p className={styles.sectionBody}>Watch all your enclosures from one cloud dashboard. Check on your phone. Get alerts when anything needs you.</p>
+              </article>
             </div>
           </div>
         </section>
@@ -99,53 +128,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className={styles.section}>
-          <div className={styles.container}>
-            <p className={styles.sectionLabel}>WHO IT IS FOR</p>
-            <h2 className={styles.sectionTitle}>For Keepers Who Take It Seriously.</h2>
-            <div className={styles.grid3}>
-              {useCases.map((item) => (
-                <article className={styles.card} key={item.title}>
-                  <div className={styles.cardImage} style={{ backgroundImage: `url(${item.image})` }} />
-                  <div className={styles.cardBody}>
-                    <h3 className={styles.cardTitle}>{item.title}</h3>
-                    <p className={styles.sectionBody}>{item.text}</p>
-                  </div>
-                </article>
-              ))}
-            </div>
-            <div style={{ textAlign: 'center', marginTop: '32px' }}>
-              <Button variant="ghostDark" size="md" href="/smartcloud">All Smart Cloud features</Button>
-            </div>
-          </div>
-        </section>
 
-        <section className={styles.section} id="blog">
-          <div className={styles.container}>
-            <p className={styles.sectionLabel}>FIELD NOTES</p>
-            <h2 className={styles.sectionTitle}>What We Have Learned, Written Down.</h2>
-            {blogPostsFromDb.length > 0 ? (
-              <div className={styles.grid3}>
-                {blogPostsFromDb.map((post) => (
-                  <article className={styles.card} key={String(post._id)}>
-                    {post.image && <div className={styles.cardImage} style={{ backgroundImage: `url(${post.image})` }} />}
-                    <div className={styles.cardBody}>
-                      <h3 className={styles.cardTitle}>{post.title}</h3>
-                      <p className={styles.sectionBody}>{post.excerpt}</p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <p className={styles.sectionBody}>
-                {homeDataAvailable ? 'No published posts yet.' : 'Field notes are temporarily unavailable.'}
-              </p>
-            )}
-            <div style={{ textAlign: 'center', marginTop: '32px' }}>
-              <Button variant="ghostDark" size="md" href="/blog">Read the field notes</Button>
-            </div>
-          </div>
-        </section>
 
         <section className={`${styles.section} ${styles.sectionDark}`} id="shop">
           <div className={styles.container}>
