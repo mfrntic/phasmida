@@ -4,11 +4,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import styles from './page.module.css';
 
-export default function GadgetRailSlider({ children }) {
+export default function GadgetRailSlider({ children, variant = 'default', tone = 'dark' }) {
   const railRef = useRef(null);
   const [hasOverflow, setHasOverflow] = useState(false);
   const [canScrollPrev, setCanScrollPrev] = useState(false);
   const [canScrollNext, setCanScrollNext] = useState(true);
+  const isFeatured = variant === 'featured';
+  const isLightTone = tone === 'light';
+  const shellClassName = isFeatured ? styles.featuredRailShell : styles.gadgetRailShell;
+  const wrapClassName = isFeatured ? styles.featuredRailWrap : styles.gadgetRailWrap;
+  const railClassName = isFeatured ? styles.featuredRail : styles.gadgetRail;
+  const baseButtonClassName = isFeatured ? styles.featuredRailButton : styles.gadgetRailButton;
+  const buttonClassName = `${baseButtonClassName} ${isLightTone ? styles.railButtonLight : ''}`.trim();
 
   const updateScrollState = useCallback(() => {
     const rail = railRef.current;
@@ -42,11 +49,11 @@ export default function GadgetRailSlider({ children }) {
   };
 
   return (
-    <div className={styles.gadgetRailShell}>
+    <div className={shellClassName}>
       {hasOverflow && (
         <button
           type="button"
-          className={styles.gadgetRailButton}
+          className={buttonClassName}
           onClick={() => scrollByCards(-1)}
           disabled={!canScrollPrev}
           aria-label="Scroll products left"
@@ -55,10 +62,10 @@ export default function GadgetRailSlider({ children }) {
         </button>
       )}
 
-      <div className={styles.gadgetRailWrap}>
+      <div className={wrapClassName}>
         <div
           ref={railRef}
-          className={styles.gadgetRail}
+          className={railClassName}
           onScroll={updateScrollState}
         >
           {children}
@@ -68,7 +75,7 @@ export default function GadgetRailSlider({ children }) {
       {hasOverflow && (
         <button
           type="button"
-          className={styles.gadgetRailButton}
+          className={buttonClassName}
           onClick={() => scrollByCards(1)}
           disabled={!canScrollNext}
           aria-label="Scroll products right"

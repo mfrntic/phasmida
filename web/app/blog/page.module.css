@@ -1,0 +1,568 @@
+/* ──────────────────────────────────────────────────────────────────────────────
+   BLOG LAYOUT & STYLING
+   ────────────────────────────────────────────────────────────────────────────── */
+
+.page {
+  background: #ffffff;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* ─── HERO / PAGE HEADER ───────────────────────────────────────────────────── */
+
+.pageHeader {
+  padding: 72px 0 48px;
+}
+
+.pageTitle {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-bottom: 12px;
+  line-height: 1.2;
+}
+
+.pageSubtitle {
+  font-size: 1.125rem;
+  color: #5a5a54;
+  margin-bottom: 0;
+}
+
+/* ─── SEARCH & FILTERS ─────────────────────────────────────────────────────── */
+
+.filterSection {
+  margin-bottom: 24px;
+  display: flex; 
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.searchBox {
+  flex: 1;
+  min-width: 240px;
+}
+
+.searchBox input {
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid #e8e5e0;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-family: inherit;
+  background: #ffffff;
+  color: #1c1c1a;
+  transition: border-color 0.2s ease;
+}
+
+.searchBox input::placeholder {
+  color: #b8a98a;
+}
+
+.searchBox input:focus {
+  outline: none;
+  border-color: #3d5a3e;
+  box-shadow: 0 0 0 3px rgba(61, 90, 62, 0.08);
+}
+
+.categoryTabs {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.categoryTab {
+  padding: 10px 16px;
+  border: 1px solid #e8e5e0;
+  border-radius: 20px;
+  background: #ffffff;
+  color: #5a5a54;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.categoryTab:hover {
+  border-color: #b8a98a;
+  color: #3d5a3e;
+}
+
+.categoryTab.active {
+  background: #3d5a3e;
+  color: #ffffff;
+  border-color: #3d5a3e;
+}
+
+.categoryTabAll {
+  border-color: #b8a98a;
+  color: #3d5a3e;
+  font-weight: 600;
+}
+
+/* ─── FEATURED SECTION ─────────────────────────────────────────────────────── */
+
+.featuredSection {
+  margin-bottom: 48px;
+}
+
+.featuredLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #b8a98a;
+  margin-bottom: 8px;
+}
+
+.featuredTitle {
+  font-size: 1.875rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-bottom: 32px;
+  line-height: 1.3;
+}
+
+.featuredGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  margin-bottom: 32px;
+}
+
+/* ─── POST CARD (FEATURED VARIANT) ─────────────────────────────────────────── */
+
+.cardFeatured {
+  background: #ffffff;
+  border: 1px solid #e8e5e0;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.cardFeatured:hover {
+  border-color: #b8a98a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.cardFeaturedImage {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-size: cover;
+  background-position: center;
+  background-color: #f7f5f1;
+}
+
+.cardFeaturedBody {
+  padding: 24px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.cardFeaturedMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: #5a5a54;
+}
+
+.cardBadge {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #f7f5f1;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #3d5a3e;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cardDate {
+  font-size: 0.85rem;
+  color: #8a8078;
+}
+
+.cardFeaturedTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-bottom: 8px;
+  line-height: 1.4;
+  flex-grow: 1;
+}
+
+.cardExcerpt {
+  font-size: 0.95rem;
+  color: #5a5a54;
+  line-height: 1.5;
+  margin-bottom: 16px;
+}
+
+.cardFooter {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+}
+
+/* ─── POST GRID (ALL POSTS) ────────────────────────────────────────────────── */
+
+.allPostsSection {
+  margin-bottom: 48px;
+}
+
+.allPostsLabel {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #b8a98a;
+  margin-bottom: 8px;
+}
+
+.allPostsTitle {
+  font-size: 1.875rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-top: 32px;
+  margin-bottom: 32px;
+  line-height: 1.3;
+}
+
+.postsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+/* ─── POST CARD (REGULAR VARIANT) ──────────────────────────────────────────── */
+
+.card {
+  background: #ffffff;
+  border: 1px solid #e8e5e0;
+  border-radius: 8px;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.card:hover {
+  border-color: #b8a98a;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.cardImage {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-size: cover;
+  background-position: center;
+  background-color: #f7f5f1;
+}
+
+.cardBody {
+  padding: 20px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.cardMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  color: #8a8078;
+}
+
+.cardTitle {
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+
+.cardText {
+  font-size: 0.9rem;
+  color: #5a5a54;
+  line-height: 1.5;
+  margin-bottom: 12px;
+  flex-grow: 1;
+}
+
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #3d5a3e;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.cardLink:hover {
+  color: #2f4931;
+}
+
+/* ─── PAGINATION ───────────────────────────────────────────────────────────── */
+
+.pagination {
+  margin-top: 48px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.paginationButton {
+  padding: 10px 16px;
+  border: 1px solid #e8e5e0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1c1c1a;
+  cursor: pointer;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.paginationButton:hover:not(:disabled) {
+  border-color: #b8a98a;
+  background: #f7f5f1;
+}
+
+.paginationButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.paginationInfo {
+  font-size: 0.9rem;
+  color: #5a5a54;
+}
+
+/* ─── POST DETAIL PAGE ─────────────────────────────────────────────────────── */
+
+.detailHero {
+  position: relative;
+  width: 100vw;
+  margin-left: calc(-50vw + 50%);
+  height: 400px;
+  background-size: cover;
+  background-position: center;
+  background-color: #f7f5f1;
+  margin-bottom: 48px;
+}
+
+@media (max-width: 768px) {
+  .detailHero {
+    height: 240px;
+  }
+}
+
+.detailContainer {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.detailHeader {
+  margin-bottom: 48px;
+}
+
+.detailMeta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  font-size: 0.9rem;
+  color: #8a8078;
+  flex-wrap: wrap;
+}
+
+.detailCategory {
+  display: inline-block;
+  padding: 6px 12px;
+  background: #f7f5f1;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #3d5a3e;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.detailTitle {
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin-bottom: 12px;
+  line-height: 1.2;
+}
+
+@media (max-width: 768px) {
+  .detailTitle {
+    font-size: 1.875rem;
+  }
+}
+
+.detailAuthor {
+  font-size: 0.9rem;
+  color: #5a5a54;
+}
+
+.detailContent {
+  font-size: 1.0625rem;
+  color: #3a3a36;
+  line-height: 1.8;
+  margin-bottom: 48px;
+}
+
+.detailContent p {
+  margin-bottom: 1.5em;
+}
+
+.detailContent strong {
+  font-weight: 600;
+  color: #1c1c1a;
+}
+
+.detailContent em {
+  font-style: italic;
+  color: #5a5a54;
+}
+
+/* ─── PREV/NEXT NAVIGATION ─────────────────────────────────────────────────── */
+
+.detailNav {
+  margin-top: 72px;
+  padding-top: 48px;
+  border-top: 1px solid #e8e5e0;
+}
+
+.navTitle {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #b8a98a;
+  margin-bottom: 32px;
+}
+
+.navGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 24px;
+}
+
+.navCard {
+  background: #f7f5f1;
+  border: 1px solid #e8e5e0;
+  border-radius: 8px;
+  padding: 24px;
+  text-decoration: none;
+  color: inherit;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.navCard:hover {
+  border-color: #b8a98a;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.navCardLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #8a8078;
+  letter-spacing: 0.04em;
+  margin-bottom: 8px;
+  text-transform: uppercase;
+}
+
+.navCardTitle {
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1c1c1a;
+  line-height: 1.4;
+}
+
+/* ─── RESPONSIVE ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  .pageTitle {
+    font-size: 1.875rem;
+  }
+
+  .pageSubtitle {
+    font-size: 1rem;
+  }
+
+  .filterSection {
+    flex-direction: column; 
+  }
+
+  .categoryTabs {
+    width: 100%;
+  }
+
+  .featuredGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .postsGrid {
+    grid-template-columns: repeat(auto-fill, minmax(100%, 1fr));
+  }
+
+  .detailContainer {
+    padding: 0 16px;
+  }
+
+  .detailTitle {
+    font-size: 1.5rem;
+  }
+
+  .detailContent {
+    font-size: 1rem;
+  }
+
+  .navGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .pageTitle {
+    font-size: 1.5rem;
+  }
+
+  .categoryTab {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .detailMeta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .detailTitle {
+    font-size: 1.25rem;
+  }
+}

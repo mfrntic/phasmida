@@ -235,6 +235,22 @@
   line-height: 1.6;
 }
 
+.cardLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-forest);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.cardLink:hover {
+  color: #2f4931;
+}
+
 /* ─── STEPS ─────────────────────────────────────────── */
 .steps {
   margin-top: 48px;
@@ -700,6 +716,50 @@
   margin: 0 0 18px;
 }
 
+.productStatusBadges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.productStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+.productStatusBadgeSuccess {
+  color: #d3ffe1;
+  background: rgba(47, 125, 74, 0.26);
+  border-color: rgba(95, 191, 127, 0.5);
+}
+
+.productStatusBadgeWarn {
+  color: #ffe5b8;
+  background: rgba(163, 106, 20, 0.3);
+  border-color: rgba(240, 164, 74, 0.52);
+}
+
+.productStatusBadgeInfo {
+  color: #cde6ff;
+  background: rgba(25, 76, 120, 0.3);
+  border-color: rgba(109, 171, 224, 0.48);
+}
+
+.productStatusBadgeMuted {
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
 .productTabs {
   display: flex;
   align-items: center;
@@ -828,6 +888,65 @@
   margin: 0;
 }
 
+.featuredRailShell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 36px;
+}
+
+.featuredRailWrap {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.featuredRail {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.featuredRail::-webkit-scrollbar {
+  display: none;
+}
+
+.featuredRail > .coreCard {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  margin-top: 0;
+}
+
+.featuredRailButton {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0ede8;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.featuredRailButton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+.featuredRailButton:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 /* ─── GADGET CARD (dark variant) ────────────────────── */
 .gadgetCard {
   background: rgba(255, 255, 255, 0.05);
@@ -871,7 +990,7 @@
   font-size: 17px;
   font-weight: 700;
   color: #f0ede8;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .gadgetDesc {
@@ -966,6 +1085,21 @@
   font-size: 15px;
   font-weight: 700;
   color: #6b8f6c;
+  margin: 0;
+}
+
+.productPriceBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.productPriceLabel {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.56);
+  font-weight: 700;
 }
 
 .gadgetRailWrap {
@@ -1001,6 +1135,18 @@
 .gadgetRailButton:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.16);
   border-color: rgba(255, 255, 255, 0.38);
+}
+
+.railButtonLight {
+  background: #ffffff;
+  border-color: rgba(31, 31, 26, 0.22);
+  color: #2a2a24;
+  box-shadow: 0 6px 14px rgba(31, 31, 26, 0.12);
+}
+
+.railButtonLight:hover:not(:disabled) {
+  background: #f5efe2;
+  border-color: rgba(31, 31, 26, 0.4);
 }
 
 .gadgetRailButton:disabled {
@@ -1048,6 +1194,10 @@
 
   .coreCardBody {
     padding: 28px 24px;
+  }
+
+  .featuredRailShell {
+    gap: 10px;
   }
 
   .coreCardSpecRow {
@@ -1107,7 +1257,17 @@
     gap: 8px;
   }
 
+  .featuredRailShell {
+    gap: 8px;
+  }
+
   .gadgetRailButton {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+
+  .featuredRailButton {
     width: 34px;
     height: 34px;
     font-size: 20px;

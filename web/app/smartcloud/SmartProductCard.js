@@ -18,6 +18,55 @@ function truncateText(text, maxLength = 100) {
   return `${text.slice(0, maxLength).trimEnd()}...`;
 }
 
+function getStatusBadges(product) {
+  const badges = [];
+
+  if (product.available) {
+    badges.push({ label: 'Available', tone: 'success' });
+  } else {
+    badges.push({ label: 'Not available', tone: 'muted' });
+  }
+
+  if (product.waitlistOnly) {
+    badges.push({ label: 'Waitlist only', tone: 'warn' });
+  } else {
+    badges.push({ label: 'Direct purchase', tone: 'info' });
+  }
+
+  return badges;
+}
+
+function getDefaultCta(product, isFeatured) {
+  if (product.waitlistOnly && product.href) {
+    return {
+      label: 'Join waitlist',
+      href: product.href,
+      variant: 'ghostLight',
+      size: isFeatured ? 'md' : 'sm',
+    };
+  }
+
+  if (product.available && product.href) {
+    return {
+      label: 'View product',
+      href: product.href,
+      variant: 'primary',
+      size: isFeatured ? 'md' : 'sm',
+    };
+  }
+
+  if (product.href) {
+    return {
+      label: 'View details',
+      href: product.href,
+      variant: 'ghostLight',
+      size: isFeatured ? 'md' : 'sm',
+    };
+  }
+
+  return null;
+}
+
 export default function SmartProductCard({
   product,
   variant = 'compact',
@@ -26,9 +75,12 @@ export default function SmartProductCard({
 }) {
   const [activeTab, setActiveTab] = useState(TABS.DESCRIPTION);
   const isRail = variant === 'rail';
+  const isFeatured = variant === 'featured';
 
   const hasFeatures = Array.isArray(product.bullets) && product.bullets.length > 0;
   const hasSpecs = Array.isArray(product.specs) && product.specs.length > 0;
+  const statusBadges = getStatusBadges(product);
+  const resolvedCta = cta || getDefaultCta(product, isFeatured);
 
   const availableTabs = useMemo(() => {
     const tabs = [{ id: TABS.DESCRIPTION, label: 'Product Description' }];
@@ -41,7 +93,6 @@ export default function SmartProductCard({
     return tabs;
   }, [hasFeatures, hasSpecs]);
 
-  const isFeatured = variant === 'featured';
   const articleClass = isFeatured ? styles.coreCard : styles.gadgetCard;
   const bodyClass = isFeatured ? styles.coreCardBody : styles.gadgetBody;
   const imageClass = isFeatured ? styles.coreCardImage : styles.gadgetImage;
@@ -57,12 +108,25 @@ export default function SmartProductCard({
         <div className={styles.gadgetBody}>
           <p className={styles.gadgetSku}>{product.sku}</p>
           <h3 className={styles.gadgetName}>{product.name}</h3>
+          <div className={styles.productStatusBadges}>
+            {statusBadges.map((badge) => (
+              <span
+                key={`${product.sku}-${badge.label}`}
+                className={`${styles.productStatusBadge} ${styles[`productStatusBadge${badge.tone[0].toUpperCase()}${badge.tone.slice(1)}`]}`}
+              >
+                {badge.label}
+              </span>
+            ))}
+          </div>
           <p className={`${styles.gadgetDesc} ${styles.railProductDesc}`}>{truncateText(product.desc, 100)}</p>
           <div className={styles.railProductFooter}>
-            <p className={styles.gadgetPrice}>From {product.price}</p>
-            {product.href ? (
-              <Button variant="ghostLight" size="sm" href={product.href}>
-                View product
+            <div className={styles.productPriceBlock}>
+              <span className={styles.productPriceLabel}>Regular price</span>
+              <p className={styles.gadgetPrice}>{product.price}</p>
+            </div>
+            {resolvedCta ? (
+              <Button variant={resolvedCta.variant || 'ghostLight'} size={resolvedCta.size || 'sm'} href={resolvedCta.href || '/shop'}>
+                {resolvedCta.label || 'View product'}
               </Button>
             ) : null}
           </div>
@@ -86,6 +150,16 @@ export default function SmartProductCard({
 
         <h3 className={titleClass}>{product.name}</h3>
         {isFeatured && product.tagline ? <p className={styles.coreCardTagline}>{product.tagline}</p> : null}
+        <div className={styles.productStatusBadges}>
+          {statusBadges.map((badge) => (
+            <span
+              key={`${product.sku}-${badge.label}`}
+              className={`${styles.productStatusBadge} ${styles[`productStatusBadge${badge.tone[0].toUpperCase()}${badge.tone.slice(1)}`]}`}
+            >
+              {badge.label}
+            </span>
+          ))}
+        </div>
 
         <div className={styles.productTabs} role="tablist" aria-label={`${product.name} content tabs`}>
           {availableTabs.map((tab) => {
@@ -128,15 +202,21 @@ export default function SmartProductCard({
 
         {isFeatured ? (
           <div className={styles.coreCardFooter}>
-            <p className={styles.coreCardPrice}>From {product.price}</p>
-            {cta ? (
-              <Button variant={cta.variant || 'primary'} size={cta.size || 'md'} href={cta.href || '/shop'}>
-                {cta.label || 'Get Product'}
+            <div className={styles.productPriceBlock}>
+              <span className={styles.productPriceLabel}>Regular price</span>
+              <p className={styles.coreCardPrice}>{product.price}</p>
+            </div>
+            {resolvedCta ? (
+              <Button variant={resolvedCta.variant || 'primary'} size={resolvedCta.size || 'md'} href={resolvedCta.href || '/shop'}>
+                {resolvedCta.label || 'Get Product'}
               </Button>
             ) : null}
           </div>
         ) : (
-          <p className={styles.gadgetPrice}>From {product.price}</p>
+          <div className={styles.productPriceBlock}>
+            <span className={styles.productPriceLabel}>Regular price</span>
+            <p className={styles.gadgetPrice}>{product.price}</p>
+          </div>
         )}
       </div>
     </article>

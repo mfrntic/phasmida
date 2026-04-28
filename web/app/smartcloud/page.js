@@ -1,9 +1,11 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
+import Link from 'next/link';
 import { getDatabase } from '@/lib/mongo';
 import GadgetRailSlider from './GadgetRailSlider';
 import SmartProductCard from './SmartProductCard';
+import PageHero from '@/app/components/PageHero';
 import styles from './page.module.css';
 
 export const metadata = {
@@ -213,16 +215,16 @@ function PricingCard({ plan }) {
 }
 
 function formatPriceLabel(product) {
+  if (typeof product.price === 'number') {
+    return `${product.price.toFixed(2)} ${product.currency || 'EUR'}`;
+  }
+
   if (product.priceLabel) {
     return product.priceLabel;
   }
 
   if (product.pricingMessage) {
     return product.pricingMessage;
-  }
-
-  if (typeof product.price === 'number') {
-    return `${product.price} ${product.currency || 'EUR'}`;
   }
 
   return '';
@@ -239,7 +241,9 @@ function mapCoreHub(product) {
     price: formatPriceLabel(product),
     img: product.image,
     badge: product.badge,
-    href: `/shop/${product._id.toString()}`,
+    href: `/shop/${encodeURIComponent(product.sku)}`,
+    available: Boolean(product.available),
+    waitlistOnly: Boolean(product.waitlistOnly),
   };
 }
 
@@ -252,8 +256,18 @@ function mapGadget(product) {
     specs: Array.isArray(product.specs) ? product.specs : [],
     price: formatPriceLabel(product),
     img: product.image,
-    href: `/shop/${product._id.toString()}`,
+    href: `/shop/${encodeURIComponent(product.sku)}`,
+    available: Boolean(product.available),
+    waitlistOnly: Boolean(product.waitlistOnly),
   };
+}
+
+function mapSmartProduct(product) {
+  return mapGadget(product);
+}
+
+function mapFeaturedProduct(product) {
+  return mapCoreHub(product);
 }
 
 function buildPairingSteps(stepsFromDb) {
@@ -292,7 +306,6 @@ async function loadSmartCloudData() {
         .find({
           locale: 'en',
           productLine: 'smart-cloud',
-          productGroup: { $in: ['bundle', 'sensor'] },
         })
         .sort({ sortOrder: 1 })
         .toArray(),
@@ -307,15 +320,14 @@ async function loadSmartCloudData() {
     }
 
     const bundles = hardware.filter((product) => product.productGroup === 'bundle');
-    const coreProduct = bundles[0] ?? null;
-    const gadgetProducts = [...bundles.slice(1), ...hardware.filter((product) => product.productGroup === 'sensor')];
+    const componentProducts = hardware.filter((product) => product.productGroup !== 'bundle');
 
-    if (!coreProduct) {
-      throw new Error('[SmartCloudPage] Missing bundle product for Smart Cloud core module');
+    if (bundles.length === 0) {
+      throw new Error('[SmartCloudPage] Missing bundle products for Smart Cloud featured section');
     }
 
-    if (gadgetProducts.length === 0) {
-      throw new Error('[SmartCloudPage] Missing sensor products for Smart Cloud gadgets');
+    if (componentProducts.length === 0) {
+      throw new Error('[SmartCloudPage] Missing Smart Cloud component products');
     }
 
     return {
@@ -334,8 +346,8 @@ async function loadSmartCloudData() {
         : (() => { throw new Error('[SmartCloudPage] Missing alertItems in smartcloud_content'); })(),
       plans: DEFAULT_PLANS,
       pairingSteps: buildPairingSteps(contentDoc?.pairingSteps),
-      coreHub: mapCoreHub(coreProduct),
-      gadgets: gadgetProducts.map(mapGadget),
+      featuredProducts: bundles.map(mapFeaturedProduct),
+      componentProducts: componentProducts.map(mapSmartProduct),
     };
   } catch (error) {
     console.error('[SmartCloudPage] Failed to load MongoDB data:', error?.message || error);
@@ -354,8 +366,8 @@ export default async function SmartCloudPage() {
     alertItems,
     plans,
     pairingSteps,
-    coreHub,
-    gadgets,
+    featuredProducts,
+    componentProducts,
   } = await loadSmartCloudData();
 
   return (
@@ -363,13 +375,10 @@ export default async function SmartCloudPage() {
       <Header />
 
       {/* ── PAGE HERO ───────────────────────────────── */}
-      <section className={styles.pageHero}>
-        <div className={styles.pageHeroMedia} />
-        <div className={styles.pageHeroContent}>
-          <p className={styles.eyebrow}>PHASMIDA SMART CLOUD</p>
-          <h1 className={styles.pageHeroTitle}>Your terrarium. From anywhere.</h1>
-        </div>
-      </section>
+      <PageHero 
+        eyebrow="PHASMIDA SMART CLOUD" 
+        title="Your terrarium. From anywhere." 
+      />
       {/* ── CORE MODULE — THE FOUNDATION ────────── */}
       <section className={`${styles.section} ${styles.sectionDark}`}>
         <div className={styles.container}>
@@ -382,23 +391,25 @@ export default async function SmartCloudPage() {
             Everything else on this page plugs into it.
           </p>
 
-          <SmartProductCard
-            product={coreHub}
-            variant="featured"
-            cta={{ label: 'Get a Core Module', href: '/shop', variant: 'primary', size: 'md' }}
-            defaultBadge="REQUIRED · ONE PER TERRARIUM"
-          />
+          <GadgetRailSlider variant="featured">
+              {featuredProducts.map((product) => (
+                <SmartProductCard
+                  key={product.sku}
+                  product={product}
+                  variant="featured"
+                  defaultBadge="REQUIRED · ONE PER TERRARIUM"
+                />
+              ))}
+          </GadgetRailSlider>
 
-          {/* Accessories — plug into the Core Module */}
-          <p className={styles.sectionLabel} style={{ marginTop: '72px' }}>SENSORS & CAMERA</p>
+          <p className={styles.sectionLabel} style={{ marginTop: '72px' }}>SENSORS, CAMERA & COMPONENTS</p>
           <h3 className={styles.subsectionTitle}>Plug in only what you need.</h3>
           <p className={styles.sectionBody}>
-            Every Core hub takes up to four probes plus one camera.
-            Mix and match per enclosure — a single temperature probe for a beginner setup,
-            or full climate + camera for breeding tanks.
+            Add sensors, camera modules, and support hardware around your core controller.
+            Build a simple starter setup or a more advanced enclosure with targeted components.
           </p>
           <GadgetRailSlider>
-              {gadgets.map((g) => <SmartProductCard key={g.sku} product={g} variant="rail" />)}
+              {componentProducts.map((product) => <SmartProductCard key={product.sku} product={product} variant="rail" />)}
           </GadgetRailSlider>
           <div style={{ marginTop: '40px', textAlign: 'center' }}>
             <Button variant="ghostLight" size="lg" href="/shop">See all hardware in the shop</Button>
@@ -421,6 +432,11 @@ export default async function SmartCloudPage() {
                 <div className={styles.cardBody}>
                   <h3 className={styles.cardTitle}>{f.title}</h3>
                   <p className={styles.cardText}>{f.text}</p>
+                  {f.href && (
+                    <Link href={f.href} className={styles.cardLink}>
+                      Read more →
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}

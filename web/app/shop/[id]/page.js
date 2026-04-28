@@ -1,6 +1,9 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
+import Link from 'next/link';
 import Button from '@/app/components/Button';
+import GadgetRailSlider from '@/app/smartcloud/GadgetRailSlider';
+import { FaCircleArrowLeft } from 'react-icons/fa6';
 import { getDatabase } from '@/lib/mongo';
 import { ObjectId } from 'mongodb';
 import { notFound } from 'next/navigation';
@@ -8,32 +11,91 @@ import { notFound } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 function formatPrice(product) {
-  if (product.priceLabel) {
-    return product.priceLabel;
+  if (typeof product.price === 'number') {
+    return `${product.price.toFixed(2)} ${product.currency || 'EUR'}`;
   }
 
-  if (typeof product.price === 'number') {
-    return `${product.price} ${product.currency || 'EUR'}`;
+  if (product.priceLabel) {
+    return product.priceLabel;
   }
 
   return 'Price on request';
 }
 
-async function loadProduct(id) {
-  let objectId;
+function getShopPrimaryCta(product) {
+  if (product.waitlistOnly) {
+    return {
+      label: 'Join waitlist',
+      href: '/shop',
+    };
+  }
 
-  try {
-    objectId = new ObjectId(id);
-  } catch {
+  if (product.available) {
+    return {
+      label: 'Buy now',
+      href: '/shop',
+    };
+  }
+
+  return {
+    label: 'View in shop',
+    href: '/shop',
+  };
+}
+
+function getProductCtaLabel(product) {
+  if (product.waitlistOnly) {
+    return {
+      label: 'Join waitlist',
+      variant: 'ghostDark',
+    };
+  }
+
+  if (product.available) {
+    return {
+      label: 'View product',
+      variant: 'primary',
+    };
+  }
+
+  return {
+    label: 'View details',
+    variant: 'ghostDark',
+  };
+}
+
+async function loadSuggestedProducts(currentProduct, limit = 6) {
+  const db = await getDatabase();
+
+  const suggested = await db.collection('products').find({
+    locale: currentProduct.locale || 'en',
+    category: currentProduct.category,
+    _id: { $ne: currentProduct._id },
+  })
+    .sort({ sortOrder: 1, createdAt: -1 })
+    .limit(limit)
+    .toArray();
+
+  return suggested;
+}
+
+async function loadProduct(productRef) {
+  if (!productRef) {
     notFound();
   }
 
   const db = await getDatabase();
-  const product = await db.collection('products').findOne({
-    _id: objectId,
+  let product = await db.collection('products').findOne({
+    sku: productRef,
     locale: 'en',
-    available: true,
   });
+
+  if (!product && ObjectId.isValid(productRef)) {
+    product = await db.collection('products').findOne({
+      _id: new ObjectId(productRef),
+      locale: 'en',
+    });
+  }
 
   if (!product) {
     notFound();
@@ -43,8 +105,8 @@ async function loadProduct(id) {
 }
 
 export async function generateMetadata({ params }) {
-  const { id } = await params;
-  const product = await loadProduct(id);
+  const { id: productRef } = await params;
+  const product = await loadProduct(productRef);
 
   return {
     title: `${product.name} - Shop - Phasmida`,
@@ -53,10 +115,12 @@ export async function generateMetadata({ params }) {
 }
 
 export default async function ShopProductPage({ params }) {
-  const { id } = await params;
-  const product = await loadProduct(id);
+  const { id: productRef } = await params;
+  const product = await loadProduct(productRef);
+  const suggestedProducts = await loadSuggestedProducts(product);
   const bullets = Array.isArray(product.bullets) ? product.bullets : [];
   const specs = Array.isArray(product.specs) ? product.specs : [];
+  const primaryCta = getShopPrimaryCta(product);
 
   return (
     <>
@@ -64,7 +128,21 @@ export default async function ShopProductPage({ params }) {
       <main style={{ minHeight: '100vh', background: '#f6f1e8', color: '#1f1f1a' }}>
         <div style={{ maxWidth: '1180px', margin: '0 auto', padding: '48px 24px 80px' }}>
           <div style={{ marginBottom: '18px' }}>
-            <Button href="/shop" variant="ghostDark" size="sm">Back to shop</Button>
+            <Link
+              href="/shop"
+              aria-label="Back to shop"
+              title="Back to shop"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#2a2a24',
+                fontSize: '30px',
+                lineHeight: 1,
+              }}
+            >
+              <FaCircleArrowLeft aria-hidden="true" />
+            </Link>
           </div>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(320px, 1fr)', gap: '32px', alignItems: 'start' }}>
@@ -80,9 +158,12 @@ export default async function ShopProductPage({ params }) {
               <p style={{ margin: '0 0 18px', fontSize: '18px', lineHeight: 1.7, color: 'rgba(31,31,26,0.8)' }}>
                 {product.longDescription || product.description}
               </p>
-              <p style={{ margin: '0 0 26px', fontSize: '24px', fontWeight: 700, color: '#3d5a3e' }}>From {formatPrice(product)}</p>
+              <div style={{ margin: '0 0 26px' }}>
+                <p style={{ margin: '0 0 4px', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(31,31,26,0.55)', fontWeight: 700 }}>Regular price</p>
+                <p style={{ margin: 0, fontSize: '24px', fontWeight: 700, color: '#3d5a3e' }}>{formatPrice(product)}</p>
+              </div>
               <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
-                <Button href="/register" variant="primary" size="md">Join waitlist</Button>
+                <Button href={primaryCta.href} variant="primary" size="md">{primaryCta.label}</Button>
                 <Button href="/smartcloud" variant="ghostDark" size="md">See Smart Cloud</Button>
               </div>
             </div>
@@ -116,6 +197,72 @@ export default async function ShopProductPage({ params }) {
                   <p style={{ margin: 0, color: 'rgba(31,31,26,0.6)' }}>No technical specifications available for this product yet.</p>
                 )}
               </div>
+            </section>
+          )}
+
+          {suggestedProducts.length > 0 && (
+            <section style={{ marginTop: '56px' }}>
+              <p style={{ margin: '0 0 8px', fontSize: '11px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(31,31,26,0.5)', fontWeight: 700 }}>
+                Suggested
+              </p>
+              <h2 style={{ margin: '0 0 16px', fontSize: '30px', lineHeight: 1.1, fontWeight: 600 }}>
+                More from this category
+              </h2>
+
+              <GadgetRailSlider tone="light">
+                {suggestedProducts.map((suggested) => (
+                  <article
+                    key={suggested.sku}
+                    style={{
+                      flex: '0 0 min(280px, 78vw)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      background: '#fff',
+                      border: '1px solid rgba(31,31,26,0.08)',
+                      borderRadius: '14px',
+                      overflow: 'hidden',
+                      scrollSnapAlign: 'start',
+                    }}
+                  >
+                    <div
+                      style={{
+                        aspectRatio: '1 / 1',
+                        backgroundImage: `url(${suggested.image})`,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        backgroundColor: '#f3efe7',
+                      }}
+                    />
+
+                    <div style={{ padding: '14px 14px 16px', display: 'grid', gap: '8px' }}>
+                      <p style={{ margin: 0, fontSize: '11px', letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(31,31,26,0.45)', fontWeight: 700 }}>
+                        {suggested.sku}
+                      </p>
+                      <h3 style={{ margin: 0, fontSize: '17px', lineHeight: 1.25, fontWeight: 700 }}>
+                        {suggested.name}
+                      </h3>
+                      <div>
+                        <p style={{ margin: '0 0 2px', fontSize: '10px', letterSpacing: '0.08em', textTransform: 'uppercase', color: 'rgba(31,31,26,0.55)', fontWeight: 700 }}>
+                          Regular price
+                        </p>
+                        <p style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#3d5a3e' }}>
+                          {formatPrice(suggested)}
+                        </p>
+                      </div>
+
+                      <div style={{ marginTop: '4px' }}>
+                        <Button 
+                          href={`/shop/${encodeURIComponent(suggested.sku)}`} 
+                          variant={getProductCtaLabel(suggested).variant} 
+                          size="sm"
+                        >
+                          {getProductCtaLabel(suggested).label}
+                        </Button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </GadgetRailSlider>
             </section>
           )}
         </div>
