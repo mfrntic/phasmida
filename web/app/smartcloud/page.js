@@ -1,6 +1,9 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
+import { getDatabase } from '@/lib/mongo';
+import GadgetRailSlider from './GadgetRailSlider';
+import SmartProductCard from './SmartProductCard';
 import styles from './page.module.css';
 
 export const metadata = {
@@ -8,55 +11,11 @@ export const metadata = {
   description: 'Real-time terrarium monitoring from anywhere. Live sensor data, email alerts and camera stream — all in one web dashboard built for serious keepers.',
 };
 
+export const dynamic = 'force-dynamic';
+
 // ─── DATA ─────────────────────────────────────────────────────────────────────
 
-const dashboardFeatures = [
-  {
-    image: '/assets/images/product-sensor-pro.webp',
-    title: 'Temperature — live and trended',
-    text: 'Current reading, 24-hour min/max and a trend graph per device. Know your substrate temp separately from air with the Combo module.',
-  },
-  {
-    image: '/assets/images/pillar-insights.jpg',
-    title: 'Humidity — always in range',
-    text: 'Real-time relative humidity with daily trend. Set your target range per terrarium and get an email the moment it drifts.',
-  },
-  {
-    image: '/assets/images/product-live-camera.jpg',
-    title: 'Live camera stream',
-    text: 'MJPEG stream from your enclosure, visible only to you. Check on a molt, a hatching, or a feeding — from anywhere with a browser.',
-  },
-  {
-    image: '/assets/images/usecase-advanced.jpg',
-    title: 'Multi-device overview',
-    text: 'One page for every paired gadget. Status at a glance: online, last reading, alerts active. Collections, not just single terrariums.',
-  },
-];
-
-const dashTiles = [
-  { label: 'Temperature',    value: '26.4°',    sub: 'min 24.1 · max 27.8 today', bar: 72  },
-  { label: 'Humidity',       value: '78%',      sub: 'min 61% · max 83% today',   bar: 78  },
-  { label: 'Substrate temp', value: '23.1°',    sub: 'DS18B20 · stable',          bar: 55  },
-  { label: 'Device uptime',  value: '14 d',     sub: 'Last restart 13 Apr',       bar: 96  },
-  { label: 'Active alerts',  value: '1',        sub: 'Temp above range · Terrarium 3', color: '#f0a44a' },
-  { label: 'Last reading',   value: '38 s ago', sub: null, status: 'All devices reporting' },
-];
-
-const dashDevices = [
-  'Medauroidea colony — main',
-  'Isopod bioactive — shelf B',
-  'Springtail culture — backup',
-  'Armadillidium colony — shelf A',
-  'Nymph rearing box — batch 3',
-];
-
-const alertItems = [
-  { ok: false, label: 'Temperature above threshold', sub: '29.1 °C · limit 28.0 °C · since 14:22' },
-  { ok: true,  label: 'Humidity within range',       sub: '76% · range 60–85% · OK' },
-  { ok: true,  label: 'Device online',               sub: 'Last heartbeat 38 s ago' },
-];
-
-const plans = [
+const DEFAULT_PLANS = [
   {
     name: 'Free',
     price: '0 €',
@@ -65,9 +24,9 @@ const plans = [
     cta: { label: 'Get started free', href: '/register', variant: 'ghostDark' },
   },
   {
-    name: 'Keeper',
-    price: '3–5 €',
-    per: '/ month · exact price set at launch',
+    name: 'Hobby Keeper',
+    price: '5 €',
+    per: '/ month',
     badge: 'Most popular',
     featured: true,
     features: [
@@ -75,15 +34,15 @@ const plans = [
       '30-day sensor history',
       'Live camera stream',
       'Email alerts',
-      'Free for 6 months with any gadget purchase',
+      'Free for 12 months with any gadget purchase',
     ],
     cta: { label: 'Get a gadget — start free', href: '/shop', variant: 'primary' },
     note: 'Pairing code in the box activates 6 months of Keeper automatically.',
   },
   {
-    name: 'Advanced',
-    price: '8–10 €',
-    per: '/ month · exact price set at launch',
+    name: 'Pro Keeper',
+    price: '10 €',
+    per: '/ month',
     features: [
       'Unlimited devices',
       '90-day sensor history',
@@ -95,35 +54,9 @@ const plans = [
   },
 ];
 
-const coreHub = {
-  sku: 'GAD-CORE-01',
-  name: 'Core Hub',
-  tagline: 'M5Stack CoreS3 — the brain of every Phasmida terrarium',
-  desc:
-    'A small touchscreen controller that sits next to the enclosure. It powers and reads all your sensors, runs the camera, talks to Smart Cloud over WiFi, and shows live readings on its own display — even when the internet is down. One Core per terrarium. Sensors and the camera plug into it.',
-  bullets: [
-    'Powers and reads up to 4 sensors per hub',
-    '2-inch touchscreen with live local readout',
-    'Pre-flashed firmware — no setup tools needed',
-    'WiFi + MQTT/TLS — no separate gateway',
-    'OTA firmware updates from the dashboard',
-  ],
-  price: '79–99 €',
-  img: '/assets/images/product-smart-controller.webp',
-};
-
-const gadgets = [
-  { sku: 'GAD-TEMP-01',  name: 'Temp Probe',      desc: 'Waterproof DS18B20 — plugs into the Core hub',           price: '15–19 €', img: '/assets/images/product-sensor-dlight.webp' },
-  { sku: 'GAD-HUM-01',   name: 'Humidity Sensor', desc: 'DHT22 — temperature + relative humidity probe',          price: '19–25 €', img: '/assets/images/product-sensor-env3.jpg'    },
-  { sku: 'GAD-COMBO-01', name: 'Climate Probe',   desc: 'DHT22 + DS18B20 — full climate picture in one probe',    price: '29–35 €', img: '/assets/images/product-sensor-pro.webp'    },
-  { sku: 'GAD-CAM-01',   name: 'Live Camera',     desc: 'ESP32-CAM — 480p MJPEG stream, paired to your Core hub', price: '29–39 €', img: '/assets/images/product-live-camera.jpg'    },
-];
-
-const pairingSteps = [
+const DEFAULT_PAIRING_STEPS = [
   {
     n: '1',
-    title: 'Receive your Core kit',
-    text: 'Every kit ships with a pre-flashed Core hub and the sensors you ordered. A unique pairing code is printed on the box insert.',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <rect x="25" y="54" width="110" height="58" rx="3" fill="#f7f5f1" stroke="#1c1c1a" strokeWidth="2" strokeLinejoin="round" />
@@ -146,8 +79,6 @@ const pairingSteps = [
   },
   {
     n: '2',
-    title: 'Claim your Core hub',
-    text: 'Log into your account, click "Add Device" and enter the pairing code. The Core hub — and any sensors plugged into it — are claimed to your account instantly.',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <path d="M18 106 L142 106 L148 116 L12 116 Z" fill="#b8a98a" stroke="#1c1c1a" strokeWidth="1.5" strokeLinejoin="round" />
@@ -168,8 +99,6 @@ const pairingSteps = [
   },
   {
     n: '3',
-    title: 'Connect to your WiFi',
-    text: 'On first boot the hub opens a setup hotspot. Connect your phone, enter your home WiFi credentials — done.',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <rect x="46" y="6" width="52" height="96" rx="10" fill="#1c1c1a" />
@@ -194,8 +123,6 @@ const pairingSteps = [
   },
   {
     n: '4',
-    title: 'Live in 60 seconds',
-    text: 'The hub appears in your dashboard with the first reading from every connected sensor. From this point it reports every 60 seconds over MQTT/TLS.',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <rect x="12" y="6" width="136" height="108" rx="8" fill="#1c1c1a" stroke="rgba(255,255,255,0.08)" strokeWidth="1" />
@@ -269,8 +196,8 @@ function PricingCard({ plan }) {
       <div className={styles.pricingHeader}>
         {plan.badge && <span className={styles.pricingBadge}>{plan.badge}</span>}
         <p className={styles.pricingName}>{plan.name}</p>
-        <p className={styles.pricingPrice}>{plan.price}</p>
-        <p className={styles.pricingPer}>{plan.per}</p>
+        <p className={styles.pricingPrice}>{plan.price} <span className={styles.pricingPer}>{plan.per}</span></p>
+        
       </div>
       <div className={styles.pricingBody}>
         <ul className={styles.pricingList}>
@@ -285,23 +212,152 @@ function PricingCard({ plan }) {
   );
 }
 
-function GadgetCard({ gadget }) {
-  return (
-    <article className={styles.gadgetCard}>
-      <div className={styles.gadgetImage} style={{ backgroundImage: `url(${gadget.img})` }} />
-      <div className={styles.gadgetBody}>
-        <p className={styles.gadgetSku}>{gadget.sku}</p>
-        <h3 className={styles.gadgetName}>{gadget.name}</h3>
-        <p className={styles.gadgetDesc}>{gadget.desc}</p>
-        <p className={styles.gadgetPrice}>From {gadget.price}</p>
-      </div>
-    </article>
-  );
+function formatPriceLabel(product) {
+  if (product.priceLabel) {
+    return product.priceLabel;
+  }
+
+  if (product.pricingMessage) {
+    return product.pricingMessage;
+  }
+
+  if (typeof product.price === 'number') {
+    return `${product.price} ${product.currency || 'EUR'}`;
+  }
+
+  return '';
+}
+
+function mapCoreHub(product) {
+  return {
+    sku: product.sku,
+    name: product.name,
+    tagline: product.tagline || '',
+    desc: product.longDescription || product.description || '',
+    bullets: Array.isArray(product.bullets) ? product.bullets : [],
+    specs: Array.isArray(product.specs) ? product.specs : [],
+    price: formatPriceLabel(product),
+    img: product.image,
+    badge: product.badge,
+    href: `/shop/${product._id.toString()}`,
+  };
+}
+
+function mapGadget(product) {
+  return {
+    sku: product.sku,
+    name: product.name,
+    desc: product.longDescription || product.description || '',
+    bullets: Array.isArray(product.bullets) ? product.bullets : [],
+    specs: Array.isArray(product.specs) ? product.specs : [],
+    price: formatPriceLabel(product),
+    img: product.image,
+    href: `/shop/${product._id.toString()}`,
+  };
+}
+
+function buildPairingSteps(stepsFromDb) {
+  if (!Array.isArray(stepsFromDb) || stepsFromDb.length === 0) {
+    throw new Error('[SmartCloudPage] Missing pairingSteps in smartcloud_content');
+  }
+
+  const stepIllustrations = new Map(DEFAULT_PAIRING_STEPS.map((item) => [item.n, item.illustration]));
+
+  return stepsFromDb.map((step, index) => {
+    if (!step?.n || !step?.title || !step?.text) {
+      throw new Error(`[SmartCloudPage] Invalid pairing step at index ${index}. Expected n, title and text from database`);
+    }
+
+    const illustration = stepIllustrations.get(step.n);
+    if (!illustration) {
+      throw new Error(`[SmartCloudPage] Missing local pairing illustration for step n=${step.n}`);
+    }
+
+    return {
+      n: step.n,
+      title: step.title,
+      text: step.text,
+      illustration,
+    };
+  });
+}
+
+async function loadSmartCloudData() {
+  try {
+    const db = await getDatabase();
+    const [contentDoc, hardware] = await Promise.all([
+      db.collection('smartcloud_content').findOne({ key: 'smartcloud-page', locale: 'en' }),
+      db
+        .collection('products')
+        .find({
+          locale: 'en',
+          productLine: 'smart-cloud',
+          productGroup: { $in: ['bundle', 'sensor'] },
+        })
+        .sort({ sortOrder: 1 })
+        .toArray(),
+    ]);
+
+    if (!contentDoc) {
+      throw new Error('[SmartCloudPage] Missing smartcloud_content document for key=smartcloud-page locale=en');
+    }
+
+    if (!Array.isArray(hardware) || hardware.length === 0) {
+      throw new Error('[SmartCloudPage] Missing smart-cloud products for locale=en');
+    }
+
+    const bundles = hardware.filter((product) => product.productGroup === 'bundle');
+    const coreProduct = bundles[0] ?? null;
+    const gadgetProducts = [...bundles.slice(1), ...hardware.filter((product) => product.productGroup === 'sensor')];
+
+    if (!coreProduct) {
+      throw new Error('[SmartCloudPage] Missing bundle product for Smart Cloud core module');
+    }
+
+    if (gadgetProducts.length === 0) {
+      throw new Error('[SmartCloudPage] Missing sensor products for Smart Cloud gadgets');
+    }
+
+    return {
+      dashboardFeatures: Array.isArray(contentDoc?.dashboardFeatures) && contentDoc.dashboardFeatures.length > 0
+        ? contentDoc.dashboardFeatures
+        : (() => { throw new Error('[SmartCloudPage] Missing dashboardFeatures in smartcloud_content'); })(),
+      dashTiles: Array.isArray(contentDoc?.dashTiles) && contentDoc.dashTiles.length > 0
+        ? contentDoc.dashTiles
+        : (() => { throw new Error('[SmartCloudPage] Missing dashTiles in smartcloud_content'); })(),
+      dashDevices: Array.isArray(contentDoc?.dashDevices) && contentDoc.dashDevices.length > 0
+        ? contentDoc.dashDevices
+        : (() => { throw new Error('[SmartCloudPage] Missing dashDevices in smartcloud_content'); })(),
+      alertHeader: contentDoc?.alertHeader || (() => { throw new Error('[SmartCloudPage] Missing alertHeader in smartcloud_content'); })(),
+      alertItems: Array.isArray(contentDoc?.alertItems) && contentDoc.alertItems.length > 0
+        ? contentDoc.alertItems
+        : (() => { throw new Error('[SmartCloudPage] Missing alertItems in smartcloud_content'); })(),
+      plans: DEFAULT_PLANS,
+      pairingSteps: buildPairingSteps(contentDoc?.pairingSteps),
+      coreHub: mapCoreHub(coreProduct),
+      gadgets: gadgetProducts.map(mapGadget),
+    };
+  } catch (error) {
+    console.error('[SmartCloudPage] Failed to load MongoDB data:', error?.message || error);
+    throw error;
+  }
 }
 
 // ─── PAGE ─────────────────────────────────────────────────────────────────────
 
-export default function SmartCloudPage() {
+export default async function SmartCloudPage() {
+  const {
+    dashboardFeatures,
+    dashTiles,
+    dashDevices,
+    alertHeader,
+    alertItems,
+    plans,
+    pairingSteps,
+    coreHub,
+    gadgets,
+  } = await loadSmartCloudData();
+
   return (
     <div className={styles.page}>
       <Header />
@@ -314,42 +370,26 @@ export default function SmartCloudPage() {
           <h1 className={styles.pageHeroTitle}>Your terrarium. From anywhere.</h1>
         </div>
       </section>
-      {/* ── CORE HUB — THE FOUNDATION ────────── */}
+      {/* ── CORE MODULE — THE FOUNDATION ────────── */}
       <section className={`${styles.section} ${styles.sectionDark}`}>
         <div className={styles.container}>
           <p className={styles.sectionLabel}>START HERE</p>
-          <h2 className={styles.sectionTitle}>Every terrarium starts with a Core hub.</h2>
+          <h2 className={styles.sectionTitle}>Every terrarium starts with a Core Module.</h2>
           <p className={styles.sectionBody}>
-            Without it, nothing else works. The Core hub is the brain of every Phasmida
+            Without it, nothing else works. The Core module is the brain of every Phasmida
             enclosure — it powers the sensors, runs the camera, talks to Smart Cloud over WiFi,
             and shows live readings on its own touchscreen. One Core per terrarium.
             Everything else on this page plugs into it.
           </p>
 
-          <article className={styles.coreCard}>
-            <div
-              className={styles.coreCardImage}
-              style={{ backgroundImage: `url(${coreHub.img})` }}
-            />
-            <div className={styles.coreCardBody}>
-              <div className={styles.coreCardHeader}>
-                <span className={styles.coreCardBadge}>REQUIRED · ONE PER TERRARIUM</span>
-                <p className={styles.coreCardSku}>{coreHub.sku}</p>
-              </div>
-              <h3 className={styles.coreCardName}>{coreHub.name}</h3>
-              <p className={styles.coreCardTagline}>{coreHub.tagline}</p>
-              <p className={styles.coreCardDesc}>{coreHub.desc}</p>
-              <ul className={styles.coreCardList}>
-                {coreHub.bullets.map((b) => <li key={b}>{b}</li>)}
-              </ul>
-              <div className={styles.coreCardFooter}>
-                <p className={styles.coreCardPrice}>From {coreHub.price}</p>
-                <Button variant="primary" size="md" href="/shop">Get a Core hub</Button>
-              </div>
-            </div>
-          </article>
+          <SmartProductCard
+            product={coreHub}
+            variant="featured"
+            cta={{ label: 'Get a Core Module', href: '/shop', variant: 'primary', size: 'md' }}
+            defaultBadge="REQUIRED · ONE PER TERRARIUM"
+          />
 
-          {/* Accessories — plug into the Core hub */}
+          {/* Accessories — plug into the Core Module */}
           <p className={styles.sectionLabel} style={{ marginTop: '72px' }}>SENSORS & CAMERA</p>
           <h3 className={styles.subsectionTitle}>Plug in only what you need.</h3>
           <p className={styles.sectionBody}>
@@ -357,9 +397,9 @@ export default function SmartCloudPage() {
             Mix and match per enclosure — a single temperature probe for a beginner setup,
             or full climate + camera for breeding tanks.
           </p>
-          <div className={styles.grid4} style={{ marginTop: '28px' }}>
-            {gadgets.map((g) => <GadgetCard key={g.sku} gadget={g} />)}
-          </div>
+          <GadgetRailSlider>
+              {gadgets.map((g) => <SmartProductCard key={g.sku} product={g} variant="rail" />)}
+          </GadgetRailSlider>
           <div style={{ marginTop: '40px', textAlign: 'center' }}>
             <Button variant="ghostLight" size="lg" href="/shop">See all hardware in the shop</Button>
           </div>
@@ -457,7 +497,7 @@ export default function SmartCloudPage() {
         <div className={styles.container}>
           <div className={styles.split}>
             <div className={styles.alertMockup}>
-              <div className={styles.alertMockupHeader}>Active alerts — Medauroidea colony</div>
+              <div className={styles.alertMockupHeader}>{alertHeader}</div>
               {alertItems.map((a) => <AlertItem key={a.label} {...a} />)}
             </div>
             <div>
@@ -483,7 +523,7 @@ export default function SmartCloudPage() {
           <p className={styles.sectionLabel}>PLANS</p>
           <h2 className={styles.sectionTitle}>Start free. Grow when you need more.</h2>
           <p className={styles.sectionBody}>
-            Every Phasmida gadget purchase includes a 6-month Keeper plan — free, no card required.
+            Every Phasmida gadget purchase includes a 12-month Keeper plan — free, no card required.
             After that, stay free or subscribe.
           </p>
           <div className={styles.pricingGrid}>
