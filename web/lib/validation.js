@@ -92,14 +92,6 @@ const NewsletterSubmissionSchema = z.object({
   consent: z.literal(true),
 });
 
-const ByohInterestSubmissionSchema = z.object({
-  name: z.string().min(2).max(100),
-  email: z.string().email(),
-  organization: z.string().max(150).optional(),
-  useCase: z.string().min(5).max(3000),
-  locale: z.enum(['hr', 'en']).default('en'),
-});
-
 /**
  * API Response wrapper
  */
@@ -134,7 +126,6 @@ export {
   WaitlistSubmissionSchema,
   ContactSubmissionSchema,
   NewsletterSubmissionSchema,
-  ByohInterestSubmissionSchema,
   createSuccessResponse,
   createErrorResponse,
 };

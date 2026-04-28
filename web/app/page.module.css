@@ -536,6 +536,10 @@
   aspect-ratio: 4 / 3;
 }
 
+.darkCard .hardwareImageSquare {
+  aspect-ratio: 1 / 1;
+}
+
 .darkCard h3,
 .darkCard p {
   padding: 0 14px;
@@ -553,8 +557,8 @@
   background: var(--bg-secondary);
 }
 
-.bioIntro {
-  max-width: 900px;
+.bioIntro { 
+  
 }
 
 .bioGrid {
@@ -570,6 +574,10 @@
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
+}
+
+.bioCard .bioImageSquare {
+  aspect-ratio: 1 / 1;
 }
 
 .bioCard .sectionBody {

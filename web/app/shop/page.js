@@ -58,7 +58,7 @@ export default async function ShopPage() {
     <>
       <Header />
       <PageHero 
-        eyebrow="SHOP"
+        eyebrow="PHASMIDA SHOP"
         title="Everything you need for your terrariums"
       />
       <main className={styles.main}>

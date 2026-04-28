@@ -3,6 +3,15 @@ import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
 import Link from 'next/link';
 import { getDatabase } from '@/lib/mongo';
+import {
+  dashboardFeatures,
+  dashTiles,
+  dashDevices,
+  alertHeader,
+  alertItems,
+  plans,
+  pairingSteps as pairingStepsContent,
+} from './content';
 import GadgetRailSlider from './GadgetRailSlider';
 import SmartProductCard from './SmartProductCard';
 import PageHero from '@/app/components/PageHero';
@@ -16,45 +25,6 @@ export const metadata = {
 export const dynamic = 'force-dynamic';
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
-
-const DEFAULT_PLANS = [
-  {
-    name: 'Free',
-    price: '0 €',
-    per: '/ month, always',
-    features: ['1 paired device', '7-day sensor history', 'Email alerts', 'Web dashboard'],
-    cta: { label: 'Get started free', href: '/register', variant: 'ghostDark' },
-  },
-  {
-    name: 'Hobby Keeper',
-    price: '5 €',
-    per: '/ month',
-    badge: 'Most popular',
-    featured: true,
-    features: [
-      'Up to 5 devices',
-      '30-day sensor history',
-      'Live camera stream',
-      'Email alerts',
-      'Free for 12 months with any gadget purchase',
-    ],
-    cta: { label: 'Get a gadget — start free', href: '/shop', variant: 'primary' },
-    note: 'Pairing code in the box activates 6 months of Keeper automatically.',
-  },
-  {
-    name: 'Pro Keeper',
-    price: '10 €',
-    per: '/ month',
-    features: [
-      'Unlimited devices',
-      '90-day sensor history',
-      'Live camera stream',
-      'Email alerts',
-      'For serious breeders and collections',
-    ],
-    cta: { label: 'Join the waitlist', href: '/register', variant: 'ghostDark' },
-  },
-];
 
 const DEFAULT_PAIRING_STEPS = [
   {
@@ -270,16 +240,16 @@ function mapFeaturedProduct(product) {
   return mapCoreHub(product);
 }
 
-function buildPairingSteps(stepsFromDb) {
-  if (!Array.isArray(stepsFromDb) || stepsFromDb.length === 0) {
-    throw new Error('[SmartCloudPage] Missing pairingSteps in smartcloud_content');
+function buildPairingSteps(stepsFromFile) {
+  if (!Array.isArray(stepsFromFile) || stepsFromFile.length === 0) {
+    throw new Error('[SmartCloudPage] Missing pairingSteps in static content');
   }
 
   const stepIllustrations = new Map(DEFAULT_PAIRING_STEPS.map((item) => [item.n, item.illustration]));
 
-  return stepsFromDb.map((step, index) => {
+  return stepsFromFile.map((step, index) => {
     if (!step?.n || !step?.title || !step?.text) {
-      throw new Error(`[SmartCloudPage] Invalid pairing step at index ${index}. Expected n, title and text from database`);
+      throw new Error(`[SmartCloudPage] Invalid pairing step at index ${index}. Expected n, title and text from file`);
     }
 
     const illustration = stepIllustrations.get(step.n);
@@ -299,21 +269,14 @@ function buildPairingSteps(stepsFromDb) {
 async function loadSmartCloudData() {
   try {
     const db = await getDatabase();
-    const [contentDoc, hardware] = await Promise.all([
-      db.collection('smartcloud_content').findOne({ key: 'smartcloud-page', locale: 'en' }),
-      db
-        .collection('products')
-        .find({
-          locale: 'en',
-          productLine: 'smart-cloud',
-        })
-        .sort({ sortOrder: 1 })
-        .toArray(),
-    ]);
-
-    if (!contentDoc) {
-      throw new Error('[SmartCloudPage] Missing smartcloud_content document for key=smartcloud-page locale=en');
-    }
+    const hardware = await db
+      .collection('products')
+      .find({
+        locale: 'en',
+        productLine: 'smart-cloud',
+      })
+      .sort({ sortOrder: 1 })
+      .toArray();
 
     if (!Array.isArray(hardware) || hardware.length === 0) {
       throw new Error('[SmartCloudPage] Missing smart-cloud products for locale=en');
@@ -331,21 +294,13 @@ async function loadSmartCloudData() {
     }
 
     return {
-      dashboardFeatures: Array.isArray(contentDoc?.dashboardFeatures) && contentDoc.dashboardFeatures.length > 0
-        ? contentDoc.dashboardFeatures
-        : (() => { throw new Error('[SmartCloudPage] Missing dashboardFeatures in smartcloud_content'); })(),
-      dashTiles: Array.isArray(contentDoc?.dashTiles) && contentDoc.dashTiles.length > 0
-        ? contentDoc.dashTiles
-        : (() => { throw new Error('[SmartCloudPage] Missing dashTiles in smartcloud_content'); })(),
-      dashDevices: Array.isArray(contentDoc?.dashDevices) && contentDoc.dashDevices.length > 0
-        ? contentDoc.dashDevices
-        : (() => { throw new Error('[SmartCloudPage] Missing dashDevices in smartcloud_content'); })(),
-      alertHeader: contentDoc?.alertHeader || (() => { throw new Error('[SmartCloudPage] Missing alertHeader in smartcloud_content'); })(),
-      alertItems: Array.isArray(contentDoc?.alertItems) && contentDoc.alertItems.length > 0
-        ? contentDoc.alertItems
-        : (() => { throw new Error('[SmartCloudPage] Missing alertItems in smartcloud_content'); })(),
-      plans: DEFAULT_PLANS,
-      pairingSteps: buildPairingSteps(contentDoc?.pairingSteps),
+      dashboardFeatures,
+      dashTiles,
+      dashDevices,
+      alertHeader,
+      alertItems,
+      plans,
+      pairingSteps: buildPairingSteps(pairingStepsContent),
       featuredProducts: bundles.map(mapFeaturedProduct),
       componentProducts: componentProducts.map(mapSmartProduct),
     };
@@ -443,8 +398,7 @@ export default async function SmartCloudPage() {
           </div>
         </div>
       </section>
-
-      {/* ── DASHBOARD MOCKUP ─────────────────────── */}
+      {/* ── WHY SMART CLOUD ─────────────────────── */}
       <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.container}>
           <div className={styles.split}>

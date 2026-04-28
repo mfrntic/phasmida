@@ -22,7 +22,7 @@ This document defines the strict separation of concerns between:
 |--------|-----------------|-----------|--------|
 | **Blog Content** | Blog posts, categories, drafts | `blog_posts`, `blog_categories` | ✅ NextJS Backend Only |
 | **Shop Content** | Product catalog, pricing | `products`, `product_categories` | ✅ NextJS Backend Only |
-| **Public Forms** | Waitlist, contact, BYOH, newsletter | `waitlist_entries`, `contact_submissions`, `byoh_leads`, `newsletter_subscriptions` | ✅ NextJS Backend Only |
+| **Public Forms** | Waitlist, contact, newsletter | `waitlist_entries`, `contact_submissions`, `newsletter_subscriptions` | ✅ NextJS Backend Only |
 | **Web Events** | User funnel tracking, page views | `web_events` | ✅ NextJS Backend Only |
 
 ---
@@ -130,7 +130,6 @@ export default async function DashboardPage() {
 - `product_categories` — Create, Read, Update, Delete by NextJS backend only
 - `waitlist_entries` — Create (forms), Read (admin), Delete by NextJS backend only
 - `contact_submissions` — Create (forms), Read (admin) by NextJS backend only
-- `byoh_leads` — Create (forms), Read (admin) by NextJS backend only
 - `newsletter_subscriptions` — Create, Read, Update, Delete by NextJS backend only
 - `web_events` — Create (tracking), Read (analytics) by NextJS backend only
 

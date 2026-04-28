@@ -35,11 +35,9 @@ async function ensureCollections(db) {
     'blog_posts',
     'blog_categories',
     'products',
-    'smartcloud_content',
     'waitlist_entries',
     'contact_submissions',
     'newsletter_subscriptions',
-    'byoh_leads',
   ];
 
   for (const name of toCreate) {
@@ -64,7 +62,6 @@ async function ensureCollections(db) {
     db.collection('products'),
     { productLine: 1, productGroup: 1, locale: 1, available: 1, sortOrder: 1 }
   );
-  await createIndexSafely(db.collection('smartcloud_content'), { key: 1, locale: 1 }, { unique: true });
   await createIndexSafely(db.collection('waitlist_entries'), { email: 1 }, { unique: true });
   await createIndexSafely(db.collection('newsletter_subscriptions'), { email: 1 }, { unique: true });
 }

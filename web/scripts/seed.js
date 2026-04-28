@@ -1,31 +1,13 @@
 /**
  * Seed script to populate MongoDB with test data
- * Run: node --env-file=.env scripts/seed.js
- *
- * Products:
- *   Smart Components — Class A/B bundles (waitlist, pre-release)
- *     PHA-NODE-CLIMATE-001     Phasmida Climate Node        (P1, from 129–149 EUR)
- *     PHA-NODE-CLIMATE-PRO-001 Phasmida Climate Pro Node    (P2, from 149–179 EUR)
- *     PHA-NODE-VISION-001      Phasmida Vision Node         (P3, from 119–159 EUR)
- *   Smart Components — Class C accessories (direct sale)
- *     PHA-ACC-HUB-001          Grove Port Splitter 1→3      11 EUR
- *     PHA-ACC-DLIGHT-001       Ambient Light Sensor         14 EUR
- *     PHA-ACC-EARTH-001        Soil Moisture Sensor         11 EUR
- *     PHA-ACC-RGBLED-001       RGB LED Module               11 EUR
- *     PHA-ACC-CABLE100-001     Grove Cable 100 cm           11 EUR
- *     PHA-ACC-CABLE50-001      Grove Cable 50 cm (2-pack)   11 EUR
- *   Bio Shop
- *     BIO-SHOP-SUBSTRATE-001   Premium Bio Substrate Mix    29.99 EUR
- *     BIO-SHOP-SPRINGTAILS-001 White Springtails Culture    14.99 EUR
- *     BIO-SHOP-ISOPODS-001     Dwarf White Isopods          19.99 EUR
- *     BIO-SHOP-OAKLEAF-001     Dried Oak Leaves 500 g        9.99 EUR
- *     BIO-SHOP-KIT-001         Phasmida Starter Kit        199.99 EUR
+ * Run: node --env-file=.env scripts/seed.js 
  */
 
 const { MongoClient } = require('mongodb');
 
 const MONGO_URI = process.env.MONGODB_URI || 'mongodb://phasmida:K9pL2%21nZ8%24vM1qR@mongodb.monachus-informatika.hr:27017/?tls=true&authSource=phasmida';
 const DB_NAME = process.env.MONGO_DB || 'phasmida';
+const FULL_RESET = process.env.SEED_FULL_RESET === 'true';
 
 async function seedDatabase() {
   const client = new MongoClient(MONGO_URI);
@@ -36,16 +18,21 @@ async function seedDatabase() {
 
     const db = client.db(DB_NAME);
 
-    // Clear existing collections
+    // Clear only content collections that this script re-seeds.
     await db.collection('blog_categories').deleteMany({});
     await db.collection('blog_posts').deleteMany({});
     await db.collection('products').deleteMany({});
-    await db.collection('smartcloud_content').deleteMany({});
-    await db.collection('waitlist_entries').deleteMany({});
-    await db.collection('contact_submissions').deleteMany({});
-    await db.collection('newsletter_subscriptions').deleteMany({});
-    await db.collection('byoh_leads').deleteMany({});
-    console.log('[Seed] Cleared existing collections');
+
+    if (FULL_RESET) {
+      // Operational/user collections are never wiped unless explicitly requested.
+      await db.collection('waitlist_entries').deleteMany({});
+      await db.collection('contact_submissions').deleteMany({});
+      await db.collection('newsletter_subscriptions').deleteMany({});
+      console.log('[Seed] Cleared content + operational collections (SEED_FULL_RESET=true)');
+    } else {
+      console.log('[Seed] Cleared content collections only (blog_categories, blog_posts, products)');
+      console.log('[Seed] Preserved operational collections. Set SEED_FULL_RESET=true only when intentionally wiping all data.');
+    }
 
     // ──────────────────────────────────────────────────────────
     // BLOG CATEGORIES
@@ -330,7 +317,7 @@ async function seedDatabase() {
         createdAt: new Date(),
         updatedAt: new Date(),
       },
-      
+
       // 2. INDIVIDUAL SENSORS AND ACCESSORIES
       {
         locale: 'en',
@@ -526,38 +513,20 @@ async function seedDatabase() {
     // PRODUCTS — Bio Shop
     // ──────────────────────────────────────────────────────────
     const bioShopProducts = [
+
       {
         locale: 'en',
-        name: 'Premium Bio Substrate Mix',
-        sku: 'BIO-SHOP-SUBSTRATE-001',
-        category: 'bio-shop',
-        productLine: 'bio-shop',
-        productGroup: 'bio-supply',
-        productSubgroup: 'substrate',
-        sortOrder: 10,
-        price: 29.99,
-        currency: 'EUR',
-        priceLabel: '29.99 €',
-        description: '100% natural coconut coir substrate blend with perlite and horticultural charcoal. Formulated for optimal moisture retention, drainage, and long-term biological stability in tropical and subtropical enclosures.',
-        image: '/assets/images/bio-substrate.jpg',
-        available: true,
-        smartComponent: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      },
-      {
-        locale: 'en',
-        name: 'White Springtails Culture (50 ml)',
+        name: 'White Springtails Culture (150 ml)',
         sku: 'BIO-SHOP-SPRINGTAILS-001',
         category: 'bio-shop',
         productLine: 'bio-shop',
         productGroup: 'bio-supply',
         productSubgroup: 'cleanup-crew',
-        sortOrder: 20,
+        sortOrder: 10,
         price: 14.99,
         currency: 'EUR',
         priceLabel: '14.99 €',
-        description: 'Established tropical springtail culture (Folsomia candida). A clean-up crew essential for bioactive setups — processes waste organics and prevents mould before it establishes. Ships live in a 50 ml container with medium.',
+        description: 'Established tropical springtail culture. A clean-up crew essential for bioactive setups — processes waste organics and prevents mould before it establishes. Ships live in a 150 ml container with medium.',
         image: '/assets/images/bio-springtails.jpg',
         available: true,
         smartComponent: false,
@@ -566,17 +535,17 @@ async function seedDatabase() {
       },
       {
         locale: 'en',
-        name: 'Dwarf White Isopods (25+ individuals)',
+        name: 'Dwarf White Isopods (150 ml)',
         sku: 'BIO-SHOP-ISOPODS-001',
         category: 'bio-shop',
         productLine: 'bio-shop',
         productGroup: 'bio-supply',
         productSubgroup: 'cleanup-crew',
-        sortOrder: 30,
+        sortOrder: 20,
         price: 19.99,
         currency: 'EUR',
         priceLabel: '19.99 €',
-        description: 'Trichorhina tomentosa — the standard detritivore for bioactive terrariums. Small size, high reproductive rate, and suitable for humid and semi-arid enclosures alike. Ships as a starter colony of 25+ individuals.',
+        description: 'Trichorhina tomentosa — the standard detritivore for bioactive terrariums. Small size, high reproductive rate, and suitable for humid and semi-arid enclosures alike. Ships live in a 150 ml container with medium.',
         image: '/assets/images/dwarf-white-isopods.webp',
         available: true,
         smartComponent: false,
@@ -585,18 +554,18 @@ async function seedDatabase() {
       },
       {
         locale: 'en',
-        name: 'Dried Oak Leaves (500 g)',
+        name: 'Premium Oak Leaf Litter (1.3 L)',
         sku: 'BIO-SHOP-OAKLEAF-001',
         category: 'bio-shop',
         productLine: 'bio-shop',
         productGroup: 'bio-supply',
         productSubgroup: 'leaf-litter',
-        sortOrder: 40,
+        sortOrder: 30,
         price: 9.99,
         currency: 'EUR',
         priceLabel: '9.99 €',
-        description: 'Dried and cleaned oak leaf litter. Used as surface cover, humid microhabitat, and a natural food source for isopods and springtails. Sustainably collected, pesticide-free. 500 g bulk pack.',
-        image: '/assets/images/bio-oak-leaf.jpg',
+        description: 'Dried and cleaned oak (Quercus robur) leaf litter. Used as surface cover, humid microhabitat, and a natural food source for isopods and springtails. Sustainably collected, pesticide-free.',
+        image: '/assets/images/premium-oak-litter.jpg',
         available: true,
         smartComponent: false,
         createdAt: new Date(),
@@ -604,23 +573,43 @@ async function seedDatabase() {
       },
       {
         locale: 'en',
-        name: 'Phasmida Starter Kit',
-        sku: 'BIO-SHOP-KIT-001',
+        name: 'Premium Forest Floor Humus (1.3 L)',
+        sku: 'BIO-SHOP-FOREST-FLOOR-001',
         category: 'bio-shop',
         productLine: 'bio-shop',
         productGroup: 'bio-supply',
-        productSubgroup: 'starter-kit',
-        sortOrder: 50,
-        price: 199.99,
+        productSubgroup: 'substrate',
+        sortOrder: 40,
+        price: 9.99,
         currency: 'EUR',
-        priceLabel: '199.99 €',
-        description: 'Complete starter setup for a first bioactive terrarium. Includes Premium Bio Substrate Mix (3 L), White Springtails Culture, Dwarf White Isopods, and a curated selection of Oak Leaves and Cork Bark. Everything you need to establish a stable living enclosure.',
-        image: '/assets/images/bio-substrate.jpg',
+        priceLabel: '9.99 €',
+        description: 'Rich, organic humus collected from undisturbed forest floors. Ideal for bioactive substrate. Sterilised layers, providing nutrients and fostering beneficial microfauna. Free of pesticides and contaminants.',
+        image: '/assets/images/premium-forest-humus.jpg',
         available: true,
         smartComponent: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
+      {
+        locale: 'en',
+        name: 'Dwarf pine (Pinus mugo) cones (1 L)',
+        sku: 'BIO-SHOP-PINE-CONE-001',
+        category: 'bio-shop',
+        productLine: 'bio-shop',
+        productGroup: 'bio-supply',
+        productSubgroup: 'substrate',
+        sortOrder: 50,
+        price: 9.99,
+        currency: 'EUR',
+        priceLabel: '9.99 €',
+        description: 'Sterilised dwarf pine cones, ideal for drainage layers in bioactive setups or as a naturalistic surface cover. Sustainably sourced from alpine regions, free of pesticides and contaminants.',
+        image: '/assets/images/dwarf-pine-cones.jpg',
+        available: true,
+        smartComponent: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+
     ];
 
     const allProducts = [
@@ -632,124 +621,7 @@ async function seedDatabase() {
       `[Seed] Inserted ${productsResult.insertedCount} products` +
       ` (${smartComponents.length} smart components, ${bioShopProducts.length} bio-shop)`
     );
-
-    const smartCloudContent = {
-      key: 'smartcloud-page',
-      locale: 'en',
-      dashboardFeatures: [
-        {
-          image: '/assets/images/env-pro-unit.webp',
-          title: 'Temperature — live and trended',
-          text: 'Current reading, 24-hour min/max and a trend graph per device. Track stable climate data with Phasmida ENV III and ENV Pro sensors.',
-          href: '/blog/temperature-live-and-trended',
-        },
-        {
-          image: '/assets/images/pillar-insights.jpg',
-          title: 'Humidity — always in range',
-          text: 'Real-time relative humidity with daily trend. Set your target range per terrarium and get an email the moment it drifts.',
-          href: '/blog/humidity-always-in-range',
-        },
-        {
-          image: '/assets/images/cam-wide.webp',
-          title: 'Live camera stream',
-          text: 'MJPEG stream from your enclosure, visible only to you. Check on a molt, a hatching, or a feeding — from anywhere with a browser.',
-          href: '/blog/live-camera-stream',
-        },
-        {
-          image: '/assets/images/usecase-advanced.jpg',
-          title: 'Multi-device overview',
-          text: 'One page for every paired module. Status at a glance: online, last reading, alerts active. Collections, not just single terrariums.',
-          href: '/blog/multi-device-overview',
-        },
-      ],
-      dashTiles: [
-        { label: 'Temperature', value: '26.4°', sub: 'min 24.1 · max 27.8 today', bar: 72 },
-        { label: 'Humidity', value: '78%', sub: 'min 61% · max 83% today', bar: 78 },
-        { label: 'Pressure / Air quality', value: '1008 hPa', sub: 'ENV III / ENV Pro · stable', bar: 55 },
-        { label: 'Device uptime', value: '14 d', sub: 'Last restart 13 Apr', bar: 96 },
-        { label: 'Active alerts', value: '1', sub: 'Temp above range · Terrarium 3', color: '#f0a44a' },
-        { label: 'Last reading', value: '38 s ago', sub: null, status: 'All devices reporting' },
-      ],
-      dashDevices: [
-        'Medauroidea colony — main',
-        'Isopod bioactive — shelf B',
-        'Springtail culture — backup',
-        'Armadillidium colony — shelf A',
-        'Nymph rearing box — batch 3',
-      ],
-      alertHeader: 'Active alerts — Medauroidea colony',
-      alertItems: [
-        { ok: false, label: 'Temperature above threshold', sub: '29.1 °C · limit 28.0 °C · since 14:22' },
-        { ok: true, label: 'Humidity within range', sub: '76% · range 60–85% · OK' },
-        { ok: true, label: 'Device online', sub: 'Last heartbeat 38 s ago' },
-      ],
-      plans: [
-        {
-          name: 'Free',
-          price: '0 €',
-          per: '/ month, always',
-          features: ['1 paired device', '7-day sensor history', 'Email alerts', 'Web dashboard'],
-          cta: { label: 'Get started free', href: '/register', variant: 'ghostDark' },
-        },
-        {
-          name: 'Keeper',
-          price: '3–5 €',
-          per: '/ month · exact price set at launch',
-          badge: 'Most popular',
-          featured: true,
-          features: [
-            'Up to 5 devices',
-            '30-day sensor history',
-            'Live camera stream',
-            'Email alerts',
-            'Free for 6 months with any bundle purchase',
-          ],
-          cta: { label: 'Get a module — start free', href: '/shop', variant: 'primary' },
-          note: 'Pairing code in the box activates 6 months of Keeper automatically.',
-        },
-        {
-          name: 'Advanced',
-          price: '8–10 €',
-          per: '/ month · exact price set at launch',
-          features: [
-            'Unlimited devices',
-            '90-day sensor history',
-            'Live camera stream',
-            'Email alerts',
-            'For serious breeders and collections',
-          ],
-          cta: { label: 'Join the waitlist', href: '/register', variant: 'ghostDark' },
-        },
-      ],
-      pairingSteps: [
-        {
-          n: '1',
-          title: 'Receive your Bundle',
-          text: 'Every kit ships with a pre-flashed Phasmida Core Module and the sensors you ordered. A unique pairing code is printed on the box insert.',
-        },
-        {
-          n: '2',
-          title: 'Claim your Core Module',
-          text: 'Log into your account, click "Add Device" and enter the pairing code. The Core Module — and any sensors plugged into it — are claimed to your account instantly.',
-        },
-        {
-          n: '3',
-          title: 'Connect to your WiFi',
-          text: 'On first boot the module opens a setup hotspot. Connect your phone, enter your home WiFi credentials — done.',
-        },
-        {
-          n: '4',
-          title: 'Live in 60 seconds',
-          text: 'The module appears in your dashboard with the first reading from every connected sensor. From this point it reports every 60 seconds over MQTT/TLS.',
-        },
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    };
-
-    await db.collection('smartcloud_content').insertOne(smartCloudContent);
-    console.log('[Seed] Inserted Smart Cloud page content');
-
+ 
     console.log('[Seed] Database seeding completed successfully!');
   } catch (error) {
     console.error('[Seed] Error:', error.message);

@@ -274,25 +274,6 @@ test('POST /api/v1/forms/newsletter blocks duplicate subscription in 24h', async
   assert.equal(pay2.error.code, 'DUPLICATE_SUBMISSION');
 });
 
-test('POST /api/v1/forms/byoh-interest creates a submission', async () => {
-  const { response, payload } = await postJson(
-    '/api/v1/forms/byoh-interest',
-    {
-      name: 'BYOH Lead',
-      email: `byoh-${RUN_ID}@example.com`,
-      organization: 'Phasmida',
-      useCase: 'Integrate telemetry and automation into our own hosted system.',
-      locale: 'en',
-    },
-    `10.0.3.${(Number(RUN_ID.split('-')[1]) % 200) + 1}`
-  );
-
-  assert.equal(response.status, 201);
-  assert.equal(payload.status, 'success');
-  assert.equal(typeof payload.data.id, 'string');
-  assert.equal(response.headers.get('x-ratelimit-limit'), '10');
-});
-
 test('POST /api/v1/forms/waitlist enforces per-IP rate limit at 10/min', async () => {
   const ip = `10.0.4.${(Number(RUN_ID.split('-')[1]) % 200) + 1}`;
 
