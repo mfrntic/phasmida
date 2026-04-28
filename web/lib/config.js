@@ -37,6 +37,13 @@ function getRawConfig() {
     // Server-side (secret)
     mongoUri: process.env.MONGODB_URI,
     mongoDb: process.env.MONGO_DB,
+    smtpHost: process.env.SMTP_HOST || '',
+    smtpPort: Number(process.env.SMTP_PORT || 587),
+    smtpSecure: process.env.SMTP_SECURE === 'true',
+    smtpUser: process.env.SMTP_USER || '',
+    smtpPass: process.env.SMTP_PASS || '',
+    emailFrom: process.env.EMAIL_FROM || process.env.SMTP_FROM_EMAIL || '',
+    contactSupportEmail: process.env.CONTACT_SUPPORT_EMAIL || 'support@phasmida.eu',
     nodeEnv: process.env.NODE_ENV || 'development',
 
     // Derived flags

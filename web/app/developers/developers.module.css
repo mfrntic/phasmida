@@ -1,0 +1,476 @@
+.pillarsGrid {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+/* ===== Device lifecycle ===== */
+.lifecycleWrap {
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 28px 28px 24px;
+}
+
+.lifecycleFlow {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+}
+
+.lcNode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 20px;
+  border-radius: var(--radius-card);
+  border: 2px solid transparent;
+  min-width: 140px;
+  text-align: center;
+}
+
+.lcNodeLabel {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
+.lcNodeSub {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.lcIssued {
+  border-color: rgba(28, 28, 26, 0.18);
+  background: var(--surface);
+}
+
+.lcActive {
+  border-color: var(--accent-forest);
+  background: rgba(61, 90, 62, 0.08);
+}
+
+.lcActive .lcNodeLabel {
+  color: var(--accent-forest);
+}
+
+.lcRevoked {
+  border-color: rgba(180, 60, 60, 0.35);
+  background: rgba(180, 60, 60, 0.05);
+}
+
+.lcRevoked .lcNodeLabel {
+  color: #b43c3c;
+}
+
+.lcUnbind {
+  border-color: var(--accent-stone);
+  background: rgba(184, 169, 138, 0.1);
+  margin-top: 16px;
+}
+
+.lcUnbind .lcNodeLabel {
+  color: #7a6b50;
+}
+
+.lcArrow {
+  font-size: 20px;
+  color: var(--text-muted);
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.lcUnbindRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+  padding-left: 60px;
+}
+
+.lcUnbindLine {
+  width: 2px;
+  height: 24px;
+  background: var(--accent-stone);
+  opacity: 0.5;
+  flex-shrink: 0;
+  margin-left: 58px;
+  align-self: flex-start;
+}
+
+.lcUnbindArrow {
+  font-size: 13px;
+  color: var(--accent-forest);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lifecycleNotes {
+  margin-top: 24px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.lcNote {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 18px 16px;
+  box-shadow: var(--shadow-soft);
+}
+
+.lcNote h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.lcNote p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+
+
+.pillarCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pillarIcon {
+  color: var(--accent-forest);
+  display: flex;
+  align-items: center;
+}
+
+.pillarCard h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.pillarCard p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.stepsGrid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stepCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 22px 18px 20px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stepNum {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--accent-forest);
+  background: rgba(61, 90, 62, 0.1);
+  border-radius: 6px;
+  padding: 2px 8px;
+  align-self: flex-start;
+  margin-bottom: 4px;
+}
+
+.stepCard h3 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.stepCard p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ===== Key types ===== */
+.keyGrid {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.keyCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 28px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.keyCardHighlight {
+  border-color: var(--accent-forest);
+  box-shadow: 0 6px 24px rgba(61, 90, 62, 0.14);
+}
+
+.keyTag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-forest);
+  background: rgba(61, 90, 62, 0.1);
+  border-radius: 6px;
+  padding: 3px 10px;
+  align-self: flex-start;
+}
+
+.keyCard h3 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.keyCard > p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.keyDetails {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+}
+
+.keyDetails li {
+  font-size: 14px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.keyCtaWrap {
+  margin-top: 6px;
+}
+
+/* ===== Beta API section ===== */
+.apiLayout {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 28px;
+  align-items: start;
+}
+
+.authTable {
+  margin-top: 20px;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.authTable th {
+  text-align: left;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 0 10px 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.authTable td {
+  padding: 9px 10px 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.authTable td code {
+  font-size: 12px;
+  font-family: monospace;
+  background: rgba(28, 28, 26, 0.07);
+  border-radius: 4px;
+  padding: 2px 6px;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.betaNote {
+  margin-top: 14px;
+  color: var(--accent-forest);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.codeWrap {
+  background: #1c1c1a;
+  color: #efece6;
+  border-radius: var(--radius-card);
+  padding: 18px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.codeLabel {
+  margin: 0 0 8px;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.codeWrap pre {
+  margin: 0;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 1.6;
+  font-family: monospace;
+}
+
+.codeDivider {
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  margin: 14px 0;
+}
+
+.codeHint {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ===== Roadmap ===== */
+.roadmapGrid {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.roadmapCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0.72;
+}
+
+.roadmapLive {
+  opacity: 1;
+  border-color: var(--accent-forest);
+  box-shadow: 0 6px 24px rgba(61, 90, 62, 0.1);
+}
+
+.roadmapHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.roadmapVersion {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--accent-forest);
+}
+
+.roadmapBadge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--accent-forest);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.roadmapCard h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+
+.roadmapList {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.roadmapList li {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .stepsGrid,
+  .roadmapGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .apiLayout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .pillarsGrid,
+  .keyGrid,
+  .stepsGrid,
+  .roadmapGrid {
+    grid-template-columns: 1fr;
+  }
+}

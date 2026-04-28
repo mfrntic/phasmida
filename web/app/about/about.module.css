@@ -1,0 +1,151 @@
+/* ===== What we do ===== */
+.whatGrid {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.whatCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 26px 22px 22px;
+  box-shadow: var(--shadow-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.whatIcon {
+  color: var(--accent-forest);
+  display: flex;
+  align-items: center;
+}
+
+.whatCard h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.whatCard p {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+  flex: 1;
+}
+
+.whatCard a {
+  font-size: 13px;
+  color: var(--accent-forest);
+  text-decoration: none;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  margin-top: 4px;
+}
+
+.whatCard a:hover {
+  text-decoration: underline;
+}
+
+/* ===== Principles ===== */
+.principlesGrid {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.principleCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 24px 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+.principleIcon {
+  color: var(--accent-forest);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.principleCard h3 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 8px;
+  color: var(--text-primary);
+}
+
+.principleCard p {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ===== Audiences ===== */
+.audienceGrid {
+  margin-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.audienceCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  padding: 0 0 18px;
+  box-shadow: var(--shadow-soft);
+  overflow: hidden;
+}
+
+.audienceImage {
+  aspect-ratio: 16 / 10;
+  background-size: cover;
+  background-position: center;
+  margin-bottom: 12px;
+}
+
+.audienceTag {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-forest);
+  font-weight: 700;
+  margin: 0 18px 6px;
+}
+
+.audienceName {
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 18px 8px;
+}
+
+.audienceDesc {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0 18px;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 1024px) {
+  .whatGrid,
+  .audienceGrid,
+  .principlesGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .whatGrid,
+  .principlesGrid,
+  .audienceGrid {
+    grid-template-columns: 1fr;
+  }
+}

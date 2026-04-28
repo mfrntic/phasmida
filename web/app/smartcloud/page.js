@@ -14,6 +14,7 @@ import {
 } from './content';
 import GadgetRailSlider from './GadgetRailSlider';
 import SmartProductCard from './SmartProductCard';
+import PricingSection from './PricingSection';
 import PageHero from '@/app/components/PageHero';
 import styles from './page.module.css';
 
@@ -154,31 +155,6 @@ function AlertItem({ ok, label, sub }) {
       <div>
         <p className={styles.alertLabel}>{label}</p>
         <p className={styles.alertSub}>{sub}</p>
-      </div>
-    </div>
-  );
-}
-
-function PricingCard({ plan }) {
-  const cardClass = plan.featured
-    ? `${styles.pricingCard} ${styles.pricingCardFeatured}`
-    : styles.pricingCard;
-  return (
-    <div className={cardClass}>
-      <div className={styles.pricingHeader}>
-        {plan.badge && <span className={styles.pricingBadge}>{plan.badge}</span>}
-        <p className={styles.pricingName}>{plan.name}</p>
-        <p className={styles.pricingPrice}>{plan.price} <span className={styles.pricingPer}>{plan.per}</span></p>
-        
-      </div>
-      <div className={styles.pricingBody}>
-        <ul className={styles.pricingList}>
-          {plan.features.map((f) => <li key={f}>{f}</li>)}
-        </ul>
-        <Button variant={plan.cta.variant} size="md" href={plan.cta.href} fullWidth>
-          {plan.cta.label}
-        </Button>
-        {plan.note && <p className={styles.pricingNote}>{plan.note}</p>}
       </div>
     </div>
   );
@@ -487,20 +463,7 @@ export default async function SmartCloudPage() {
         </div>
       </section>
 
-      {/* ── PRICING ──────────────────────────────── */}
-      <section className={styles.section}>
-        <div className={styles.container}>
-          <p className={styles.sectionLabel}>PLANS</p>
-          <h2 className={styles.sectionTitle}>Start free. Grow when you need more.</h2>
-          <p className={styles.sectionBody}>
-            Every Phasmida gadget purchase includes a 12-month Keeper plan — free, no card required.
-            After that, stay free or subscribe.
-          </p>
-          <div className={styles.pricingGrid}>
-            {plans.map((plan) => <PricingCard key={plan.name} plan={plan} />)}
-          </div>
-        </div>
-      </section>
+      <PricingSection plans={plans} />
 
       {/* ── FINAL CTA ────────────────────────────── */}
       <section className={styles.ctaFinal}>

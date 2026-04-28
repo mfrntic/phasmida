@@ -31,6 +31,9 @@ A modular, multilingual NextJS application serving as the public face of Phasmid
    cp .env.example .env
    ```
 
+   Contact form notifications require SMTP configuration in `.env`:
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`, and `CONTACT_SUPPORT_EMAIL`.
+
 3. **Start development server:**
    ```bash
    npm run dev

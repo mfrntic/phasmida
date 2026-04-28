@@ -1,4 +1,5 @@
 import { getDatabase } from '@/lib/mongo';
+import { sendContactSubmissionNotification } from '@/lib/mailer';
 import { checkRateLimit, createRateLimitHeaders } from '@/lib/rate-limit';
 import { sanitizeObject, getClientIp } from '@/lib/sanitize';
 import {
@@ -27,13 +28,22 @@ export async function POST(request) {
     const payload = ContactSubmissionSchema.parse(sanitizedBody);
 
     const db = await getDatabase();
+    const now = new Date();
+    const userAgent = request.headers.get('user-agent') || null;
 
     const result = await db.collection('contact_submissions').insertOne({
       ...payload,
       ip,
-      userAgent: request.headers.get('user-agent') || null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      userAgent,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await sendContactSubmissionNotification({
+      ...payload,
+      ip,
+      userAgent,
+      createdAt: now,
     });
 
     return Response.json(
@@ -55,6 +65,20 @@ export async function POST(request) {
       return Response.json(
         createErrorResponse('Invalid form data', 'VALIDATION_ERROR', error.issues),
         { status: 400 }
+      );
+    }
+
+    if (error.name === 'EmailDeliveryError') {
+      return Response.json(
+        createErrorResponse('Contact form saved but email delivery failed.', 'EMAIL_DELIVERY_FAILED'),
+        { status: 502 }
+      );
+    }
+
+    if (error.message?.startsWith('Contact email is not configured')) {
+      return Response.json(
+        createErrorResponse('Contact email delivery is not configured on the server.', 'EMAIL_NOT_CONFIGURED'),
+        { status: 500 }
       );
     }
 
