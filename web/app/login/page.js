@@ -3,16 +3,19 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { FiArrowLeft } from 'react-icons/fi';
 import {
   CORE_API_UNAVAILABLE_MESSAGE,
   loginWithCoreApi,
 } from '@/lib/core-auth-api';
+import { saveClientAuthSession } from '@/lib/client-auth';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 import Button from '@/app/components/Button';
 import styles from './page.module.css';
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
@@ -41,7 +44,12 @@ export default function LoginPage() {
         return;
       }
 
-      window.location.href = '/';
+      saveClientAuthSession({
+        email,
+        payload: result.payload,
+      });
+
+      router.push('/admin');
     } catch {
       setError({
         code: 'UNKNOWN_ERROR',
