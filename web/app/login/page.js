@@ -2,25 +2,42 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { FiArrowLeft } from 'react-icons/fi';
 import {
   CORE_API_UNAVAILABLE_MESSAGE,
   loginWithCoreApi,
 } from '@/lib/core-auth-api';
-import { saveClientAuthSession } from '@/lib/client-auth';
+import { useAuth } from '@/lib/use-auth';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 import Button from '@/app/components/Button';
 import styles from './page.module.css';
 
 export default function LoginPage() {
   const router = useRouter();
+  const auth = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const { coreApiAvailable, checkingAvailability, refreshAvailability } = useCoreApiAvailability();
+
+  // Check if token expired from URL query parameter
+  const tokenExpired = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const searchParams = new URLSearchParams(window.location.search);
+      return searchParams.get('expired') === 'true';
+    }
+    return false;
+  }, []);
+
+  // Clean up URL when token is expired
+  useEffect(() => {
+    if (tokenExpired && typeof window !== 'undefined') {
+      window.history.replaceState({}, document.title, '/login');
+    }
+  }, [tokenExpired]);
 
   async function onSubmit(event) {
     event.preventDefault();
@@ -44,11 +61,22 @@ export default function LoginPage() {
         return;
       }
 
-      saveClientAuthSession({
-        email,
-        payload: result.payload,
-      });
+      // Extract token and user from response payload
+      const token = result.payload?.access_token;
+      const user = result.payload?.user;
 
+      if (!token || !user) {
+        setError({
+          code: 'INVALID_RESPONSE',
+          message: 'Server response missing token or user data.',
+        });
+        return;
+      }
+
+      // Save to auth context (token in sessionStorage)
+      auth.login(token, user);
+
+      // Redirect to admin dashboard
       router.push('/admin');
     } catch {
       setError({
@@ -147,6 +175,11 @@ export default function LoginPage() {
               {error ? (
                 <p role="alert" className={styles.errorMessage}>
                   {error.message}
+                              {tokenExpired ? (
+                                <p role="alert" className={styles.noticeWarning}>
+                                  Your session has expired. Please sign in again.
+                                </p>
+                              ) : null}
                 </p>
               ) : null}
             </form>

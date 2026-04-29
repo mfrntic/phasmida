@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import styles from './admin.module.css';
+import { FaArrowAltCircleLeft } from 'react-icons/fa';
 
 export default function AdminHomePage() {
   return (
@@ -8,6 +10,12 @@ export default function AdminHomePage() {
       <p className={styles.body}>
         This is the root of the administrative area. Expand features through dedicated routes like /admin/users and /admin/devices.
       </p>
+      <div>
+        <Link href="/" className={styles.link}>
+          <FaArrowAltCircleLeft aria-hidden="true" style={{ display: "inline", marginRight: 8 }} />
+          Back to public site
+        </Link>
+      </div>
     </>
   );
 }

@@ -4,7 +4,7 @@ import { AUTH_SESSION_COOKIE_NAME } from './lib/auth-session-constants';
 export function middleware(request) {
   const pathname = request.nextUrl.pathname;
 
-  // Zaštita /admin ruta
+  // Zaštita /admin ruta - zahtijeva autentifikaciju
   if (pathname.startsWith('/admin')) {
     const hasAuthSession = Boolean(request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value);
 
@@ -15,9 +15,42 @@ export function middleware(request) {
     }
   }
 
+  // Zaštita /api/internal ruta - zahtijeva API ključ
+  if (pathname.startsWith('/api/internal')) {
+    const internalApiKey = process.env.INTERNAL_API_KEY;
+
+    if (!internalApiKey) {
+      return NextResponse.json(
+        {
+          status: 'error',
+          error: {
+            code: 'INTERNAL_API_NOT_CONFIGURED',
+            message: 'Internal API key is not configured.',
+          },
+        },
+        { status: 503 }
+      );
+    }
+
+    const providedKey = request.headers.get('x-internal-api-key');
+
+    if (providedKey !== internalApiKey) {
+      return NextResponse.json(
+        {
+          status: 'error',
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Invalid internal API key.',
+          },
+        },
+        { status: 401 }
+      );
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: ['/admin/:path*', '/api/internal/:path*'],
 };

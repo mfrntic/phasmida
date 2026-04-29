@@ -1,97 +1,71 @@
 import {
   AUTH_SESSION_COOKIE_MAX_AGE_SECONDS,
   AUTH_SESSION_COOKIE_NAME,
-  AUTH_SESSION_EVENT,
-  AUTH_SESSION_STORAGE_KEY,
 } from './auth-session-constants';
 
-function safeJsonParse(value) {
-  try {
-    return JSON.parse(value);
-  } catch {
-    return null;
-  }
+/**
+ * Legacy: Clears session marker cookie.
+ * DEPRECATED: Use auth.logout() from useAuth() hook instead.
+ * Kept for backward compatibility during transition period.
+ */
+export function clearClientAuthSession() {
+  if (typeof document === 'undefined') return;
+
+  document.cookie = `${AUTH_SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
 }
 
-function pickDisplayName({ payload, email }) {
-  const candidates = [
-    payload?.user?.username,
-    payload?.user?.name,
-    payload?.username,
-    payload?.name,
-    payload?.data?.user?.username,
-    payload?.data?.user?.name,
-    payload?.data?.username,
-    payload?.data?.name,
-    email,
-  ];
-
-  const best = candidates.find((item) => typeof item === 'string' && item.trim().length > 0);
-  if (!best) return 'User';
-  return best.trim();
-}
-
-function buildSession(input) {
-  const displayName = pickDisplayName(input);
-  const email = typeof input.email === 'string' ? input.email.trim() : '';
-
-  return {
-    displayName,
-    email,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-function emitAuthChanged() {
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(AUTH_SESSION_EVENT));
-  }
-}
-
+/**
+ * Legacy: Sets session marker cookie.
+ * DEPRECATED: This is now handled automatically by AuthContext.
+ * Kept for reference - shows how session marker was previously set.
+ */
 function setSessionCookie() {
   if (typeof document === 'undefined') return;
   document.cookie = `${AUTH_SESSION_COOKIE_NAME}=1; Path=/; Max-Age=${AUTH_SESSION_COOKIE_MAX_AGE_SECONDS}; SameSite=Lax`;
 }
 
-function clearSessionCookie() {
-  if (typeof document === 'undefined') return;
-  document.cookie = `${AUTH_SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; SameSite=Lax`;
-}
-
-export function saveClientAuthSession(input) {
-  if (typeof window === 'undefined') return null;
-
-  const session = buildSession(input);
-  window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(session));
-  setSessionCookie();
-  emitAuthChanged();
-  return session;
-}
-
-export function clearClientAuthSession() {
-  if (typeof window === 'undefined') return;
-
-  window.localStorage.removeItem(AUTH_SESSION_STORAGE_KEY);
-  clearSessionCookie();
-  emitAuthChanged();
-}
-
+/**
+ * Legacy: Gets client auth session from localStorage.
+ * DEPRECATED: Use auth.user and auth.isAuthenticated from useAuth() hook instead.
+ * Kept for backward compatibility - returns null since we moved to auth context.
+ */
 export function getClientAuthSession() {
-  if (typeof window === 'undefined') return null;
-
-  const raw = window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
-  if (!raw) return null;
-
-  const parsed = safeJsonParse(raw);
-  if (!parsed || typeof parsed.displayName !== 'string') return null;
-  return parsed;
+  // No longer using localStorage - use useAuth() hook instead
+  return null;
 }
 
+/**
+ * Legacy: Gets auth event name.
+ * DEPRECATED: Not needed with auth context.
+ * Kept for reference.
+ */
 export function getClientAuthEventName() {
-  return AUTH_SESSION_EVENT;
+  return 'phasmida:auth-changed';
 }
 
+/**
+ * Legacy: Gets session cookie name.
+ * Used by middleware to check if user is authenticated.
+ */
 export function getClientAuthCookieName() {
   return AUTH_SESSION_COOKIE_NAME;
 }
+
+/**
+ * MIGRATION NOTE:
+ * 
+ * Old Flow (localStorage-based, DEPRECATED):
+ *   - saveClientAuthSession() → saved to localStorage
+ *   - getClientAuthSession() → read from localStorage
+ *   - clearClientAuthSession() → cleared from localStorage
+ * 
+ * New Flow (auth context, CURRENT):
+ *   - useAuth().login(token, user) → saved to sessionStorage + context
+ *   - useAuth() hook → read from context
+ *   - useAuth().logout() → cleared from sessionStorage + context
+ * 
+ * These legacy functions are kept for reference and to support
+ * the middleware which still uses the session marker cookie.
+ */
+
 

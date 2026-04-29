@@ -281,7 +281,8 @@
 .userDropdown {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  left: 0;
+  right: auto;
   min-width: 210px;
   padding: 8px;
   border-radius: 12px;
@@ -291,10 +292,16 @@
   display: grid;
   gap: 4px;
   z-index: 80;
+  transform-origin: top left;
 }
 
 .userDropdownItem,
 .userDropdownItemButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
   border: 0;
   background: transparent;
   color: var(--text-primary);
@@ -303,6 +310,18 @@
   text-align: left;
   padding: 10px 12px;
   border-radius: 8px;
+}
+
+.userDropdownDivider {
+  height: 1px;
+  width: calc(100% - 12px);
+  margin: 4px 6px;
+  background: rgba(28, 28, 26, 0.14);
+}
+
+.userDropdownIcon {
+  flex: 0 0 auto;
+  font-size: 14px;
 }
 
 .userDropdownItem:hover,
@@ -637,10 +656,6 @@
 
 .bioShopSection {
   background: var(--bg-secondary);
-}
-
-.bioIntro { 
-  
 }
 
 .bioGrid {

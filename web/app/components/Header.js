@@ -1,23 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiChevronDown, FiLogIn, FiUser } from 'react-icons/fi';
+import { FiLogIn, FiUser } from 'react-icons/fi';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
-import { clearClientAuthSession, getClientAuthEventName, getClientAuthSession } from '@/lib/client-auth';
+import HeaderAuthControls from '@/app/components/HeaderAuthControls';
+import { useAuth } from '@/lib/use-auth';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
 import { navigationConfig } from '@/app/components/navigation';
 import styles from '@/app/page.module.css';
 
 export default function Header() {
   const pathname = usePathname();
+  const router = useRouter();
+  const auth = useAuth();
   const [headerScrolled, setHeaderScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
-  const [authSession, setAuthSession] = useState(null);
+  const [userMenuPathname, setUserMenuPathname] = useState(pathname);
   const { coreApiAvailable } = useCoreApiAvailability({ pollIntervalMs: 60000 });
 
   useEffect(() => {
@@ -29,25 +32,7 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    function syncAuthSession() {
-      setAuthSession(getClientAuthSession());
-    }
-
-    syncAuthSession();
-    const authEventName = getClientAuthEventName();
-    window.addEventListener('storage', syncAuthSession);
-    window.addEventListener(authEventName, syncAuthSession);
-
-    return () => {
-      window.removeEventListener('storage', syncAuthSession);
-      window.removeEventListener(authEventName, syncAuthSession);
-    };
-  }, []);
-
-  useEffect(() => {
-    setUserMenuOpen(false);
-  }, [pathname, mobileOpen]);
+  const isUserMenuOpen = userMenuOpen && !mobileOpen && userMenuPathname === pathname;
 
   useEffect(() => {
     function onDocumentClick(event) {
@@ -76,18 +61,19 @@ export default function Header() {
   }
 
   function onSignOut() {
-    clearClientAuthSession();
+    auth.logout();
     setUserMenuOpen(false);
     setMobileOpen(false);
-    window.location.href = '/';
+    router.push('/');
   }
 
   function onToggleUserMenu(event) {
     event.stopPropagation();
+    setUserMenuPathname(pathname);
     setUserMenuOpen((prev) => !prev);
   }
 
-  const showSignedInState = Boolean(authSession);
+  const showSignedInState = auth.isAuthenticated && auth.user;
 
   return (
     <>
@@ -112,51 +98,14 @@ export default function Header() {
 
           <div className={styles.utility}>
             <Link href="/contact">Contact</Link>
-            {showSignedInState ? (
-              <div className={styles.userMenuWrap} data-user-menu>
-                <button
-                  type="button"
-                  className={styles.userMenuTrigger}
-                  onClick={onToggleUserMenu}
-                  aria-haspopup="menu"
-                  aria-expanded={userMenuOpen}
-                  aria-label="Open user menu"
-                >
-                  <FiUser aria-hidden="true" />
-                  <span className={styles.userNameText}>{authSession.displayName}</span>
-                  <FiChevronDown aria-hidden="true" className={`${styles.userMenuChevron} ${userMenuOpen ? styles.userMenuChevronOpen : ''}`} />
-                </button>
-                {userMenuOpen ? (
-                  <div className={styles.userDropdown} role="menu" aria-label="User menu">
-                    <Link href="/admin" role="menuitem" className={styles.userDropdownItem}>
-                      Smart Cloud Admin
-                    </Link>
-                    <button type="button" role="menuitem" className={styles.userDropdownItemButton} onClick={onSignOut}>
-                      Sign Out
-                    </button>
-                  </div>
-                ) : null}
-              </div>
-            ) : coreApiAvailable ? (
-              <Button href="/login" variant="primary" size="sm" icon={FiLogIn} className={styles.headerLoginBtn}>
-                Sign in
-              </Button>
-            ) : (
-              <div className={styles.availabilityWrap}>
-                <button
-                  type="button"
-                  className={styles.statusIndicator}
-                  aria-label="Smart Cloud is currently unavailable"
-                  aria-describedby="smart-cloud-status-tooltip"
-                >
-                  <MdCloudOff aria-hidden="true" />
-                  <span>Smart Cloud</span>
-                </button>
-                <span id="smart-cloud-status-tooltip" role="tooltip" className={styles.statusTooltip}>
-                  Smart Cloud is currently unavailable. Sign in appears here only when the service is enabled.
-                </span>
-              </div>
-            )}
+            <HeaderAuthControls
+              showSignedInState={showSignedInState}
+              coreApiAvailable={coreApiAvailable}
+              userEmail={auth.user?.email}
+              isUserMenuOpen={isUserMenuOpen}
+              onToggleUserMenu={onToggleUserMenu}
+              onSignOut={onSignOut}
+            />
           </div>
 
           <button className={styles.mobileMenuButton} onClick={() => setMobileOpen(true)} aria-label="Open menu">
@@ -187,7 +136,7 @@ export default function Header() {
             <div className={styles.mobileUserMenu}>
               <div className={styles.mobileUserSummary}>
                 <FiUser aria-hidden="true" />
-                <span>{authSession.displayName}</span>
+                <span>{auth.user?.email}</span>
               </div>
               <Link href="/admin" onClick={closeMobileMenu} className={styles.mobileUserAction}>
                 Smart Cloud Admin
