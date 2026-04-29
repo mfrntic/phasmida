@@ -138,7 +138,7 @@ export default function Header() {
                 <FiUser aria-hidden="true" />
                 <span>{auth.user?.email}</span>
               </div>
-              <Link href="/admin" onClick={closeMobileMenu} className={styles.mobileUserAction}>
+              <Link href="/portal" onClick={closeMobileMenu} className={styles.mobileUserAction}>
                 Smart Cloud Admin
               </Link>
               <button type="button" onClick={onSignOut} className={styles.mobileUserSignOut}>

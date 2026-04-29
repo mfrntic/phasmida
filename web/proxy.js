@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { AUTH_SESSION_COOKIE_NAME } from './lib/auth-session-constants';
 
-export function middleware(request) {
+export function proxy(request) {
   const pathname = request.nextUrl.pathname;
 
-  // Zaštita /admin ruta - zahtijeva autentifikaciju
-  if (pathname.startsWith('/admin')) {
+  // Zaštita /admin i /portal ruta - zahtijeva autentifikaciju
+  if (pathname.startsWith('/admin') || pathname.startsWith('/portal')) {
     const hasAuthSession = Boolean(request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value);
 
     if (!hasAuthSession) {
@@ -52,5 +52,5 @@ export function middleware(request) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/api/internal/:path*'],
+  matcher: ['/admin/:path*', '/portal/:path*', '/api/internal/:path*'],
 };

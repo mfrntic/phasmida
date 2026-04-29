@@ -34,9 +34,9 @@ export default function HeaderAuthControls({
         </button>
         {isUserMenuOpen ? (
           <div className={styles.userDropdown} role="menu" aria-label="User menu">
-            <Link href="/admin" role="menuitem" className={styles.userDropdownItem}>
+            <Link href="/portal" role="menuitem" className={styles.userDropdownItem}>
               <FiSettings aria-hidden="true" className={styles.userDropdownIcon} />
-              Smart Cloud Admin
+              SC Dashboard
             </Link>
             <div className={styles.userDropdownDivider} role="separator" aria-hidden="true" />
             <button type="button" role="menuitem" className={styles.userDropdownItemButton} onClick={onSignOut}>

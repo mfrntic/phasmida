@@ -4,6 +4,20 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   --font-display: var(--font-cinzel);
+
+  --portal-bg: #f1f3ef;
+  --portal-text: #1d221e;
+  --portal-text-dim: #5d6860;
+  --portal-card-bg: #ffffff;
+  --portal-sidebar-bg: #fbfcfa;
+  --portal-surface-soft: #f7f9f6;
+  --portal-border: rgba(30, 38, 33, 0.12);
+  --portal-border-strong: rgba(77, 189, 136, 0.45);
+  --portal-nav-hover: rgba(77, 189, 136, 0.1);
+  --portal-nav-active: rgba(77, 189, 136, 0.16);
+  --portal-button-bg: #f4f7f4;
+  --portal-grid: rgba(66, 78, 70, 0.2);
+  --portal-accent: #4dbd88;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -11,6 +25,25 @@
     --background: #0a0a0a;
     --foreground: #ededed;
   }
+}
+
+html.dark {
+  --background: #141814;
+  --foreground: #eaf1ea;
+
+  --portal-bg: #131a15;
+  --portal-text: #e7f0e8;
+  --portal-text-dim: #a3b0a6;
+  --portal-card-bg: #1b241d;
+  --portal-sidebar-bg: #172019;
+  --portal-surface-soft: #141b16;
+  --portal-border: rgba(181, 212, 189, 0.2);
+  --portal-border-strong: rgba(77, 189, 136, 0.5);
+  --portal-nav-hover: rgba(77, 189, 136, 0.2);
+  --portal-nav-active: rgba(77, 189, 136, 0.24);
+  --portal-button-bg: #202a22;
+  --portal-grid: rgba(202, 226, 206, 0.2);
+  --portal-accent: #72d4a2;
 }
 
 *,
