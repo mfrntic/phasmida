@@ -212,6 +212,21 @@ test('POST /internal/mqtt-auth/* denies access from non-internal remote address'
   assert.equal(response.statusCode, 403)
 })
 
+test('POST /internal/mqtt-auth/user allows request from internal IPv6 ULA remote address', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    remoteAddress: 'fd97:5b30:ea5d::2',
+    payload: {
+      username: 'phasmida',
+      password: 'test-mqtt-backend-password-789',
+      clientid: 'phasmida-backend-instance'
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
 test('MQTT_BACKEND_PASSWORD shorter than 8 chars fails app boot', async () => {
   let localApp
 

@@ -175,11 +175,15 @@ function isInternalAddress (address) {
   if (!address || typeof address !== 'string') return false
 
   let value = address
+  const normalized = value.toLowerCase()
   if (value.startsWith('::ffff:')) {
     value = value.slice(7)
   }
 
   if (value === '127.0.0.1' || value === '::1') return true
+
+  // Allow RFC4193 ULA (fc00::/7), commonly used by container networks.
+  if (normalized.startsWith('fc') || normalized.startsWith('fd')) return true
 
   if (/^10\./.test(value)) return true
   if (/^192\.168\./.test(value)) return true
