@@ -149,7 +149,8 @@ function isDeviceTopicAllowed (username, topic, acc) {
   if (!parts || parts.prefix !== 'phasmida' || parts.slug !== username) return false
 
   const action = Number(acc)
-  if (action === 1) {
+  if (action === 1 || action === 4) {
+    // acc=1: read, acc=4: subscribe (mosquitto-go-auth v2)
     return parts.tail === 'cmd'
   }
   if (action === 2) {

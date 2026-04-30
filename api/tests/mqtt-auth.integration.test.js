@@ -152,6 +152,21 @@ test('POST /internal/mqtt-auth/acl allows device publish to own telemetry topic'
   assert.equal(response.statusCode, 200)
 })
 
+test('POST /internal/mqtt-auth/acl allows device subscribe (acc=4) to own cmd topic', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/acl',
+    payload: {
+      username: 'aabbccddeeff',
+      clientid: 'phasmida-aabbccddeeff',
+      topic: 'phasmida/aabbccddeeff/cmd',
+      acc: 4
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
 test('POST /internal/mqtt-auth/acl denies device publish to other device topic', async () => {
   const response = await app.inject({
     method: 'POST',
