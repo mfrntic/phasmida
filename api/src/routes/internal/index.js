@@ -133,7 +133,8 @@ function isBackendTopicAllowed (topic, acc) {
   if (!parts || parts.prefix !== 'phasmida') return false
 
   const action = Number(acc)
-  if (action === 1) {
+  if (action === 1 || action === 4) {
+    // acc=1: read, acc=4: subscribe (mosquitto-go-auth v2)
     return ['telemetry', 'status', 'events', 'cmd/ack'].includes(parts.tail)
   }
   if (action === 2) {

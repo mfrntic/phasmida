@@ -182,6 +182,23 @@ test('POST /internal/mqtt-auth/acl allows backend publish to status topic', asyn
   assert.equal(response.statusCode, 200)
 })
 
+test('POST /internal/mqtt-auth/acl allows backend subscribe (acc=4) to uplink topics', async () => {
+  const topics = ['telemetry', 'status', 'events', 'cmd/ack']
+  for (const tail of topics) {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/internal/mqtt-auth/acl',
+      payload: {
+        username: 'phasmida',
+        clientid: 'phasmida-backend-instance',
+        topic: `phasmida/+/${tail}`,
+        acc: 4
+      }
+    })
+    assert.equal(response.statusCode, 200, `expected 200 for acc=4 on topic phasmida/+/${tail}`)
+  }
+})
+
 test('POST /internal/mqtt-auth/acl denies topic outside phasmida prefix', async () => {
   const response = await app.inject({
     method: 'POST',
