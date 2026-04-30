@@ -4,8 +4,18 @@ import { AUTH_SESSION_COOKIE_NAME } from './lib/auth-session-constants';
 export function proxy(request) {
   const pathname = request.nextUrl.pathname;
 
-  // Zaštita /admin i /portal ruta - zahtijeva autentifikaciju
-  if (pathname.startsWith('/admin') || pathname.startsWith('/portal')) {
+  // Ako je već prijavljen i dolazi na /login, preusmjeri na /portal
+  if (pathname === '/login') {
+    const hasAuthSession = Boolean(request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value);
+    if (hasAuthSession) {
+      const next = request.nextUrl.searchParams.get('next');
+      const target = next && next.startsWith('/') ? next : '/portal';
+      return NextResponse.redirect(new URL(target, request.url));
+    }
+  }
+
+  // Zaštita /portal ruta - zahtijeva autentifikaciju
+  if (pathname.startsWith('/portal')) {
     const hasAuthSession = Boolean(request.cookies.get(AUTH_SESSION_COOKIE_NAME)?.value);
 
     if (!hasAuthSession) {
@@ -52,5 +62,5 @@ export function proxy(request) {
 }
 
 export const config = {
-  matcher: ['/admin/:path*', '/portal/:path*', '/api/internal/:path*'],
+  matcher: ['/login', '/portal/:path*', '/api/internal/:path*'],
 };

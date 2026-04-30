@@ -5,6 +5,9 @@
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   --font-display: var(--font-cinzel);
 
+  --accent-forest: #3d5a3e;
+  --accent-forest-light: #6b8f6c;
+
   --portal-bg: #f1f3ef;
   --portal-text: #1d221e;
   --portal-text-dim: #5d6860;

@@ -39,6 +39,15 @@ export default function LoginPage() {
     }
   }, [tokenExpired]);
 
+  // Redirect already-authenticated users to portal
+  useEffect(() => {
+    if (!auth.isLoading && auth.isAuthenticated) {
+      const searchParams = new URLSearchParams(window.location.search);
+      const next = searchParams.get('next');
+      router.replace(next && next.startsWith('/') ? next : '/portal');
+    }
+  }, [auth.isLoading, auth.isAuthenticated, router]);
+
   async function onSubmit(event) {
     event.preventDefault();
     setLoading(true);
@@ -76,8 +85,10 @@ export default function LoginPage() {
       // Save to auth context (token in sessionStorage)
       auth.login(token, user);
 
-      // Redirect to admin dashboard
-      router.push('/admin');
+      // Redirect to next param or portal
+      const searchParams = new URLSearchParams(window.location.search);
+      const next = searchParams.get('next');
+      router.push(next && next.startsWith('/') ? next : '/portal');
     } catch {
       setError({
         code: 'UNKNOWN_ERROR',
