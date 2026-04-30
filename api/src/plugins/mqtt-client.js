@@ -80,10 +80,11 @@ async function handleMessage (topic, message, db, log, ingestion) {
     return
   }
 
-  // Lookup device — slug is stored as display MAC (AA:BB:CC:DD:EE:FF) in mac_address
+  // Lookup device: accept normalized display format and legacy values.
   const macDisplay = slug.replace(/(.{2})(?!$)/g, '$1:').toUpperCase()
+  const macDisplayLower = macDisplay.toLowerCase()
   const deviceDoc = await db.collection('devices').findOne({
-    mac_address: { $in: [slug, macDisplay, slug.toUpperCase()] }
+    mac_address: { $in: [slug, slug.toUpperCase(), macDisplay, macDisplayLower] }
   })
 
   if (!deviceDoc) {

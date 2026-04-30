@@ -35,20 +35,22 @@ async function deviceAuthPlugin (fastify) {
       return reply.code(400).send({ error: 'Invalid MAC address format' })
     }
 
+    const normalizedIncomingMac = incomingMac ? toDisplayUpperMac(incomingMac) : null
+
     if (device.mac_address === null || device.mac_address === undefined) {
-      if (incomingMac) {
+      if (normalizedIncomingMac) {
         try {
           await fastify.mongo.db.collection('devices').updateOne(
             { _id: device._id },
-            { $set: { mac_address: incomingMac, bound_at: new Date() } }
+            { $set: { mac_address: normalizedIncomingMac, bound_at: new Date() } }
           )
         } catch (err) {
           fastify.log.error({ err }, 'Failed to bind MAC address')
         }
       }
-    } else if (incomingMac) {
-      const storedBuf = Buffer.from(device.mac_address)
-      const incomingBuf = Buffer.from(incomingMac)
+    } else if (normalizedIncomingMac) {
+      const storedBuf = Buffer.from(toSlugMac(device.mac_address) || '')
+      const incomingBuf = Buffer.from(toSlugMac(normalizedIncomingMac) || '')
       if (storedBuf.length !== incomingBuf.length || !crypto.timingSafeEqual(storedBuf, incomingBuf)) {
         return reply.code(403).send({ error: 'Device conflict' })
       }
@@ -70,6 +72,15 @@ async function deviceAuthPlugin (fastify) {
       status: device.status
     }
   })
+}
+
+function toDisplayUpperMac (mac) {
+  return String(mac).toUpperCase()
+}
+
+function toSlugMac (mac) {
+  if (!mac) return null
+  return String(mac).replace(/:/g, '').toLowerCase()
 }
 
 module.exports = fp(deviceAuthPlugin, {

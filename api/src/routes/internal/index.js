@@ -46,16 +46,12 @@ async function internalRoutes (fastify) {
       return reply.code(403).send()
     }
 
-    const device = await devices().findOne({
-      $or: [
-        { mac_address: username },
-        { mac_address: slugToDisplayUpper(username) },
-        { mac_address: slugToDisplayLower(username) }
-      ]
-    })
+    // Lookup by api_key (the credential), per PRD §3.4 - MAC is the binding,
+    // not the lookup key. This allows first-time bind when mac_address is null.
+    const device = await devices().findOne({ api_key: password })
 
     if (!device) {
-      fastify.log.debug({ username, result: 'denied', reason: 'device_not_found' }, 'MQTT user auth')
+      fastify.log.debug({ username, result: 'denied', reason: 'api_key_not_found' }, 'MQTT user auth')
       return reply.code(403).send()
     }
 
@@ -64,12 +60,40 @@ async function internalRoutes (fastify) {
       return reply.code(403).send()
     }
 
-    if (!secureEqual(password, device.api_key)) {
-      fastify.log.debug({ username, result: 'denied', reason: 'api_key_mismatch' }, 'MQTT user auth')
+    if (device.mac_address === null || device.mac_address === undefined) {
+      // First-time bind: atomically claim the MAC.
+      const macToBind = slugToDisplayUpper(username)
+      const firstBind = await devices().findOneAndUpdate(
+        {
+          api_key: password,
+          $or: [{ mac_address: null }, { mac_address: { $exists: false } }]
+        },
+        { $set: { mac_address: macToBind, bound_at: new Date() } },
+        { returnDocument: 'after' }
+      )
+
+      if (firstBind) {
+        fastify.log.info({ username, device_id: device._id, mac: macToBind, result: 'ok', reason: 'mac_first_bind' }, 'MQTT user auth')
+        return reply.code(200).send()
+      }
+
+      // Race: another connect bound the MAC first. Re-fetch and fall through to MAC match check.
+      const refreshed = await devices().findOne({ _id: device._id })
+      if (!refreshed || normalizeMacToSlug(refreshed.mac_address) !== username) {
+        fastify.log.warn({ username, device_id: device._id, result: 'denied', reason: 'mac_mismatch_after_race' }, 'MQTT user auth')
+        return reply.code(403).send()
+      }
+
+      fastify.log.debug({ username, device_id: device._id, result: 'ok', reason: 'mac_match_after_race' }, 'MQTT user auth')
+      return reply.code(200).send()
+    }
+
+    if (normalizeMacToSlug(device.mac_address) !== username) {
+      fastify.log.warn({ username, device_id: device._id, stored: device.mac_address, result: 'denied', reason: 'mac_mismatch' }, 'MQTT user auth')
       return reply.code(403).send()
     }
 
-    fastify.log.debug({ username, result: 'ok', reason: 'device_active_and_key_match' }, 'MQTT user auth')
+    fastify.log.debug({ username, device_id: device._id, result: 'ok', reason: 'mac_match' }, 'MQTT user auth')
     return reply.code(200).send()
   })
 
@@ -112,8 +136,9 @@ function slugToDisplayUpper (slug) {
   return slug.match(/.{1,2}/g).join(':').toUpperCase()
 }
 
-function slugToDisplayLower (slug) {
-  return slug.match(/.{1,2}/g).join(':').toLowerCase()
+function normalizeMacToSlug (mac) {
+  if (typeof mac !== 'string') return null
+  return mac.replace(/:/g, '').toLowerCase()
 }
 
 function secureEqual (left, right) {

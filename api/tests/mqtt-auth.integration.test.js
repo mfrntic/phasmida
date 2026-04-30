@@ -137,6 +137,79 @@ test('POST /internal/mqtt-auth/user denies invalid slug username', async () => {
   assert.equal(response.statusCode, 403)
 })
 
+test('POST /internal/mqtt-auth/user binds MAC on first connect when mac_address is null', async () => {
+  const unboundApiKey = 'c'.repeat(64)
+  await app.mongo.db.collection('devices').insertOne({
+    api_key: unboundApiKey,
+    pairing_code: 'IJKL2345',
+    status: 'active',
+    device_type: 'GAD-CLIMATE-01',
+    key_type: 'bundled',
+    mac_address: null,
+    bound_at: null,
+    owner_id: null,
+    claimed_at: null,
+    label: null,
+    notes: null,
+    created_at: new Date(),
+    last_seen_at: null
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '7788aabbccdd',
+      password: unboundApiKey,
+      clientid: 'phasmida-7788aabbccdd'
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: unboundApiKey })
+  assert.equal(persisted.mac_address, '77:88:AA:BB:CC:DD')
+  assert.ok(persisted.bound_at instanceof Date, 'bound_at should be a Date after first bind')
+
+  // Second connect with the same MAC should still pass.
+  const second = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '7788aabbccdd',
+      password: unboundApiKey,
+      clientid: 'phasmida-7788aabbccdd'
+    }
+  })
+  assert.equal(second.statusCode, 200)
+
+  // Same key from a different MAC is rejected (anti-cloning).
+  const conflict = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '999999999999',
+      password: unboundApiKey,
+      clientid: 'phasmida-999999999999'
+    }
+  })
+  assert.equal(conflict.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/user denies bound device when slug does not match stored MAC', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '000000000000',
+      password: activeApiKey,
+      clientid: 'phasmida-000000000000'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
 test('POST /internal/mqtt-auth/acl allows device publish to own telemetry topic', async () => {
   const response = await app.inject({
     method: 'POST',
