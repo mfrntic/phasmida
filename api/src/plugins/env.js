@@ -5,7 +5,7 @@ const fastifyEnv = require('@fastify/env')
 
 const schema = {
   type: 'object',
-  required: ['PORT', 'NODE_ENV', 'MONGO_URI', 'MONGO_DB', 'SERVICE_NAME', 'VERSION', 'JWT_SECRET'],
+  required: ['PORT', 'NODE_ENV', 'MONGO_URI', 'MONGO_DB', 'SERVICE_NAME', 'VERSION', 'JWT_SECRET', 'MQTT_BACKEND_PASSWORD'],
   properties: {
     PORT: {
       type: 'integer',
@@ -33,6 +33,14 @@ const schema = {
     JWT_SECRET: {
       type: 'string',
       minLength: 16
+    },
+    MQTT_BACKEND_PASSWORD: {
+      type: 'string',
+      minLength: 8
+    },
+    MQTT_BROKER_URL: {
+      type: 'string',
+      default: 'mqtt://localhost:1883'
     },
     JWT_EXPIRES_IN: {
       type: 'string',

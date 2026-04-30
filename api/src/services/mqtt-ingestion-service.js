@@ -1,0 +1,215 @@
+'use strict'
+
+const MAX_TELEMETRY_BYTES = 8192
+const DEDUP_WINDOW_MS = 5 * 60 * 1000
+const DEDUP_CLEANUP_INTERVAL_MS = 5 * 60 * 1000
+
+class MqttIngestionService {
+  constructor (db, log) {
+    this.db = db
+    this.log = log
+    this._dedup = new Map()
+    this._cleanupTimer = setInterval(() => this._cleanupDedup(), DEDUP_CLEANUP_INTERVAL_MS)
+    this._cleanupTimer.unref()
+  }
+
+  stop () {
+    clearInterval(this._cleanupTimer)
+  }
+
+  _isDuplicate (deviceId, msgId) {
+    if (!msgId) return false
+    const key = `${deviceId}:${msgId}`
+    const seen = this._dedup.get(key)
+    if (seen && Date.now() - seen < DEDUP_WINDOW_MS) return true
+    this._dedup.set(key, Date.now())
+    return false
+  }
+
+  _cleanupDedup () {
+    const cutoff = Date.now() - DEDUP_WINDOW_MS
+    for (const [key, ts] of this._dedup) {
+      if (ts < cutoff) this._dedup.delete(key)
+    }
+  }
+
+  async handleTelemetry (deviceDoc, payload, rawBytes) {
+    if (rawBytes > MAX_TELEMETRY_BYTES) {
+      this.log.warn({ device_id: deviceDoc._id, bytes: rawBytes }, 'mqtt telemetry payload too large, discarding')
+      return
+    }
+
+    let parsed
+    try {
+      parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt telemetry invalid JSON, discarding')
+      return
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt telemetry payload is not an object, discarding')
+      return
+    }
+
+    const { msgId, ts, measurements } = parsed
+
+    if (!Array.isArray(measurements) || measurements.length === 0) {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt telemetry missing measurements, discarding')
+      return
+    }
+
+    const metrics = measurements.map(m => m.metric)
+    if (new Set(metrics).size !== metrics.length) {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt telemetry duplicate metric in payload, discarding')
+      return
+    }
+
+    if (msgId && this._isDuplicate(String(deviceDoc._id), msgId)) {
+      this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt telemetry duplicate msgId, discarding')
+      return
+    }
+
+    const measurementValues = {}
+    for (const { metric, value } of measurements) {
+      measurementValues[metric] = value
+    }
+
+    const doc = {
+      timestamp: ts ? new Date(ts) : new Date(),
+      meta: {
+        device_id: deviceDoc._id,
+        mac_address: deviceDoc.mac_address
+      },
+      ...measurementValues
+    }
+
+    await this.db.collection('telemetry').insertOne(doc)
+    this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt telemetry stored')
+  }
+
+  async handleStatus (deviceDoc, payload) {
+    let parsed
+    try {
+      parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt status invalid JSON, discarding')
+      return
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt status payload is not an object, discarding')
+      return
+    }
+
+    const { state, ts, fwVersion, ip, reason } = parsed
+    const online = state === 'online'
+    const now = new Date()
+
+    const update = {
+      $set: {
+        device_id: deviceDoc._id,
+        mac_address: deviceDoc.mac_address,
+        online,
+        last_seen_at: ts ? new Date(ts) : now,
+        updated_at: now
+      }
+    }
+
+    if (online) {
+      if (fwVersion !== undefined) update.$set.fw_version = fwVersion
+      if (ip !== undefined) update.$set.ip = ip
+    } else {
+      update.$set.last_offline_at = ts ? new Date(ts) : now
+      if (reason !== undefined) {
+        update.$set.offline_reason = reason
+        if (reason === 'unexpected' || reason === 'revoked') {
+          this.log.info({ device_id: deviceDoc._id, reason }, 'mqtt device went offline unexpectedly')
+        }
+      }
+    }
+
+    await this.db.collection('device_status').updateOne(
+      { device_id: deviceDoc._id },
+      update,
+      { upsert: true }
+    )
+    this.log.debug({ device_id: deviceDoc._id, state }, 'mqtt status upserted')
+  }
+
+  async handleEvents (deviceDoc, payload) {
+    let parsed
+    try {
+      parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt events invalid JSON, discarding')
+      return
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt events payload is not an object, discarding')
+      return
+    }
+
+    const { msgId, ts, events } = parsed
+
+    if (!Array.isArray(events) || events.length === 0) {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt events missing events array, discarding')
+      return
+    }
+
+    if (msgId && this._isDuplicate(String(deviceDoc._id) + ':evt', msgId)) {
+      this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events duplicate msgId, discarding')
+      return
+    }
+
+    const doc = {
+      device_id: deviceDoc._id,
+      mac_address: deviceDoc.mac_address,
+      ts: ts ? new Date(ts) : new Date(),
+      msgId: msgId || null,
+      events,
+      received_at: new Date()
+    }
+
+    await this.db.collection('device_events').insertOne(doc)
+    this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events stored')
+  }
+
+  async handleCmdAck (deviceDoc, payload) {
+    let parsed
+    try {
+      parsed = typeof payload === 'string' ? JSON.parse(payload) : payload
+    } catch {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt cmd/ack invalid JSON, discarding')
+      return
+    }
+
+    if (!parsed || typeof parsed !== 'object') {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt cmd/ack payload is not an object, discarding')
+      return
+    }
+
+    const { cmdId, status: ackStatus, ts } = parsed
+
+    if (!cmdId) {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt cmd/ack missing cmdId, discarding')
+      return
+    }
+
+    await this.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: deviceDoc._id,
+          acked_at: ts ? new Date(ts) : new Date(),
+          ack_status: ackStatus || 'ok'
+        }
+      },
+      { upsert: true }
+    )
+    this.log.debug({ device_id: deviceDoc._id, cmdId, ackStatus }, 'mqtt cmd/ack stored')
+  }
+}
+
+module.exports = MqttIngestionService

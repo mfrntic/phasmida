@@ -51,64 +51,67 @@ Svaki uređaj ima **vlastite** MQTT credentials. Nema shared accounta.
 
 | Polje | Vrijednost |
 |-------|------------|
-| `username` | `phasmida-backend` |
+| `username` | `phasmida` |
 | `password` | iz `MQTT_BACKEND_PASSWORD` env varijable |
 | `clientId` | `phasmida-backend-{instanceId}` (instanceId = random per process) |
 
-Backend ima poseban ACL koji mu dopušta `subscribe` i `publish` na sve `phasmida/v1/devices/+/...` topice.
+Backend ima poseban ACL koji mu dopušta `subscribe` i `publish` na sve `phasmida/+/...` topice.
 
 ### Pravila
 
 - Jedan `clientId` po uređaju. Nova konekcija s istim ID-jem prekida prethodnu (Mosquitto default).
 - Ako broker odbije auth (`CONNACK` rc 4 ili 5), firmware **ne smije** ponovno pokušavati u tight loopu — koristi backoff (vidi §10).
-- Revoke na backendu (`PATCH /admin/devices/:id/revoke`) mora odmah onemogućiti i MQTT pristup. Operativni postupak ovisi o trenutnoj fazi (vidi §16).
+- Revoke na backendu (`PATCH /admin/devices/:id/revoke`) odmah onemogućuje MQTT pristup — broker poziva backend pri svakom reconnectu uređaja (vidi §16).
 
 ---
 
 ## 4. Topic struktura
 
-Sve teme imaju prefiks `phasmida/v1/devices/{slug}/`.
+Sve teme imaju prefiks `phasmida/{slug}/`.
 
 ### Uplink (uređaj → backend)
 
 | Topic | Svrha | QoS | Retained |
 |-------|-------|-----|----------|
-| `phasmida/v1/devices/{slug}/telemetry` | Mjerenja senzora | 1 | ne |
-| `phasmida/v1/devices/{slug}/status` | Online/offline lifecycle | 1 | **da** |
-| `phasmida/v1/devices/{slug}/events` | Diskretni događaji, alarmi, greške | 1 | ne |
-| `phasmida/v1/devices/{slug}/cmd/ack` | Potvrda izvršenja komande | 1 | ne |
+| `phasmida/{slug}/telemetry` | Mjerenja senzora | 1 | ne |
+| `phasmida/{slug}/status` | Online/offline lifecycle | 1 | **da** |
+| `phasmida/{slug}/events` | Diskretni događaji, alarmi, greške | 1 | ne |
+| `phasmida/{slug}/cmd/ack` | Potvrda izvršenja komande | 1 | ne |
 
 ### Downlink (backend → uređaj)
 
 | Topic | Svrha | QoS | Retained |
 |-------|-------|-----|----------|
-| `phasmida/v1/devices/{slug}/cmd` | Komande za uređaj | 1 | **ne** |
+| `phasmida/{slug}/cmd` | Komande za uređaj | 1 | **ne** |
 
-Firmware se **mora** pretplatiti na `phasmida/v1/devices/{slug}/cmd` odmah po uspješnoj konekciji.
+Firmware se **mora** pretplatiti na `phasmida/{slug}/cmd` odmah po uspješnoj konekciji.
 
 ### ACL pravila
 
-Broker je konfiguriran tako da uređaj s username-om `aabbccddeeff` smije:
-- `publish` na `phasmida/v1/devices/aabbccddeeff/telemetry`
-- `publish` na `phasmida/v1/devices/aabbccddeeff/status`
-- `publish` na `phasmida/v1/devices/aabbccddeeff/events`
-- `publish` na `phasmida/v1/devices/aabbccddeeff/cmd/ack`
-- `subscribe` na `phasmida/v1/devices/aabbccddeeff/cmd`
+ACL je enforcedan dinamički kroz HTTP backend (vidi §16). Efektivna pravila:
 
-Svaki pokušaj `publish` ili `subscribe` izvan vlastite `phasmida/v1/devices/{vlastiti-slug}/` grane mora biti odbijen.
+Uređaj s username-om `aabbccddeeff` smije:
+- `publish` na `phasmida/aabbccddeeff/telemetry`
+- `publish` na `phasmida/aabbccddeeff/status`
+- `publish` na `phasmida/aabbccddeeff/events`
+- `publish` na `phasmida/aabbccddeeff/cmd/ack`
+- `subscribe` na `phasmida/aabbccddeeff/cmd`
 
-Backend (`phasmida-backend`) ima zasebno ACL pravilo:
-- `subscribe` na `phasmida/v1/devices/+/telemetry`
-- `subscribe` na `phasmida/v1/devices/+/status`
-- `subscribe` na `phasmida/v1/devices/+/events`
-- `subscribe` na `phasmida/v1/devices/+/cmd/ack`
-- `publish` na `phasmida/v1/devices/+/cmd`
+Svaki pokušaj `publish` ili `subscribe` izvan vlastite `phasmida/{vlastiti-slug}/` grane mora biti odbijen.
+
+Backend (`phasmida`) ima zasebno ACL pravilo:
+- `subscribe` na `phasmida/+/telemetry`
+- `subscribe` na `phasmida/+/status`
+- `publish` na `phasmida/+/status`
+- `subscribe` na `phasmida/+/events`
+- `subscribe` na `phasmida/+/cmd/ack`
+- `publish` na `phasmida/+/cmd`
 
 ---
 
 ## 5. Telemetry payload
 
-Topic: `phasmida/v1/devices/{slug}/telemetry`
+Topic: `phasmida/{slug}/telemetry`
 QoS: 1, Retained: ne.
 
 ```json
@@ -144,7 +147,7 @@ Pravila:
 
 ## 6. Status payload (LWT)
 
-Topic: `phasmida/v1/devices/{slug}/status`
+Topic: `phasmida/{slug}/status`
 QoS: 1, **Retained: da**.
 
 Status je izvor istine za "uređaj je online". Frontend i backend ne pingaju uređaj — slušaju status topic.
@@ -200,7 +203,7 @@ Ako se status nije mijenjao, firmware republisha online status svakih **5 minuta
 
 ## 7. Events payload
 
-Topic: `phasmida/v1/devices/{slug}/events`
+Topic: `phasmida/{slug}/events`
 QoS: 1, Retained: ne.
 
 Za diskretne događaje koji nisu mjerenja (alarmi, greške, ručno triggerirane akcije).
@@ -227,8 +230,8 @@ Polja:
 
 ## 8. Komande (downlink)
 
-Topic: `phasmida/v1/devices/{slug}/cmd`
-QoS: 1, **Retained: ne** (komande za offline uređaj backend zadržava u svojem queue-u, ne na brokeru).
+Topic: `phasmida/{slug}/cmd`
+QoS: 1, **Retained: ne** (komande za offline uređaj backend zadržava u svojem queue-u, ne na brokeru). Trigger za flush queue-a je dolazak `{ "state": "online" }` poruke na `phasmida/{slug}/status`.
 
 ```json
 {
@@ -302,7 +305,7 @@ Polja:
 
 ## 9. Command ACK
 
-Topic: `phasmida/v1/devices/{slug}/cmd/ack`
+Topic: `phasmida/{slug}/cmd/ack`
 QoS: 1, Retained: ne.
 
 Firmware **mora** odgovoriti ack-om za **svaku** primljenu komandu, bez obzira na ishod.
@@ -351,8 +354,8 @@ Polja:
 
 ### Slijed po uspješnom CONNACK
 
-1. Subscribe na `phasmida/v1/devices/{slug}/cmd` s QoS 1.
-2. Publish online status na `phasmida/v1/devices/{slug}/status` (retained, QoS 1).
+1. Subscribe na `phasmida/{slug}/cmd` s QoS 1.
+2. Publish online status na `phasmida/{slug}/status` (retained, QoS 1).
 3. Pokreni normalnu telemetry petlju.
 
 ### Reconnect strategija
@@ -369,6 +372,10 @@ Pravila:
 - Pri auth neuspjehu (CONNACK rc 4 ili 5), backoff počinje od **30s** (ne 1s) da se izbjegne hammeranje brokera kad je ključ revokiran.
 - Pri network grešci, kreni od 1s.
 
+### Backend reconnect
+
+Backend (`phasmida`) koristi fiksni reconnect interval od **5s** bez exponential backoff-a — backend je stabilan server proces, ne baterijski uređaj, i brz reconnect je poželjan.
+
 ---
 
 ## 11. Idempotency i deduplikacija
@@ -382,7 +389,7 @@ QoS 1 jamči at-least-once, što znači da poruka može stići dvaput. Pravila:
 | Command | Firmware | `cmdId` — ako je već izvršen, samo re-pošalji ack |
 | Ack | Backend | `cmdId` — drugi ack se ignorira |
 
-Firmware **mora** generirati `msgId` i `cmdId` u ULID ili UUIDv4 formatu.
+Firmware **mora** generirati `msgId` u ULID ili UUIDv4 formatu. Backend generira `cmdId`.
 
 ---
 
@@ -392,7 +399,7 @@ Firmware **mora** generirati `msgId` i `cmdId` u ULID ili UUIDv4 formatu.
 |-------------|------------|--------------------------|
 | Max payload telemetry | 8 KB | Backend odbija, šalje event nazad |
 | Max payload status/events/ack | 2 KB | Isto |
-| Min interval između telemetry poruka | 5 s | Broker disconnecta uređaj nakon 3 prekršaja |
+| Min interval između telemetry poruka | 5 s | Backend odbija poruku i logira prekršaj; pri ponovljenim prekršajima backend može revokirati uređaj |
 | Default telemetry interval | 60 s | Konfigurabilno preko `set-config` |
 | Status heartbeat | svakih 5 min | Backend može uređaj proglasiti stale |
 | Max komandi u letu (bez ack-a) | 5 po uređaju | Backend ne šalje nove dok ne stignu ack-ovi |
@@ -401,9 +408,9 @@ Firmware **mora** generirati `msgId` i `cmdId` u ULID ili UUIDv4 formatu.
 
 ## 13. Verzioniranje
 
-- Trenutna verzija: **v1**, fiksirana u topic prefiksu `phasmida/v1/...` i u `apiVersion` polju.
+- Trenutna verzija: **v1**, fiksirana u `apiVersion` polju u payload-u i u nazivu ovog dokumenta.
 - **Non-breaking** izmjene (dodavanje opcionalnih polja) ostaju u v1. Firmware mora ignorirati nepoznata polja.
-- **Breaking** izmjene idu u `phasmida/v2/...` s istovremenim održavanjem v1 minimalno 6 mjeseci.
+- **Breaking** izmjene zahtijevaju novi topic prefiks (npr. `phasmida/v2/{slug}/`) uz istovremeno održavanje trenutnog prefiksa minimalno 6 mjeseci.
 
 ---
 
@@ -434,7 +441,7 @@ client.connect({
   keepAlive: 60,
   cleanSession: true,
   will: {
-    topic: "phasmida/v1/devices/aabbccddeeff/status",
+    topic: "phasmida/aabbccddeeff/status",
     qos: 1,
     retain: true,
     payload: '{"state":"offline","ts":0,"reason":"unexpected"}'
@@ -445,7 +452,7 @@ client.connect({
 ### Publish telemetry
 
 ```text
-topic:   phasmida/v1/devices/aabbccddeeff/telemetry
+topic:   phasmida/aabbccddeeff/telemetry
 qos:     1
 retain:  false
 payload: { ... vidi §5 ... }
@@ -454,7 +461,7 @@ payload: { ... vidi §5 ... }
 ### Subscribe na komande
 
 ```text
-topic:   phasmida/v1/devices/aabbccddeeff/cmd
+topic:   phasmida/aabbccddeeff/cmd
 qos:     1
 ```
 
@@ -462,108 +469,98 @@ qos:     1
 
 ## 16. Mosquitto auth — operativni model
 
-### Faza A (trenutna): statički `password_file` + `acl_file`
+Mosquitto koristi **mosquitto-go-auth** plugin s HTTP backendom. Za svaki CONNECT i svaki publish/subscribe broker poziva Phasmida API. Nema lokalnih `password_file` ni `acl_file` po uređaju — provisioning uređaja je isključivo kroz backend API.
 
-Mosquitto čita credentials iz lokalnih datoteka. Zero novih komponenti, prikladno za 10-tak uređaja.
+### mosquitto.conf
 
-**`mosquitto.conf` (relevantni dijelovi):**
+Koristimo Docker image `iegomez/mosquitto-go-auth:latest` (Debian/glibc) — plugin `.so` je već ugrađen na `/mosquitto/go-auth.so`. Plugin koristi prefix `auth_opt_` (ne `plugin_opt_`). Mosquitto i API se vrte kao zasebni Coolify resursi na istoj Docker mreži (`coolify`), pa plugin doseže API po service hostname-u.
 
 ```conf
-# TLS listener — jedini izložen prema vani
-listener 8883
-cafile /etc/ssl/certs/ca-certificates.crt
-certfile /etc/letsencrypt/live/phasmida.eu/fullchain.pem
-keyfile  /etc/letsencrypt/live/phasmida.eu/privkey.pem
+persistence true
+persistence_location /mosquitto/data/
+log_dest stdout
 
+listener 1883 0.0.0.0
 allow_anonymous false
-password_file /etc/mosquitto/phasmida.passwd
-acl_file /etc/mosquitto/phasmida.acl
+
+# TLS listener — jedini izložen prema vani (terminira ga Coolify proxy / vanjski TLS)
+listener 8883 0.0.0.0
+
+# mosquitto-go-auth plugin
+auth_plugin /mosquitto/go-auth.so
+auth_opt_backends http
+auth_opt_http_host <api-service-hostname>     # npr. ckwwswo0og4gwg0gwswcc0go-223204760509
+auth_opt_http_port 3000                        # API_PORT (Fastify server)
+auth_opt_http_getuser_uri /internal/mqtt-auth/user
+auth_opt_http_aclcheck_uri /internal/mqtt-auth/acl
+auth_opt_http_response_mode status
+auth_opt_http_params_mode json
+# Cache isključen — revoke stupa na snagu odmah pri sljedećem CONNECT-u
+auth_opt_cache false
+auth_opt_log_level info
 ```
 
-Napomena: port 1883 ne otvarati prema javnoj mreži. Ako je potreban lokalno za debug, vezati ga na `127.0.0.1`.
+Napomena: port 1883 ne otvarati prema javnoj mreži. Ako je potreban lokalno za debug, vezati ga na `127.0.0.1`. Operativni vodič za Coolify deployment: `api/docs/MOSQUITTO-SETUP-COOLIFY.md`.
 
-**`phasmida.passwd`** — generiran s `mosquitto_passwd`:
+### Backend API endpointi (interni)
 
-```bash
-# Inicijalno (jednom):
-mosquitto_passwd -c /etc/mosquitto/phasmida.passwd phasmida-backend
+Endpointi nisu izloženi prema vani — samo za Mosquitto plugin na localhostu.
 
-# Po svakom novom uređaju:
-mosquitto_passwd -b /etc/mosquitto/phasmida.passwd aabbccddeeff <api_key>
+#### `POST /internal/mqtt-auth/user`
+
+Mosquitto poziva pri svakom CONNECT:
+
+```json
+{ "username": "aabbccddeeff", "password": "<api_key>", "clientid": "phasmida-aabbccddeeff" }
 ```
 
-**`phasmida.acl`** — jedna sekcija po uređaju + jedna za backend:
+Backend provjerava `devices` kolekciju: postoji li aktivan uređaj s tim MAC slugom i api_keyem.
 
-```acl
-# Backend
-user phasmida-backend
-topic read phasmida/v1/devices/+/telemetry
-topic read phasmida/v1/devices/+/status
-topic read phasmida/v1/devices/+/events
-topic read phasmida/v1/devices/+/cmd/ack
-topic write phasmida/v1/devices/+/cmd
+- `200 OK` — autentikacija uspješna
+- `403 Forbidden` — nepoznat uređaj, revokiran ključ ili pogrešan ključ
 
-# Device aabbccddeeff
-user aabbccddeeff
-topic write phasmida/v1/devices/aabbccddeeff/telemetry
-topic write phasmida/v1/devices/aabbccddeeff/status
-topic write phasmida/v1/devices/aabbccddeeff/events
-topic write phasmida/v1/devices/aabbccddeeff/cmd/ack
-topic read phasmida/v1/devices/aabbccddeeff/cmd
+Backend MQTT klijent autenticira se posebnom provjerom username-a — endpoint provjerava je li `username == "phasmida"` i validira password protiv `MQTT_BACKEND_PASSWORD` env varijable (timing-safe usporedba).
 
-# (sljedeći uređaji idu istim patternom)
+> **Caching:** mosquitto-go-auth podržava cache auth odgovora radi performansi. Ako je cache omogućen, revoke neće biti trenutan — revokirani uređaj može ostati autentificiran do isteka cache TTL-a. Preporuka: držati `auth_opt_cache false` (kao u trenutnom configu), ili postaviti TTL ≤ 60s.
+
+#### `POST /internal/mqtt-auth/acl`
+
+Mosquitto poziva pri svakom publish/subscribe:
+
+```json
+{ "username": "aabbccddeeff", "clientid": "phasmida-aabbccddeeff", "topic": "phasmida/aabbccddeeff/telemetry", "acc": 2 }
 ```
 
-**Provisioning postupak (manual, faza A):**
+`acc` vrijednosti: `1` = subscribe, `2` = publish.
+
+Backend ne mora složenu logiku — dovoljna je provjera `pattern`-om:
+- uređaj (`username` != `phasmida`) smije publish/subscribe **samo** na `phasmida/{username}/#`
+- backend (`username == phasmida`) smije publish/subscribe na sve `phasmida/+/#`
+
+- `200 OK` — pristup dozvoljen
+- `403 Forbidden` — pristup odbijen
+
+### Provisioning postupak
 
 1. Admin radi `POST /admin/devices` → API vraća `api_key`.
-2. Operater na serveru izvrši:
-   ```bash
-   mosquitto_passwd -b /etc/mosquitto/phasmida.passwd <mac-slug> <api_key>
-   echo "" >> /etc/mosquitto/phasmida.acl
-   echo "user <mac-slug>" >> /etc/mosquitto/phasmida.acl
-   echo "topic write phasmida/v1/devices/<mac-slug>/telemetry" >> /etc/mosquitto/phasmida.acl
-   # ... ostali topici po patternu
-   systemctl reload mosquitto
-   ```
-3. Uređaj se može spojiti.
+2. **Gotovo.** Mosquitto automatski autenticira uređaj pri prvom spajanju.
 
-**Revoke postupak (faza A):**
+### Revoke postupak
 
-1. Admin radi `PATCH /admin/devices/:id/revoke`.
-2. Operater na serveru:
-   ```bash
-   mosquitto_passwd -D /etc/mosquitto/phasmida.passwd <mac-slug>
-   # ručno ukloniti ACL sekciju za taj user-name
-   systemctl reload mosquitto
-   ```
-3. Postojeća MQTT sesija uređaja prekida se na sljedećem reconnect-u (Mosquitto ne kicka aktivne sesije pri reload-u — to je **prihvaćeni rizik faze A**).
+1. Admin radi `PATCH /admin/devices/:id/revoke` → backend postavlja `status: revoked` u `devices` kolekciji.
+2. **Gotovo.** Sljedeći CONNECT uređaja dobiva `CONNACK rc 5`. Aktivna sesija se prekida pri prvom reconnectu (keepAlive timeout ili network drop).
 
-Preporuka: napraviti malu pomoćnu skriptu (`scripts/mqtt-add-device.sh`, `scripts/mqtt-revoke-device.sh`) koja automatizira oba koraka da se ne griješi rukom.
+> Za instant kick aktivne sesije (bez čekanja reconnecta) Mosquitto nema out-of-the-box podršku. Prihvaćeni su rizik za v1 — revokirani uređaj ostaje spojen najviše `keepAlive` sekundi (60s).
 
-### Faza B (planirano): Mosquitto auth plugin protiv MongoDB
-
-Kad broj uređaja preraste praktičan ručni postupak (orijentir: 30+ uređaja ili samoposluživanje kroz portal), prelazi se na plugin koji čita credentials izravno iz `devices` kolekcije.
-
-Kandidati:
-- **mosquitto-go-auth** (https://github.com/iegomez/mosquitto-go-auth) — podržava MongoDB backend i HTTP backend, najpopularniji.
-- **mosquitto-auth-plug** — stariji, manje održavan, ali radi.
-- **HTTP backend kroz mosquitto-go-auth** — Mosquitto pita Phasmida API endpoint `POST /internal/mqtt-auth` za svaki connect; jednostavnije od MongoDB pluginа ali dodaje HTTP latency na svaki connect.
-
-Prelazak na plugin je transparentan za firmware — credentials ostaju isti (MAC slug + `api_key`).
-
-**Trigger za migraciju:**
-- > 30 uređaja, ili
-- pojavljuje se self-service provisioning kroz portal, ili
-- revoke mora biti instant (kicka aktivnu sesiju, ne čeka reconnect).
+> **Retained status cleanup:** pri revoke-u backend mora publishati `{ "state": "offline", "ts": ..., "reason": "revoked" }` na `phasmida/{slug}/status` s retained=true kako bi obrisao staru retained online poruku s brokera.
 
 ---
 
-## 17. Otvorena pitanja za fazu B+
+## 17. Otvorena pitanja
 
 - mTLS po uređaju (zamjena password auth-a klijentskim certifikatima izdatim per device).
 - OTA `firmware-update` komanda i hosting binarja.
 - Per-uređajni rate limiting na brokeru (Mosquitto sam po sebi to ne radi out-of-the-box).
 - Bridge između trenutnog `POST /telemetry` i MQTT-a tijekom prijelaznog razdoblja (oba moraju raditi paralelno).
-- Instant disconnect aktivne sesije pri revoke-u (riješeno tek u fazi B s plugin-om).
+- Instant disconnect aktivne sesije pri revoke-u (trenutno: uređaj ostaje spojen do reconnecta, max 60s).
 - Procedura obnove TLS certifikata (Let's Encrypt renewal hook koji reload-a Mosquitto).

@@ -1,0 +1,242 @@
+'use strict'
+
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const { MongoMemoryServer } = require('mongodb-memory-server')
+
+let mongod
+let app
+let activeApiKey
+
+before(async () => {
+  mongod = await MongoMemoryServer.create()
+
+  process.env.PORT = '3002'
+  process.env.NODE_ENV = 'test'
+  process.env.MONGO_URI = mongod.getUri()
+  process.env.MONGO_DB = 'phasmida_mqtt_auth_test'
+  process.env.SERVICE_NAME = 'phasmida-api'
+  process.env.VERSION = '0.1.0'
+  process.env.JWT_SECRET = 'test-super-secret-jwt-key-789'
+  process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-789'
+  process.env.MQTT_BROKER_URL = 'mqtt://127.0.0.1:11883'
+  process.env.JWT_EXPIRES_IN = '1h'
+
+  const buildApp = require('../src/app')
+  app = await buildApp({ logger: false })
+
+  activeApiKey = 'a'.repeat(64)
+  const revokedApiKey = 'b'.repeat(64)
+
+  await app.mongo.db.collection('devices').insertMany([
+    {
+      api_key: activeApiKey,
+      pairing_code: 'ABCD2345',
+      status: 'active',
+      device_type: 'GAD-CLIMATE-01',
+      key_type: 'bundled',
+      mac_address: 'AA:BB:CC:DD:EE:FF',
+      bound_at: new Date(),
+      owner_id: null,
+      claimed_at: null,
+      label: null,
+      notes: null,
+      created_at: new Date(),
+      last_seen_at: null
+    },
+    {
+      api_key: revokedApiKey,
+      pairing_code: 'EFGH6789',
+      status: 'revoked',
+      device_type: 'GAD-CLIMATE-01',
+      key_type: 'bundled',
+      mac_address: '11:22:33:44:55:66',
+      bound_at: new Date(),
+      owner_id: null,
+      claimed_at: null,
+      label: null,
+      notes: null,
+      created_at: new Date(),
+      last_seen_at: null
+    }
+  ])
+})
+
+after(async () => {
+  if (app) await app.close()
+  if (mongod) await mongod.stop()
+})
+
+test('POST /internal/mqtt-auth/user allows active device with valid key', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'aabbccddeeff',
+      password: activeApiKey,
+      clientid: 'phasmida-aabbccddeeff'
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
+test('POST /internal/mqtt-auth/user denies revoked device', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '112233445566',
+      password: 'b'.repeat(64),
+      clientid: 'phasmida-112233445566'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/user allows backend user with matching password', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'phasmida',
+      password: 'test-mqtt-backend-password-789',
+      clientid: 'phasmida-backend-instance'
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
+test('POST /internal/mqtt-auth/user denies backend user with wrong password', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'phasmida',
+      password: 'wrong-password',
+      clientid: 'phasmida-backend-instance'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/user denies invalid slug username', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'AA:BB:CC:DD:EE:FF',
+      password: activeApiKey,
+      clientid: 'phasmida-aabbccddeeff'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/acl allows device publish to own telemetry topic', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/acl',
+    payload: {
+      username: 'aabbccddeeff',
+      clientid: 'phasmida-aabbccddeeff',
+      topic: 'phasmida/aabbccddeeff/telemetry',
+      acc: 2
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
+test('POST /internal/mqtt-auth/acl denies device publish to other device topic', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/acl',
+    payload: {
+      username: 'aabbccddeeff',
+      clientid: 'phasmida-aabbccddeeff',
+      topic: 'phasmida/ffffffffffff/telemetry',
+      acc: 2
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/acl allows backend publish to status topic', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/acl',
+    payload: {
+      username: 'phasmida',
+      clientid: 'phasmida-backend-instance',
+      topic: 'phasmida/aabbccddeeff/status',
+      acc: 2
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+})
+
+test('POST /internal/mqtt-auth/acl denies topic outside phasmida prefix', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/acl',
+    payload: {
+      username: 'phasmida',
+      clientid: 'phasmida-backend-instance',
+      topic: 'other/topic',
+      acc: 1
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/* denies access from non-internal remote address', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    remoteAddress: '203.0.113.10',
+    payload: {
+      username: 'aabbccddeeff',
+      password: activeApiKey,
+      clientid: 'phasmida-aabbccddeeff'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('MQTT_BACKEND_PASSWORD shorter than 8 chars fails app boot', async () => {
+  let localApp
+
+  process.env.MQTT_BACKEND_PASSWORD = 'short7!'
+
+  try {
+    const buildApp = require('../src/app')
+    await assert.rejects(async () => {
+      localApp = await buildApp({ logger: false })
+    })
+  } finally {
+    if (localApp) {
+      await localApp.close()
+    }
+    process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-789'
+  }
+})
+
+test('/internal/mqtt-auth routes are hidden from OpenAPI spec', async () => {
+  const response = await app.inject({
+    method: 'GET',
+    url: '/swagger/json'
+  })
+
+  assert.equal(response.statusCode, 200)
+  const spec = response.json()
+  assert.equal(Object.keys(spec.paths).some(path => path.startsWith('/internal/mqtt-auth')), false)
+})

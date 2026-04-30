@@ -1,0 +1,113 @@
+'use strict'
+
+const fp = require('fastify-plugin')
+const mqtt = require('mqtt')
+const { randomUUID } = require('node:crypto')
+const MqttIngestionService = require('../services/mqtt-ingestion-service')
+
+const DEVICE_SLUG_RE = /^[0-9a-f]{12}$/
+const SUBSCRIPTIONS = [
+  'phasmida/+/telemetry',
+  'phasmida/+/status',
+  'phasmida/+/events',
+  'phasmida/+/cmd/ack'
+]
+
+async function mqttClientPlugin (fastify) {
+  const db = fastify.mongo.db
+  const log = fastify.log
+  const ingestion = new MqttIngestionService(db, log)
+
+  const client = mqtt.connect(fastify.config.MQTT_BROKER_URL, {
+    username: 'phasmida',
+    password: fastify.config.MQTT_BACKEND_PASSWORD,
+    clientId: 'phasmida-backend-' + randomUUID(),
+    reconnectPeriod: 5000,
+    connectTimeout: 10000
+  })
+
+  client.on('connect', () => {
+    log.info('MQTT client connected to broker')
+    client.subscribe(SUBSCRIPTIONS, { qos: 1 }, (err) => {
+      if (err) {
+        log.error({ err }, 'MQTT subscription failed')
+      } else {
+        log.info({ topics: SUBSCRIPTIONS }, 'MQTT subscribed to uplink topics')
+      }
+    })
+  })
+
+  client.on('reconnect', () => {
+    log.warn('MQTT client reconnecting...')
+  })
+
+  client.on('error', (err) => {
+    log.error({ err }, 'MQTT client error')
+  })
+
+  client.on('offline', () => {
+    log.warn('MQTT client offline')
+  })
+
+  client.on('message', async (topic, message) => {
+    try {
+      await handleMessage(topic, message, db, log, ingestion)
+    } catch (err) {
+      log.error({ err, topic }, 'MQTT unhandled error in message handler')
+    }
+  })
+
+  fastify.decorate('mqttClient', client)
+
+  fastify.addHook('onClose', async () => {
+    ingestion.stop()
+    await new Promise((resolve) => client.end(false, {}, resolve))
+    log.info('MQTT client disconnected')
+  })
+}
+
+async function handleMessage (topic, message, db, log, ingestion) {
+  // topic format: phasmida/{slug}/{subtopic...}
+  const parts = topic.split('/')
+  if (parts.length < 3 || parts[0] !== 'phasmida') {
+    log.warn({ topic }, 'MQTT received message on unexpected topic')
+    return
+  }
+
+  const slug = parts[1]
+  if (!DEVICE_SLUG_RE.test(slug)) {
+    log.warn({ topic, slug }, 'MQTT topic slug is not valid, discarding')
+    return
+  }
+
+  // Lookup device — slug is stored as display MAC (AA:BB:CC:DD:EE:FF) in mac_address
+  const macDisplay = slug.replace(/(.{2})(?!$)/g, '$1:').toUpperCase()
+  const deviceDoc = await db.collection('devices').findOne({
+    mac_address: { $in: [slug, macDisplay, slug.toUpperCase()] }
+  })
+
+  if (!deviceDoc) {
+    log.warn({ topic, slug }, 'MQTT message from unknown device, discarding')
+    return
+  }
+
+  const subtopic = parts.slice(2).join('/')
+  const rawBytes = message.length
+
+  if (subtopic === 'telemetry') {
+    await ingestion.handleTelemetry(deviceDoc, message.toString(), rawBytes)
+  } else if (subtopic === 'status') {
+    await ingestion.handleStatus(deviceDoc, message.toString())
+  } else if (subtopic === 'events') {
+    await ingestion.handleEvents(deviceDoc, message.toString())
+  } else if (subtopic === 'cmd/ack') {
+    await ingestion.handleCmdAck(deviceDoc, message.toString())
+  } else {
+    log.warn({ topic }, 'MQTT received message on unhandled subtopic')
+  }
+}
+
+module.exports = fp(mqttClientPlugin, {
+  name: 'phasmida-mqtt-client',
+  dependencies: ['phasmida-mongodb', 'phasmida-env']
+})

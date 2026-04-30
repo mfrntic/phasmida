@@ -21,6 +21,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./plugins/swagger'))
   await fastify.register(require('./plugins/rate-limit'))
   await fastify.register(require('./plugins/mongodb'))
+  await fastify.register(require('./plugins/mqtt-client'))
   await fastify.register(require('./plugins/user-auth'))
   await fastify.register(require('./plugins/device-auth'))
 
@@ -29,6 +30,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./routes/devices'), { prefix: '/devices' })
   await fastify.register(require('./routes/admin'), { prefix: '/admin' })
   await fastify.register(require('./routes/telemetry'), { prefix: '/telemetry' })
+  await fastify.register(require('./routes/internal'), { prefix: '/internal' })
 
   return fastify
 }

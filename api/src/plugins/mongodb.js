@@ -30,6 +30,16 @@ async function ensureTimeSeriesCollection (db, log, name) {
   log.debug(`Collection ${name} already exists as time-series, skipping creation`)
 }
 
+async function ensureCollection (db, log, name) {
+  const existing = await db.listCollections({ name }).toArray()
+  if (existing.length === 0) {
+    await db.createCollection(name)
+    log.info(`Created collection: ${name}`)
+  } else {
+    log.debug(`Collection ${name} already exists, skipping creation`)
+  }
+}
+
 async function ensureCollections (db, log) {
   await ensureTimeSeriesCollection(db, log, 'test_entries')
   await ensureTimeSeriesCollection(db, log, 'telemetry')
@@ -66,6 +76,16 @@ async function ensureCollections (db, log) {
     { expires_at: 1 },
     { expireAfterSeconds: 0 }
   )
+
+  await ensureCollection(db, log, 'device_status')
+  await db.collection('device_status').createIndex({ device_id: 1 }, { unique: true })
+
+  await ensureCollection(db, log, 'device_events')
+  await db.collection('device_events').createIndex({ device_id: 1, ts: -1 })
+
+  await ensureCollection(db, log, 'command_log')
+  await db.collection('command_log').createIndex({ cmdId: 1 }, { unique: true })
+  await db.collection('command_log').createIndex({ device_id: 1 })
 }
 
 module.exports = fp(
