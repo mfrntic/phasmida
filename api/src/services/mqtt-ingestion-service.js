@@ -52,7 +52,8 @@ class MqttIngestionService {
       return
     }
 
-    const { msgId, ts, measurements } = parsed
+    const { msgId, ts, timestampMs, probes, measurements } = parsed
+    const deviceTs = ts ?? timestampMs
 
     if (!Array.isArray(measurements) || measurements.length === 0) {
       this.log.warn({ device_id: deviceDoc._id }, 'mqtt telemetry missing measurements, discarding')
@@ -71,16 +72,26 @@ class MqttIngestionService {
     }
 
     const measurementValues = {}
-    for (const { metric, value } of measurements) {
+    const sensors = {}
+    for (const { metric, value, unit, source, accuracy } of measurements) {
       measurementValues[metric] = value
+      const meta = {}
+      if (unit !== undefined) meta.unit = unit
+      if (source !== undefined) meta.source = source
+      if (accuracy !== undefined) meta.accuracy = accuracy
+      if (Object.keys(meta).length > 0) sensors[metric] = meta
     }
 
+    const meta = {
+      device_id: deviceDoc._id,
+      mac_address: deviceDoc.mac_address
+    }
+    if (Array.isArray(probes) && probes.length > 0) meta.probes = probes
+    if (Object.keys(sensors).length > 0) meta.sensors = sensors
+
     const doc = {
-      timestamp: ts ? new Date(ts) : new Date(),
-      meta: {
-        device_id: deviceDoc._id,
-        mac_address: deviceDoc.mac_address
-      },
+      timestamp: deviceTs ? new Date(deviceTs) : new Date(),
+      meta,
       ...measurementValues
     }
 
