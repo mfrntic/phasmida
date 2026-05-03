@@ -30,6 +30,7 @@ API trenutno implementira:
 - **User auth flow** — registracija, verifikacija emaila preko jednokratnog tokena (sa SMTP slanjem ili fallback bez slanja), login s JWT pristupnim tokenom, rate-limit na login i verify-email, role-based guard.
 - **Admin device lifecycle** — provisioning uređaja s generiranjem `api_key` i `pairing_code`, lista i detalj, revoke ključa, unbind MAC-a, force-unclaim.
 - **User device flow** — claim uređaja preko `pairing_code`, lista vlastitih uređaja s `api_key`, release vlastitog uređaja.
+- **Biosystem flow** — CRUD bioaktivnih sustava (terariji), dodjela/uklanjanje uređaja s biosustava (1 biosustav : N uređaja, 1 uređaj : max 1 biosustav), kaskadno odspajanje uređaja na brisanje biosustava.
 - **HTTP telemetry ingest** (`POST /telemetry`) zaštićen device Bearer ključem.
 - **MQTT broker integraciju**:
   - interni endpointovi koje broker zove za autentikaciju i ACL (`/internal/mqtt-auth/user`, `/internal/mqtt-auth/acl`),
@@ -231,8 +232,12 @@ User i admin rute koriste konzistentan format ([api/src/utils/http-errors.js](ap
 | `INVALID_DEVICE_ID` | 400 | admin/device id parse |
 | `DEVICE_NOT_FOUND` | 404 | admin device lookup, user delete |
 | `PAIRING_CODE_NOT_FOUND` | 404 | `POST /devices/claim` |
-| `DEVICE_REVOKED` | 400 | `POST /devices/claim` |
+| `DEVICE_REVOKED` | 400 | `POST /devices/claim`, `POST /biosystem/:id/devices` |
 | `DEVICE_ALREADY_CLAIMED` | 409 | `POST /devices/claim` |
+| `INVALID_BIOSYSTEM_ID` | 400 | biosystem id parse |
+| `BIOSYSTEM_NOT_FOUND` | 404 | biosystem lookup |
+| `DEVICE_ASSIGNMENT_FAILED` | 409 | `POST /biosystem/:id/devices` |
+| `DEVICE_NOT_ASSIGNED_TO_BIOSYSTEM` | 404 | `DELETE /biosystem/:id/devices/:deviceId` |
 
 Pored ovoga, Fastify standardno vraća svoje vlastite greške (400 za AJV body validation, 429 za rate-limit) bez `code` polja.
 
@@ -356,6 +361,93 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT).
 | POST | `/devices/claim` | Atomic claim uređaja po `pairing_code`. |
 | GET | `/devices` | Lista vlastitih uređaja (uključuje `api_key`). |
 | DELETE | `/devices/:id` | Release vlastitog uređaja. |
+
+---
+
+### Biosystem (`/biosystem`)
+
+Sve rute zahtijevaju `bearerUserAuth` (JWT). Biosustav je logička cjelina (terarij) koja grupira uređaje jednog korisnika.
+
+| Metoda | Path | Opis |
+|---|---|---|
+| POST | `/biosystem` | Kreira novi biosustav. |
+| GET | `/biosystem` | Lista vlastitih biosustava s brojem uređaja. |
+| GET | `/biosystem/:id` | Detalj biosustava. |
+| PATCH | `/biosystem/:id` | Ažurira polja biosustava. |
+| DELETE | `/biosystem/:id` | Briše biosustav i kaskadno odspaja sve uređaje. |
+| POST | `/biosystem/:id/devices` | Dodjeljuje uređaj biosustavu. |
+| DELETE | `/biosystem/:id/devices/:deviceId` | Odspaja uređaj s biosustava. |
+
+#### `POST /biosystem`
+
+Body:
+
+```json
+{
+  "label": "Staklenik A",
+  "species": "Phyllium philippinicum",
+  "biosystem_type": "bioactive",
+  "description": "Bioaktivni terarij za lisne insekte",
+  "targets": [
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" }
+  ]
+}
+```
+
+- `label` je required (max 120 znakova).
+- `biosystem_type`: opcionalno, preporučene vrijednosti: `bioactive` | `standard` | `arboreal` | `aquatic` | `desert`.
+- `targets`: opcionalan array metričkih targeta. Svaki element mora imati `metric`, `min`, `max`; `unit` je opcionalan.
+
+Response 201:
+
+```json
+{
+  "id": "<oid>",
+  "label": "Staklenik A",
+  "species": "Phyllium philippinicum",
+  "biosystem_type": "bioactive",
+  "description": "Bioaktivni terarij za lisne insekte",
+  "targets": [
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" }
+  ],
+  "created_at": "2026-05-03T10:00:00.000Z",
+  "updated_at": "2026-05-03T10:00:00.000Z"
+}
+```
+
+#### `GET /biosystem`
+
+Response 200 (array), sortirano po `updated_at` desc. Svaki item uključuje `device_count` (live count iz `devices` kolekcije).
+
+#### `PATCH /biosystem/:id`
+
+Sva polja su opcionalna. Šalješ samo ono što mijenjаš. Ako je body prazan → 400 `EMPTY_UPDATE`.
+
+#### `DELETE /biosystem/:id`
+
+Kaskadno postavlja `biosystem_id: null` na svim pridruženim uređajima. Response 204.
+
+#### `POST /biosystem/:id/devices`
+
+Body:
+
+```json
+{ "device_id": "<oid>" }
+```
+
+Uređaj mora biti u vlasništvu istog korisnika i imati `status: active`.
+
+Response 200:
+
+```json
+{ "id": "<deviceOid>", "biosystem_id": "<biosystemOid>" }
+```
+
+#### `DELETE /biosystem/:id/devices/:deviceId`
+
+Odspaja uređaj (postavlja `biosystem_id: null`). Uređaj mora biti pridružen tom biosustavu. Response 204.
 
 #### `POST /devices/claim`
 
@@ -715,12 +807,13 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
 
 | Collection | Indeksi |
 |---|---|
-| `devices` | `api_key` (unique), `pairing_code` (unique sparse), `owner_id` |
+| `devices` | `api_key` (unique), `pairing_code` (unique sparse), `owner_id`, `(owner_id, biosystem_id)` |
 | `users` | `email` (unique) |
 | `email_verification_tokens` | `token_hash` (unique), `expires_at` (TTL `expireAfterSeconds: 0`) |
 | `device_status` | `device_id` (unique) |
 | `device_events` | `(device_id, ts desc)` |
 | `command_log` | `cmdId` (unique), `device_id` |
+| `bioactive_systems` | `(owner_id, updated_at desc)` |
 
 ### Shape device dokumenta
 
@@ -740,6 +833,24 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
   "notes": "string | null",
   "created_at": "<date>",
   "last_seen_at": "<date | null>"
+}
+```
+
+### Shape bioactive_systems dokumenta
+
+```json
+{
+  "_id": "<oid>",
+  "owner_id": "<userId>",
+  "label": "Staklenik A",
+  "species": "Phyllium philippinicum | null",
+  "biosystem_type": "bioactive | standard | arboreal | aquatic | desert | null",
+  "description": "string | null",
+  "targets": [
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" }
+  ],
+  "created_at": "<date>",
+  "updated_at": "<date>"
 }
 ```
 
