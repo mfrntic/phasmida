@@ -19,25 +19,25 @@ async function seedDatabase() {
     const db = client.db(DB_NAME);
 
     // Clear only content collections that this script re-seeds.
-    await db.collection('blog_categories').deleteMany({});
-    await db.collection('blog_posts').deleteMany({});
-    await db.collection('products').deleteMany({});
+    await db.collection('web.blog_categories').deleteMany({});
+    await db.collection('web.blog_posts').deleteMany({});
+    await db.collection('web.products').deleteMany({});
 
     if (FULL_RESET) {
       // Operational/user collections are never wiped unless explicitly requested.
-      await db.collection('waitlist_entries').deleteMany({});
-      await db.collection('contact_submissions').deleteMany({});
-      await db.collection('newsletter_subscriptions').deleteMany({});
+      await db.collection('web.waitlist_entries').deleteMany({});
+      await db.collection('web.contact_submissions').deleteMany({});
+      await db.collection('web.newsletter_subscriptions').deleteMany({});
       console.log('[Seed] Cleared content + operational collections (SEED_FULL_RESET=true)');
     } else {
-      console.log('[Seed] Cleared content collections only (blog_categories, blog_posts, products)');
+      console.log('[Seed] Cleared content collections only (web.blog_categories, web.blog_posts, web.products)');
       console.log('[Seed] Preserved operational collections. Set SEED_FULL_RESET=true only when intentionally wiping all data.');
     }
 
     // ──────────────────────────────────────────────────────────
     // BLOG CATEGORIES
     // ──────────────────────────────────────────────────────────
-    const categories = await db.collection('blog_categories').insertMany([
+    const categories = await db.collection('web.blog_categories').insertMany([
       { name: 'Knowledge', slug: 'knowledge', description: 'Beginner-to-advanced terrarium know-how and practical workflows' },
       { name: 'Biology', slug: 'biology', description: 'Species biology, behavior, ecosystem dynamics, and evidence-based care' },
       { name: 'Phasmida Smart Cloud', slug: 'phasmida-smart-cloud', description: 'Device telemetry, monitoring strategy, and real operational insights' },
@@ -47,7 +47,7 @@ async function seedDatabase() {
     // ──────────────────────────────────────────────────────────
     // BLOG POSTS
     // ──────────────────────────────────────────────────────────
-    const blogPosts = await db.collection('blog_posts').insertMany([
+    const blogPosts = await db.collection('web.blog_posts').insertMany([
       // KNOWLEDGE (3)
       {
         locale: 'en',
@@ -182,9 +182,9 @@ async function seedDatabase() {
     ]);
     console.log(`[Seed] Inserted ${blogPosts.insertedCount} blog posts`);
 
-    // Create text index on blog_posts for search functionality
-    await db.collection('blog_posts').createIndex({ title: 'text', excerpt: 'text', body: 'text' });
-    console.log('[Seed] Created text index on blog_posts');
+    // Create text index on web.blog_posts for search functionality
+    await db.collection('web.blog_posts').createIndex({ title: 'text', excerpt: 'text', body: 'text' });
+    console.log('[Seed] Created text index on web.blog_posts');
 
     // ──────────────────────────────────────────────────────────
     // PRODUCTS — Smart Components
@@ -603,7 +603,7 @@ async function seedDatabase() {
       ...smartComponents,
       ...bioShopProducts,
     ];
-    const productsResult = await db.collection('products').insertMany(allProducts);
+    const productsResult = await db.collection('web.products').insertMany(allProducts);
     console.log(
       `[Seed] Inserted ${productsResult.insertedCount} products` +
       ` (${smartComponents.length} smart components, ${bioShopProducts.length} bio-shop)`

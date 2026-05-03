@@ -45,12 +45,12 @@ export async function GET(request) {
     // Execute query
     const [products, total] = await Promise.all([
       db
-        .collection('products')
+        .collection('web.products')
         .find(filter)
         .limit(limit)
         .skip(skip)
         .toArray(),
-      db.collection('products').countDocuments(filter),
+      db.collection('web.products').countDocuments(filter),
     ]);
 
     return Response.json(

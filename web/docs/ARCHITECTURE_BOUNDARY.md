@@ -20,10 +20,9 @@ This document defines the strict separation of concerns between:
 
 | Domain | Responsibility | Collections | Status |
 |--------|-----------------|-----------|--------|
-| **Blog Content** | Blog posts, categories, drafts | `blog_posts`, `blog_categories` | ✅ NextJS Backend Only |
-| **Shop Content** | Product catalog, pricing | `products`, `product_categories` | ✅ NextJS Backend Only |
-| **Public Forms** | Waitlist, contact, newsletter | `waitlist_entries`, `contact_submissions`, `newsletter_subscriptions` | ✅ NextJS Backend Only |
-| **Web Events** | User funnel tracking, page views | `web_events` | ✅ NextJS Backend Only |
+| **Blog Content** | Blog posts, categories, drafts | `web.blog_posts`, `web.blog_categories` | ✅ NextJS Backend Only |
+| **Shop Content** | Product catalog, pricing | `web.products` | ✅ NextJS Backend Only |
+| **Public Forms** | Waitlist, contact, newsletter | `web.waitlist_entries`, `web.contact_submissions`, `web.newsletter_subscriptions` | ✅ NextJS Backend Only |
 
 ---
 
@@ -90,8 +89,8 @@ import { getDatabase } from '@/lib/mongo';
 export async function GET(request) {
   const db = await getDatabase();
   
-  // Query ALLOWED collection (NextJS backend owns blog_posts)
-  const posts = await db.collection('blog_posts')
+  // Query ALLOWED collection (NextJS backend owns web.blog_posts)
+  const posts = await db.collection('web.blog_posts')
     .find({ published: true })
     .toArray();
 
@@ -124,14 +123,12 @@ export default async function DashboardPage() {
 ## Collection Governance
 
 ### NextJS Backend Collections — Full CRUD
-- `blog_posts` — Create, Read, Update, Delete by NextJS backend only
-- `blog_categories` — Create, Read, Update, Delete by NextJS backend only
-- `products` — Create, Read, Update, Delete by NextJS backend only
-- `product_categories` — Create, Read, Update, Delete by NextJS backend only
-- `waitlist_entries` — Create (forms), Read (admin), Delete by NextJS backend only
-- `contact_submissions` — Create (forms), Read (admin) by NextJS backend only
-- `newsletter_subscriptions` — Create, Read, Update, Delete by NextJS backend only
-- `web_events` — Create (tracking), Read (analytics) by NextJS backend only
+- `web.blog_posts` — Create, Read, Update, Delete by NextJS backend only
+- `web.blog_categories` — Create, Read, Update, Delete by NextJS backend only
+- `web.products` — Create, Read, Update, Delete by NextJS backend only
+- `web.waitlist_entries` — Create (forms), Read (admin), Delete by NextJS backend only
+- `web.contact_submissions` — Create (forms), Read (admin) by NextJS backend only
+- `web.newsletter_subscriptions` — Create, Read, Update, Delete by NextJS backend only
 
 ### Core API Collections — Core API Only
 - `users` — Core API only, NextJS backend NEVER reads/writes
@@ -181,8 +178,8 @@ Store owner field in collection metadata:
 ```javascript
 // lib/collections.js
 const COLLECTIONS = {
-  'blog_posts': { owner: 'NextJS Backend', mode: 'full-crud' },
-  'products': { owner: 'NextJS Backend', mode: 'full-crud' },
+  'web.blog_posts': { owner: 'NextJS Backend', mode: 'full-crud' },
+  'web.products': { owner: 'NextJS Backend', mode: 'full-crud' },
   'users': { owner: 'Core API', mode: 'core-api-only' },
   'devices': { owner: 'Core API', mode: 'core-api-only' },
 };
@@ -206,11 +203,10 @@ const COLLECTIONS = {
 
 | Endpoint | Method | Auth | Owned By | Collection |
 |----------|--------|------|----------|-----------|
-| `/api/v1/blog/posts` | GET | None | NextJS | blog_posts |
-| `/api/v1/products` | GET | None | NextJS | products |
-| `/api/v1/forms/waitlist` | POST | None | NextJS | waitlist_entries |
-| `/api/v1/forms/contact` | POST | None | NextJS | contact_submissions |
-| `/api/v1/events` | POST | Optional JWT | NextJS | web_events |
+| `/api/v1/blog/posts` | GET | None | NextJS | web.blog_posts |
+| `/api/v1/products` | GET | None | NextJS | web.products |
+| `/api/v1/forms/waitlist` | POST | None | NextJS | web.waitlist_entries |
+| `/api/v1/forms/contact` | POST | None | NextJS | web.contact_submissions |
 
 ---
 

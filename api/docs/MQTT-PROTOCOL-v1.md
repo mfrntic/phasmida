@@ -119,11 +119,16 @@ QoS: 1, Retained: ne.
   "apiVersion": 1,
   "msgId": "01HXYZK4F7Z3M9N2P0R5S8T1V4",
   "macaddress": "AA:BB:CC:DD:EE:FF",
-  "sensorType": "dht22",
+  "sensorType": "env-pro",
   "timestampMs": 1735000000000,
   "measurements": [
     { "metric": "temperature", "value": 23.4, "unit": "C" },
-    { "metric": "humidity",    "value": 51.2, "unit": "percent" }
+    { "metric": "humidity",      "value": 51.2, "unit": "percent" },
+    { "metric": "pressure",      "value": 101325.0, "unit": "Pa" },
+    { "metric": "gasResistance", "value": 18452.0, "unit": "Ohm" },
+    { "metric": "iaq",           "value": 35.0, "unit": "index" },
+    { "metric": "co2eq",         "value": 612.0, "unit": "ppm" },
+    { "metric": "voc",           "value": 0.73, "unit": "ppm" }
   ]
 }
 ```
@@ -142,6 +147,18 @@ Polja:
 Pravila:
 - Duplicirani `metric` u istom payloadu = backend odbija poruku.
 - Backend pohranjuje u `telemetry` time-series kolekciju (isti shape kao trenutni HTTP `POST /telemetry`).
+- Za `env-pro` profile preporučeni skup metrika je: `temperature`, `humidity`, `pressure`, `gasResistance`, `iaq`, `co2eq`, `voc`.
+- Za `env-iii` profile preporučeni skup metrika je: `temperature`, `humidity`, `pressure`.
+
+### Multi-probe uređaji
+
+Uređaj s više istovremeno spojenih sondi **mora** publishati zasebnu telemetry poruku za svaku sondu, a ne objedinjavati metrike svih sondi u jedan payload. Svaka poruka ima:
+- vlastiti `msgId` (za per-poruka dedupliciranje),
+- isti `timestampMs` (koji odražava trenutak ciklusa),
+- isti `macaddress`,
+- `sensorType` specifičan za tu sondu.
+
+Time su metrike unutar svake poruke uvijek jedinstvene, a backend može pohraniti i obraditi podatke svake sonde neovisno. Backend smije primiti više telemetry poruka od istog uređaja u kratkom vremenskom prozoru bez odbacivanja, pod uvjetom da svaka ima jedinstven `msgId`.
 
 ---
 

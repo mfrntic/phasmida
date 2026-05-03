@@ -40,8 +40,7 @@ async function ensureCollection (db, log, name) {
   }
 }
 
-async function ensureCollections (db, log) {
-  await ensureTimeSeriesCollection(db, log, 'test_entries')
+async function ensureCollections (db, log) { 
   await ensureTimeSeriesCollection(db, log, 'telemetry')
 
   const devicesExists = await db.listCollections({ name: 'devices' }).toArray()

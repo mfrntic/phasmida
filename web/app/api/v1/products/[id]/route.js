@@ -43,7 +43,7 @@ export async function GET(request, { params }) {
 
     const db = await getDatabase();
 
-    const product = await db.collection('products').findOne({
+    const product = await db.collection('web.products').findOne({
       _id: objectId,
       locale,
       available: true,

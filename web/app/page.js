@@ -12,7 +12,6 @@ import TrustBarSection from '@/app/components/TrustBarSection';
 import FinalCtaSection from '@/app/components/FinalCtaSection';
 import { getDatabase } from '@/lib/mongo';
 import styles from './page.module.css';
- 
 
 // ISR: revalidate homepage data from DB every hour
 export const revalidate = 3600;
@@ -27,7 +26,7 @@ export default async function HomePage() {
     const db = await getDatabase();
     const [smartComponents, bioShop] = await Promise.all([
       db
-        .collection('products')
+        .collection('web.products')
         .find({
           category: 'smart-components',
           locale: 'en',
@@ -36,7 +35,7 @@ export default async function HomePage() {
         .sort({ sortOrder: 1, createdAt: -1 })
         .limit(6)
         .toArray(),
-      db.collection('products').find({ category: 'bio-shop', available: true }).limit(4).toArray(),
+      db.collection('web.products').find({ category: 'bio-shop', available: true }).limit(4).toArray(),
     ]);
     products = smartComponents;
     bioProducts = bioShop;

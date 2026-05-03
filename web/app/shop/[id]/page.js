@@ -67,7 +67,7 @@ function getProductCtaLabel(product) {
 async function loadSuggestedProducts(currentProduct, limit = 6) {
   const db = await getDatabase();
 
-  const suggested = await db.collection('products').find({
+  const suggested = await db.collection('web.products').find({
     locale: currentProduct.locale || 'en',
     category: currentProduct.category,
     _id: { $ne: currentProduct._id },
@@ -85,13 +85,13 @@ async function loadProduct(productRef) {
   }
 
   const db = await getDatabase();
-  let product = await db.collection('products').findOne({
+  let product = await db.collection('web.products').findOne({
     sku: productRef,
     locale: 'en',
   });
 
   if (!product && ObjectId.isValid(productRef)) {
-    product = await db.collection('products').findOne({
+    product = await db.collection('web.products').findOne({
       _id: new ObjectId(productRef),
       locale: 'en',
     });

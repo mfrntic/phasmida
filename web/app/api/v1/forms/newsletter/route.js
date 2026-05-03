@@ -29,7 +29,7 @@ export async function POST(request) {
     const db = await getDatabase();
 
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const existing = await db.collection('newsletter_subscriptions').findOne({
+    const existing = await db.collection('web.newsletter_subscriptions').findOne({
       email: payload.email,
       createdAt: { $gte: dayAgo },
     });
@@ -44,7 +44,7 @@ export async function POST(request) {
       );
     }
 
-    const result = await db.collection('newsletter_subscriptions').insertOne({
+    const result = await db.collection('web.newsletter_subscriptions').insertOne({
       ...payload,
       ip,
       userAgent: request.headers.get('user-agent') || null,

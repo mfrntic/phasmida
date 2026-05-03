@@ -246,7 +246,7 @@ async function loadSmartCloudData() {
   try {
     const db = await getDatabase();
     const hardware = await db
-      .collection('products')
+      .collection('web.products')
       .find({
         locale: 'en',
         productLine: 'smart-cloud',

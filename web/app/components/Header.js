@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -22,6 +22,11 @@ export default function Header() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [userMenuPathname, setUserMenuPathname] = useState(pathname);
   const { coreApiAvailable } = useCoreApiAvailability({ pollIntervalMs: 60000 });
+  const isHydrated = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     function onScroll() {
@@ -73,7 +78,7 @@ export default function Header() {
     setUserMenuOpen((prev) => !prev);
   }
 
-  const showSignedInState = auth.isAuthenticated && auth.user;
+  const showSignedInState = isHydrated && auth.isAuthenticated && auth.user;
 
   return (
     <>

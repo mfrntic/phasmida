@@ -31,7 +31,7 @@ export async function POST(request) {
     const now = new Date();
     const userAgent = request.headers.get('user-agent') || null;
 
-    const result = await db.collection('contact_submissions').insertOne({
+    const result = await db.collection('web.contact_submissions').insertOne({
       ...payload,
       ip,
       userAgent,

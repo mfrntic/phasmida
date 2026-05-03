@@ -28,7 +28,7 @@ export async function POST(request) {
 
     const db = await getDatabase();
 
-    const result = await db.collection('waitlist_entries').insertOne({
+    const result = await db.collection('web.waitlist_entries').insertOne({
       ...payload,
       ip,
       userAgent: request.headers.get('user-agent') || null,

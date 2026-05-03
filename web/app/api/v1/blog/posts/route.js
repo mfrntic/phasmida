@@ -51,13 +51,13 @@ export async function GET(request) {
     // Execute query
     const [posts, total] = await Promise.all([
       db
-        .collection('blog_posts')
+        .collection('web.blog_posts')
         .find(filter)
         .sort({ publishedAt: -1 })
         .limit(limit)
         .skip(skip)
         .toArray(),
-      db.collection('blog_posts').countDocuments(filter),
+      db.collection('web.blog_posts').countDocuments(filter),
     ]);
 
     return Response.json(

@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 async function loadProductsByCategory(category) {
   const db = await getDatabase();
   const products = await db
-    .collection('products')
+    .collection('web.products')
     .find({ category, locale: 'en' })
     .sort({ sortOrder: 1, createdAt: -1 })
     .toArray();

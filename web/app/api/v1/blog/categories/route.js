@@ -10,7 +10,7 @@ export async function GET(request) {
   try {
     const db = await getDatabase();
     const categories = await db
-      .collection('blog_categories')
+      .collection('web.blog_categories')
       .find({})
       .toArray();
 

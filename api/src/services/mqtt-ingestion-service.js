@@ -187,10 +187,20 @@ class MqttIngestionService {
       return
     }
 
-    const { msgId, ts, events } = parsed
+    const { msgId, ts, events: eventsField, ...rest } = parsed
 
-    if (!Array.isArray(events) || events.length === 0) {
-      this.log.warn({ device_id: deviceDoc._id }, 'mqtt events missing events array, discarding')
+    // Accept two payload shapes:
+    //  - { events: [ { type, severity, ... }, ... ] } (batch form)
+    //  - { type, severity, message?, details?, ... } (single-event form, per protocol v1 §7
+    //    and current firmware which publishes one event per message)
+    let events
+    if (Array.isArray(eventsField) && eventsField.length > 0) {
+      events = eventsField
+    } else if (typeof rest.type === 'string' && rest.type.length > 0) {
+      const { macaddress: _m, apiVersion: _v, ...evt } = rest
+      events = [evt]
+    } else {
+      this.log.warn({ device_id: deviceDoc._id }, 'mqtt events missing type/events, discarding')
       return
     }
 
@@ -226,22 +236,24 @@ class MqttIngestionService {
       return
     }
 
-    const { cmdId, status: ackStatus, ts } = parsed
+    const { cmdId, status: ackStatus, ts, result, error } = parsed
 
     if (!cmdId) {
       this.log.warn({ device_id: deviceDoc._id }, 'mqtt cmd/ack missing cmdId, discarding')
       return
     }
 
+    const set = {
+      device_id: deviceDoc._id,
+      acked_at: ts ? new Date(ts) : new Date(),
+      ack_status: ackStatus || 'ok'
+    }
+    if (result !== undefined) set.result = result
+    if (error !== undefined) set.error = error
+
     await this.db.collection('command_log').updateOne(
       { cmdId },
-      {
-        $set: {
-          device_id: deviceDoc._id,
-          acked_at: ts ? new Date(ts) : new Date(),
-          ack_status: ackStatus || 'ok'
-        }
-      },
+      { $set: set },
       { upsert: true }
     )
     this.log.debug({ device_id: deviceDoc._id, cmdId, ackStatus }, 'mqtt cmd/ack stored')

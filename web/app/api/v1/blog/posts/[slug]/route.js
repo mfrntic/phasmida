@@ -31,7 +31,7 @@ export async function GET(request, { params }) {
 
     const db = await getDatabase();
 
-    const post = await db.collection('blog_posts').findOne({
+    const post = await db.collection('web.blog_posts').findOne({
       slug,
       locale,
       published: true,
