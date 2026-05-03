@@ -42,6 +42,10 @@ export function AuthProvider({ children }) {
       console.error('Failed to restore auth session:', error);
     }
 
+    // sessionStorage prazan ili neispravan – obriši zaostali cookie da proxy
+    // ne redirecta /login → /portal u beskonačnoj petlji.
+    clearSessionMarkerCookie();
+
     return {
       token: null,
       user: null,
