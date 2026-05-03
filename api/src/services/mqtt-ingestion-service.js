@@ -52,7 +52,17 @@ class MqttIngestionService {
       return
     }
 
-    const { msgId, ts, timestampMs, probes, measurements } = parsed
+    const {
+      msgId,
+      ts,
+      timestampMs,
+      apiVersion,
+      sensorType,
+      probe,
+      probes,
+      measurements,
+      ...extra
+    } = parsed
     const deviceTs = ts ?? timestampMs
 
     if (!Array.isArray(measurements) || measurements.length === 0) {
@@ -73,21 +83,35 @@ class MqttIngestionService {
 
     const measurementValues = {}
     const sensors = {}
-    for (const { metric, value, unit, source, accuracy } of measurements) {
+    for (const { metric, value, unit, source, accuracy, ...mExtra } of measurements) {
       measurementValues[metric] = value
-      const meta = {}
-      if (unit !== undefined) meta.unit = unit
-      if (source !== undefined) meta.source = source
-      if (accuracy !== undefined) meta.accuracy = accuracy
-      if (Object.keys(meta).length > 0) sensors[metric] = meta
+      const sMeta = {}
+      if (unit !== undefined) sMeta.unit = unit
+      if (source !== undefined) sMeta.source = source
+      if (accuracy !== undefined) sMeta.accuracy = accuracy
+      for (const [k, v] of Object.entries(mExtra)) {
+        if (v !== undefined) sMeta[k] = v
+      }
+      if (Object.keys(sMeta).length > 0) sensors[metric] = sMeta
     }
 
     const meta = {
       device_id: deviceDoc._id,
-      mac_address: deviceDoc.mac_address
+      mac_address: deviceDoc.mac_address,
+      received_at: new Date()
     }
+    if (msgId !== undefined) meta.msgId = msgId
+    if (apiVersion !== undefined) meta.apiVersion = apiVersion
+    if (sensorType !== undefined) meta.sensorType = sensorType
+    if (probe !== undefined) meta.probe = probe
     if (Array.isArray(probes) && probes.length > 0) meta.probes = probes
+    if (timestampMs !== undefined) meta.device_timestamp_ms = timestampMs
+    else if (ts !== undefined) meta.device_timestamp_ms = ts
     if (Object.keys(sensors).length > 0) meta.sensors = sensors
+    // Forward any future top-level fields the firmware might add
+    for (const [k, v] of Object.entries(extra)) {
+      if (v !== undefined && meta[k] === undefined) meta[k] = v
+    }
 
     const doc = {
       timestamp: deviceTs ? new Date(deviceTs) : new Date(),
