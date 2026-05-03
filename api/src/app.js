@@ -28,6 +28,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./routes/health'), { prefix: '/health' })
   await fastify.register(require('./routes/auth'), { prefix: '/auth' })
   await fastify.register(require('./routes/devices'), { prefix: '/devices' })
+  await fastify.register(require('./routes/biosystem'), { prefix: '/biosystem' })
   await fastify.register(require('./routes/admin'), { prefix: '/admin' })
   await fastify.register(require('./routes/telemetry'), { prefix: '/telemetry' })
   await fastify.register(require('./routes/internal'), { prefix: '/internal' })
@@ -36,3 +37,4 @@ async function buildApp (opts = {}) {
 }
 
 module.exports = buildApp
+

@@ -696,7 +696,7 @@ Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normali
 
 `onClose` hook zaustavlja dedup cleanup timer i čisto zatvara MQTT konekciju.
 
-> Detaljan ugovor između firmware-a i broker-a/backend-a je u [api/docs/MQTT-PROTOCOL-v1.md](api/docs/MQTT-PROTOCOL-v1.md). Setup brokera (Mosquitto + go-auth) je u [api/docs/MOSQUITTO-SETUP-COOLIFY.md](api/docs/MOSQUITTO-SETUP-COOLIFY.md).
+> Detaljan ugovor između firmware-a i broker-a/backend-a je u [api/docs/MQTT-PROTOCOL-v1.md](api/docs/MQTT-PROTOCOL-v1.md). Setup brokera (Mosquitto + go-auth)
 
 ---
 

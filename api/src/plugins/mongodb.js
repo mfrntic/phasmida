@@ -53,6 +53,7 @@ async function ensureCollections (db, log) {
   await db.collection('devices').createIndex({ api_key: 1 }, { unique: true })
   await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
   await db.collection('devices').createIndex({ owner_id: 1 })
+  await db.collection('devices').createIndex({ owner_id: 1, biosystem_id: 1 })
 
   const usersExists = await db.listCollections({ name: 'users' }).toArray()
   if (usersExists.length === 0) {
@@ -85,6 +86,9 @@ async function ensureCollections (db, log) {
   await ensureCollection(db, log, 'command_log')
   await db.collection('command_log').createIndex({ cmdId: 1 }, { unique: true })
   await db.collection('command_log').createIndex({ device_id: 1 })
+
+  await ensureCollection(db, log, 'bioactive_systems')
+  await db.collection('bioactive_systems').createIndex({ owner_id: 1, updated_at: -1 })
 }
 
 module.exports = fp(

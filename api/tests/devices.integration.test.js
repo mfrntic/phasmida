@@ -243,6 +243,7 @@ test('GET /devices — returns only the requesting user\'s claimed devices with 
   // api_key must be present and full (64-char hex)
   assert.ok(devices[0].api_key, 'api_key is present')
   assert.equal(devices[0].api_key.length, 64)
+  assert.equal(devices[0].biosystem_id, null)
   // pairing_code must not be exposed
   assert.equal(devices[0].pairing_code, undefined)
 })
@@ -349,6 +350,9 @@ test('PATCH /admin/devices/:id/unclaim — admin can reset ownership', async () 
   const body = unclaim.json()
   assert.equal(body.owner_id, null)
   assert.equal(body.claimed_at, null)
+
+  const deviceDoc = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.equal(deviceDoc.biosystem_id, null)
 })
 
 test('PATCH /admin/devices/:id/unclaim — 404 for non-existent device', async () => {

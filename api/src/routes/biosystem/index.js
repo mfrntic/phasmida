@@ -1,0 +1,459 @@
+'use strict'
+
+const { ObjectId } = require('mongodb')
+const { sendError } = require('../../utils/http-errors')
+const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = require('../../schemas/biosystem')
+
+async function biosystemRoutes (fastify) {
+  const systems = () => fastify.mongo.db.collection('bioactive_systems')
+  const devices = () => fastify.mongo.db.collection('devices')
+
+  fastify.post('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Create a new biosystem',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['label'],
+        additionalProperties: false,
+        properties: {
+          label: { type: 'string', minLength: 1, maxLength: 120 },
+          name: { type: 'string', minLength: 1, maxLength: 120, nullable: true, description: 'Deprecated alias for label.' },
+          species: { type: 'string', minLength: 1, maxLength: 180, nullable: true },
+          targets: {
+            type: 'array',
+            nullable: true,
+            items: {
+              type: 'object',
+              required: ['metric', 'min', 'max'],
+              properties: {
+                metric: { type: 'string', minLength: 1, maxLength: 80 },
+                min: { type: 'number' },
+                max: { type: 'number' },
+                unit: { type: 'string', nullable: true, maxLength: 20 }
+              }
+            }
+          },
+          biosystem_type: { type: 'string', minLength: 1, maxLength: 80, nullable: true },
+          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true }
+        }
+      },
+      response: {
+        201: {
+          description: 'Biosystem created.',
+          ...biosystemMutationResponse
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const now = new Date()
+    const owner_id = request.authUser._id
+    const {
+      label,
+      name = null,
+      species = null,
+      targets = null,
+      biosystem_type = null,
+      description = null
+    } = request.body
+
+    const resolvedLabel = label ?? name
+
+    const doc = {
+      owner_id,
+      label: resolvedLabel,
+      species,
+      targets,
+      biosystem_type,
+      description,
+      created_at: now,
+      updated_at: now
+    }
+
+    const result = await systems().insertOne(doc)
+
+    reply.code(201)
+    return {
+      id: result.insertedId,
+      label: resolvedLabel,
+      name: resolvedLabel,
+      species,
+      targets,
+      biosystem_type,
+      description,
+      created_at: now,
+      updated_at: now
+    }
+  })
+
+  fastify.get('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'List your biosystems',
+      security: [{ bearerUserAuth: [] }],
+      response: {
+        200: {
+          description: 'Owned biosystems.',
+          type: 'array',
+          items: biosystemListItem
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const owner_id = request.authUser._id
+
+    const docs = await systems().find({ owner_id }).sort({ updated_at: -1 }).toArray()
+    const biosystemIds = docs.map(d => d._id)
+    const counts = await deviceCountsByBiosystem(devices(), owner_id, biosystemIds)
+
+    return docs.map(d => ({
+      id: d._id,
+      label: d.label ?? d.name,
+      name: d.label ?? d.name,
+      species: d.species ?? null,
+      targets: d.targets ?? null,
+      biosystem_type: d.biosystem_type ?? null,
+      description: d.description ?? null,
+      device_count: counts.get(String(d._id)) ?? 0,
+      created_at: d.created_at,
+      updated_at: d.updated_at
+    }))
+  })
+
+  fastify.get('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Get one biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Biosystem detail.',
+          ...biosystemDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const device_count = await devices().countDocuments({ owner_id, biosystem_id: biosystemId })
+
+    return {
+      id: biosystem._id,
+      owner_id: biosystem.owner_id,
+      label: biosystem.label ?? biosystem.name,
+      name: biosystem.label ?? biosystem.name,
+      species: biosystem.species ?? null,
+      targets: biosystem.targets ?? null,
+      biosystem_type: biosystem.biosystem_type ?? null,
+      description: biosystem.description ?? null,
+      device_count,
+      created_at: biosystem.created_at,
+      updated_at: biosystem.updated_at
+    }
+  })
+
+  fastify.patch('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Update a biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          label: { type: 'string', minLength: 1, maxLength: 120 },
+          name: { type: 'string', minLength: 1, maxLength: 120, nullable: true, description: 'Deprecated alias for label.' },
+          species: { type: 'string', minLength: 1, maxLength: 180, nullable: true },
+          targets: {
+            type: 'array',
+            nullable: true,
+            items: {
+              type: 'object',
+              required: ['metric', 'min', 'max'],
+              properties: {
+                metric: { type: 'string', minLength: 1, maxLength: 80 },
+                min: { type: 'number' },
+                max: { type: 'number' },
+                unit: { type: 'string', nullable: true, maxLength: 20 }
+              }
+            }
+          },
+          biosystem_type: { type: 'string', minLength: 1, maxLength: 80, nullable: true },
+          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true }
+        }
+      },
+      response: {
+        200: {
+          description: 'Biosystem updated.',
+          ...biosystemMutationResponse
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+    const updates = {}
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'label')) {
+      updates.label = request.body.label
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'name')) {
+      updates.label = request.body.name
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'species')) {
+      updates.species = request.body.species
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'targets')) {
+      updates.targets = request.body.targets
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'biosystem_type')) {
+      updates.biosystem_type = request.body.biosystem_type
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'description')) {
+      updates.description = request.body.description
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return sendError(reply, 400, 'EMPTY_UPDATE', 'Provide at least one field to update')
+    }
+
+    updates.updated_at = new Date()
+
+    const result = await systems().findOneAndUpdate(
+      { _id: biosystemId, owner_id },
+      { $set: updates },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    return {
+      id: result._id,
+      label: result.label ?? result.name,
+      name: result.label ?? result.name,
+      species: result.species ?? null,
+      targets: result.targets ?? null,
+      biosystem_type: result.biosystem_type ?? null,
+      description: result.description ?? null,
+      created_at: result.created_at,
+      updated_at: result.updated_at
+    }
+  })
+
+  fastify.delete('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Delete biosystem (cascade unassign devices)',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      response: {
+        204: { description: 'Biosystem deleted and devices unassigned.' }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id }, { projection: { _id: 1 } })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    await devices().updateMany(
+      { owner_id, biosystem_id: biosystemId },
+      { $set: { biosystem_id: null } }
+    )
+
+    await systems().deleteOne({ _id: biosystemId, owner_id })
+
+    reply.code(204).send()
+  })
+
+  fastify.post('/:id/devices', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Assign a device to a biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['device_id'],
+        properties: {
+          device_id: { type: 'string', description: 'MongoDB ObjectId of the device to assign.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Device assigned to biosystem.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            biosystem_id: { type: 'string', nullable: true }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+    const deviceId = parseDeviceId(request.body.device_id, reply)
+    if (!deviceId) return
+
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const result = await devices().findOneAndUpdate(
+      { _id: deviceId, owner_id, status: 'active' },
+      { $set: { biosystem_id: biosystemId } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      const existing = await devices().findOne({ _id: deviceId })
+      if (!existing || !existing.owner_id || String(existing.owner_id) !== String(owner_id)) {
+        return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+      }
+      if (existing.status !== 'active') {
+        return sendError(reply, 400, 'DEVICE_REVOKED', 'Device is revoked and cannot be assigned')
+      }
+      return sendError(reply, 409, 'DEVICE_ASSIGNMENT_FAILED', 'Unable to assign device to biosystem')
+    }
+
+    return { id: result._id, biosystem_id: result.biosystem_id }
+  })
+
+  fastify.delete('/:id/devices/:deviceId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Unassign a device from a biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'deviceId'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' },
+          deviceId: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        204: {
+          description: 'Device unassigned from biosystem.'
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const deviceId = parseDeviceId(request.params.deviceId, reply)
+    if (!deviceId) return
+
+    const owner_id = request.authUser._id
+
+    const result = await devices().findOneAndUpdate(
+      { _id: deviceId, owner_id, biosystem_id: biosystemId },
+      { $set: { biosystem_id: null } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_ASSIGNED_TO_BIOSYSTEM', 'Device is not assigned to this biosystem')
+    }
+
+    reply.code(204).send()
+  })
+}
+
+function parseBiosystemId (raw, reply) {
+  if (!ObjectId.isValid(raw)) {
+    sendError(reply, 400, 'INVALID_BIOSYSTEM_ID', 'Invalid biosystem id')
+    return null
+  }
+  return new ObjectId(raw)
+}
+
+function parseDeviceId (raw, reply) {
+  if (!ObjectId.isValid(raw)) {
+    sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+    return null
+  }
+  return new ObjectId(raw)
+}
+
+async function deviceCountsByBiosystem (devicesCollection, owner_id, biosystemIds) {
+  if (biosystemIds.length === 0) {
+    return new Map()
+  }
+
+  const grouped = await devicesCollection.aggregate([
+    { $match: { owner_id, biosystem_id: { $in: biosystemIds } } },
+    { $group: { _id: '$biosystem_id', count: { $sum: 1 } } }
+  ]).toArray()
+
+  const counts = new Map()
+  for (const row of grouped) {
+    counts.set(String(row._id), row.count)
+  }
+
+  return counts
+}
+
+module.exports = biosystemRoutes
+

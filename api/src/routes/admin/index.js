@@ -50,6 +50,7 @@ async function adminRoutes (fastify) {
       mac_address: null,
       bound_at: null,
       owner_id: null,
+      biosystem_id: null,
       claimed_at: null,
       label,
       notes,
@@ -99,6 +100,7 @@ async function adminRoutes (fastify) {
       mac_address: d.mac_address,
       bound_at: d.bound_at,
       owner_id: d.owner_id,
+      biosystem_id: d.biosystem_id ?? null,
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
@@ -144,6 +146,7 @@ async function adminRoutes (fastify) {
       mac_address: d.mac_address,
       bound_at: d.bound_at,
       owner_id: d.owner_id,
+      biosystem_id: d.biosystem_id ?? null,
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
@@ -263,7 +266,7 @@ async function adminRoutes (fastify) {
 
     const result = await devices().findOneAndUpdate(
       { _id: id },
-      { $set: { owner_id: null, claimed_at: null } },
+      { $set: { owner_id: null, biosystem_id: null, claimed_at: null } },
       { returnDocument: 'after' }
     )
 

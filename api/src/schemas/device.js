@@ -16,6 +16,7 @@ const deviceFields = {
   mac_address: { type: 'string', nullable: true },
   bound_at: { type: 'string', format: 'date-time', nullable: true },
   owner_id: { type: 'string', nullable: true },
+  biosystem_id: { type: 'string', nullable: true, description: 'Assigned bioactive system id.' },
   claimed_at: { type: 'string', format: 'date-time', nullable: true },
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
@@ -42,7 +43,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'label', 'notes', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'claimed_at', 'last_seen_at', 'created_at')
 }
 
 /**
@@ -59,7 +60,7 @@ const deviceProvisionResponse = {
  */
 const deviceAdminFullView = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'claimed_at', 'label', 'notes', 'created_at', 'last_seen_at')
+  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'created_at', 'last_seen_at')
 }
 
 module.exports = {

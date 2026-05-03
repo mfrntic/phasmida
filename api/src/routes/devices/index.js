@@ -92,6 +92,7 @@ async function deviceRoutes (fastify) {
       status: d.status,
       mac_address: d.mac_address,
       bound_at: d.bound_at,
+      biosystem_id: d.biosystem_id ?? null,
       label: d.label,
       notes: d.notes,
       claimed_at: d.claimed_at,
@@ -128,7 +129,7 @@ async function deviceRoutes (fastify) {
 
     const result = await col().findOneAndUpdate(
       { _id, owner_id },
-      { $set: { owner_id: null, claimed_at: null } },
+      { $set: { owner_id: null, biosystem_id: null, claimed_at: null } },
       { returnDocument: 'after' }
     )
 
