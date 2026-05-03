@@ -61,6 +61,7 @@ class MqttIngestionService {
       probe,
       probes,
       measurements,
+      macaddress: _macaddress, // discarded: deviceDoc.mac_address is authoritative
       ...extra
     } = parsed
     const deviceTs = ts ?? timestampMs
