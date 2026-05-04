@@ -229,8 +229,8 @@ User i admin rute koriste konzistentan format ([api/src/utils/http-errors.js](ap
 | `TOKEN_INVALID` | 400 | `GET /auth/verify-email` |
 | `TOKEN_EXPIRED` | 400 | `GET /auth/verify-email` |
 | `TOKEN_ALREADY_USED` | 400 | `GET /auth/verify-email` |
-| `INVALID_DEVICE_ID` | 400 | admin/device id parse |
-| `DEVICE_NOT_FOUND` | 404 | admin device lookup, user delete |
+| `INVALID_DEVICE_ID` | 400 | admin/device id parse, telemetry read |
+| `DEVICE_NOT_FOUND` | 404 | admin device lookup, user delete, telemetry read |
 | `PAIRING_CODE_NOT_FOUND` | 404 | `POST /devices/claim` |
 | `DEVICE_REVOKED` | 400 | `POST /devices/claim`, `POST /biosystem/:id/devices` |
 | `DEVICE_ALREADY_CLAIMED` | 409 | `POST /devices/claim` |
@@ -238,6 +238,10 @@ User i admin rute koriste konzistentan format ([api/src/utils/http-errors.js](ap
 | `BIOSYSTEM_NOT_FOUND` | 404 | biosystem lookup |
 | `DEVICE_ASSIGNMENT_FAILED` | 409 | `POST /biosystem/:id/devices` |
 | `DEVICE_NOT_ASSIGNED_TO_BIOSYSTEM` | 404 | `DELETE /biosystem/:id/devices/:deviceId` |
+| `INVALID_RANGE` | 400 | `GET /devices/:id/telemetry` (bad date format or from > to) |
+| `RANGE_TOO_LARGE` | 400 | `GET /devices/:id/telemetry` (span > 30 days) |
+| `INVALID_LIMIT` | 400 | `GET /devices/:id/telemetry` (limit > 5000 or < 1) |
+| `INVALID_CURSOR` | 400 | `GET /devices/:id/telemetry` (malformed cursor) |
 
 Pored ovoga, Fastify standardno vraća svoje vlastite greške (400 za AJV body validation, 429 za rate-limit) bez `code` polja.
 
@@ -361,6 +365,9 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT).
 | POST | `/devices/claim` | Atomic claim uređaja po `pairing_code`. |
 | GET | `/devices` | Lista vlastitih uređaja (uključuje `api_key`). |
 | DELETE | `/devices/:id` | Release vlastitog uređaja. |
+| GET | `/devices/:id/probes` | Lista probe-eva s sensor metapodacima za uređaj. |
+| GET | `/devices/:id/telemetry/latest` | Zadnje telemetrijske čitanja po probe-u. |
+| GET | `/devices/:id/telemetry` | Vremenska serija telemetrije s kurzor paginacijom. |
 
 ---
 
@@ -514,6 +521,171 @@ Response 204 (bez tijela).
 Greške:
 - 400 `INVALID_DEVICE_ID`
 - 404 `DEVICE_NOT_FOUND` (ako uređaj ne postoji **ili** nije u vlasništvu ovog korisnika)
+
+#### `GET /devices/:id/probes`
+
+Vraća listu dostupnih probe-eva (senzorskih toka) za uređaj s metapodacima o senzorima.
+
+Query parametri: nema.
+
+Response 200 (array):
+
+```json
+[
+  {
+    "probe": "ENV PRO",
+    "sensorType": "env-pro",
+    "sensors": {
+      "temperature": { "unit": "C", "accuracy": 0.5 },
+      "humidity": { "unit": "percent" },
+      "pressure": { "unit": "Pa" },
+      "gasResistance": { "unit": "Ohm" },
+      "iaq": { "unit": "index", "accuracy": 1 }
+    },
+    "last_seen_at": "2026-05-04T10:00:12.321Z"
+  },
+  {
+    "probe": "ENV 3",
+    "sensorType": "env-iii",
+    "sensors": {
+      "temperature": { "unit": "C" },
+      "humidity": { "unit": "percent" },
+      "pressure": { "unit": "Pa" }
+    },
+    "last_seen_at": "2026-05-04T09:57:20.444Z"
+  }
+]
+```
+
+Greške:
+- 400 `INVALID_DEVICE_ID`
+- 401 `UNAUTHORIZED`
+- 404 `DEVICE_NOT_FOUND` (foreign device, revoked device za non-admin)
+
+#### `GET /devices/:id/telemetry/latest`
+
+Vraća najnoviju telemetriju po probe-u (jedan red per probe).
+
+Query parametri:
+- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrže `{ value, unit, accuracy }` umjesto samo vrijednosti.
+
+Response 200 (array, compact mode):
+
+```json
+[
+  {
+    "probe": "ENV PRO",
+    "sensorType": "env-pro",
+    "timestamp": "2026-05-04T09:59:57.000Z",
+    "received_at": "2026-05-04T10:00:12.321Z",
+    "measurements": {
+      "temperature": 26.2,
+      "humidity": 68.1,
+      "pressure": 1009.7
+    }
+  }
+]
+```
+
+Response 200 (array, expanded mode s `includeUnits=true`):
+
+```json
+[
+  {
+    "probe": "ENV PRO",
+    "sensorType": "env-pro",
+    "timestamp": "2026-05-04T09:59:57.000Z",
+    "received_at": "2026-05-04T10:00:12.321Z",
+    "measurements": {
+      "temperature": { "value": 26.2, "unit": "C", "accuracy": 0.5 },
+      "humidity": { "value": 68.1, "unit": "percent" },
+      "pressure": { "value": 1009.7, "unit": "Pa" }
+    }
+  }
+]
+```
+
+Greške:
+- 400 `INVALID_DEVICE_ID`
+- 401 `UNAUTHORIZED`
+- 404 `DEVICE_NOT_FOUND` (foreign device, revoked device za non-admin)
+
+#### `GET /devices/:id/telemetry`
+
+Vremenska serija telemetrije s kurzor-baziranom paginacijom.
+
+Query parametri:
+- `from` (ISO 8601 timestamp, optional): početak vremenskog raspona. Default: 6 sati unazad.
+- `to` (ISO 8601 timestamp, optional): kraj vremenskog raspona. Default: sada.
+- `probe` (string, optional): filter po probe-u. Ako nije navedeno, vraća sve probe-eve.
+- `limit` (integer, optional, default 500, max 5000): broj redaka po stranici.
+- `before` (string, optional): kurzor za paginaciju. Koristi se `nextCursor` iz prethodnog odgovora.
+- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrže unit metapodatke.
+
+**Ograničenja:**
+- Vremenski raspon ne može biti duži od 30 dana.
+- `limit` je između 1 i 5000.
+
+Response 200 (object, compact mode):
+
+```json
+{
+  "data": [
+    {
+      "id": "68173e1c8ce2dcd9d48f90f1",
+      "timestamp": "2026-05-04T09:58:00.000Z",
+      "meta": {
+        "device_id": "68173dcf8ce2dcd9d48f90a8",
+        "probe": "ENV PRO",
+        "sensorType": "env-pro",
+        "received_at": "2026-05-04T09:58:02.112Z"
+      },
+      "measurements": {
+        "temperature": 26.1,
+        "humidity": 67.9,
+        "pressure": 1009.6
+      }
+    }
+  ],
+  "nextCursor": "eyJ0cyI6IjIwMjYtMDUtMDRUMDk6NTg6MDAuMDAwWiIsImlkIjoiNjgxNzNlMWM4Y2UyZGNkOWQ0OGY5MGYxIn0"
+}
+```
+
+`nextCursor` je `null` ako nema više redaka.
+
+Response 200 (object, expanded mode s `includeUnits=true`):
+
+```json
+{
+  "data": [
+    {
+      "id": "68173e1c8ce2dcd9d48f90f1",
+      "timestamp": "2026-05-04T09:58:00.000Z",
+      "meta": {
+        "device_id": "68173dcf8ce2dcd9d48f90a8",
+        "probe": "ENV PRO",
+        "sensorType": "env-pro",
+        "received_at": "2026-05-04T09:58:02.112Z"
+      },
+      "measurements": {
+        "temperature": { "value": 26.1, "unit": "C" },
+        "humidity": { "value": 67.9, "unit": "percent" },
+        "pressure": { "value": 1009.6, "unit": "Pa" }
+      }
+    }
+  ],
+  "nextCursor": "eyJ0cyI6IjIwMjYtMDUtMDRUMDk6NTg6MDAuMDAwWiIsImlkIjoiNjgxNzNlMWM4Y2UyZGNkOWQ0OGY5MGYxIn0"
+}
+```
+
+Greške:
+- 400 `INVALID_DEVICE_ID`
+- 400 `INVALID_RANGE` (bad date format or from > to)
+- 400 `RANGE_TOO_LARGE` (span > 30 days)
+- 400 `INVALID_LIMIT` (limit > 5000 ili < 1)
+- 400 `INVALID_CURSOR` (malformed cursor)
+- 401 `UNAUTHORIZED`
+- 404 `DEVICE_NOT_FOUND` (foreign device, revoked device za non-admin)
 
 ---
 

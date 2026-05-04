@@ -139,6 +139,9 @@ async function deviceRoutes (fastify) {
 
     reply.code(204).send()
   })
+
+  // Register telemetry routes as sub-plugin under /:id/telemetry/*
+  await fastify.register(require('./telemetry'), { prefix: '/:id/telemetry' })
 }
 
 module.exports = deviceRoutes

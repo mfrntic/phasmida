@@ -43,6 +43,11 @@ async function ensureCollection (db, log, name) {
 async function ensureCollections (db, log) { 
   await ensureTimeSeriesCollection(db, log, 'telemetry')
 
+  // Add telemetry indexes for probe listing, latest-per-probe, and range queries
+  await db.collection('telemetry').createIndex({ 'meta.device_id': 1, 'meta.probe': 1, 'meta.received_at': -1, _id: -1 })
+  await db.collection('telemetry').createIndex({ 'meta.device_id': 1, timestamp: -1, _id: -1 })
+  await db.collection('telemetry').createIndex({ 'meta.device_id': 1, 'meta.probe': 1, timestamp: -1, _id: -1 })
+
   const devicesExists = await db.listCollections({ name: 'devices' }).toArray()
   if (devicesExists.length === 0) {
     await db.createCollection('devices')

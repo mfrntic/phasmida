@@ -1,0 +1,172 @@
+'use strict'
+
+/**
+ * JSON Schema definitions for telemetry read endpoints.
+ * Exported as reusable schema fragments for all three endpoints.
+ */
+
+const sensorMetaSchema = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    unit: { type: 'string' },
+    accuracy: { type: 'number' },
+    source: { type: 'string' }
+  }
+}
+
+const probeListItem = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    probe: { type: ['string', 'null'] },
+    sensorType: { type: 'string' },
+    sensors: {
+      type: 'object',
+      additionalProperties: sensorMetaSchema
+    },
+    last_seen_at: { type: 'string', format: 'date-time' }
+  }
+}
+
+const compactMeasurement = {}
+// additionalProperties allows any metric: value pairs
+const expandedMeasurementValue = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    value: { type: ['number', 'boolean', 'string'] },
+    unit: { type: 'string' },
+    accuracy: { type: 'number' }
+  }
+}
+
+const latestPerProbeItemCompact = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    probe: { type: ['string', 'null'] },
+    sensorType: { type: 'string' },
+    timestamp: { type: 'string', format: 'date-time' },
+    received_at: { type: 'string', format: 'date-time' },
+    measurements: {
+      type: 'object',
+      additionalProperties: { type: ['number', 'boolean', 'string'] }
+    }
+  },
+  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'measurements']
+}
+
+const latestPerProbeItemExpanded = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    probe: { type: ['string', 'null'] },
+    sensorType: { type: 'string' },
+    timestamp: { type: 'string', format: 'date-time' },
+    received_at: { type: 'string', format: 'date-time' },
+    measurements: {
+      type: 'object',
+      additionalProperties: expandedMeasurementValue
+    }
+  },
+  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'measurements']
+}
+
+const telemetryRecordMetadata = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    device_id: { type: 'string' },
+    probe: { type: ['string', 'null'] },
+    sensorType: { type: 'string' },
+    received_at: { type: 'string', format: 'date-time' }
+  },
+  required: ['device_id', 'probe', 'sensorType', 'received_at']
+}
+
+const telemetryRecordCompact = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string' },
+    timestamp: { type: 'string', format: 'date-time' },
+    meta: telemetryRecordMetadata,
+    measurements: {
+      type: 'object',
+      additionalProperties: { type: ['number', 'boolean', 'string'] }
+    }
+  },
+  required: ['id', 'timestamp', 'meta', 'measurements']
+}
+
+const telemetryRecordExpanded = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    id: { type: 'string' },
+    timestamp: { type: 'string', format: 'date-time' },
+    meta: telemetryRecordMetadata,
+    measurements: {
+      type: 'object',
+      additionalProperties: expandedMeasurementValue
+    }
+  },
+  required: ['id', 'timestamp', 'meta', 'measurements']
+}
+
+const rangeResponseCompact = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    data: {
+      type: 'array',
+      items: telemetryRecordCompact
+    },
+    nextCursor: { type: ['string', 'null'] }
+  },
+  required: ['data', 'nextCursor']
+}
+
+const rangeResponseExpanded = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    data: {
+      type: 'array',
+      items: telemetryRecordExpanded
+    },
+    nextCursor: { type: ['string', 'null'] }
+  },
+  required: ['data', 'nextCursor']
+}
+
+const errorResponse = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    error: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        code: { type: 'string' },
+        message: { type: 'string' }
+      },
+      required: ['code', 'message']
+    }
+  },
+  required: ['error']
+}
+
+module.exports = {
+  sensorMetaSchema,
+  probeListItem,
+  latestPerProbeItemCompact,
+  latestPerProbeItemExpanded,
+  telemetryRecordMetadata,
+  telemetryRecordCompact,
+  telemetryRecordExpanded,
+  rangeResponseCompact,
+  rangeResponseExpanded,
+  errorResponse
+}
