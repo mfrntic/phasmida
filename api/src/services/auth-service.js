@@ -26,6 +26,7 @@ function buildAuthService (fastify) {
       email: normalizedEmail,
       password_hash: passwordHash,
       role,
+      active: true,
       email_verified: false,
       email_verified_at: null,
       created_at: now,
@@ -38,6 +39,7 @@ function buildAuthService (fastify) {
       _id: result.insertedId,
       email: normalizedEmail,
       role,
+      active: true,
       email_verified: false
     }
   }

@@ -30,10 +30,15 @@ async function userAuthPlugin (fastify) {
       return sendError(reply, 401, 'UNAUTHORIZED', 'Missing or invalid access token')
     }
 
+    if (user.active === false) {
+      return sendError(reply, 403, 'ACCOUNT_DISABLED', 'Account is deactivated')
+    }
+
     request.authUser = {
       _id: user._id,
       email: user.email,
       role: user.role,
+      active: user.active !== false,
       email_verified: user.email_verified
     }
   })

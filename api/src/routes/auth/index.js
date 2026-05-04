@@ -161,6 +161,10 @@ async function authRoutes (fastify) {
       return sendError(reply, 401, 'INVALID_CREDENTIALS', 'Invalid email or password')
     }
 
+    if (user.active === false) {
+      return sendError(reply, 403, 'ACCOUNT_DISABLED', 'Account is deactivated')
+    }
+
     if (!user.email_verified) {
       return sendError(reply, 403, 'EMAIL_NOT_VERIFIED', 'Email address is not verified')
     }

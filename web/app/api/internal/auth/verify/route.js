@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 
 /**
  * Demo route to test Bearer token authentication
@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * In production, this would validate the JWT against Core API's JWT secret.
  * For now, it just demonstrates the pattern.
  */
-export async function GET(request: NextRequest) {
+export async function GET(request) {
   const authHeader = request.headers.get('authorization');
 
   if (!authHeader) {

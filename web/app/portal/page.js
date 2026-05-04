@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { FiActivity, FiArrowRight, FiClock, FiSun, FiZap } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
 import styles from './portal.module.css';
-import { mockAlerts, mockTelemetryByDeviceId, mockTerraria } from './mock-data';
+import { mockAlerts, mockTelemetryByDeviceId, mockTerraria, mockTerrariumBiosystemId } from './mock-data';
 import AlertsPanel from './components/AlertsPanel';
 import MetricCard from './components/MetricCard';
 import TelemetryChart from './components/TelemetryChart';
@@ -78,8 +78,8 @@ export default function PortalHomePage() {
             <span className={`${styles.statusDot} ${active.status === 'online' ? styles.statusOnline : styles.statusOffline}`} />
             {active.status}
           </span>
-          <Link href={`/portal/devices/${active.id}`} className={styles.linkChip}>
-            Device detail <FiArrowRight aria-hidden="true" />
+          <Link href={`/portal/biosystems/${mockTerrariumBiosystemId[active.id] || active.id}`} className={styles.linkChip}>
+            Biosystem detail <FiArrowRight aria-hidden="true" />
           </Link>
         </div>
       </section>

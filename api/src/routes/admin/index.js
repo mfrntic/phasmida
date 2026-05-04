@@ -4,10 +4,17 @@ const crypto = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { deviceProvisionResponse, deviceAdminFullView } = require('../../schemas/device')
+const { adminUserDetail, adminUserListResponse } = require('../../schemas/user')
+const { buildAdminUserService, parseUserObjectId } = require('../../services/admin-user-service')
+const { buildAuthService } = require('../../services/auth-service')
+const { buildEmailVerificationService } = require('../../services/email-verification-service')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
   const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
+  const authService = buildAuthService(fastify)
+  const verificationService = buildEmailVerificationService(fastify, authService)
+  const adminUserService = buildAdminUserService(fastify)
 
   // POST /admin/devices — issue a new API key
   fastify.post('/devices', {
@@ -276,11 +283,224 @@ async function adminRoutes (fastify) {
 
     return { id: result._id, owner_id: null, claimed_at: null }
   })
+
+  // GET /admin/users — list users with filters and pagination
+  fastify.get('/users', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'List users',
+      description: 'Returns users with optional search, role/status filters, and pagination.',
+      security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          q: { type: 'string', minLength: 1, description: 'Case-insensitive email substring search.' },
+          role: { type: 'string', enum: ['admin', 'user'] },
+          status: { type: 'string', enum: ['active', 'inactive'] },
+          email_verified: { type: 'boolean' },
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 25 },
+          offset: { type: 'integer', minimum: 0, default: 0 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Paginated user list.',
+          ...adminUserListResponse
+        }
+      }
+    }
+  }, async (request) => {
+    const { q, role, status, email_verified, limit = 25, offset = 0 } = request.query
+    return adminUserService.listUsers({ q, role, status, email_verified, limit, offset })
+  })
+
+  // GET /admin/users/:id — single user
+  fastify.get('/users/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Get a single user by ID',
+      description: 'Returns details for one user account.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'User details.',
+          ...adminUserDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    const user = await adminUserService.getUserById(id)
+    if (!user) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    return user
+  })
+
+  // PATCH /admin/users/:id/role
+  fastify.patch('/users/:id/role', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Update user role',
+      description: 'Promotes/demotes a user between `user` and `admin` roles.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['role'],
+        additionalProperties: false,
+        properties: {
+          role: { type: 'string', enum: ['admin', 'user'] }
+        }
+      },
+      response: {
+        200: {
+          description: 'Updated user view.',
+          ...adminUserDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    if (String(request.authUser._id) === String(id)) {
+      return sendError(reply, 400, 'CANNOT_CHANGE_OWN_ROLE', 'Admin cannot change their own role')
+    }
+
+    const updated = await adminUserService.updateRole({ id, role: request.body.role })
+    if (!updated) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    return updated
+  })
+
+  // PATCH /admin/users/:id/status
+  fastify.patch('/users/:id/status', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Activate or deactivate user account',
+      description: 'Sets whether a user account is active.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['status'],
+        additionalProperties: false,
+        properties: {
+          status: { type: 'string', enum: ['active', 'inactive'] }
+        }
+      },
+      response: {
+        200: {
+          description: 'Updated user view.',
+          ...adminUserDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    const isDeactivate = request.body.status === 'inactive'
+    if (isDeactivate && String(request.authUser._id) === String(id)) {
+      return sendError(reply, 400, 'CANNOT_DEACTIVATE_SELF', 'Admin cannot deactivate their own account')
+    }
+
+    const updated = await adminUserService.updateStatus({ id, active: request.body.status === 'active' })
+    if (!updated) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    return updated
+  })
+
+  // POST /admin/users/:id/resend-verification
+  fastify.post('/users/:id/resend-verification', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Resend verification email',
+      description: 'Issues a new verification token and attempts to send a verification email.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Resend operation result.',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            message: { type: 'string' },
+            delivery: { type: 'string' },
+            verification_token: {
+              type: 'string',
+              description: 'Present only in non-production when AUTH_EXPOSE_VERIFICATION_TOKEN is true.'
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    const user = await adminUserService.getRawUserById(id)
+    if (!user) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    if (user.email_verified) {
+      return {
+        success: true,
+        message: 'User email is already verified',
+        delivery: 'already_verified'
+      }
+    }
+
+    const verification = await verificationService.issueToken(user)
+    const response = {
+      success: true,
+      message: 'Verification email resend requested',
+      delivery: verification.delivery
+    }
+
+    if (fastify.config.AUTH_EXPOSE_VERIFICATION_TOKEN && fastify.config.NODE_ENV !== 'production') {
+      response.verification_token = verification.token
+    }
+
+    return reply.code(200).send(response)
+  })
 }
 
-function parseObjectId (raw, reply) {
+function parseObjectId (raw, reply, { code = 'INVALID_DEVICE_ID', message = 'Invalid device id' } = {}) {
   if (!ObjectId.isValid(raw)) {
-    sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+    sendError(reply, 400, code, message)
     return null
   }
   return new ObjectId(raw)

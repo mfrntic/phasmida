@@ -1,0 +1,127 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { FiGrid, FiList, FiPlus, FiSearch } from 'react-icons/fi';
+import styles from '../portal.module.css';
+import { mockBiosystems } from '../mock-data';
+import { FILTERS } from './constants';
+import { isOnline } from './utils';
+import BiosystemTile from './BiosystemTile';
+import BiosystemTable from './BiosystemTable';
+
+export default function BiosystemsPage() {
+  const [view, setView] = useState('grid');
+  const [filter, setFilter] = useState('all');
+  const [query, setQuery] = useState('');
+
+  // Derive online status per biosystem from mockDevices last_seen_at
+  // Import lazily to avoid circular deps — mockDevices is a flat list
+  const biosystemsWithStatus = useMemo(() => {
+    // Dynamic import not available in render; use a static map from mock-data
+    const { mockDevices } = require('../mock-data');
+    const onlineMap = {};
+    mockDevices.forEach((d) => {
+      if (d.biosystem_id && isOnline(d.last_seen_at)) {
+        onlineMap[d.biosystem_id] = true;
+      }
+    });
+    return mockBiosystems.map((bs) => ({
+      ...bs,
+      _online: onlineMap[bs.id] ?? false
+    }));
+  }, []);
+
+  const filtered = useMemo(() => {
+    return biosystemsWithStatus.filter((bs) => {
+      const online = bs._online;
+      if (filter === 'online' && !online) return false;
+      if (filter === 'offline' && online) return false;
+      if (query) {
+        const q = query.toLowerCase();
+        if (!bs.label.toLowerCase().includes(q) && !(bs.species || '').toLowerCase().includes(q)) return false;
+      }
+      return true;
+    });
+  }, [biosystemsWithStatus, filter, query]);
+
+  const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
+
+  return (
+    <div className={styles.devicesPage}>
+      <header className={styles.devicesHero}>
+        <div>
+          <p className={styles.dashEyebrow}>Smart Cloud · Biosystems</p>
+          <h2 className={styles.dashTitle}>My Biosystems</h2>
+          <p className={styles.dashSub}>
+            {mockBiosystems.length} systems · {onlineCount} online. Tap a tile to open the live view.
+          </p>
+        </div>
+        <button type="button" className={styles.primaryButton} disabled aria-disabled="true">
+          <FiPlus aria-hidden="true" /> New Biosystem
+        </button>
+      </header>
+
+      <div className={styles.devicesToolbar}>
+        <div className={styles.searchWrap}>
+          <FiSearch aria-hidden="true" className={styles.searchIcon} />
+          <input
+            type="search"
+            placeholder="Search by name or species…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className={styles.searchInput}
+            aria-label="Search biosystems"
+          />
+        </div>
+
+        <div className={styles.filterChips} role="tablist" aria-label="Filter by status">
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.key}
+              onClick={() => setFilter(f.key)}
+              className={`${styles.filterChip} ${filter === f.key ? styles.filterChipActive : ''}`}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+
+        <div className={styles.viewToggle} role="group" aria-label="View mode">
+          <button
+            type="button"
+            aria-pressed={view === 'grid'}
+            className={`${styles.viewToggleButton} ${view === 'grid' ? styles.viewToggleActive : ''}`}
+            onClick={() => setView('grid')}
+            title="Grid view"
+          >
+            <FiGrid aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === 'table'}
+            className={`${styles.viewToggleButton} ${view === 'table' ? styles.viewToggleActive : ''}`}
+            onClick={() => setView('table')}
+            title="Table view"
+          >
+            <FiList aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {filtered.length === 0 ? (
+        <p className={styles.message}>No biosystems match your filters.</p>
+      ) : view === 'grid' ? (
+        <div className={styles.biosystemTiles}>
+          {filtered.map((bs) => (
+            <BiosystemTile key={bs.id} biosystem={bs} />
+          ))}
+        </div>
+      ) : (
+        <BiosystemTable biosystems={filtered} />
+      )}
+    </div>
+  );
+}

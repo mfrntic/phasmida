@@ -1,0 +1,68 @@
+'use client';
+
+import Link from 'next/link';
+import { FiArrowRight } from 'react-icons/fi';
+import styles from '../portal.module.css';
+
+export default function DeviceTable({ devices, biosystemMap, isOnline, relativeTime, deviceTypeBadgeClass, deviceLabels }) {
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th className={styles.th}>Label</th>
+            <th className={styles.th}>Model</th>
+            <th className={styles.th}>MAC Address</th>
+            <th className={styles.th}>Biosystem</th>
+            <th className={styles.th}>Status</th>
+            <th className={styles.th}>Last seen</th>
+            <th className={styles.th} />
+          </tr>
+        </thead>
+        <tbody>
+          {devices.map((device) => {
+            const online = isOnline(device.last_seen_at);
+            const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
+            const displayName = deviceLabels[device.device_type] || device.device_type;
+            const badgeClass = deviceTypeBadgeClass(device.device_type);
+
+            return (
+              <tr key={device.id} className={styles.tr}>
+                <td className={styles.td}>{device.label || '—'}</td>
+                <td className={styles.td}>
+                  <span className={badgeClass}>{displayName}</span>
+                </td>
+                <td className={styles.td}>
+                  <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>
+                    {device.mac_address || '—'}
+                  </span>
+                </td>
+                <td className={styles.td}>
+                  {biosystem ? (
+                    <Link href={`/portal/biosystems/${biosystem.id}`} className={styles.linkChip}>
+                      {biosystem.label}
+                    </Link>
+                  ) : (
+                    <em style={{ color: 'var(--portal-text-dim)', fontSize: 13 }}>Unclaimed</em>
+                  )}
+                </td>
+                <td className={styles.td}>
+                  <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
+                    <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
+                    {online ? 'Online' : 'Offline'}
+                  </span>
+                </td>
+                <td className={styles.td}>{relativeTime(device.last_seen_at)}</td>
+                <td className={styles.td}>
+                  <Link href={`/portal/devices/${device.id}`} className={styles.linkChip}>
+                    Open <FiArrowRight aria-hidden="true" />
+                  </Link>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
