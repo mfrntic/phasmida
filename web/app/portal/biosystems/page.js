@@ -1,35 +1,105 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FiGrid, FiList, FiPlus, FiSearch } from 'react-icons/fi';
+import { useAuth } from '@/lib/use-auth';
+import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
+import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
-import { mockBiosystems } from '../mock-data';
 import { FILTERS } from './constants';
 import { isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
 import BiosystemTable from './BiosystemTable';
 
+function extractErrorMessage(payload, fallbackMessage) {
+  if (!payload) return fallbackMessage;
+  if (payload?.error?.message) return payload.error.message;
+  if (payload?.message) return payload.message;
+  return fallbackMessage;
+}
+
+async function parseJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function normalizeBiosystem(raw) {
+  return {
+    ...raw,
+    label: raw.label || raw.name || 'Untitled',
+    targets: Array.isArray(raw.targets) ? raw.targets : [],
+    device_count: typeof raw.device_count === 'number' ? raw.device_count : 0,
+  };
+}
+
 export default function BiosystemsPage() {
+  const auth = useAuth();
+  const authedFetch = useAuthenticatedFetch();
+  const coreApiBaseUrl = getCoreApiBaseUrl();
+
   const [view, setView] = useState('grid');
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [biosystems, setBiosystems] = useState([]);
+  const [devices, setDevices] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  // Derive online status per biosystem from mockDevices last_seen_at
-  // Import lazily to avoid circular deps — mockDevices is a flat list
+  const loadData = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl) return;
+
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const [bsResponse, devResponse] = await Promise.all([
+        authedFetch(`${coreApiBaseUrl}/biosystem/`),
+        authedFetch(`${coreApiBaseUrl}/devices/`),
+      ]);
+
+      const bsPayload = await parseJsonSafe(bsResponse);
+      const devPayload = await parseJsonSafe(devResponse);
+
+      if (!bsResponse.ok) {
+        setBiosystems([]);
+        setError(extractErrorMessage(bsPayload, 'Failed to load biosystems'));
+        return;
+      }
+
+      setBiosystems(Array.isArray(bsPayload) ? bsPayload.map(normalizeBiosystem) : []);
+      setDevices(devResponse.ok && Array.isArray(devPayload) ? devPayload : []);
+    } catch {
+      setBiosystems([]);
+      setDevices([]);
+      setError('Failed to load biosystems');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [auth.user, authedFetch, coreApiBaseUrl]);
+
+  useEffect(() => {
+    if (!auth.user) return;
+
+    queueMicrotask(() => {
+      void loadData();
+    });
+  }, [auth.user, loadData]);
+
   const biosystemsWithStatus = useMemo(() => {
-    // Dynamic import not available in render; use a static map from mock-data
-    const { mockDevices } = require('../mock-data');
     const onlineMap = {};
-    mockDevices.forEach((d) => {
+    devices.forEach((d) => {
       if (d.biosystem_id && isOnline(d.last_seen_at)) {
         onlineMap[d.biosystem_id] = true;
       }
     });
-    return mockBiosystems.map((bs) => ({
+    return biosystems.map((bs) => ({
       ...bs,
-      _online: onlineMap[bs.id] ?? false
+      _online: onlineMap[bs.id] ?? false,
     }));
-  }, []);
+  }, [biosystems, devices]);
 
   const filtered = useMemo(() => {
     return biosystemsWithStatus.filter((bs) => {
@@ -46,6 +116,10 @@ export default function BiosystemsPage() {
 
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
 
+  if (auth.isLoading) {
+    return <p className={styles.message}>Loading...</p>;
+  }
+
   return (
     <div className={styles.devicesPage}>
       <header className={styles.devicesHero}>
@@ -53,7 +127,7 @@ export default function BiosystemsPage() {
           <p className={styles.dashEyebrow}>Smart Cloud · Biosystems</p>
           <h2 className={styles.dashTitle}>My Biosystems</h2>
           <p className={styles.dashSub}>
-            {mockBiosystems.length} systems · {onlineCount} online. Tap a tile to open the live view.
+            {biosystems.length} systems · {onlineCount} online. Tap a tile to open the live view.
           </p>
         </div>
         <button type="button" className={styles.primaryButton} disabled aria-disabled="true">
@@ -111,7 +185,11 @@ export default function BiosystemsPage() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {error ? <p className={styles.message}>{error}</p> : null}
+
+      {isLoading ? (
+        <p className={styles.message}>Loading biosystems...</p>
+      ) : filtered.length === 0 ? (
         <p className={styles.message}>No biosystems match your filters.</p>
       ) : view === 'grid' ? (
         <div className={styles.biosystemTiles}>

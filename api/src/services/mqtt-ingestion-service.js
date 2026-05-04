@@ -122,6 +122,15 @@ class MqttIngestionService {
 
     await this.db.collection('telemetry').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt telemetry stored')
+
+    try {
+      await this.db.collection('devices').updateOne(
+        { _id: deviceDoc._id },
+        { $set: { last_seen_at: meta.received_at } }
+      )
+    } catch (err) {
+      this.log.error({ err, device_id: deviceDoc._id }, 'Failed to update devices.last_seen_at after MQTT telemetry')
+    }
   }
 
   async handleStatus (deviceDoc, payload) {
@@ -171,6 +180,15 @@ class MqttIngestionService {
       { upsert: true }
     )
     this.log.debug({ device_id: deviceDoc._id, state }, 'mqtt status upserted')
+
+    try {
+      await this.db.collection('devices').updateOne(
+        { _id: deviceDoc._id },
+        { $set: { last_seen_at: update.$set.last_seen_at } }
+      )
+    } catch (err) {
+      this.log.error({ err, device_id: deviceDoc._id }, 'Failed to update devices.last_seen_at after MQTT status')
+    }
   }
 
   async handleEvents (deviceDoc, payload) {

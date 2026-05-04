@@ -4,8 +4,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
-import { FiSearch } from 'react-icons/fi';
 import styles from '../../portal.module.css';
+import UsersToolbar from './_components/UsersToolbar';
+import UsersTable from './_components/UsersTable';
+import UsersPagination from './_components/UsersPagination';
 
 const PAGE_SIZE = 20;
 
@@ -204,164 +206,43 @@ export default function PortalAdminUsersPage() {
       <h2 className={styles.heading}>All Users</h2>
       <p className={styles.subheading}>Real-time management of user accounts and access.</p>
 
-      <div className={styles.devicesToolbar}>
-        <label className={styles.searchWrap}>
-          <FiSearch className={styles.searchIcon} aria-hidden="true" />
-          <input
-            type="search"
-            className={styles.searchInput}
-            placeholder="Search by email"
-            value={query}
-            onChange={(event) => handleFilterChange(setQuery, event.target.value)}
-          />
-        </label>
-
-        <div className={styles.filterChips} role="tablist" aria-label="Role filter">
-          {roleFilters.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={roleFilter === item.value}
-              className={`${styles.filterChip} ${roleFilter === item.value ? styles.filterChipActive : ''}`}
-              onClick={() => handleFilterChange(setRoleFilter, item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.filterChips} role="tablist" aria-label="Status filter">
-          {statusFilters.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={statusFilter === item.value}
-              className={`${styles.filterChip} ${statusFilter === item.value ? styles.filterChipActive : ''}`}
-              onClick={() => handleFilterChange(setStatusFilter, item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.filterChips} role="tablist" aria-label="Verification filter">
-          {verifyFilters.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              role="tab"
-              aria-selected={verifyFilter === item.value}
-              className={`${styles.filterChip} ${verifyFilter === item.value ? styles.filterChipActive : ''}`}
-              onClick={() => handleFilterChange(setVerifyFilter, item.value)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      <UsersToolbar
+        query={query}
+        onQueryChange={(value) => handleFilterChange(setQuery, value)}
+        roleFilter={roleFilter}
+        roleOptions={roleFilters}
+        onRoleChange={(value) => handleFilterChange(setRoleFilter, value)}
+        statusFilter={statusFilter}
+        statusOptions={statusFilters}
+        onStatusChange={(value) => handleFilterChange(setStatusFilter, value)}
+        verifyFilter={verifyFilter}
+        verifyOptions={verifyFilters}
+        onVerifyChange={(value) => handleFilterChange(setVerifyFilter, value)}
+      />
 
       {error ? <p className={styles.message}>{error}</p> : null}
       {notice ? <p className={styles.message}>{notice}</p> : null}
 
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Email</th>
-              <th>Role</th>
-              <th>Status</th>
-              <th>Verified</th>
-              <th>Created</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading ? (
-              <tr>
-                <td colSpan={6}>Loading users...</td>
-              </tr>
-            ) : null}
+      <UsersTable
+        users={users}
+        isLoading={isLoading}
+        actionUserId={actionUserId}
+        currentUserId={auth.user?.id}
+        onRoleToggle={handleRoleToggle}
+        onStatusToggle={handleStatusToggle}
+        onResendVerification={handleResendVerification}
+      />
 
-            {!isLoading && users.length === 0 ? (
-              <tr>
-                <td colSpan={6}>No users found for selected filters.</td>
-              </tr>
-            ) : null}
-
-            {!isLoading && users.map((user) => (
-              <tr key={user.id}>
-                <td>{user.email}</td>
-                <td>{user.role}</td>
-                <td>
-                  <span className={`${styles.badge} ${user.status === 'active' ? styles.online : styles.offline}`}>
-                    {user.status}
-                  </span>
-                </td>
-                <td>{user.email_verified ? 'Yes' : 'No'}</td>
-                <td>{new Date(user.created_at).toLocaleString('hr-HR')}</td>
-
-                <td>
-                  <div className={styles.rowActions}>
-                    <button
-                      type="button"
-                      className={styles.ghostButton}
-                      disabled={actionUserId === user.id || user.id === auth.user?.id}
-                      onClick={() => handleRoleToggle(user)}
-                    >
-                      {user.role === 'admin' ? 'Set user' : 'Set admin'}
-                    </button>
-
-                    <button
-                      type="button"
-                      className={styles.ghostButton}
-                      disabled={actionUserId === user.id || user.id === auth.user?.id}
-                      onClick={() => handleStatusToggle(user)}
-                    >
-                      {user.status === 'active' ? 'Deactivate' : 'Activate'}
-                    </button>
-
-                    <button
-                      type="button"
-                      className={styles.ghostButton}
-                      disabled={actionUserId === user.id || user.email_verified}
-                      onClick={() => handleResendVerification(user)}
-                    >
-                      Resend verify
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      <div className={styles.paginationRow}>
-        <span>
-          Page {currentPage} / {totalPages} ({total} users)
-        </span>
-
-        <div className={styles.rangeRow}>
-          <button
-            type="button"
-            className={styles.rangeButton}
-            onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
-            disabled={!hasPrev || isLoading}
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            className={styles.rangeButton}
-            onClick={() => setOffset((current) => (hasNext ? current + PAGE_SIZE : current))}
-            disabled={!hasNext || isLoading}
-          >
-            Next
-          </button>
-        </div>
-      </div>
+      <UsersPagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        total={total}
+        hasPrev={hasPrev}
+        hasNext={hasNext}
+        isLoading={isLoading}
+        onPrev={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
+        onNext={() => setOffset((current) => (hasNext ? current + PAGE_SIZE : current))}
+      />
     </>
   );
 }

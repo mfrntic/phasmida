@@ -1150,6 +1150,7 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+  margin-bottom: 16px;
 }
 
 .searchWrap {
@@ -1484,6 +1485,12 @@
 }
 
 .colChartFull { grid-area: chart; }
+
+.biosystemMetricsRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
 
 .backLink { width: fit-content; }
 

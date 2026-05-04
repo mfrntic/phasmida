@@ -1,8 +1,12 @@
 ﻿'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '@/lib/use-auth';
+import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
+import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
-import { mockBiosystems, mockDevices, ENV_DEVICE_LABELS } from '../mock-data';
+import { ENV_DEVICE_LABELS } from '../mock-data';
+import { isOnline, relativeTime } from '../biosystems/utils';
 import DevicesHeader from './DevicesHeader';
 import DevicesToolbar from './DevicesToolbar';
 import DeviceTile from './DeviceTile';
@@ -12,23 +16,22 @@ const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'online', label: 'Online' },
   { key: 'offline', label: 'Offline' },
-  { key: 'unclaimed', label: 'Unclaimed' }
+  { key: 'unclaimed', label: 'Unassigned' },
 ];
 
-function isOnline(last_seen_at) {
-  if (!last_seen_at) return false;
-  return Date.now() - new Date(last_seen_at).getTime() < 5 * 60 * 1000;
+function extractErrorMessage(payload, fallback) {
+  if (!payload) return fallback;
+  if (payload?.error?.message) return payload.error.message;
+  if (payload?.message) return payload.message;
+  return fallback;
 }
 
-function relativeTime(iso) {
-  if (!iso) return 'never';
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.round(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
+async function parseJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
 }
 
 function deviceTypeBadgeClass(device_type) {
@@ -38,39 +41,92 @@ function deviceTypeBadgeClass(device_type) {
 }
 
 export default function PortalDevicesPage() {
+  const auth = useAuth();
+  const authedFetch = useAuthenticatedFetch();
+  const coreApiBaseUrl = getCoreApiBaseUrl();
+
   const [view, setView] = useState('grid');
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const [devices, setDevices] = useState([]);
+  const [biosystems, setBiosystems] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const loadData = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl) return;
+
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const [devResponse, bsResponse] = await Promise.all([
+        authedFetch(`${coreApiBaseUrl}/devices/`),
+        authedFetch(`${coreApiBaseUrl}/biosystem/`),
+      ]);
+
+      const devPayload = await parseJsonSafe(devResponse);
+      const bsPayload = await parseJsonSafe(bsResponse);
+
+      if (!devResponse.ok) {
+        setDevices([]);
+        setError(extractErrorMessage(devPayload, 'Failed to load devices'));
+        return;
+      }
+
+      setDevices(Array.isArray(devPayload) ? devPayload : []);
+      setBiosystems(bsResponse.ok && Array.isArray(bsPayload) ? bsPayload : []);
+    } catch {
+      setDevices([]);
+      setBiosystems([]);
+      setError('Failed to load devices');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [auth.user, authedFetch, coreApiBaseUrl]);
+
+  useEffect(() => {
+    if (!auth.user) return;
+    queueMicrotask(() => {
+      void loadData();
+    });
+  }, [auth.user, loadData]);
 
   const biosystemMap = useMemo(() => {
-    const m = {};
-    mockBiosystems.forEach((bs) => { m[bs.id] = bs; });
-    return m;
-  }, []);
+    const map = {};
+    biosystems.forEach((bs) => {
+      map[bs.id] = { ...bs, label: bs.label || bs.name || 'Untitled' };
+    });
+    return map;
+  }, [biosystems]);
 
   const filtered = useMemo(() => {
-    return mockDevices.filter((d) => {
+    return devices.filter((d) => {
       const online = isOnline(d.last_seen_at);
-      const unclaimed = !d.biosystem_id;
+      const unassigned = !d.biosystem_id;
       if (filter === 'online' && !online) return false;
-      if (filter === 'offline' && (online || unclaimed)) return false;
-      if (filter === 'unclaimed' && !unclaimed) return false;
+      if (filter === 'offline' && (online || unassigned)) return false;
+      if (filter === 'unclaimed' && !unassigned) return false;
       if (query) {
         const q = query.toLowerCase();
         const label = (d.label || '').toLowerCase();
-        const dt = (ENV_DEVICE_LABELS[d.device_type] || d.device_type).toLowerCase();
+        const dt = (ENV_DEVICE_LABELS[d.device_type] || d.device_type || '').toLowerCase();
         const mac = (d.mac_address || '').toLowerCase();
         if (!label.includes(q) && !dt.includes(q) && !mac.includes(q)) return false;
       }
       return true;
     });
-  }, [filter, query]);
+  }, [devices, filter, query]);
 
-  const onlineCount = mockDevices.filter((d) => isOnline(d.last_seen_at)).length;
+  const onlineCount = devices.filter((d) => isOnline(d.last_seen_at)).length;
+
+  if (auth.isLoading) {
+    return <p className={styles.message}>Loading...</p>;
+  }
 
   return (
     <div className={styles.devicesPage}>
-      <DevicesHeader totalCount={mockDevices.length} onlineCount={onlineCount} />
+      <DevicesHeader totalCount={devices.length} onlineCount={onlineCount} />
 
       <DevicesToolbar
         filters={FILTERS}
@@ -82,7 +138,11 @@ export default function PortalDevicesPage() {
         onQueryChange={setQuery}
       />
 
-      {filtered.length === 0 ? (
+      {error ? <p className={styles.message}>{error}</p> : null}
+
+      {isLoading ? (
+        <p className={styles.message}>Loading devices...</p>
+      ) : filtered.length === 0 ? (
         <p className={styles.message}>No devices match your filters.</p>
       ) : view === 'grid' ? (
         <div className={styles.deviceTiles}>
