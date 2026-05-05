@@ -365,7 +365,7 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT).
 | POST | `/devices/claim` | Atomic claim uređaja po `pairing_code`. |
 | GET | `/devices` | Lista vlastitih uređaja (uključuje `api_key`). |
 | DELETE | `/devices/:id` | Release vlastitog uređaja. |
-| GET | `/devices/:id/probes` | Lista probe-eva s sensor metapodacima za uređaj. |
+| GET | `/devices/:id/telemetry/probes` | Lista probe-eva s sensor metapodacima za uređaj. |
 | GET | `/devices/:id/telemetry/latest` | Zadnje telemetrijske čitanja po probe-u. |
 | GET | `/devices/:id/telemetry` | Vremenska serija telemetrije s kurzor paginacijom. |
 
@@ -526,7 +526,7 @@ Greške:
 - 400 `INVALID_DEVICE_ID`
 - 404 `DEVICE_NOT_FOUND` (ako uređaj ne postoji **ili** nije u vlasništvu ovog korisnika)
 
-#### `GET /devices/:id/probes`
+#### `GET /devices/:id/telemetry/probes`
 
 Vraća listu dostupnih probe-eva (senzorskih toka) za uređaj s metapodacima o senzorima.
 

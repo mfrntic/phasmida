@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiPlus, FiSave, FiX, FiTrash2, FiRotateCcw, FiCheck } from 'react-icons/fi';
+import { FiSave, FiX, FiRotateCcw, FiCheck } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
+import TargetRangesField from './TargetRangesField';
 
 const BIOSYSTEM_TYPES = [
   { value: '', label: '— None —' },
@@ -16,10 +17,14 @@ const BIOSYSTEM_TYPES = [
 ];
 
 const TARGET_PRESETS = [
-  { metric: 'temperature', min: 20, max: 30, unit: '°C' },
-  { metric: 'humidity', min: 40, max: 80, unit: '%' },
-  { metric: 'soil_moisture', min: 30, max: 60, unit: '%' },
-  { metric: 'light', min: 0, max: 1000, unit: 'lx' },
+  { metric: 'temperature', min: 20, max: 30, unit: '°C', unitFactor: 2, precision: 1 },
+  { metric: 'humidity', min: 40, max: 80, unit: '%', unitFactor: 1, precision: 0 },
+  { metric: 'soil_moisture', min: 30, max: 60, unit: '%', unitFactor: 1, precision: 0 },
+  { metric: 'light', min: 0, max: 1000, unit: 'lx', unitFactor: 1, precision: 0 },
+  { metric: 'pressure', min: 900000, max: 1200000, unit: 'hPa', unitFactor: 0.01, precision: 2 },
+  { metric: 'gasresistance', min: 0, max: 0, unit: 'kOhm', unitFactor: 0.01, precision: 2 },
+  { metric: 'iaq', min: 0, max: 0, unit: '', unitFactor: 1, precision: 0 },
+
 ];
 
 function parseOneSpecies(part) {
@@ -60,6 +65,8 @@ function buildInitialState(biosystem) {
         min: t.min ?? '',
         max: t.max ?? '',
         unit: t.unit ?? '',
+        unitFactor: t.unitFactor ?? null,
+        precision: t.precision ?? null,
       }))
       : [],
   };
@@ -83,9 +90,12 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
   const [savedFlash, setSavedFlash] = useState(false);
 
   useEffect(() => {
-    setForm(initial);
-    setSpeciesDraft('');
-    setError('');
+    const set_form = async function () {
+      setForm(initial);
+      setSpeciesDraft('');
+      setError('');
+    };
+    set_form();
   }, [initial]);
 
   const isDirty = useMemo(
@@ -135,7 +145,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
   const addTarget = useCallback((preset) => {
     setForm((prev) => ({
       ...prev,
-      targets: [...prev.targets, preset ? { ...preset } : { metric: '', min: '', max: '', unit: '' }],
+      targets: [...prev.targets, preset ? { ...preset } : { metric: '', min: '', max: '', unit: '', unitFactor: null, precision: null }],
     }));
   }, []);
 
@@ -174,6 +184,8 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
         min: toNumberOrNull(t.min),
         max: toNumberOrNull(t.max),
         unit: String(t.unit || '').trim() || null,
+        unitFactor: toNumberOrNull(t.unitFactor),
+        precision: t.precision != null && Number.isInteger(Number(t.precision)) ? Number(t.precision) : null,
       }))
       .filter((t) => t.metric);
 
@@ -321,89 +333,13 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
           />
         </div>
 
-        <div className={styles.bsField}>
-          <div className={styles.bsTargetsHead}>
-            <label className={styles.bsLabel}>Target ranges</label>
-            <button
-              type="button"
-              className={styles.bsSecondaryBtn}
-              onClick={() => addTarget(null)}
-            >
-              <FiPlus aria-hidden="true" /> Custom
-            </button>
-          </div>
-
-          {availablePresets.length > 0 ? (
-            <div className={styles.bsPresetRow}>
-              {availablePresets.map((p) => (
-                <button
-                  key={p.metric}
-                  type="button"
-                  className={styles.bsPresetChip}
-                  onClick={() => addTarget(p)}
-                >
-                  <FiPlus aria-hidden="true" /> {p.metric}
-                </button>
-              ))}
-            </div>
-          ) : null}
-
-          {form.targets.length === 0 ? (
-            <div className={styles.bsTargetsEmpty}>
-              No targets defined. Add a preset above or a custom metric.
-            </div>
-          ) : (
-            <div className={styles.bsTargetGrid}>
-              {form.targets.map((target, index) => (
-                <div key={index} className={styles.bsTargetCard}>
-                  <div className={styles.bsTargetCardHead}>
-                    <input
-                      type="text"
-                      className={styles.bsTargetMetric}
-                      value={target.metric}
-                      onChange={(e) => setTargetField(index, 'metric', e.target.value)}
-                      placeholder="metric name"
-                    />
-                    <button
-                      type="button"
-                      className={styles.bsTargetRemove}
-                      onClick={() => removeTarget(index)}
-                      aria-label="Remove target"
-                    >
-                      <FiTrash2 aria-hidden="true" />
-                    </button>
-                  </div>
-                  <div className={styles.bsTargetRange}>
-                    <input
-                      type="number"
-                      className={styles.bsTargetNum}
-                      value={target.min}
-                      onChange={(e) => setTargetField(index, 'min', e.target.value)}
-                      placeholder="min"
-                      step="any"
-                    />
-                    <span className={styles.bsTargetDash}>–</span>
-                    <input
-                      type="number"
-                      className={styles.bsTargetNum}
-                      value={target.max}
-                      onChange={(e) => setTargetField(index, 'max', e.target.value)}
-                      placeholder="max"
-                      step="any"
-                    />
-                    <input
-                      type="text"
-                      className={styles.bsTargetUnit}
-                      value={target.unit}
-                      onChange={(e) => setTargetField(index, 'unit', e.target.value)}
-                      placeholder="unit"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <TargetRangesField
+          targets={form.targets}
+          availablePresets={availablePresets}
+          addTarget={addTarget}
+          removeTarget={removeTarget}
+          setTargetField={setTargetField}
+        />
 
         {error ? <p className={styles.bsError}>{error}</p> : null}
       </div>

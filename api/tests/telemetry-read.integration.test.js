@@ -228,12 +228,12 @@ async function setupFixtures () {
 // TESTS
 // ============================================================================
 
-test('GET /devices/:id/probes — list probes for owned device', async () => {
+test('GET /devices/:id/telemetry/probes — list probes for owned device', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: `/devices/${fixtures.deviceAId}/probes`,
+    url: `/devices/${fixtures.deviceAId}/telemetry/probes`,
     headers: { authorization: `Bearer ${fixtures.user1Token}` }
   })
 
@@ -255,12 +255,12 @@ test('GET /devices/:id/probes — list probes for owned device', async () => {
   })
 })
 
-test('GET /devices/:id/probes — returns 404 for foreign device', async () => {
+test('GET /devices/:id/telemetry/probes — returns 404 for foreign device', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: `/devices/${fixtures.deviceBId}/probes`,
+    url: `/devices/${fixtures.deviceBId}/telemetry/probes`,
     headers: { authorization: `Bearer ${fixtures.user1Token}` }
   })
 
@@ -268,12 +268,12 @@ test('GET /devices/:id/probes — returns 404 for foreign device', async () => {
   assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
 })
 
-test('GET /devices/:id/probes — returns 404 for revoked device (non-admin)', async () => {
+test('GET /devices/:id/telemetry/probes — returns 404 for revoked device (non-admin)', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: `/devices/${fixtures.deviceCId}/probes`,
+    url: `/devices/${fixtures.deviceCId}/telemetry/probes`,
     headers: { authorization: `Bearer ${fixtures.user1Token}` }
   })
 
@@ -281,12 +281,12 @@ test('GET /devices/:id/probes — returns 404 for revoked device (non-admin)', a
   assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
 })
 
-test('GET /devices/:id/probes — admin can read revoked device', async () => {
+test('GET /devices/:id/telemetry/probes — admin can read revoked device', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: `/devices/${fixtures.deviceCId}/probes`,
+    url: `/devices/${fixtures.deviceCId}/telemetry/probes`,
     headers: { authorization: `Bearer ${fixtures.adminToken}` }
   })
 
@@ -295,12 +295,12 @@ test('GET /devices/:id/probes — admin can read revoked device', async () => {
   assert(Array.isArray(probes))
 })
 
-test('GET /devices/:id/probes — returns 400 for invalid device ID', async () => {
+test('GET /devices/:id/telemetry/probes — returns 400 for invalid device ID', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: '/devices/invalid-id/probes',
+    url: '/devices/invalid-id/telemetry/probes',
     headers: { authorization: `Bearer ${fixtures.user1Token}` }
   })
 
@@ -308,12 +308,12 @@ test('GET /devices/:id/probes — returns 400 for invalid device ID', async () =
   assert.equal(response.json().error.code, 'INVALID_DEVICE_ID')
 })
 
-test('GET /devices/:id/probes — returns 401 when missing JWT', async () => {
+test('GET /devices/:id/telemetry/probes — returns 401 when missing JWT', async () => {
   const fixtures = await setupFixtures()
 
   const response = await app.inject({
     method: 'GET',
-    url: `/devices/${fixtures.deviceAId}/probes`
+    url: `/devices/${fixtures.deviceAId}/telemetry/probes`
   })
 
   assert.equal(response.statusCode, 401)

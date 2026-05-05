@@ -91,7 +91,7 @@ export default function BiosystemsPage() {
         devicesWithBiosystem.map(async (d) => {
           try {
             const [probesResponse, latestResponse] = await Promise.all([
-              authedFetch(`${coreApiBaseUrl}/devices/${d.id}/probes`),
+              authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/probes`),
               authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`),
             ]);
             const probesPayload = await parseJsonSafe(probesResponse);

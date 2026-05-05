@@ -52,7 +52,7 @@ async function telemetryRoutes (fastify) {
   }
 
   /**
-   * GET /devices/:id/probes
+   * GET /devices/:id/telemetry/probes
    * Returns distinct probes for a device with sensor metadata.
    */
   fastify.get('/probes', {

@@ -71,7 +71,7 @@ No server-side aggregations/downsampling/streaming are included in this story.
 
 ## API Contract (Final)
 
-### 1) GET /devices/:id/probes
+### 1) GET /devices/:id/telemetry/probes
 
 Returns distinct probe streams for one device.
 

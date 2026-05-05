@@ -27,8 +27,7 @@ function scaledTarget(target) {
     ...target,
     minScaled: min == null ? null : min * factor,
     maxScaled: max == null ? null : max * factor,
-  };
-  console.log("Scaled target:", result);
+  }; 
   return result;
 }
 
