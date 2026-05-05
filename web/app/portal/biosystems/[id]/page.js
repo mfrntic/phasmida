@@ -8,8 +8,8 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
-import MetricCard from '../../components/MetricCard';
-import TelemetryChart from '../../components/TelemetryChart';
+import ProbeTabs from '../../components/ProbeTabs';
+import ProbeTabPanel from '../../components/ProbeTabPanel';
 import { isOnline, relativeTime } from '../utils';
 
 const RANGES = [
@@ -39,17 +39,25 @@ async function parseJsonSafe(response) {
 }
 
 function buildTargets(biosystem) {
-  if (!biosystem || !Array.isArray(biosystem.targets)) return DEFAULT_TARGETS;
-  const tempTarget = biosystem.targets.find((t) => t.metric === 'temperature');
-  const humTarget = biosystem.targets.find((t) => t.metric === 'humidity');
-  return {
-    temperature: tempTarget
-      ? { min: tempTarget.min, max: tempTarget.max, unit: tempTarget.unit || '°C' }
-      : DEFAULT_TARGETS.temperature,
-    humidity: humTarget
-      ? { min: humTarget.min, max: humTarget.max, unit: humTarget.unit || '%' }
-      : DEFAULT_TARGETS.humidity,
-  };
+  if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
+    return DEFAULT_TARGETS;
+  }
+  const result = {};
+  for (const t of biosystem.targets) {
+    if (!t.metric) continue;
+    result[t.metric] = {
+      min: t.min ?? null,
+      max: t.max ?? null,
+      unit: t.unit ?? '',
+      ...(t.unitFactor != null && { unitFactor: t.unitFactor }),
+      ...(t.precision != null && { precision: t.precision }),
+    };
+  }
+  // Merge in any DEFAULT_TARGETS entries that weren't explicitly configured
+  for (const [metric, defaults] of Object.entries(DEFAULT_TARGETS)) {
+    if (!result[metric]) result[metric] = defaults;
+  }
+  return result;
 }
 
 function aggregateLatest(latestByDevice) {
@@ -103,7 +111,8 @@ export default function BiosystemDetailPage() {
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
-  const [telemetryByDevice, setTelemetryByDevice] = useState({});
+  const [probesByDevice, setProbesByDevice] = useState({});
+  const [telemetryByProbeKey, setTelemetryByProbeKey] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
@@ -134,19 +143,33 @@ export default function BiosystemDetailPage() {
       const attached = allDevices.filter((d) => d.biosystem_id === biosystemId);
       setAttachedDevices(attached);
 
-      // Fetch latest per attached device in parallel
-      const latestEntries = await Promise.all(
-        attached.map(async (d) => {
-          try {
-            const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`);
-            const p = await parseJsonSafe(r);
-            return [d.id, r.ok && Array.isArray(p) ? p : []];
-          } catch {
-            return [d.id, []];
-          }
-        })
-      );
+      // Fetch latest telemetry and probes per attached device in parallel
+      const [latestEntries, probeEntries] = await Promise.all([
+        Promise.all(
+          attached.map(async (d) => {
+            try {
+              const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`);
+              const p = await parseJsonSafe(r);
+              return [d.id, r.ok && Array.isArray(p) ? p : []];
+            } catch {
+              return [d.id, []];
+            }
+          })
+        ),
+        Promise.all(
+          attached.map(async (d) => {
+            try {
+              const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/probes`);
+              const p = await parseJsonSafe(r);
+              return [d.id, r.ok && Array.isArray(p) ? p : []];
+            } catch {
+              return [d.id, []];
+            }
+          })
+        ),
+      ]);
       setLatestByDevice(Object.fromEntries(latestEntries));
+      setProbesByDevice(Object.fromEntries(probeEntries));
     } catch {
       setError('Failed to load biosystem');
     } finally {
@@ -161,11 +184,22 @@ export default function BiosystemDetailPage() {
     });
   }, [auth.user, loadBiosystemAndDevices]);
 
-  // Fetch chart telemetry whenever range or attached devices change
+  // Fetch chart telemetry per probe whenever range or latestByDevice changes
   useEffect(() => {
-    if (!coreApiBaseUrl || attachedDevices.length === 0) {
-      return;
-    }
+    if (!coreApiBaseUrl || attachedDevices.length === 0) return;
+
+    // Collect all (device, probe) pairs from latest readings
+    const pairs = [];
+    attachedDevices.forEach((d) => {
+      const readings = latestByDevice[d.id];
+      if (Array.isArray(readings) && readings.length > 0) {
+        readings.forEach((probeEntry) => {
+          pairs.push({ deviceId: d.id, probe: probeEntry.probe ?? null, sensorType: probeEntry.sensorType });
+        });
+      }
+    });
+
+    if (pairs.length === 0) return;
 
     let cancelled = false;
     const cfg = RANGES.find((r) => r.key === range) || RANGES[1];
@@ -175,19 +209,30 @@ export default function BiosystemDetailPage() {
       setIsLoadingChart(true);
       try {
         const entries = await Promise.all(
-          attachedDevices.map(async (d) => {
+          pairs.map(async ({ deviceId, probe }) => {
+            const probeKey = `${deviceId}:${probe ?? '__legacy'}`;
             try {
-              const url = `${coreApiBaseUrl}/devices/${d.id}/telemetry/?from=${encodeURIComponent(from)}&limit=1000`;
+              const probeParam = probe != null ? `&probe=${encodeURIComponent(probe)}` : '';
+              const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=1000${probeParam}`;
               const r = await authedFetch(url);
               const p = await parseJsonSafe(r);
-              const data = r.ok && Array.isArray(p?.data) ? p.data : [];
-              return [d.id, data];
+              const data = r.ok && Array.isArray(p?.data)
+                ? p.data
+                    .filter((rec) => rec?.timestamp)
+                    .map((rec) => ({
+                      timestamp: rec.timestamp,
+                      temperature: rec.measurements?.temperature ?? null,
+                      humidity: rec.measurements?.humidity ?? null,
+                    }))
+                    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
+                : [];
+              return [probeKey, data];
             } catch {
-              return [d.id, []];
+              return [`${deviceId}:${probe ?? '__legacy'}`, []];
             }
           })
         );
-        if (!cancelled) setTelemetryByDevice(Object.fromEntries(entries));
+        if (!cancelled) setTelemetryByProbeKey(Object.fromEntries(entries));
       } finally {
         if (!cancelled) setIsLoadingChart(false);
       }
@@ -196,15 +241,54 @@ export default function BiosystemDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [attachedDevices, authedFetch, coreApiBaseUrl, range]);
+  }, [attachedDevices, authedFetch, coreApiBaseUrl, latestByDevice, range]);
 
   const targets = useMemo(() => buildTargets(biosystem), [biosystem]);
-  const { temperature, humidity, latestTimestamp } = useMemo(
+  const { latestTimestamp } = useMemo(
     () => aggregateLatest(latestByDevice),
     [latestByDevice]
   );
-  const chartPoints = useMemo(() => buildChartPoints(telemetryByDevice), [telemetryByDevice]);
   const isSystemOnline = attachedDevices.some((d) => isOnline(d.last_seen_at));
+
+  // Flat list of all probes across all devices, for per-probe tab render
+  const allProbes = useMemo(() => {
+    const result = [];
+    attachedDevices.forEach((d) => {
+      const readings = latestByDevice[d.id];
+      if (Array.isArray(readings)) {
+        readings.forEach((probeEntry) => {
+          result.push({ deviceId: d.id, deviceLabel: d.label || d.device_type, ...probeEntry });
+        });
+      }
+    });
+    return result;
+  }, [attachedDevices, latestByDevice]);
+
+  const [activeProbeKey, setActiveProbeKey] = useState(null);
+
+  // Auto-select first probe when allProbes loads
+  useEffect(() => {
+    if (allProbes.length > 0) {
+      setActiveProbeKey((prev) => {
+        const keys = allProbes.map((p) => `${p.deviceId}:${p.probe ?? '__legacy'}`);
+        return keys.includes(prev) ? prev : keys[0];
+      });
+    }
+  }, [allProbes]);
+
+  const probeTabItems = useMemo(
+    () =>
+      allProbes.map((p) => ({
+        key: `${p.deviceId}:${p.probe ?? '__legacy'}`,
+        label: `${p.deviceLabel} · ${p.probe || p.sensorType || 'Sensor'}`,
+      })),
+    [allProbes]
+  );
+
+  const activeProbeEntry = useMemo(
+    () => allProbes.find((p) => `${p.deviceId}:${p.probe ?? '__legacy'}` === activeProbeKey) ?? null,
+    [allProbes, activeProbeKey]
+  );
 
   if (auth.isLoading || isLoading) {
     return <p className={styles.message}>Loading biosystem...</p>;
@@ -253,68 +337,40 @@ export default function BiosystemDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      <div className={styles.biosystemMetricsRow}>
-        {temperature !== null ? (
-          <MetricCard
-            kind="temperature"
-            label="Temperature"
-            value={temperature}
-            unit={targets.temperature.unit}
-            target={targets.temperature}
+      {allProbes.length > 0 ? (
+        <>
+          <ProbeTabs
+            probes={probeTabItems}
+            activeKey={activeProbeKey}
+            onChange={setActiveProbeKey}
           />
-        ) : (
+          {activeProbeEntry ? (
+            <ProbeTabPanel
+              probeLabel={activeProbeEntry.probe || 'Sensor'}
+              measurements={activeProbeEntry.measurements || {}}
+              targets={targets}
+              chartPoints={telemetryByProbeKey[activeProbeKey] || []}
+              isLoadingChart={isLoadingChart}
+              range={range}
+              onRangeChange={setRange}
+              chartHeight={300}
+            />
+          ) : null}
+        </>
+      ) : (
+        <div className={styles.biosystemMetricsRow}>
           <article className={styles.miniCard}>
             <p className={styles.miniLabel}>Temperature</p>
             <p className={styles.miniValue}>—</p>
             <p className={styles.miniMeta}>No reading yet</p>
           </article>
-        )}
-        {humidity !== null ? (
-          <MetricCard
-            kind="humidity"
-            label="Humidity"
-            value={humidity}
-            unit={targets.humidity.unit}
-            target={targets.humidity}
-          />
-        ) : (
           <article className={styles.miniCard}>
             <p className={styles.miniLabel}>Humidity</p>
             <p className={styles.miniValue}>—</p>
             <p className={styles.miniMeta}>No reading yet</p>
           </article>
-        )}
-      </div>
-
-      <article className={styles.chartCard}>
-        <header className={styles.chartHead}>
-          <div>
-            <p className={styles.panelTitle}>Telemetry</p>
-            <p className={styles.chartSub}>Temperature and humidity · target ranges shaded</p>
-          </div>
-          <div className={styles.rangeRow} role="tablist" aria-label="Time range">
-            {RANGES.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                role="tab"
-                aria-selected={range === r.key}
-                onClick={() => setRange(r.key)}
-                className={`${styles.rangeButton} ${range === r.key ? styles.rangeButtonActive : ''}`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-        </header>
-        {isLoadingChart ? (
-          <p className={styles.message}>Loading telemetry...</p>
-        ) : chartPoints.length === 0 ? (
-          <p className={styles.message}>No telemetry in selected range.</p>
-        ) : (
-          <TelemetryChart points={chartPoints} targets={targets} height={340} />
-        )}
-      </article>
+        </div>
+      )}
 
       <section className={styles.attachedDevicesSection}>
         <p className={styles.attachedDevicesTitle}>Attached Devices</p>
@@ -341,6 +397,18 @@ export default function BiosystemDetailPage() {
                       ) : (
                         <p className={styles.attachedDeviceMac}>Last seen {relativeTime(d.last_seen_at)}</p>
                       )}
+                      {(probesByDevice[d.id] || []).length > 0 ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
+                          {(probesByDevice[d.id] || []).map((probe) => (
+                            <span
+                              key={probe.probe ?? '__legacy'}
+                              className={`${styles.deviceTypeBadge} ${probe.sensorType === 'env-pro' ? styles.deviceTypeBadgePro : probe.sensorType === 'env-iii' ? styles.deviceTypeBadgeIII : styles.deviceTypeBadgeDefault}`}
+                            >
+                              {probe.probe || probe.sensorType}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>

@@ -32,10 +32,21 @@ export default function BiosystemTile({ biosystem: bs }) {
       {/* Tags */}
       <div className={styles.biosystemTileTags}>
         <span className={styles.biosystemTypeTag}>{typeLabel}</span>
-        <span className={styles.deviceCountBadge}>
-          <FiFeather aria-hidden="true" size={11} />
-          {bs.device_count} {bs.device_count === 1 ? 'device' : 'devices'}
-        </span>
+        {bs._probes && bs._probes.length > 0 ? (
+          bs._probes.map((p, i) => (
+            <span
+              key={`${p.probe ?? '__legacy'}-${i}`}
+              className={`${styles.deviceTypeBadge} ${p.sensorType === 'env-pro' ? styles.deviceTypeBadgePro : p.sensorType === 'env-iii' ? styles.deviceTypeBadgeIII : styles.deviceTypeBadgeDefault}`}
+            >
+              {p.probe || p.sensorType}
+            </span>
+          ))
+        ) : (
+          <span className={styles.deviceCountBadge}>
+            <FiFeather aria-hidden="true" size={11} />
+            {bs.device_count} {bs.device_count === 1 ? 'device' : 'devices'}
+          </span>
+        )}
       </div>
 
       {/* Metric cells */}

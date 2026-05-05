@@ -1,24 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiArrowLeft, FiWifiOff } from 'react-icons/fi';
+import { FiArrowLeft, FiMoreHorizontal, FiWifiOff } from 'react-icons/fi';
+import { useAuth } from '@/lib/use-auth';
+import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
+import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
-import TelemetryChart from '../../components/TelemetryChart';
-import {
-  mockDevices,
-  mockBiosystems,
-  mockDeviceLatestTelemetry,
-  mockDeviceTelemetryRange,
-  ENV_DEVICE_LABELS
-} from '../../mock-data';
+import ProbeTabs from '../../components/ProbeTabs';
+import ProbeTabPanel from '../../components/ProbeTabPanel';
+import DeviceInfoCard from '../../components/DeviceInfoCard';
+import { ENV_DEVICE_LABELS } from '../../mock-data';
 
 const RANGES = [
-  { key: '6h', label: '6h', points: 12 },
-  { key: '24h', label: '24h', points: 48 },
-  { key: '7d', label: '7d', points: 48 }
+  { key: '6h', label: '6h', hours: 6 },
+  { key: '24h', label: '24h', hours: 24 },
+  { key: '7d', label: '7d', hours: 24 * 7 },
 ];
+
+const DEFAULT_TARGETS = {
+  temperature: { min: 20, max: 30, unit: '°C' },
+  humidity: { min: 40, max: 80, unit: '%' },
+};
 
 function isOnline(last_seen_at) {
   if (!last_seen_at) return false;
@@ -42,58 +46,208 @@ function deviceTypeBadgeClass(device_type, stylesObj) {
   return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeDefault}`;
 }
 
+function sensorTypeBadgeClass(sensorType, stylesObj) {
+  if (sensorType === 'env-pro') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgePro}`;
+  if (sensorType === 'env-iii') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeIII}`;
+  return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeDefault}`;
+}
+
+function extractErrorMessage(payload, fallback) {
+  if (!payload) return fallback;
+  if (payload?.error?.message) return payload.error.message;
+  if (payload?.message) return payload.message;
+  return fallback;
+}
+
+async function parseJsonSafe(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function buildChartPoints(records) {
+  if (!Array.isArray(records)) return [];
+  return records
+    .filter((r) => r?.timestamp)
+    .map((r) => ({
+      timestamp: r.timestamp,
+      temperature: r.measurements?.temperature ?? null,
+      humidity: r.measurements?.humidity ?? null,
+    }))
+    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+}
+
+function buildTargets(biosystem) {
+  if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
+    return DEFAULT_TARGETS;
+  }
+  const result = {};
+  for (const t of biosystem.targets) {
+    if (!t.metric) continue;
+    result[t.metric] = {
+      min: t.min ?? null,
+      max: t.max ?? null,
+      unit: t.unit ?? '',
+      ...(t.unitFactor != null && { unitFactor: t.unitFactor }),
+      ...(t.precision != null && { precision: t.precision }),
+    };
+  }
+  // Merge in any DEFAULT_TARGETS entries that weren't explicitly configured
+  for (const [metric, defaults] of Object.entries(DEFAULT_TARGETS)) {
+    if (!result[metric]) result[metric] = defaults;
+  }
+  return result;
+}
+
 export default function PhysicalDeviceDetailPage() {
   const params = useParams();
-  const [range, setRange] = useState('24h');
   const deviceId = params?.id;
+  const auth = useAuth();
+  const authedFetch = useAuthenticatedFetch();
+  const coreApiBaseUrl = getCoreApiBaseUrl();
 
-  const device = useMemo(
-    () => mockDevices.find((d) => d.id === deviceId),
-    [deviceId]
+  const [range, setRange] = useState('24h');
+  const [device, setDevice] = useState(null);
+  const [biosystem, setBiosystem] = useState(null);
+  const [latestReadings, setLatestReadings] = useState([]);
+  const [telemetryByProbe, setTelemetryByProbe] = useState({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingChart, setIsLoadingChart] = useState(false);
+  const [error, setError] = useState('');
+  const [activeProbeKey, setActiveProbeKey] = useState(null);
+  const [showDetails, setShowDetails] = useState(false);
+
+  const loadData = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl || !deviceId) return;
+
+    setIsLoading(true);
+    setError('');
+
+    try {
+      const devResponse = await authedFetch(`${coreApiBaseUrl}/devices/`);
+      const devPayload = await parseJsonSafe(devResponse);
+
+      if (!devResponse.ok) {
+        setError(extractErrorMessage(devPayload, 'Failed to load device'));
+        return;
+      }
+
+      const found = (Array.isArray(devPayload) ? devPayload : []).find((d) => d.id === deviceId) || null;
+      if (!found) {
+        setDevice(null);
+        setError('Device not found');
+        return;
+      }
+
+      setDevice(found);
+
+      const [bsResponse, latestResponse] = await Promise.all([
+        found.biosystem_id
+          ? authedFetch(`${coreApiBaseUrl}/biosystem/${found.biosystem_id}`)
+          : Promise.resolve(null),
+        authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/telemetry/latest`),
+      ]);
+
+      if (bsResponse) {
+        const bsPayload = await parseJsonSafe(bsResponse);
+        setBiosystem(bsResponse.ok ? bsPayload : null);
+      } else {
+        setBiosystem(null);
+      }
+
+      const latestPayload = await parseJsonSafe(latestResponse);
+      setLatestReadings(latestResponse.ok && Array.isArray(latestPayload) ? latestPayload : []);
+    } catch {
+      setError('Failed to load device');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [auth.user, authedFetch, coreApiBaseUrl, deviceId]);
+
+  useEffect(() => {
+    if (!auth.user) return;
+    queueMicrotask(() => {
+      void loadData();
+    });
+  }, [auth.user, loadData]);
+
+  // Per-probe chart telemetry — refetched on range change
+  useEffect(() => {
+    if (!coreApiBaseUrl || !deviceId || latestReadings.length === 0) return;
+
+    let cancelled = false;
+    const cfg = RANGES.find((r) => r.key === range) || RANGES[1];
+    const from = new Date(Date.now() - cfg.hours * 60 * 60 * 1000).toISOString();
+
+    (async () => {
+      setIsLoadingChart(true);
+      try {
+        const entries = await Promise.all(
+          latestReadings.map(async (probeEntry) => {
+            const probeKey = probeEntry.probe ?? '__legacy';
+            try {
+              const probeParam = probeEntry.probe != null
+                ? `&probe=${encodeURIComponent(probeEntry.probe)}`
+                : '';
+              const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=1000${probeParam}`;
+              const r = await authedFetch(url);
+              const p = await parseJsonSafe(r);
+              const data = r.ok && Array.isArray(p?.data) ? buildChartPoints(p.data) : [];
+              return [probeKey, data];
+            } catch {
+              return [probeKey, []];
+            }
+          })
+        );
+        if (!cancelled) setTelemetryByProbe(Object.fromEntries(entries));
+      } finally {
+        if (!cancelled) setIsLoadingChart(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authedFetch, coreApiBaseUrl, deviceId, latestReadings, range]);
+
+  // Auto-select first probe when latestReadings loads
+  useEffect(() => {
+    if (latestReadings.length > 0) {
+      setActiveProbeKey((prev) => {
+        const keys = latestReadings.map((p) => p.probe ?? '__legacy');
+        return keys.includes(prev) ? prev : keys[0];
+      });
+    }
+  }, [latestReadings]);
+
+  const online = useMemo(() => isOnline(device?.last_seen_at), [device]);
+  const targets = useMemo(() => buildTargets(biosystem), [biosystem]);
+
+  const probeTabItems = useMemo(
+    () =>
+      latestReadings.map((p) => ({
+        key: p.probe ?? '__legacy',
+        label: p.probe || p.sensorType || 'Sensor',
+      })),
+    [latestReadings]
   );
 
-  const biosystem = useMemo(() => {
-    if (!device || !device.biosystem_id) return null;
-    return mockBiosystems.find((bs) => bs.id === device.biosystem_id) || null;
-  }, [device]);
+  const activeProbeEntry = useMemo(
+    () => latestReadings.find((p) => (p.probe ?? '__legacy') === activeProbeKey) ?? null,
+    [latestReadings, activeProbeKey]
+  );
 
-  const online = useMemo(() => {
-    if (!device) return false;
-    return isOnline(device.last_seen_at);
-  }, [device]);
-
-  const latestReadings = useMemo(() => {
-    if (!device) return null;
-    return mockDeviceLatestTelemetry[device.id] || null;
-  }, [device]);
-
-  const chartPoints = useMemo(() => {
-    if (!device) return [];
-    const rangeData = mockDeviceTelemetryRange[device.id];
-    if (!rangeData) return [];
-    const cfg = RANGES.find((r) => r.key === range) || RANGES[1];
-    return rangeData.data.slice(-cfg.points).map((entry) => ({
-      timestamp: entry.timestamp,
-      temperature: entry.measurements?.temperature ?? null,
-      humidity: entry.measurements?.humidity ?? null
-    }));
-  }, [device, range]);
-
-  const legacyTargets = useMemo(() => {
-    if (!biosystem) return { temperature: { min: 20, max: 30, unit: 'C' }, humidity: { min: 40, max: 80, unit: '%' } };
-    const tTemp = biosystem.targets.find((t) => t.metric === 'temperature');
-    const tHum = biosystem.targets.find((t) => t.metric === 'humidity');
-    return {
-      temperature: tTemp ? { min: tTemp.min, max: tTemp.max, unit: tTemp.unit } : { min: 20, max: 30, unit: 'C' },
-      humidity: tHum ? { min: tHum.min, max: tHum.max, unit: tHum.unit } : { min: 40, max: 80, unit: '%' }
-    };
-  }, [biosystem]);
+  if (auth.isLoading || isLoading) {
+    return <p className={styles.message}>Loading device...</p>;
+  }
 
   if (!device) {
     return (
       <>
         <h2 className={styles.heading}>Device not found</h2>
-        <p className={styles.subheading}>This is a mock route for UI prototyping.</p>
+        {error ? <p className={styles.subheading}>{error}</p> : null}
         <Link href="/portal/devices" className={styles.linkChip}>
           <FiArrowLeft aria-hidden="true" /> Back to devices
         </Link>
@@ -111,123 +265,66 @@ export default function PhysicalDeviceDetailPage() {
       </Link>
 
       <section className={styles.activeHeader}>
-        <div>
-          <h3 className={styles.activeTitle}>
-            <span className={badgeClass}>{displayName}</span>
-            {device.label ? <span style={{ marginLeft: '10px' }}>{device.label}</span> : null}
-          </h3>
-          <p className={styles.activeSub}>
-            <span style={{ fontFamily: 'monospace', fontSize: '0.85em' }}>{device.mac_address}</span>
-            {biosystem ? (
-              <>
-                <span className={styles.dotSep}>·</span>
-                <Link href={`/portal/biosystems/${biosystem.id}`} className={styles.inlineLink}>
-                  {biosystem.label}
-                </Link>
-              </>
-            ) : (
-              <>
-                <span className={styles.dotSep}>·</span>
-                <span style={{ color: 'var(--portal-text-dim)' }}>Unclaimed</span>
-              </>
-            )}
-            <span className={styles.dotSep}>·</span>
-            <span>Last seen {relativeTime(device.last_seen_at)}</span>
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          {biosystem ? (
+            <Link href={`/portal/biosystems/${biosystem.id}`}>
+              <span className={`${badgeClass} ${styles.deviceTypeBadgeLg}`}>{biosystem.label || biosystem.name}</span>
+            </Link>
+          ) : (
+            <span className={`${badgeClass} ${styles.deviceTypeBadgeLg}`}>{displayName}</span>
+          )}
+          <span className={styles.activeSub}>Last seen {relativeTime(device.last_seen_at)}</span>
         </div>
-        <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
-          <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
-          {online ? 'Online' : 'Offline'}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
+            <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
+            {online ? 'Online' : 'Offline'}
+          </span>
+          <button
+            className={`${styles.detailsToggle}${showDetails ? ` ${styles.detailsToggleActive}` : ''}`}
+            onClick={() => setShowDetails((v) => !v)}
+            aria-label="Toggle device details"
+            aria-expanded={showDetails}
+          >
+            <FiMoreHorizontal size={14} aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
-      <div className={styles.deviceInfoCard}>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>Model</span>
-          <span className={styles.deviceInfoVal}>{displayName}</span>
-        </div>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>MAC Address</span>
-          <span className={`${styles.deviceInfoVal} ${styles.deviceInfoValMono}`}>{device.mac_address}</span>
-        </div>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>Key Type</span>
-          <span className={styles.deviceInfoVal}>{device.key_type}</span>
-        </div>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>Status</span>
-          <span className={styles.deviceInfoVal}>{device.status}</span>
-        </div>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>Claimed</span>
-          <span className={styles.deviceInfoVal}>{device.claimed_at ? new Date(device.claimed_at).toLocaleString('hr-HR') : '-'}</span>
-        </div>
-        <div className={styles.deviceInfoRow}>
-          <span className={styles.deviceInfoKey}>Last Seen</span>
-          <span className={styles.deviceInfoVal}>{device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('hr-HR') : '-'}</span>
-        </div>
-        {biosystem ? (
-          <div className={styles.deviceInfoRow}>
-            <span className={styles.deviceInfoKey}>Biosystem</span>
-            <span className={styles.deviceInfoVal}>
-              <Link href={`/portal/biosystems/${biosystem.id}`} className={styles.inlineLink}>
-                {biosystem.label}
-              </Link>
-            </span>
-          </div>
-        ) : null}
+      <div className={showDetails ? styles.detailsOpen : styles.detailsClosed}>
+        <DeviceInfoCard device={device} displayName={displayName} biosystem={biosystem} />
       </div>
 
-      {online && latestReadings && latestReadings.length > 0 ? (
+      {error ? <p className={styles.message}>{error}</p> : null}
+
+      {latestReadings.length > 0 ? (
         <>
-          <section>
-            <p className={styles.panelTitle} style={{ marginBottom: '12px' }}>Current Readings</p>
-            <div className={styles.probeReadingsGrid}>
-              {latestReadings.map((probe) =>
-                Object.entries(probe.measurements || {}).map(([metric, value]) => (
-                  <article key={`${probe.probe}-${metric}`} className={styles.probeCard}>
-                    <p className={styles.probeCardLabel}>{metric}</p>
-                    <p className={styles.probeCardValue}>{typeof value === 'number' ? value.toFixed(1) : value}</p>
-                    <p className={styles.probeCardMeta}>Probe {probe.probe} · {probe.sensorType}</p>
-                  </article>
-                ))
-              )}
-            </div>
-          </section>
-          {chartPoints.length > 0 ? (
-            <article className={styles.chartCard}>
-              <header className={styles.chartHead}>
-                <div>
-                  <p className={styles.panelTitle}>Telemetry History</p>
-                  <p className={styles.chartSub}>Temperature and humidity over time</p>
-                </div>
-                <div className={styles.rangeRow} role="tablist" aria-label="Time range">
-                  {RANGES.map((r) => (
-                    <button
-                      key={r.key}
-                      type="button"
-                      role="tab"
-                      aria-selected={range === r.key}
-                      onClick={() => setRange(r.key)}
-                      className={`${styles.rangeButton} ${range === r.key ? styles.rangeButtonActive : ''}`}
-                    >
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-              </header>
-              <TelemetryChart points={chartPoints} targets={legacyTargets} height={280} />
-            </article>
+          <ProbeTabs
+            probes={probeTabItems}
+            activeKey={activeProbeKey}
+            onChange={setActiveProbeKey}
+          />
+          {activeProbeEntry ? (
+            <ProbeTabPanel
+              probeLabel={activeProbeEntry.probe || 'Sensor'}
+              measurements={activeProbeEntry.measurements || {}}
+              targets={targets}
+              chartPoints={telemetryByProbe[activeProbeKey] || []}
+              isLoadingChart={isLoadingChart}
+              range={range}
+              onRangeChange={setRange}
+              chartHeight={260}
+            />
           ) : null}
         </>
       ) : (
         <div className={styles.noDataState}>
           <FiWifiOff size={32} aria-hidden="true" style={{ color: 'var(--portal-text-dim)', marginBottom: '8px' }} />
-          <p className={styles.noDataStateTitle}>{online ? 'No readings available' : 'Device is offline'}</p>
+          <p className={styles.noDataStateTitle}>{online ? 'No readings yet' : 'Device is offline'}</p>
           <p className={styles.noDataStateSub}>
             {online
               ? 'The device is online but has not sent any readings yet.'
-              : 'Telemetry is only shown when the device is online.'}
+              : 'No telemetry readings available for this device.'}
           </p>
         </div>
       )}

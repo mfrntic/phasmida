@@ -32,7 +32,9 @@ async function biosystemRoutes (fastify) {
                 metric: { type: 'string', minLength: 1, maxLength: 80 },
                 min: { type: 'number' },
                 max: { type: 'number' },
-                unit: { type: 'string', nullable: true, maxLength: 20 }
+                unit: { type: 'string', nullable: true, maxLength: 20 },
+                unitFactor: { type: 'number', nullable: true },
+                precision: { type: 'integer', nullable: true, minimum: 0, maximum: 10 }
               }
             }
           },
@@ -202,7 +204,9 @@ async function biosystemRoutes (fastify) {
                 metric: { type: 'string', minLength: 1, maxLength: 80 },
                 min: { type: 'number' },
                 max: { type: 'number' },
-                unit: { type: 'string', nullable: true, maxLength: 20 }
+                unit: { type: 'string', nullable: true, maxLength: 20 },
+                unitFactor: { type: 'number', nullable: true },
+                precision: { type: 'integer', nullable: true, minimum: 0, maximum: 10 }
               }
             }
           },

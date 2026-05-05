@@ -592,6 +592,32 @@
   padding: 4px 4px 0;
 }
 
+.detailsToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: 1px solid var(--portal-border);
+  border-radius: 6px;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  padding: 5px 8px;
+  line-height: 1;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.detailsToggle:hover {
+  color: var(--portal-text);
+  background: var(--portal-surface-soft);
+  border-color: var(--portal-text-dim);
+}
+
+.detailsToggleActive {
+  color: var(--portal-text);
+  background: var(--portal-surface-soft);
+  border-color: var(--portal-text-dim);
+}
+
 .activeTitle {
   font-family: var(--font-display);
   font-size: 22px;
@@ -736,7 +762,7 @@
 }
 
 .metricUnit {
-  font-size: 16px;
+  font-size: 22px;
   color: var(--portal-text-dim);
   font-weight: 500;
 }
@@ -1585,6 +1611,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  font-family: var(--font-display);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1593,6 +1620,12 @@
   border-radius: 999px;
   border: 1px solid transparent;
   white-space: nowrap;
+}
+
+.deviceTypeBadgeLg {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  padding: 6px 16px;
 }
 
 .deviceTypeBadgePro {
@@ -1776,6 +1809,27 @@
 }
 
 /* Device detail info card */
+.detailsOpen {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition: grid-template-rows 0.22s ease, opacity 0.22s ease;
+}
+
+.detailsClosed {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 0.18s ease, opacity 0.18s ease;
+}
+
+.detailsOpen > *,
+.detailsClosed > * {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .deviceInfoCard {
   border-radius: 14px;
   border: 1px solid var(--portal-border);
@@ -1783,6 +1837,70 @@
   padding: 20px 24px;
   display: grid;
   gap: 14px;
+}
+
+.deviceInfoCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.deviceInfoCardHeader:hover {
+  background: var(--portal-surface-soft);
+}
+
+.deviceInfoCardSummary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.deviceInfoCardMac {
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  color: var(--portal-text);
+  font-weight: 500;
+}
+
+.deviceInfoCardStatus {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--portal-surface-soft);
+  color: var(--portal-text-dim);
+  border: 1px solid var(--portal-border);
+}
+
+.deviceInfoCardStatusActive {
+  background: rgba(80, 200, 120, 0.12);
+  color: #3c9e5c;
+  border-color: rgba(80, 200, 120, 0.25);
+}
+
+.deviceInfoCardChevron {
+  color: var(--portal-text-dim);
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.deviceInfoCardChevronOpen {
+  transform: rotate(180deg);
+}
+
+.deviceInfoCardBody {
+  display: grid;
+  gap: 14px;
+  padding: 0 20px 18px;
+  border-top: 1px solid var(--portal-border);
+  padding-top: 14px;
 }
 
 .deviceInfoRow {

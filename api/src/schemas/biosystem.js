@@ -17,7 +17,19 @@ const biosystemFields = {
         metric: { type: 'string', minLength: 1, maxLength: 80, description: 'Sensor metric key, e.g. temperature, humidity, soil_moisture.' },
         min: { type: 'number' },
         max: { type: 'number' },
-        unit: { type: 'string', nullable: true, maxLength: 20 }
+        unit: { type: 'string', nullable: true, maxLength: 20 },
+        unitFactor: {
+          type: 'number',
+          nullable: true,
+          description: 'Multiplier for converting stored source unit to display unit (e.g. Pa -> hPa uses 0.01).'
+        },
+        precision: {
+          type: 'integer',
+          nullable: true,
+          minimum: 0,
+          maximum: 10,
+          description: 'Number of decimal places shown in the portal for this metric.'
+        }
       }
     }
   },

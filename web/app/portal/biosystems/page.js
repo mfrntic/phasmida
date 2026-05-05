@@ -45,6 +45,7 @@ export default function BiosystemsPage() {
   const [query, setQuery] = useState('');
   const [biosystems, setBiosystems] = useState([]);
   const [devices, setDevices] = useState([]);
+  const [probesByBiosystem, setProbesByBiosystem] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -69,8 +70,29 @@ export default function BiosystemsPage() {
         return;
       }
 
+      const allDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
       setBiosystems(Array.isArray(bsPayload) ? bsPayload.map(normalizeBiosystem) : []);
-      setDevices(devResponse.ok && Array.isArray(devPayload) ? devPayload : []);
+      setDevices(allDevices);
+
+      // Fetch probes for every device that belongs to a biosystem
+      const devicesWithBiosystem = allDevices.filter((d) => d.biosystem_id);
+      const probeEntries = await Promise.all(
+        devicesWithBiosystem.map(async (d) => {
+          try {
+            const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/probes`);
+            const p = await parseJsonSafe(r);
+            return { biosystem_id: d.biosystem_id, probes: r.ok && Array.isArray(p) ? p : [] };
+          } catch {
+            return { biosystem_id: d.biosystem_id, probes: [] };
+          }
+        })
+      );
+      const pbsMap = {};
+      probeEntries.forEach(({ biosystem_id, probes }) => {
+        if (!pbsMap[biosystem_id]) pbsMap[biosystem_id] = [];
+        pbsMap[biosystem_id].push(...probes);
+      });
+      setProbesByBiosystem(pbsMap);
     } catch {
       setBiosystems([]);
       setDevices([]);
@@ -98,8 +120,9 @@ export default function BiosystemsPage() {
     return biosystems.map((bs) => ({
       ...bs,
       _online: onlineMap[bs.id] ?? false,
+      _probes: probesByBiosystem[bs.id] || [],
     }));
-  }, [biosystems, devices]);
+  }, [biosystems, devices, probesByBiosystem]);
 
   const filtered = useMemo(() => {
     return biosystemsWithStatus.filter((bs) => {

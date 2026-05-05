@@ -397,14 +397,17 @@ Body:
   "description": "Bioaktivni terarij za lisne insekte",
   "targets": [
     { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
-    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" }
+    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" },
+    { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ]
 }
 ```
 
 - `label` je required (max 120 znakova).
 - `biosystem_type`: opcionalno, preporučene vrijednosti: `bioactive` | `standard` | `arboreal` | `aquatic` | `desert`.
-- `targets`: opcionalan array metričkih targeta. Svaki element mora imati `metric`, `min`, `max`; `unit` je opcionalan.
+- `targets`: opcionalan array metričkih targeta. Svaki element mora imati `metric`, `min`, `max`; `unit`, `unitFactor` i `precision` su opcionalni.
+- `unitFactor`: množitelj za konverziju iz source jedinice u prikaznu jedinicu (npr. ako su source vrijednosti u Pa, a `unit` je `hPa`, koristi se `unitFactor: 0.01`).
+- `precision`: broj decimalnih mjesta prikazanih u portalu (default: 1).
 
 Response 201:
 
@@ -417,7 +420,8 @@ Response 201:
   "description": "Bioaktivni terarij za lisne insekte",
   "targets": [
     { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
-    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" }
+    { "metric": "humidity", "min": 65, "max": 80, "unit": "%" },
+    { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ],
   "created_at": "2026-05-03T10:00:00.000Z",
   "updated_at": "2026-05-03T10:00:00.000Z"
@@ -1019,7 +1023,8 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
   "biosystem_type": "bioactive | standard | arboreal | aquatic | desert | null",
   "description": "string | null",
   "targets": [
-    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" }
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ],
   "created_at": "<date>",
   "updated_at": "<date>"
