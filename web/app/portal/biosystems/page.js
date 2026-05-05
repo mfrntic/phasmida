@@ -36,6 +36,14 @@ function normalizeBiosystem(raw) {
   };
 }
 
+function pickLatestIso(a, b) {
+  if (!a) return b || null;
+  if (!b) return a || null;
+  const ta = new Date(a).getTime();
+  const tb = new Date(b).getTime();
+  return ta >= tb ? a : b;
+}
+
 export default function BiosystemsPage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -47,6 +55,7 @@ export default function BiosystemsPage() {
   const [biosystems, setBiosystems] = useState([]);
   const [devices, setDevices] = useState([]);
   const [probesByBiosystem, setProbesByBiosystem] = useState({});
+  const [availableSensorTypesByBiosystem, setAvailableSensorTypesByBiosystem] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -67,6 +76,7 @@ export default function BiosystemsPage() {
 
       if (!bsResponse.ok) {
         setBiosystems([]);
+        setAvailableSensorTypesByBiosystem({});
         setError(extractErrorMessage(bsPayload, 'Failed to load biosystems'));
         return;
       }
@@ -80,23 +90,97 @@ export default function BiosystemsPage() {
       const probeEntries = await Promise.all(
         devicesWithBiosystem.map(async (d) => {
           try {
-            const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/probes`);
-            const p = await parseJsonSafe(r);
-            return { biosystem_id: d.biosystem_id, probes: r.ok && Array.isArray(p) ? p : [] };
+            const [probesResponse, latestResponse] = await Promise.all([
+              authedFetch(`${coreApiBaseUrl}/devices/${d.id}/probes`),
+              authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`),
+            ]);
+            const probesPayload = await parseJsonSafe(probesResponse);
+            const latestPayload = await parseJsonSafe(latestResponse);
+
+            const latestSensorTypes = latestResponse.ok && Array.isArray(latestPayload)
+              ? [...new Set(latestPayload.map((entry) => entry?.sensorType).filter(Boolean))]
+              : [];
+
+            const sensorByProbe = {};
+            if (latestResponse.ok && Array.isArray(latestPayload)) {
+              latestPayload.forEach((entry) => {
+                const key = entry?.probe ?? '__legacy';
+                if (!sensorByProbe[key] && entry?.sensorType) sensorByProbe[key] = entry.sensorType;
+              });
+            }
+
+            const latestProbeEntries = latestResponse.ok && Array.isArray(latestPayload)
+              ? latestPayload
+                .filter((entry) => entry?.probe)
+                .map((entry) => ({
+                  probe: entry.probe,
+                  sensorType: entry.sensorType || null,
+                  last_seen_at: entry.timestamp || entry.last_seen_at || null,
+                  deviceLabel: d.label,
+                  deviceId: d.id,
+                  deviceMac: d.mac_address,
+                }))
+              : [];
+
+            const enriched = probesResponse.ok && Array.isArray(probesPayload)
+              ? probesPayload.map((probe) => ({
+                  ...probe,
+                  sensorType: probe.sensorType || sensorByProbe[probe.probe ?? '__legacy'] || null,
+                  deviceLabel: d.label,
+                  deviceId: d.id,
+                  deviceMac: d.mac_address,
+                }))
+              : [];
+
+            // Merge by probe name so we keep canonical /probes data, but don't lose probe names
+            // that exist only in telemetry/latest for this device.
+            const mergedByProbe = new Map();
+            [...enriched, ...latestProbeEntries].forEach((entry) => {
+              const key = entry?.probe || `__legacy_${entry?.deviceId || d.id}`;
+              if (!mergedByProbe.has(key)) {
+                mergedByProbe.set(key, entry);
+                return;
+              }
+              const existing = mergedByProbe.get(key);
+              mergedByProbe.set(key, {
+                ...existing,
+                ...entry,
+                sensorType: existing?.sensorType || entry?.sensorType || null,
+                probe: existing?.probe || entry?.probe || null,
+              });
+            });
+
+            return {
+              biosystem_id: d.biosystem_id,
+              probes: [...mergedByProbe.values()],
+              sensorTypes: latestSensorTypes,
+            };
           } catch {
-            return { biosystem_id: d.biosystem_id, probes: [] };
+            return { biosystem_id: d.biosystem_id, probes: [], sensorTypes: [] };
           }
         })
       );
       const pbsMap = {};
-      probeEntries.forEach(({ biosystem_id, probes }) => {
+      const sensorTypesMap = {};
+      probeEntries.forEach(({ biosystem_id, probes, sensorTypes }) => {
         if (!pbsMap[biosystem_id]) pbsMap[biosystem_id] = [];
         pbsMap[biosystem_id].push(...probes);
+
+        if (!sensorTypesMap[biosystem_id]) sensorTypesMap[biosystem_id] = new Set();
+        sensorTypes.forEach((type) => {
+          sensorTypesMap[biosystem_id].add(type);
+        });
       });
       setProbesByBiosystem(pbsMap);
+      setAvailableSensorTypesByBiosystem(
+        Object.fromEntries(
+          Object.entries(sensorTypesMap).map(([biosystemId, set]) => [biosystemId, [...set]])
+        )
+      );
     } catch {
       setBiosystems([]);
       setDevices([]);
+      setAvailableSensorTypesByBiosystem({});
       setError('Failed to load biosystems');
     } finally {
       setIsLoading(false);
@@ -113,17 +197,23 @@ export default function BiosystemsPage() {
 
   const biosystemsWithStatus = useMemo(() => {
     const onlineMap = {};
+    const lastSeenMap = {};
     devices.forEach((d) => {
-      if (d.biosystem_id && isOnline(d.last_seen_at)) {
-        onlineMap[d.biosystem_id] = true;
+      if (!d.biosystem_id) return;
+      if (isOnline(d.last_seen_at)) onlineMap[d.biosystem_id] = true;
+      if (d.last_seen_at) {
+        lastSeenMap[d.biosystem_id] = pickLatestIso(lastSeenMap[d.biosystem_id], d.last_seen_at);
       }
     });
     return biosystems.map((bs) => ({
       ...bs,
       _online: onlineMap[bs.id] ?? false,
+      _last_seen_at: lastSeenMap[bs.id] || null,
+      _activity_at: pickLatestIso(bs.updated_at, lastSeenMap[bs.id] || null),
       _probes: probesByBiosystem[bs.id] || [],
+      _available_probe_types: availableSensorTypesByBiosystem[bs.id] || [],
     }));
-  }, [biosystems, devices, probesByBiosystem]);
+  }, [biosystems, devices, probesByBiosystem, availableSensorTypesByBiosystem]);
 
   const filtered = useMemo(() => {
     return biosystemsWithStatus.filter((bs) => {

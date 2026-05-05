@@ -17,7 +17,7 @@ export default function BiosystemTable({ biosystems }) {
             <th className={styles.th}>Type</th>
             <th className={styles.th}>Probes</th>
             <th className={styles.th}>Status</th>
-            <th className={styles.th}>Updated</th>
+            <th className={styles.th}>Last Activity</th>
             <th className={styles.th} />
           </tr>
         </thead>
@@ -57,7 +57,7 @@ export default function BiosystemTable({ biosystems }) {
                     {online ? 'Online' : 'Offline'}
                   </span>
                 </td>
-                <td className={styles.td}>{relativeTime(bs.updated_at)}</td>
+                <td className={styles.td}>{relativeTime(bs._activity_at || bs.updated_at)}</td>
                 <td className={styles.td}>
                   <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
                     Open <FiArrowRight aria-hidden="true" />

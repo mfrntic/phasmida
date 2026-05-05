@@ -144,7 +144,10 @@ export default function BiosystemDetailPage() {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
-  const [range, setRange] = useState('24h');
+  const [range, setRange] = useState(
+    () => (typeof window !== 'undefined' && localStorage.getItem('portal_chart_range')) || '24h'
+  );
+  useEffect(() => { localStorage.setItem('portal_chart_range', range); }, [range]);
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
@@ -314,7 +317,7 @@ export default function BiosystemDetailPage() {
     () =>
       allProbes.map((p) => ({
         key: `${p.deviceId}:${p.probe ?? '__legacy'}`,
-        label: `${p.deviceLabel} · ${p.probe || p.sensorType || 'Sensor'}`,
+        label: p.probe || p.sensorType || 'Sensor',
       })),
     [allProbes]
   );

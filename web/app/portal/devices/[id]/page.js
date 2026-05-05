@@ -11,6 +11,7 @@ import styles from '../../portal.module.css';
 import ProbeTabs from '../../components/ProbeTabs';
 import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
+import Collapsible from '../../components/Collapsible';
 
 
 const RANGES = [
@@ -141,7 +142,10 @@ export default function PhysicalDeviceDetailPage() {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
-  const [range, setRange] = useState('24h');
+  const [range, setRange] = useState(
+    () => (typeof window !== 'undefined' && localStorage.getItem('portal_chart_range')) || '24h'
+  );
+  useEffect(() => { localStorage.setItem('portal_chart_range', range); }, [range]);
   const [device, setDevice] = useState(null);
   const [biosystem, setBiosystem] = useState(null);
   const [latestReadings, setLatestReadings] = useState([]);
@@ -323,11 +327,11 @@ export default function PhysicalDeviceDetailPage() {
         </div>
       </section>
 
-      {showDetails ? (
-        <div className={styles.detailsOpen} style={{ marginBottom: '16px' }}>
+      <Collapsible open={showDetails}>
+        <div style={{ marginBottom: 16 }}>
           <DeviceInfoCard device={device} displayName={displayName} biosystem={biosystem} />
         </div>
-      ) : null}
+      </Collapsible>
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

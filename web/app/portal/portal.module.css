@@ -708,17 +708,19 @@
 /* main dash grid */
 .dashGrid {
   display: grid;
-  grid-template-columns: minmax(280px, 1fr) minmax(360px, 1.2fr) minmax(300px, 1fr);
-  grid-template-areas:
-    'metrics video side'
-    'chart   chart side';
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
   gap: 14px;
 }
 
-.colMetrics { grid-area: metrics; display: grid; gap: 12px; align-content: start; }
-.colVideo   { grid-area: video; }
-.colChart   { grid-area: chart; }
-.colSide    { grid-area: side; display: grid; gap: 14px; align-content: start; }
+.colWide    { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.colMetrics { display: grid; gap: 12px; align-content: start; }
+.colVideo   { }
+.colChart   { }
+.colSide    { display: grid; gap: 14px; align-content: start; }
+
+@media (max-width: 900px) {
+  .dashGrid { grid-template-columns: 1fr; }
+}
 
 /* metric cards */
 .metricCard {
@@ -1892,12 +1894,12 @@
   font-family: var(--font-mono, monospace);
 }
 
-/* Device detail info card */
+/* Device detail info card — animated collapse using grid-template-rows trick */
 .detailsOpen {
   display: grid;
   grid-template-rows: 1fr;
   opacity: 1;
-  transition: grid-template-rows 0.22s ease, opacity 0.22s ease;
+  transition: grid-template-rows 0.28s ease, opacity 0.22s ease, margin 0.22s ease;
 }
 
 .detailsClosed {
@@ -1905,8 +1907,8 @@
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
-  margin-bottom: 0 !important;
-  transition: grid-template-rows 0.18s ease, opacity 0.18s ease;
+  margin: 0 !important;
+  transition: grid-template-rows 0.22s ease, opacity 0.18s ease, margin 0.22s ease;
 }
 
 .detailsOpen > *,
@@ -1918,10 +1920,82 @@
 .deviceInfoCard {
   border-radius: 14px;
   border: 1px solid var(--portal-border);
-  background: var(--portal-card-bg);
-  padding: 20px 24px;
+  background:
+    linear-gradient(135deg, rgba(108, 142, 191, 0.04) 0%, rgba(108, 142, 191, 0) 60%),
+    var(--portal-card-bg);
+  padding: 18px 20px;
+  position: relative;
+  overflow: hidden;
+}
+
+.deviceInfoCard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--portal-accent, #6c8ebf), transparent);
+  opacity: 0.4;
+}
+
+.deviceInfoGrid {
   display: grid;
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+}
+
+.deviceInfoTile {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--portal-surface-soft, rgba(255, 255, 255, 0.02));
+  border: 1px solid transparent;
+  transition: border-color 0.15s ease, background 0.15s ease;
+  min-width: 0;
+}
+
+.deviceInfoTile:hover {
+  border-color: var(--portal-border);
+}
+
+.deviceInfoTileFull {
+  grid-column: 1 / -1;
+}
+
+.deviceInfoTileIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(108, 142, 191, 0.1);
+  color: var(--portal-accent, #6c8ebf);
+  flex-shrink: 0;
+}
+
+.deviceInfoTileBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.deviceInfoTileLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  font-weight: 500;
+}
+
+.deviceInfoTileValue {
+  font-size: 14px;
+  color: var(--portal-text);
+  font-weight: 500;
+  word-break: break-word;
 }
 
 .deviceInfoCardHeader {
@@ -2101,6 +2175,15 @@
 
 .biosystemTileOffline { opacity: 0.82; }
 
+/* Wide variant — span 2 columns when biosystem has lots of probes/targets */
+.biosystemTileWide {
+  grid-column: span 2;
+}
+
+@media (max-width: 1100px) {
+  .biosystemTileWide { grid-column: span 1; }
+}
+
 /* Cover — taller, richer gradient */
 .biosystemTileCover {
   position: relative;
@@ -2185,10 +2268,123 @@
   border-bottom: 1px solid var(--portal-border);
 }
 
+.biosystemTileAvailableProbeTypes {
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.biosystemTileAvailableProbeTypes .biosystemTileTags {
+  padding: 0;
+  border-bottom: none;
+}
+
 /* Metric cells row */
 .biosystemTileMetrics {
   display: grid;
   grid-template-columns: 1fr 1fr;
+}
+
+/* Section title (Probes / Targets) */
+.biosystemTileSectionTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--portal-text-dim);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+
+/* Probes section */
+.biosystemTileProbes {
+  padding: 14px 22px;
+  border-top: 1px solid var(--portal-border);
+}
+
+.biosystemTileProbeList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.biosystemTileProbeItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--portal-surface-soft);
+  border: 1px solid var(--portal-border);
+  min-width: 0;
+}
+
+.biosystemTileProbeBody {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.biosystemTileProbeName {
+  font-size: 13px;
+  color: var(--portal-text);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.biosystemTileProbeDevice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Targets section */
+.biosystemTileTargets {
+  padding: 14px 22px;
+  border-top: 1px solid var(--portal-border);
+}
+
+.biosystemTileTargetGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.biosystemTileTargets .biosystemTileMetric {
+  padding: 8px 12px;
+  background: var(--portal-surface-soft);
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  gap: 2px;
+}
+
+.biosystemTileTargetRange {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  margin: 0;
+}
+
+.biosystemTileTargetRange .biosystemTileMetricUnit {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--portal-text-dim);
+  margin-left: 3px;
 }
 
 .biosystemTileMetric {
@@ -2255,4 +2451,89 @@
   .biosystemTiles { grid-template-columns: 1fr; }
   .biosystemTileMetrics { grid-template-columns: 1fr; }
   .biosystemTileMetric + .biosystemTileMetric { border-left: none; border-top: 1px solid var(--portal-border); }
+}
+
+/* Home dashboard — devices + probes stack */
+.deviceProbeStack {
+  display: grid;
+  gap: 14px;
+}
+
+.deviceProbeCard {
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.deviceProbeHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.deviceProbeHeaderInfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.deviceProbeTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.deviceProbeMeta {
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  margin-top: 2px;
+}
+
+.probeStack {
+  display: grid;
+  gap: 12px;
+}
+
+.probeBlock {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0 0 0;
+  border-top: 1px dashed var(--portal-border);
+}
+
+.probeBlock:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.probeBlockHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.probeBlockTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+}
+
+.probeBlockTime {
+  font-size: 11px;
+  color: var(--portal-text-dim);
 }
