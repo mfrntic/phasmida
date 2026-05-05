@@ -5,9 +5,9 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
-import { ENV_DEVICE_LABELS } from '../mock-data';
 import { isOnline, relativeTime } from '../biosystems/utils';
 import DevicesHeader from './DevicesHeader';
+import Spinner from '../components/Spinner';
 import DevicesToolbar from './DevicesToolbar';
 import DeviceTile from './DeviceTile';
 import DeviceTable from './DeviceTable';
@@ -32,12 +32,6 @@ async function parseJsonSafe(response) {
   } catch {
     return null;
   }
-}
-
-function deviceTypeBadgeClass(device_type) {
-  if (device_type === 'ENV-PRO-01') return `${styles.deviceTypeBadge} ${styles.deviceTypeBadgePro}`;
-  if (device_type === 'ENV-III-01') return `${styles.deviceTypeBadge} ${styles.deviceTypeBadgeIII}`;
-  return `${styles.deviceTypeBadge} ${styles.deviceTypeBadgeDefault}`;
 }
 
 export default function PortalDevicesPage() {
@@ -110,7 +104,7 @@ export default function PortalDevicesPage() {
       if (query) {
         const q = query.toLowerCase();
         const label = (d.label || '').toLowerCase();
-        const dt = (ENV_DEVICE_LABELS[d.device_type] || d.device_type || '').toLowerCase();
+        const dt = (d.device_type || '').toLowerCase();
         const mac = (d.mac_address || '').toLowerCase();
         if (!label.includes(q) && !dt.includes(q) && !mac.includes(q)) return false;
       }
@@ -121,7 +115,7 @@ export default function PortalDevicesPage() {
   const onlineCount = devices.filter((d) => isOnline(d.last_seen_at)).length;
 
   if (auth.isLoading) {
-    return <p className={styles.message}>Loading...</p>;
+    return <Spinner />;
   }
 
   return (
@@ -153,8 +147,7 @@ export default function PortalDevicesPage() {
               biosystemMap={biosystemMap}
               isOnline={isOnline}
               relativeTime={relativeTime}
-              deviceTypeBadgeClass={deviceTypeBadgeClass}
-              deviceLabels={ENV_DEVICE_LABELS}
+
             />
           ))}
         </div>
@@ -164,8 +157,7 @@ export default function PortalDevicesPage() {
           biosystemMap={biosystemMap}
           isOnline={isOnline}
           relativeTime={relativeTime}
-          deviceTypeBadgeClass={deviceTypeBadgeClass}
-          deviceLabels={ENV_DEVICE_LABELS}
+
         />
       )}
     </div>

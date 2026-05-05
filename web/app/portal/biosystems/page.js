@@ -6,6 +6,7 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
+import Spinner from '../components/Spinner';
 import { FILTERS } from './constants';
 import { isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
@@ -140,7 +141,7 @@ export default function BiosystemsPage() {
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
 
   if (auth.isLoading) {
-    return <p className={styles.message}>Loading...</p>;
+    return <Spinner />;
   }
 
   return (

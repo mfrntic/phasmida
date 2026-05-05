@@ -26,7 +26,7 @@ export default function MetricCard({
   const scaledValue = value * factor;
   const min = target?.min != null ? target.min * factor : null;
   const max = target?.max != null ? target.max * factor : null;
-  const hasTargetRange = min != null && max != null;
+  const hasTargetRange = min != null && max != null && !(min === 0 && max === 0);
   const inRange = hasTargetRange ? scaledValue >= min && scaledValue <= max : true;
   const span = min != null && max != null ? Math.max(max - min, 1) : 1;
   // visual range padded by 25% each side so the dot sits inside the bar
@@ -61,16 +61,16 @@ export default function MetricCard({
             : scaledValue}
         <span className={styles.metricUnit}>{unit}</span>
       </p>
-      <div className={styles.metricBar} aria-hidden="true">
-        <div className={styles.metricBarTrack} />
-        {hasTargetRange ? (
+      {hasTargetRange ? (
+        <div className={styles.metricBar} aria-hidden="true">
+          <div className={styles.metricBarTrack} />
           <div
             className={styles.metricBarTarget}
             style={{ left: `${targetStart}%`, width: `${targetEnd - targetStart}%` }}
           />
-        ) : null}
-        <div className={styles.metricBarDot} style={{ left: `${dotPos}%` }} />
-      </div>
+          <div className={styles.metricBarDot} style={{ left: `${dotPos}%` }} />
+        </div>
+      ) : null}
       {hasTargetRange ? (
         <p className={styles.metricRange}>
           Target {min}–{max}{unit}

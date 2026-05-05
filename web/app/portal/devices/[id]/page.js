@@ -11,9 +11,11 @@ import styles from '../../portal.module.css';
 import ProbeTabs from '../../components/ProbeTabs';
 import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
-import { ENV_DEVICE_LABELS } from '../../mock-data';
+
 
 const RANGES = [
+  { key: '1h', label: '1h', hours: 1 },
+  { key: '3h', label: '3h', hours: 3 },
   { key: '6h', label: '6h', hours: 6 },
   { key: '24h', label: '24h', hours: 24 },
   { key: '7d', label: '7d', hours: 24 * 7 },
@@ -40,12 +42,6 @@ function relativeTime(iso) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-function deviceTypeBadgeClass(device_type, stylesObj) {
-  if (device_type === 'ENV-PRO-01') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgePro}`;
-  if (device_type === 'ENV-III-01') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeIII}`;
-  return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeDefault}`;
-}
-
 function sensorTypeBadgeClass(sensorType, stylesObj) {
   if (sensorType === 'env-pro') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgePro}`;
   if (sensorType === 'env-iii') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeIII}`;
@@ -67,15 +63,52 @@ async function parseJsonSafe(response) {
   }
 }
 
+function extractNumericMeasurements(measurements) {
+  if (!measurements || typeof measurements !== 'object') return {};
+
+  const result = {};
+  for (const [metric, rawValue] of Object.entries(measurements)) {
+    if (typeof rawValue === 'number') {
+      result[metric] = rawValue;
+      continue;
+    }
+
+    if (rawValue && typeof rawValue === 'object' && typeof rawValue.value === 'number') {
+      result[metric] = rawValue.value;
+    }
+  }
+
+  return result;
+}
+
+async function fetchAllTelemetryPages(authedFetch, baseUrl) {
+  const allRecords = [];
+  let cursor = null;
+  do {
+    const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
+    let r, p;
+    try {
+      r = await authedFetch(url);
+      p = await r.json();
+    } catch {
+      break;
+    }
+    if (!r.ok || !Array.isArray(p?.data)) break;
+    allRecords.push(...p.data);
+    cursor = p.nextCursor ?? null;
+  } while (cursor);
+  return allRecords;
+}
+
 function buildChartPoints(records) {
   if (!Array.isArray(records)) return [];
   return records
     .filter((r) => r?.timestamp)
     .map((r) => ({
       timestamp: r.timestamp,
-      temperature: r.measurements?.temperature ?? null,
-      humidity: r.measurements?.humidity ?? null,
+      ...extractNumericMeasurements(r.measurements),
     }))
+    .filter((point) => Object.keys(point).length > 1)
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
@@ -191,10 +224,9 @@ export default function PhysicalDeviceDetailPage() {
               const probeParam = probeEntry.probe != null
                 ? `&probe=${encodeURIComponent(probeEntry.probe)}`
                 : '';
-              const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=1000${probeParam}`;
-              const r = await authedFetch(url);
-              const p = await parseJsonSafe(r);
-              const data = r.ok && Array.isArray(p?.data) ? buildChartPoints(p.data) : [];
+              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=5000${probeParam}`;
+              const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+              const data = buildChartPoints(records);
               return [probeKey, data];
             } catch {
               return [probeKey, []];
@@ -255,8 +287,8 @@ export default function PhysicalDeviceDetailPage() {
     );
   }
 
-  const displayName = ENV_DEVICE_LABELS[device.device_type] || device.device_type;
-  const badgeClass = deviceTypeBadgeClass(device.device_type, styles);
+  const displayName = device.device_type;
+  const badgeClass = `${styles.deviceTypeBadge} ${styles.deviceTypeBadgeDefault}`;
 
   return (
     <div className={styles.dashboard}>
@@ -291,9 +323,11 @@ export default function PhysicalDeviceDetailPage() {
         </div>
       </section>
 
-      <div className={showDetails ? styles.detailsOpen : styles.detailsClosed}>
-        <DeviceInfoCard device={device} displayName={displayName} biosystem={biosystem} />
-      </div>
+      {showDetails ? (
+        <div className={styles.detailsOpen} style={{ marginBottom: '16px' }}>
+          <DeviceInfoCard device={device} displayName={displayName} biosystem={biosystem} />
+        </div>
+      ) : null}
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

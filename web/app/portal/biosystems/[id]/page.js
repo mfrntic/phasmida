@@ -13,6 +13,8 @@ import ProbeTabPanel from '../../components/ProbeTabPanel';
 import { isOnline, relativeTime } from '../utils';
 
 const RANGES = [
+  { key: '1h', label: '1h', hours: 1 },
+  { key: '3h', label: '3h', hours: 3 },
   { key: '6h', label: '6h', hours: 6 },
   { key: '24h', label: '24h', hours: 24 },
   { key: '7d', label: '7d', hours: 24 * 7 },
@@ -36,6 +38,43 @@ async function parseJsonSafe(response) {
   } catch {
     return null;
   }
+}
+
+function extractNumericMeasurements(measurements) {
+  if (!measurements || typeof measurements !== 'object') return {};
+
+  const result = {};
+  for (const [metric, rawValue] of Object.entries(measurements)) {
+    if (typeof rawValue === 'number') {
+      result[metric] = rawValue;
+      continue;
+    }
+
+    if (rawValue && typeof rawValue === 'object' && typeof rawValue.value === 'number') {
+      result[metric] = rawValue.value;
+    }
+  }
+
+  return result;
+}
+
+async function fetchAllTelemetryPages(authedFetch, baseUrl) {
+  const allRecords = [];
+  let cursor = null;
+  do {
+    const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
+    let r, p;
+    try {
+      r = await authedFetch(url);
+      p = await r.json();
+    } catch {
+      break;
+    }
+    if (!r.ok || !Array.isArray(p?.data)) break;
+    allRecords.push(...p.data);
+    cursor = p.nextCursor ?? null;
+  } while (cursor);
+  return allRecords;
 }
 
 function buildTargets(biosystem) {
@@ -87,16 +126,14 @@ function buildChartPoints(telemetryByDevice) {
     records.forEach((record) => {
       const ts = record?.timestamp;
       if (!ts) return;
-      const m = record?.measurements || {};
       const existing = bucket.get(ts) || { timestamp: ts };
-      if (typeof m.temperature === 'number') existing.temperature = m.temperature;
-      if (typeof m.humidity === 'number') existing.humidity = m.humidity;
+      Object.assign(existing, extractNumericMeasurements(record?.measurements));
       bucket.set(ts, existing);
     });
   });
 
   return Array.from(bucket.values())
-    .filter((p) => p.temperature !== undefined || p.humidity !== undefined)
+    .filter((p) => Object.keys(p).length > 1)
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
@@ -213,19 +250,16 @@ export default function BiosystemDetailPage() {
             const probeKey = `${deviceId}:${probe ?? '__legacy'}`;
             try {
               const probeParam = probe != null ? `&probe=${encodeURIComponent(probe)}` : '';
-              const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=1000${probeParam}`;
-              const r = await authedFetch(url);
-              const p = await parseJsonSafe(r);
-              const data = r.ok && Array.isArray(p?.data)
-                ? p.data
-                    .filter((rec) => rec?.timestamp)
-                    .map((rec) => ({
-                      timestamp: rec.timestamp,
-                      temperature: rec.measurements?.temperature ?? null,
-                      humidity: rec.measurements?.humidity ?? null,
-                    }))
-                    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime())
-                : [];
+              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=5000${probeParam}`;
+              const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+              const data = records
+                .filter((rec) => rec?.timestamp)
+                .map((rec) => ({
+                  timestamp: rec.timestamp,
+                  ...extractNumericMeasurements(rec.measurements),
+                }))
+                .filter((point) => Object.keys(point).length > 1)
+                .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
               return [probeKey, data];
             } catch {
               return [`${deviceId}:${probe ?? '__legacy'}`, []];

@@ -1,5 +1,6 @@
 'use client';
 
+import { MdOutlineSensors } from 'react-icons/md';
 import styles from '../portal.module.css';
 
 /**
@@ -12,14 +13,11 @@ import styles from '../portal.module.css';
  */
 export default function ProbeTabs({ probes, activeKey, onChange }) {
   if (!probes || probes.length === 0) return null;
-  // Single probe: no tabs needed — still render for consistent layout when
-  // caller always shows the bar, but skip if caller decides.
   return (
     <div
-      className={styles.filterChips}
+      className={styles.probeTabs}
       role="tablist"
       aria-label="Select probe"
-      style={{ marginBottom: '16px' }}
     >
       {probes.map((p) => (
         <button
@@ -28,8 +26,9 @@ export default function ProbeTabs({ probes, activeKey, onChange }) {
           role="tab"
           aria-selected={activeKey === p.key}
           onClick={() => onChange(p.key)}
-          className={`${styles.filterChip} ${activeKey === p.key ? styles.filterChipActive : ''}`}
+          className={`${styles.probeTab} ${activeKey === p.key ? styles.probeTabActive : ''}`}
         >
+          <MdOutlineSensors size={15} className={styles.probeTabIcon} aria-hidden="true" />
           {p.label}
         </button>
       ))}

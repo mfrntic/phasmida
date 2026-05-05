@@ -1,10 +1,12 @@
 'use client';
 
+import { useMemo } from 'react';
 import { FiThermometer, FiActivity } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
 import styles from '../portal.module.css';
 import MetricCard from './MetricCard';
-import TelemetryChart from './TelemetryChart';
+import Spinner from './Spinner';
+import { SingleMetricTelemetryChart } from './TelemetryChart';
 
 const METRIC_ICONS = {
   temperature: FiThermometer,
@@ -23,10 +25,25 @@ function toMetricLabel(metric) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+// Downsample to at most maxPoints — picks midpoint of each bucket (fast, preserves shape)
+function downsample(points, maxPoints) {
+  if (points.length <= maxPoints) return points;
+  const bucketSize = points.length / maxPoints;
+  const result = [];
+  for (let i = 0; i < maxPoints; i++) {
+    const start = Math.floor(i * bucketSize);
+    const end = Math.min(Math.floor((i + 1) * bucketSize), points.length);
+    result.push(points[Math.floor((start + end) / 2)]);
+  }
+  return result;
+}
+
 const RANGES = [
-  { key: '6h', label: '6h' },
-  { key: '24h', label: '24h' },
-  { key: '7d', label: '7d' },
+  { key: '1h',  label: '1h',  hours: 1,      maxPoints: null  },  // no downsample
+  { key: '3h',  label: '3h',  hours: 3,      maxPoints: null  },  // no downsample
+  { key: '6h',  label: '6h',  hours: 6,      maxPoints: 500   },
+  { key: '24h', label: '24h', hours: 24,     maxPoints: 720   },
+  { key: '7d',  label: '7d',  hours: 24 * 7, maxPoints: 1008  },
 ];
 
 /**
@@ -52,7 +69,39 @@ export default function ProbeTabPanel({
   onRangeChange,
   chartHeight = 280,
 }) {
-  const metricEntries = Object.entries(measurements).filter(([, value]) => typeof value === 'number');
+  // Defer heavy filtering+rendering so tab/range buttons respond instantly
+  const deferredPoints = useMemo(() => {
+    const rangeCfg = RANGES.find((item) => item.key === range) || RANGES[3];
+    const fromMs = Date.now() - rangeCfg.hours * 60 * 60 * 1000;
+    const filtered = chartPoints.filter((point) => {
+      if (!point?.timestamp) return false;
+      const ts = new Date(point.timestamp).getTime();
+      return Number.isFinite(ts) && ts >= fromMs;
+    });
+    return rangeCfg.maxPoints ? downsample(filtered, rangeCfg.maxPoints) : filtered;
+  }, [chartPoints, range]);
+
+  const visibleChartPoints = deferredPoints;
+  const isStale = false;
+
+  // Order: metrics that have a target entry first (in targets order), then remaining measurements
+  const targetKeys = targets ? Object.keys(targets) : [];
+  const measuredMetrics = Object.entries(measurements).filter(([, value]) => typeof value === 'number');
+  const measuredKeys = measuredMetrics.map(([k]) => k);
+  const orderedKeys = [
+    ...targetKeys.filter((k) => measuredKeys.includes(k)),
+    ...measuredKeys.filter((k) => !targetKeys.includes(k)),
+  ];
+  const metricEntries = orderedKeys.map((k) => [k, measurements[k]]);
+  const chartMetricSet = new Set(orderedKeys);
+  for (const point of visibleChartPoints) {
+    for (const [key, pointValue] of Object.entries(point)) {
+      if (key !== 'timestamp' && typeof pointValue === 'number') {
+        chartMetricSet.add(key);
+      }
+    }
+  }
+  const chartMetricKeys = Array.from(chartMetricSet);
 
   return (
     <div>
@@ -83,7 +132,6 @@ export default function ProbeTabPanel({
         <header className={styles.chartHead}>
           <div>
             <p className={styles.panelTitle}>Telemetry · {probeLabel}</p>
-            <p className={styles.chartSub}>Telemetry trends · target ranges shaded when configured</p>
           </div>
           <div className={styles.rangeRow} role="tablist" aria-label="Time range">
             {RANGES.map((r) => (
@@ -101,11 +149,23 @@ export default function ProbeTabPanel({
           </div>
         </header>
         {isLoadingChart ? (
-          <p className={styles.message}>Loading chart...</p>
-        ) : chartPoints.length === 0 ? (
+          <Spinner />
+        ) : chartMetricKeys.length === 0 ? (
           <p className={styles.message}>No telemetry in selected range.</p>
         ) : (
-          <TelemetryChart points={chartPoints} targets={targets} height={chartHeight} />
+          <div className={styles.metricChartsStack} style={isStale ? { opacity: 0.5, transition: 'opacity 0.15s' } : { opacity: 1, transition: 'opacity 0.15s' }}>
+            {chartMetricKeys.map((metric) => (
+              <section key={metric} className={styles.metricChartCard}>
+                <p className={styles.metricChartTitle}>{toMetricLabel(metric)}</p>
+                <SingleMetricTelemetryChart
+                  points={visibleChartPoints}
+                  targets={targets}
+                  metricKey={metric}
+                  height={chartHeight}
+                />
+              </section>
+            ))}
+          </div>
         )}
       </article>
     </div>

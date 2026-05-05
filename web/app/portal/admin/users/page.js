@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
+import Spinner from '../../components/Spinner';
 import UsersToolbar from './_components/UsersToolbar';
 import UsersTable from './_components/UsersTable';
 import UsersPagination from './_components/UsersPagination';
@@ -194,7 +195,7 @@ export default function PortalAdminUsersPage() {
   }
 
   if (auth.isLoading) {
-    return <p className={styles.message}>Loading...</p>;
+    return <Spinner />;
   }
 
   if (!isAdmin) {

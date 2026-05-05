@@ -12,7 +12,6 @@ const biosystemFields = {
     description: 'Dynamic list of metric targets (temperature, humidity, soil_moisture, light, …).',
     items: {
       type: 'object',
-      required: ['metric', 'min', 'max'],
       properties: {
         metric: { type: 'string', minLength: 1, maxLength: 80, description: 'Sensor metric key, e.g. temperature, humidity, soil_moisture.' },
         min: { type: 'number' },

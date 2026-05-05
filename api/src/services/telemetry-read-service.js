@@ -53,7 +53,9 @@ function createTelemetryReadService (db) {
    * "Latest" decided by meta.received_at, with _id as tie-breaker.
    */
   async function getLatestPerProbe (deviceId, includeUnits = false) {
-    // First, find the latest _id for each probe
+    // Find the latest document _id for each probe.
+    // $sort before $group ensures $first picks the newest document.
+    // _id is a monotonically increasing ObjectId, so _id DESC = newest first.
     const latestPipeline = [
       {
         $match: {
@@ -61,14 +63,13 @@ function createTelemetryReadService (db) {
         }
       },
       {
+        $sort: { _id: -1 }
+      },
+      {
         $group: {
           _id: '$meta.probe',
-          latestId: {
-            $first: '$_id' // Since collection is sorted by received_at DESC, _id DESC via index
-          },
-          latestReceivedAt: {
-            $first: '$meta.received_at'
-          }
+          latestId: { $first: '$_id' },
+          latestReceivedAt: { $first: '$meta.received_at' }
         }
       },
       {

@@ -409,6 +409,27 @@
   color: var(--portal-text-dim);
 }
 
+.spinnerWrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 48px 0;
+}
+
+.spinner {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--portal-border);
+  border-top-color: var(--portal-accent, #6c8ebf);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .split {
   display: grid;
   grid-template-columns: 1.2fr 0.8fr;
@@ -598,10 +619,10 @@
   justify-content: center;
   background: none;
   border: 1px solid var(--portal-border);
-  border-radius: 6px;
+  border-radius: 999px;
   color: var(--portal-text-dim);
   cursor: pointer;
-  padding: 5px 8px;
+  padding: 8px 8px;
   line-height: 1;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
 }
@@ -1017,6 +1038,23 @@
   color: var(--portal-text-dim);
 }
 
+.metricChartsStack {
+  display: grid;
+  gap: 12px;
+}
+
+.metricChartCard {
+  display: grid;
+  gap: 8px;
+}
+
+.metricChartTitle {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--portal-text-dim);
+}
+
 /* alerts */
 .alertsCard {
   border: 1px solid var(--portal-border);
@@ -1162,7 +1200,7 @@
   border-radius: 999px;
   border: 1px solid var(--portal-accent);
   background: var(--portal-accent);
-  color: #0c1a10;
+  color: #0c1a10; 
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
@@ -1231,6 +1269,52 @@
 .filterChipActive {
   background: var(--portal-nav-active);
   color: var(--portal-text);
+}
+
+/* ── Probe tabs (sensor selector) ─────────────────────────── */
+.probeTabs {
+  display: inline-flex;
+  gap: 2px;
+  border-bottom: 2px solid var(--portal-border);
+  margin-bottom: 20px;
+}
+
+.probeTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -2px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.probeTab:hover {
+  color: var(--portal-text);
+}
+
+.probeTabActive {
+  color: var(--portal-accent);
+  border-bottom-color: var(--portal-accent);
+}
+
+.probeTabActive:hover {
+  color: var(--portal-accent);
+}
+
+.probeTabIcon {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+
+.probeTabActive .probeTabIcon {
+  opacity: 1;
 }
 
 .viewToggle {
@@ -1821,6 +1905,7 @@
   grid-template-rows: 0fr;
   opacity: 0;
   pointer-events: none;
+  margin-bottom: 0 !important;
   transition: grid-template-rows 0.18s ease, opacity 0.18s ease;
 }
 

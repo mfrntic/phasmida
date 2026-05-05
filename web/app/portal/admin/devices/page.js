@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
+import Spinner from '../../components/Spinner';
 import DevicesToolbar from './_components/DevicesToolbar';
 import DevicesTable from './_components/DevicesTable';
 import DevicesPagination from './_components/DevicesPagination';
@@ -171,7 +172,7 @@ export default function PortalAdminDevicesPage() {
   }
 
   if (auth.isLoading) {
-    return <p className={styles.message}>Loading...</p>;
+    return <Spinner />;
   }
 
   if (!isAdmin) {

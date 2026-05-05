@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { FiArrowRight } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-export default function DeviceTile({ device, biosystemMap, isOnline, relativeTime, deviceTypeBadgeClass, deviceLabels }) {
+export default function DeviceTile({ device, biosystemMap, isOnline, relativeTime }) {
   const online = isOnline(device.last_seen_at);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-  const displayName = deviceLabels[device.device_type] || device.device_type;
-  const badgeClass = deviceTypeBadgeClass(device.device_type);
+  const displayName = device.device_type;
+  const badgeClass = styles.deviceTypeBadge;
 
   return (
     <Link
