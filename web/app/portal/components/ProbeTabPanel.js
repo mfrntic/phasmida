@@ -88,9 +88,10 @@ export default function ProbeTabPanel({
   const targetKeys = targets ? Object.keys(targets) : [];
   const measuredMetrics = Object.entries(measurements).filter(([, value]) => typeof value === 'number');
   const measuredKeys = measuredMetrics.map(([k]) => k);
+  const measuredKeysLower = measuredKeys.map((k) => k.toLowerCase());
   const orderedKeys = [
-    ...targetKeys.filter((k) => measuredKeys.includes(k)),
-    ...measuredKeys.filter((k) => !targetKeys.includes(k)),
+    ...targetKeys.filter((k) => measuredKeysLower.includes(k)).map((k) => measuredKeys[measuredKeysLower.indexOf(k)]),
+    ...measuredKeys.filter((k) => !targetKeys.includes(k.toLowerCase())),
   ];
   const metricEntries = orderedKeys.map((k) => [k, measurements[k]]);
   const chartMetricSet = new Set(orderedKeys);
@@ -119,10 +120,10 @@ export default function ProbeTabPanel({
             icon={getIcon(metric)}
             label={toMetricLabel(metric)}
             value={val}
-            unit={targets?.[metric]?.unit ?? ''}
-            unitFactor={targets?.[metric]?.unitFactor ?? 1}
-            target={targets?.[metric]}
-            format={targets?.[metric]?.precision ?? 1}
+            unit={targets?.[metric.toLowerCase()]?.unit ?? ''}
+            unitFactor={targets?.[metric.toLowerCase()]?.unitFactor ?? 1}
+            target={targets?.[metric.toLowerCase()]}
+            format={targets?.[metric.toLowerCase()]?.precision ?? 1}
           />
         ))}
       </div>

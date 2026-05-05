@@ -48,9 +48,7 @@ export default function MetricCard({
             <><FiCheckCircle aria-hidden="true" /> In range</>
           ) : (
             <><FiAlertTriangle aria-hidden="true" /> Out of range</>
-          )) : (
-            <>No target</>
-          )}
+          )) : null}
         </span>
       </header>
       <p className={styles.metricValue}>

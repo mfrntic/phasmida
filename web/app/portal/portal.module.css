@@ -517,6 +517,7 @@
 .heroStats {
   display: inline-flex;
   gap: 12px;
+  align-items: center;
 }
 
 .heroStat {
@@ -527,6 +528,7 @@
   background: var(--portal-card-bg);
   display: grid;
   gap: 4px;
+  text-align: center;
 }
 
 .heroStatLabel {
@@ -807,20 +809,41 @@
   color: #d66a6a;
 }
 
+.metricAlert .metricValue {
+  color: #d66a6a;
+}
+
+.metricAlert .metricUnit {
+  color: #d66a6a;
+}
+
+.metricAlert .metricIcon {
+  background: color-mix(in oklab, #d66a6a 18%, transparent);
+  color: #d66a6a;
+}
+
+.metricAlert .metricRange {
+  color: #d66a6a;
+}
+
 .metricValue {
   font-family: var(--font-display);
   font-size: 38px;
   font-weight: 700;
   line-height: 1;
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
+  justify-content: center;
   gap: 6px;
 }
 
 .metricUnit {
-  font-size: 22px;
+  font-size: 20px;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 300;
+  letter-spacing: 0.04em;
   color: var(--portal-text-dim);
-  font-weight: 500;
 }
 
 .metricBar {
@@ -853,6 +876,10 @@
   background: var(--portal-accent);
   transform: translate(-50%, -50%);
   box-shadow: 0 0 0 4px color-mix(in oklab, var(--portal-accent) 25%, transparent);
+}
+
+.metricAlert .metricBarTarget {
+  background: color-mix(in oklab, #d66a6a 35%, transparent);
 }
 
 .metricAlert .metricBarDot {

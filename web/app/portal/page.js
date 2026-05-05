@@ -15,6 +15,7 @@ import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from './portal.module.css';
 import AlertsPanel from './components/AlertsPanel';
 import CareLogPanel from './components/CareLogPanel';
+import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
 import TerrariumSwitcher from './components/TerrariumSwitcher';
 import Spinner from './components/Spinner';
@@ -63,7 +64,7 @@ function buildTargets(biosystem) {
   const result = {};
   for (const t of biosystem.targets) {
     if (!t.metric) continue;
-    result[t.metric] = {
+    result[t.metric.toLowerCase()] = {
       min: t.min ?? null,
       max: t.max ?? null,
       unit: t.unit ?? '',
@@ -209,36 +210,17 @@ export default function PortalHomePage() {
 
   return (
     <div className={styles.dashboard}>
-      <header className={styles.dashHero}>
-        <div>
-          <p className={styles.dashEyebrow}>Smart Cloud · Live</p>
-          <h2 className={styles.dashTitle}>Your biosystems, at a glance</h2>
-          <p className={styles.dashSub}>
-            Live readings from every probe. Switch biosystems to focus your view.
-          </p>
-        </div>
-        <div className={styles.heroStats}>
-          <div className={styles.heroStat}>
-            <span className={styles.heroStatLabel}>Online</span>
-            <span className={styles.heroStatValue}>
-              {onlineCount}<span className={styles.heroStatDim}>/{switcherItems.length}</span>
-            </span>
-          </div>
-          <div className={styles.heroStat}>
-            <span className={styles.heroStatLabel}>Offline</span>
-            <span className={styles.heroStatValue}>{offlineCount}</span>
-          </div>
-          <div className={styles.heroStat}>
-            <span className={styles.heroStatLabel}>Open alerts</span>
-            <span className={styles.heroStatValue}>{openAlerts}</span>
-          </div>
-        </div>
-      </header>
+      <DashHero
+        onlineCount={onlineCount}
+        totalCount={switcherItems.length}
+        offlineCount={offlineCount}
+        openAlerts={openAlerts}
+      />
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
       {isLoading && switcherItems.length === 0 ? (
-        <p className={styles.message}>Loading dashboard…</p>
+        <Spinner />
       ) : switcherItems.length === 0 ? (
         <div className={styles.noDataState}>
           <p className={styles.noDataStateTitle}>No biosystems yet</p>
@@ -326,9 +308,10 @@ export default function PortalHomePage() {
                                 {readings.map((reading, idx) => {
                                   const m = extractNumericMeasurements(reading?.measurements);
                                   const measuredKeys = Object.keys(m);
+                                  const measuredKeysLower = measuredKeys.map((k) => k.toLowerCase());
                                   const orderedKeys = [
-                                    ...targetKeys.filter((k) => measuredKeys.includes(k)),
-                                    ...measuredKeys.filter((k) => !targetKeys.includes(k)),
+                                    ...targetKeys.filter((k) => measuredKeysLower.includes(k)).map((k) => measuredKeys[measuredKeysLower.indexOf(k)]),
+                                    ...measuredKeys.filter((k) => !targetKeys.includes(k.toLowerCase())),
                                   ];
                                   const probeName = reading?.probe || reading?.sensorType || `Probe ${idx + 1}`;
                                   const probeKey = `${reading?.probe ?? '__legacy'}-${idx}`;
@@ -354,10 +337,10 @@ export default function PortalHomePage() {
                                               icon={getMetricIcon(metric)}
                                               label={toMetricLabel(metric)}
                                               value={m[metric]}
-                                              unit={activeTargets?.[metric]?.unit ?? ''}
-                                              unitFactor={activeTargets?.[metric]?.unitFactor ?? 1}
-                                              target={activeTargets?.[metric]}
-                                              format={activeTargets?.[metric]?.precision ?? 1}
+                                              unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}
+                                              unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
+                                              target={activeTargets?.[metric.toLowerCase()]}
+                                              format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
                                             />
                                           ))}
                                         </div>
