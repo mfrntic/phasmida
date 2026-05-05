@@ -2,7 +2,8 @@
 title: 'Backend v1.8 Alert System'
 type: 'feature'
 created: '2026-05-05'
-status: 'draft'
+status: 'in-review'
+baseline_commit: '7fc7bab90d8922402631498567892676ed4edb5c'
 language: 'en'
 context:
   - '{project-root}/_bmad-output/planning-artifacts/prd-phasmida-exotics-v1.md'
@@ -13,6 +14,9 @@ context:
   - '{project-root}/web/app/portal/components/AlertsPanel.js'
   - '{project-root}/web/docs/PORTAL_DASHBOARD.md'
   - '{project-root}/api/README.md'
+  - '{project-root}/api/src/services/email-verification-service.js'
+  - '{project-root}/api/src/plugins/user-auth.js'
+  - '{project-root}/api/src/utils/http-errors.js'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -210,13 +214,13 @@ All routes require `Authorization: Bearer <jwt>`.
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `api/src/plugins/mongodb.js` — Add `alert_rules` collection (regular) with indexes on `userId`, `deviceId+metric+enabled`; add `alerts` collection (regular) with indexes on `userId+at`, `deviceId+ruleId+resolvedAt` — Establishes persistence layer for alert system.
-- [ ] `api/src/services/alert-service.js` — Implement `evaluateTelemetry`, `createDeviceEventAlert`, `createDeviceOfflineAlert`, `resolveDeviceOfflineAlert`, cooldown check, auto-resolve, and `sendAlertEmail` (SMTP) — Core alert domain logic.
-- [ ] `api/src/services/mqtt-ingestion-service.js` — Wire fire-and-forget calls to `alertService` after each ingestion path (telemetry, events, status online/offline) — Activates threshold evaluation and event bridging.
-- [ ] `api/src/routes/alerts/index.js` — Implement `GET /api/alerts`, `PATCH /api/alerts/:id/acknowledge`, `PATCH /api/alerts/:id/snooze`, `DELETE /api/alerts/:id`, and all `/api/alerts/rules` CRUD with ownership/admin enforcement — Delivers user-facing alert API.
-- [ ] `api/src/app.js` — Register `alerts` route plugin after `user-auth` plugin — Integrates alert routes.
-- [ ] `api/src/plugins/env.js` — Add/confirm SMTP env vars required for email delivery — Prevents silent email failures at boot.
-- [ ] `api/tests/alerts.integration.test.js` — Integration tests: rule CRUD, threshold trigger, cooldown skip, auto-resolve, device-offline alert, device-event alert, acknowledge/snooze/dismiss, email tier gate — Proves end-to-end behavior.
+- [x] `api/src/plugins/mongodb.js` — Add `alert_rules` collection (regular) with indexes on `userId`, `deviceId+metric+enabled`; add `alerts` collection (regular) with indexes on `userId+at`, `deviceId+ruleId+resolvedAt` — Establishes persistence layer for alert system.
+- [x] `api/src/services/alert-service.js` — Implement `evaluateTelemetry`, `createDeviceEventAlert`, `createDeviceOfflineAlert`, `resolveDeviceOfflineAlert`, cooldown check, auto-resolve, and `sendAlertEmail` (SMTP) — Core alert domain logic.
+- [x] `api/src/services/mqtt-ingestion-service.js` — Wire fire-and-forget calls to `alertService` after each ingestion path (telemetry, events, status online/offline) — Activates threshold evaluation and event bridging.
+- [x] `api/src/routes/alerts/index.js` — Implement `GET /api/alerts`, `PATCH /api/alerts/:id/acknowledge`, `PATCH /api/alerts/:id/snooze`, `DELETE /api/alerts/:id`, and all `/api/alerts/rules` CRUD with ownership/admin enforcement — Delivers user-facing alert API.
+- [x] `api/src/app.js` — Register `alerts` route plugin after `user-auth` plugin — Integrates alert routes.
+- [x] `api/src/plugins/env.js` — Add/confirm SMTP env vars required for email delivery — SMTP vars already present, no changes needed.
+- [x] `api/tests/alerts.integration.test.js` — Integration tests: rule CRUD, threshold trigger, cooldown skip, auto-resolve, device-offline alert, device-event alert, acknowledge/snooze/dismiss, email tier gate — Proves end-to-end behavior.
 
 **Acceptance Criteria:**
 - Given an enabled alert rule for `temperature above 28`, when a telemetry message with `temperature: 29` arrives via MQTT, then an alert is created with `severity` and `type: "threshold-violation"`.
@@ -229,3 +233,20 @@ All routes require `Authorization: Bearer <jwt>`.
 - Given an `acknowledge` request for an alert owned by a different user, then `404` is returned.
 - Given an alert with `notifyEmail: true` for a user with `subscriptionTier: "advanced"`, then an email is sent and `emailSent` is set to `true`.
 - Given the same scenario but with `subscriptionTier: "free"`, then no email is sent.
+
+## Spec Change Log
+
+## Design Notes
+
+**Alert service constructor pattern:** `AlertService` follows the same constructor pattern as `MqttIngestionService` — takes `(db, log, config)` where `config` supplies `SMTP_*` and `EMAIL_FROM`. This avoids coupling it to the Fastify instance and keeps it unit-testable.
+
+**Fire-and-forget wiring:** All calls from the ingestion service use `void evaluateTelemetry(...)` (no `await`) so evaluation errors never propagate back into the MQTT handler. All evaluation functions wrap their bodies in try/catch and log with `warn`.
+
+**Admin vs. user ownership:** Routes follow the same pattern as `devices/index.js` — admin (`role === 'admin'`) skips the `userId` ownership filter. Non-owner lookups return `404` (not `403`) to prevent existence leakage.
+
+**subscriptionTier field:** Stored directly on `users` document, defaulting to `"free"` when absent. The `verifyUserJwt` decorator already loads the full user document, but for email tier checks the alert service re-fetches `subscriptionTier` from `users` by `userId` to avoid stale cached values.
+
+## Verification
+
+**Commands:**
+- `cd api ; node --test tests/alerts.integration.test.js` — expected: all tests pass, zero failures

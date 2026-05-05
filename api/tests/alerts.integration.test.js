@@ -1,0 +1,571 @@
+'use strict'
+
+const { test, describe, before, after, beforeEach } = require('node:test')
+const assert = require('node:assert/strict')
+const bcrypt = require('bcryptjs')
+const { MongoMemoryServer } = require('mongodb-memory-server')
+const { ObjectId } = require('mongodb')
+
+let mongod
+let app
+
+before(async () => {
+  mongod = await MongoMemoryServer.create()
+
+  process.env.PORT = '3009'
+  process.env.NODE_ENV = 'test'
+  process.env.MONGO_URI = mongod.getUri()
+  process.env.MONGO_DB = 'phasmida_alerts_test'
+  process.env.SERVICE_NAME = 'phasmida-api'
+  process.env.VERSION = '0.1.0'
+  process.env.JWT_SECRET = 'test-super-secret-jwt-key-alerts'
+  process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-a'
+  process.env.MQTT_BROKER_URL = 'mqtt://127.0.0.1:11884'
+  process.env.JWT_EXPIRES_IN = '1h'
+  process.env.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES = '60'
+  process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
+  process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '200'
+  process.env.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX = '200'
+
+  const buildApp = require('../src/app')
+  app = await buildApp({ logger: false })
+})
+
+after(async () => {
+  if (app) await app.close()
+  if (mongod) await mongod.stop()
+})
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+async function createVerifiedUser (email, role = 'user', subscriptionTier = 'free') {
+  const passwordHash = await bcrypt.hash('TestPass!1', 12)
+  const result = await app.mongo.db.collection('users').insertOne({
+    email,
+    password_hash: passwordHash,
+    role,
+    subscriptionTier,
+    email_verified: true,
+    email_verified_at: new Date(),
+    created_at: new Date(),
+    updated_at: new Date()
+  })
+  return result.insertedId
+}
+
+async function loginAs (email) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/auth/login',
+    payload: { email, password: 'TestPass!1' }
+  })
+  assert.equal(response.statusCode, 200, `Login failed for ${email}`)
+  return response.json().access_token
+}
+
+async function issueDevice (adminToken) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/admin/devices',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { device_type: 'GAD-CLIMATE-01', key_type: 'bundled' }
+  })
+  assert.equal(response.statusCode, 201, 'Device creation failed')
+  return response.json()
+}
+
+async function claimDevice (userToken, pairingCode) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: pairingCode }
+  })
+  assert.equal(response.statusCode, 200, 'Device claim failed')
+  return response.json()
+}
+
+// ─── Alert Rule CRUD ──────────────────────────────────────────────────────────
+
+describe('Alert Rules CRUD', () => {
+  let userToken
+  let userId
+  let deviceId
+
+  before(async () => {
+    userId = await createVerifiedUser('rules-user@example.com')
+    const adminId = await createVerifiedUser('rules-admin@example.com', 'admin')
+    const adminToken = await loginAs('rules-admin@example.com')
+    userToken = await loginAs('rules-user@example.com')
+
+    const device = await issueDevice(adminToken)
+    const claimed = await claimDevice(userToken, device.pairing_code)
+    deviceId = claimed.id
+  })
+
+  test('POST /alerts/rules creates a rule', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        metric: 'temperature',
+        condition: 'above',
+        threshold: 28,
+        severity: 'warning'
+      }
+    })
+    assert.equal(res.statusCode, 201)
+    const body = res.json()
+    assert.equal(body.metric, 'temperature')
+    assert.equal(body.condition, 'above')
+    assert.equal(body.threshold, 28)
+    assert.equal(body.severity, 'warning')
+    assert.equal(body.cooldownMs, 900000)
+    assert.equal(body.notifyEmail, false)
+    assert.equal(body.enabled, true)
+  })
+
+  test('POST /alerts/rules returns 400 for outside_range with scalar threshold', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        metric: 'temperature',
+        condition: 'outside_range',
+        threshold: 25,
+        severity: 'warning'
+      }
+    })
+    assert.equal(res.statusCode, 400)
+    assert.equal(res.json().error.code, 'INVALID_THRESHOLD')
+  })
+
+  test('POST /alerts/rules returns 400 for missing metric', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        condition: 'above',
+        threshold: 28,
+        severity: 'warning'
+      }
+    })
+    assert.equal(res.statusCode, 400)
+  })
+
+  test('GET /alerts/rules returns rules for user', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 200)
+    const body = res.json()
+    assert.ok(Array.isArray(body))
+    assert.ok(body.length >= 1)
+  })
+
+  test('PATCH /alerts/rules/:id updates rule', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        metric: 'humidity',
+        condition: 'below',
+        threshold: 30,
+        severity: 'warning'
+      }
+    })
+    const rule = createRes.json()
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/alerts/rules/${rule._id}`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { enabled: false }
+    })
+    assert.equal(patchRes.statusCode, 200)
+    assert.equal(patchRes.json().enabled, false)
+  })
+
+  test('DELETE /alerts/rules/:id removes rule', async () => {
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        metric: 'co2eq',
+        condition: 'above',
+        threshold: 1000,
+        severity: 'warning'
+      }
+    })
+    const rule = createRes.json()
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/alerts/rules/${rule._id}`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(delRes.statusCode, 204)
+
+    const getRes = await app.inject({
+      method: 'GET',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    const rules = getRes.json()
+    assert.ok(!rules.some(r => r._id === rule._id))
+  })
+
+  test('DELETE /alerts/rules/:id returns 404 for other user rule', async () => {
+    const other = await createVerifiedUser('rules-other@example.com')
+    const otherToken = await loginAs('rules-other@example.com')
+
+    const adminToken2 = await loginAs('rules-admin@example.com')
+    const device2 = await issueDevice(adminToken2)
+    await claimDevice(otherToken, device2.pairing_code)
+
+    const createRes = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${otherToken}` },
+      payload: {
+        deviceId: device2.id,
+        metric: 'temperature',
+        condition: 'above',
+        threshold: 30,
+        severity: 'warning'
+      }
+    })
+    const rule = createRes.json()
+
+    const delRes = await app.inject({
+      method: 'DELETE',
+      url: `/alerts/rules/${rule._id}`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(delRes.statusCode, 404)
+  })
+})
+
+// ─── Alert lifecycle ──────────────────────────────────────────────────────────
+
+describe('Alert lifecycle', () => {
+  let userToken
+  let userId
+  let deviceId
+  let alertId
+
+  before(async () => {
+    userId = await createVerifiedUser('lifecycle-user@example.com')
+    const adminToken = await loginAs('rules-admin@example.com')
+    userToken = await loginAs('lifecycle-user@example.com')
+    const device = await issueDevice(adminToken)
+    const claimed = await claimDevice(userToken, device.pairing_code)
+    deviceId = claimed.id
+  })
+
+  async function insertAlert (overrides = {}) {
+    const doc = {
+      userId: new ObjectId(userId),
+      deviceId: new ObjectId(deviceId),
+      ruleId: null,
+      source: 'backend',
+      severity: 'warning',
+      type: 'threshold-violation',
+      title: 'temperature threshold violated',
+      detail: 'temperature value 30 violates rule condition above',
+      metric: 'temperature',
+      value: 30,
+      at: new Date(),
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false,
+      ...overrides
+    }
+    const result = await app.mongo.db.collection('alerts').insertOne(doc)
+    return result.insertedId.toString()
+  }
+
+  test('GET /alerts returns only user alerts', async () => {
+    await insertAlert()
+    const res = await app.inject({
+      method: 'GET',
+      url: '/alerts',
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 200)
+    const { alerts } = res.json()
+    assert.ok(Array.isArray(alerts))
+    assert.ok(alerts.length >= 1)
+    for (const a of alerts) {
+      assert.equal(a.userId.toString(), userId.toString())
+    }
+  })
+
+  test('PATCH /alerts/:id/acknowledge sets acknowledgedAt', async () => {
+    alertId = await insertAlert()
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/alerts/${alertId}/acknowledge`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.json().acknowledgedAt)
+  })
+
+  test('PATCH /alerts/:id/snooze sets snoozedUntil', async () => {
+    const id = await insertAlert()
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/alerts/${id}/snooze`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { durationMs: 3600000 }
+    })
+    assert.equal(res.statusCode, 200)
+    assert.ok(res.json().snoozedUntil)
+  })
+
+  test('PATCH /alerts/:id/snooze returns 400 for invalid durationMs', async () => {
+    const id = await insertAlert()
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/alerts/${id}/snooze`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { durationMs: -1 }
+    })
+    assert.equal(res.statusCode, 400)
+  })
+
+  test('DELETE /alerts/:id removes the alert', async () => {
+    const id = await insertAlert()
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/alerts/${id}`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 204)
+  })
+
+  test('PATCH /alerts/:id/acknowledge returns 404 for other user alert', async () => {
+    const otherId = await createVerifiedUser('lifecycle-other2@example.com')
+    const otherToken = await loginAs('lifecycle-other2@example.com')
+
+    const id = await insertAlert({ userId: otherId })
+    const res = await app.inject({
+      method: 'PATCH',
+      url: `/alerts/${id}/acknowledge`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 404)
+  })
+
+  test('GET /alerts?resolved=false returns only unresolved', async () => {
+    await insertAlert({ resolvedAt: null })
+    await insertAlert({ resolvedAt: new Date() })
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/alerts?resolved=false',
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+    assert.equal(res.statusCode, 200)
+    const { alerts } = res.json()
+    for (const a of alerts) {
+      assert.equal(a.resolvedAt, null)
+    }
+  })
+})
+
+// ─── AlertService unit-style via direct DB ─────────────────────────────────────
+
+describe('AlertService threshold evaluation', () => {
+  let AlertService
+  let db
+  let deviceId
+  let userId
+  let noopLog
+
+  before(async () => {
+    AlertService = require('../src/services/alert-service')
+    db = app.mongo.db
+    deviceId = new ObjectId()
+    userId = new ObjectId()
+    noopLog = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
+  })
+
+  test('evaluateTelemetry creates threshold-violation alert', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const ruleId = (await db.collection('alert_rules').insertOne({
+      userId,
+      deviceId,
+      metric: 'temperature',
+      condition: 'above',
+      threshold: 28,
+      severity: 'warning',
+      cooldownMs: 900000,
+      notifyEmail: false,
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    })).insertedId
+
+    await svc.evaluateTelemetry(deviceId, userId, { temperature: 30 })
+
+    const alert = await db.collection('alerts').findOne({ deviceId, ruleId, type: 'threshold-violation' })
+    assert.ok(alert, 'alert should be created')
+    assert.equal(alert.value, 30)
+    assert.equal(alert.source, 'backend')
+    assert.equal(alert.resolvedAt, null)
+  })
+
+  test('evaluateTelemetry skips when cooldown active', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const deviceId2 = new ObjectId()
+    const userId2 = new ObjectId()
+
+    const ruleId = (await db.collection('alert_rules').insertOne({
+      userId: userId2,
+      deviceId: deviceId2,
+      metric: 'humidity',
+      condition: 'below',
+      threshold: 30,
+      severity: 'warning',
+      cooldownMs: 900000,
+      notifyEmail: false,
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    })).insertedId
+
+    // First violation
+    await svc.evaluateTelemetry(deviceId2, userId2, { humidity: 20 })
+    // Second violation within cooldown
+    await svc.evaluateTelemetry(deviceId2, userId2, { humidity: 20 })
+
+    const count = await db.collection('alerts').countDocuments({ deviceId: deviceId2, ruleId, type: 'threshold-violation' })
+    assert.equal(count, 1, 'only one alert should be created during cooldown')
+  })
+
+  test('evaluateTelemetry auto-resolves when metric returns to range', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const deviceId3 = new ObjectId()
+    const userId3 = new ObjectId()
+
+    const ruleId = (await db.collection('alert_rules').insertOne({
+      userId: userId3,
+      deviceId: deviceId3,
+      metric: 'temperature',
+      condition: 'above',
+      threshold: 28,
+      severity: 'warning',
+      cooldownMs: 0,
+      notifyEmail: false,
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    })).insertedId
+
+    await svc.evaluateTelemetry(deviceId3, userId3, { temperature: 30 })
+    // Now back in range
+    await svc.evaluateTelemetry(deviceId3, userId3, { temperature: 25 })
+
+    const alert = await db.collection('alerts').findOne({ deviceId: deviceId3, ruleId })
+    assert.ok(alert.resolvedAt, 'alert should be auto-resolved')
+  })
+
+  test('createDeviceOfflineAlert creates device-offline alert', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const dId = new ObjectId()
+    const uId = new ObjectId()
+
+    await svc.createDeviceOfflineAlert(dId, uId)
+
+    const alert = await db.collection('alerts').findOne({ deviceId: dId, type: 'device-offline' })
+    assert.ok(alert)
+    assert.equal(alert.severity, 'critical')
+    assert.equal(alert.source, 'backend')
+    assert.equal(alert.resolvedAt, null)
+  })
+
+  test('resolveDeviceOfflineAlert resolves device-offline alert', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const dId = new ObjectId()
+    const uId = new ObjectId()
+
+    await svc.createDeviceOfflineAlert(dId, uId)
+    await svc.resolveDeviceOfflineAlert(dId)
+
+    const alert = await db.collection('alerts').findOne({ deviceId: dId, type: 'device-offline' })
+    assert.ok(alert.resolvedAt)
+  })
+
+  test('createDeviceEventAlert creates device event alert', async () => {
+    const svc = new AlertService(db, noopLog, {})
+    const dId = new ObjectId()
+    const uId = new ObjectId()
+
+    await svc.createDeviceEventAlert(dId, uId, { type: 'sensor-error', severity: 'warning', message: 'Sensor failed' })
+
+    const alert = await db.collection('alerts').findOne({ deviceId: dId, type: 'sensor-error' })
+    assert.ok(alert)
+    assert.equal(alert.source, 'device')
+    assert.equal(alert.severity, 'warning')
+  })
+})
+
+// ─── Email tier gate ─────────────────────────────────────────────────────────
+
+describe('Email tier gating', () => {
+  let AlertService
+  let db
+  let noopLog
+
+  before(async () => {
+    AlertService = require('../src/services/alert-service')
+    db = app.mongo.db
+    noopLog = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
+  })
+
+  test('emailSent stays false for free-tier user even with notifyEmail rule', async () => {
+    const deviceId = new ObjectId()
+    const userId = (await db.collection('users').insertOne({
+      email: 'free-tier@example.com',
+      subscriptionTier: 'free',
+      created_at: new Date()
+    })).insertedId
+
+    const svc = new AlertService(db, noopLog, { SMTP_HOST: '', EMAIL_FROM: '' })
+
+    const ruleId = (await db.collection('alert_rules').insertOne({
+      userId,
+      deviceId,
+      metric: 'temperature',
+      condition: 'above',
+      threshold: 20,
+      severity: 'warning',
+      cooldownMs: 0,
+      notifyEmail: true,
+      enabled: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    })).insertedId
+
+    await svc.evaluateTelemetry(deviceId, userId, { temperature: 25 })
+
+    const alert = await db.collection('alerts').findOne({ deviceId, ruleId })
+    assert.ok(alert)
+    assert.equal(alert.emailSent, false, 'emailSent must be false for free tier')
+  })
+})

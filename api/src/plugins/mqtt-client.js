@@ -4,6 +4,7 @@ const fp = require('fastify-plugin')
 const mqtt = require('mqtt')
 const { randomUUID } = require('node:crypto')
 const MqttIngestionService = require('../services/mqtt-ingestion-service')
+const AlertService = require('../services/alert-service')
 
 const DEVICE_SLUG_RE = /^[0-9a-f]{12}$/
 const SUBSCRIPTIONS = [
@@ -16,7 +17,8 @@ const SUBSCRIPTIONS = [
 async function mqttClientPlugin (fastify) {
   const db = fastify.mongo.db
   const log = fastify.log
-  const ingestion = new MqttIngestionService(db, log)
+  const alertService = new AlertService(db, log, fastify.config)
+  const ingestion = new MqttIngestionService(db, log, alertService)
 
   const client = mqtt.connect(fastify.config.MQTT_BROKER_URL, {
     username: 'phasmida',

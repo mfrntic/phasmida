@@ -5,18 +5,16 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FiArrowRight,
   FiActivity,
-  FiClock,
   FiCpu,
   FiThermometer,
-  FiZap,
 } from 'react-icons/fi';
 import { MdOutlineWaterDrop, MdOutlineSensors } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from './portal.module.css';
-import { mockAlerts } from './mock-data';
 import AlertsPanel from './components/AlertsPanel';
+import CareLogPanel from './components/CareLogPanel';
 import MetricCard from './components/MetricCard';
 import TerrariumSwitcher from './components/TerrariumSwitcher';
 import Spinner from './components/Spinner';
@@ -88,6 +86,7 @@ export default function PortalHomePage() {
   const [devices, setDevices] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
   const [activeBiosystemId, setActiveBiosystemId] = useState(null);
+  const [alerts, setAlerts] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -96,16 +95,20 @@ export default function PortalHomePage() {
     setIsLoading(true);
     setError('');
     try {
-      const [bsRes, devRes] = await Promise.all([
+      const [bsRes, devRes, alertsRes] = await Promise.all([
         authedFetch(`${coreApiBaseUrl}/biosystem/`),
         authedFetch(`${coreApiBaseUrl}/devices/`),
+        authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=20`),
       ]);
       const bsPayload = await parseJsonSafe(bsRes);
       const devPayload = await parseJsonSafe(devRes);
+      const alertsPayload = await parseJsonSafe(alertsRes);
       const bsList = bsRes.ok && Array.isArray(bsPayload) ? bsPayload : [];
       const devList = devRes.ok && Array.isArray(devPayload) ? devPayload : [];
+      const alertsList = alertsRes.ok && alertsPayload?.alerts ? alertsPayload.alerts.map((a) => ({ ...a, id: a._id })) : [];
       setBiosystems(bsList);
       setDevices(devList);
+      setAlerts(alertsList);
 
       const attached = devList.filter((d) => d.biosystem_id);
       const entries = await Promise.all(
@@ -201,7 +204,7 @@ export default function PortalHomePage() {
 
   const onlineCount = switcherItems.filter((s) => s.status === 'online').length;
   const offlineCount = switcherItems.length - onlineCount;
-  const openAlerts = mockAlerts.length;
+  const openAlerts = alerts.length;
   const lastSeenLocal = latestActivityIso ? new Date(latestActivityIso).toLocaleString('hr-HR') : '—';
 
   return (
@@ -372,26 +375,8 @@ export default function PortalHomePage() {
                 </div>
 
                 <div className={styles.colSide}>
-                  <AlertsPanel alerts={mockAlerts} />
-                  <article className={styles.activityCard}>
-                    <header className={styles.alertsHead}>
-                      <p className={styles.panelTitle}><FiClock aria-hidden="true" /> Quick care log</p>
-                    </header>
-                    <ul className={styles.timeline}>
-                      <li className={styles.timelineItem}>
-                        <span className={styles.timelineDot} /> Misting cycle <strong>auto</strong>
-                      </li>
-                      <li className={styles.timelineItem}>
-                        <span className={styles.timelineDot} /> Substrate change scheduled in <strong>5 days</strong>
-                      </li>
-                      <li className={styles.timelineItem}>
-                        <span className={styles.timelineDot} /> Firmware <strong>up to date</strong>
-                      </li>
-                    </ul>
-                    <button type="button" className={styles.ghostButton} disabled>
-                      <FiZap aria-hidden="true" /> Add care entry
-                    </button>
-                  </article>
+                  <AlertsPanel alerts={alerts} />
+                  <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
                 </div>
               </div>
             </>

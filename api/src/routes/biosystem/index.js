@@ -423,6 +423,8 @@ async function biosystemRoutes (fastify) {
 
     reply.code(204).send()
   })
+
+  fastify.register(require('./care-log'), { prefix: '/:id/care-log' })
 }
 
 function parseBiosystemId (raw, reply) {

@@ -5,9 +5,10 @@ const DEDUP_WINDOW_MS = 5 * 60 * 1000
 const DEDUP_CLEANUP_INTERVAL_MS = 5 * 60 * 1000
 
 class MqttIngestionService {
-  constructor (db, log) {
+  constructor (db, log, alertService) {
     this.db = db
     this.log = log
+    this._alertService = alertService || null
     this._dedup = new Map()
     this._cleanupTimer = setInterval(() => this._cleanupDedup(), DEDUP_CLEANUP_INTERVAL_MS)
     this._cleanupTimer.unref()
@@ -123,6 +124,10 @@ class MqttIngestionService {
     await this.db.collection('telemetry').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt telemetry stored')
 
+    if (this._alertService && deviceDoc.owner_id) {
+      void this._alertService.evaluateTelemetry(deviceDoc._id, deviceDoc.owner_id, measurementValues)
+    }
+
     try {
       await this.db.collection('devices').updateOne(
         { _id: deviceDoc._id },
@@ -181,6 +186,14 @@ class MqttIngestionService {
     )
     this.log.debug({ device_id: deviceDoc._id, state }, 'mqtt status upserted')
 
+    if (this._alertService && deviceDoc.owner_id) {
+      if (online) {
+        void this._alertService.resolveDeviceOfflineAlert(deviceDoc._id)
+      } else if (reason === 'unexpected') {
+        void this._alertService.createDeviceOfflineAlert(deviceDoc._id, deviceDoc.owner_id)
+      }
+    }
+
     try {
       await this.db.collection('devices').updateOne(
         { _id: deviceDoc._id },
@@ -238,6 +251,12 @@ class MqttIngestionService {
 
     await this.db.collection('device_events').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events stored')
+
+    if (this._alertService && deviceDoc.owner_id) {
+      for (const evt of events) {
+        void this._alertService.createDeviceEventAlert(deviceDoc._id, deviceDoc.owner_id, evt)
+      }
+    }
   }
 
   async handleCmdAck (deviceDoc, payload) {

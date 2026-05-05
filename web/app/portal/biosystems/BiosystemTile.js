@@ -23,11 +23,13 @@ function scaledTarget(target) {
   const factor = numericOrNull(target?.unitFactor) ?? 1;
   const min = numericOrNull(target?.min);
   const max = numericOrNull(target?.max);
-  return {
+  const  result = {
     ...target,
     minScaled: min == null ? null : min * factor,
     maxScaled: max == null ? null : max * factor,
   };
+  console.log("Scaled target:", result);
+  return result;
 }
 
 function formatTargetValue(value) {

@@ -12,6 +12,7 @@ import ProbeTabs from '../../components/ProbeTabs';
 import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
 import Collapsible from '../../components/Collapsible';
+import { set } from 'zod';
 
 
 const RANGES = [
@@ -250,12 +251,15 @@ export default function PhysicalDeviceDetailPage() {
 
   // Auto-select first probe when latestReadings loads
   useEffect(() => {
-    if (latestReadings.length > 0) {
-      setActiveProbeKey((prev) => {
-        const keys = latestReadings.map((p) => p.probe ?? '__legacy');
-        return keys.includes(prev) ? prev : keys[0];
-      });
-    }
+    const set_key = async () => {
+      if (latestReadings.length > 0) {
+        setActiveProbeKey((prev) => {
+          const keys = latestReadings.map((p) => p.probe ?? '__legacy');
+          return keys.includes(prev) ? prev : keys[0];
+        });
+      }
+    };
+    set_key();
   }, [latestReadings]);
 
   const online = useMemo(() => isOnline(device?.last_seen_at), [device]);

@@ -1,0 +1,241 @@
+'use strict'
+
+const nodemailer = require('nodemailer')
+const { ObjectId } = require('mongodb')
+
+function buildTransporter (config) {
+  const hasSmtpConfig = Boolean(
+    config.SMTP_HOST &&
+    config.SMTP_USER &&
+    config.SMTP_PASS &&
+    config.EMAIL_FROM
+  )
+  if (!hasSmtpConfig) return null
+
+  return nodemailer.createTransport({
+    host: config.SMTP_HOST,
+    port: config.SMTP_PORT,
+    secure: config.SMTP_SECURE,
+    auth: {
+      user: config.SMTP_USER,
+      pass: config.SMTP_PASS
+    }
+  })
+}
+
+function violatesRule (rule, measurements) {
+  const value = measurements[rule.metric]
+  if (value === undefined || value === null) return false
+
+  if (rule.condition === 'above') {
+    return value > rule.threshold
+  }
+  if (rule.condition === 'below') {
+    return value < rule.threshold
+  }
+  if (rule.condition === 'outside_range') {
+    return value < rule.threshold.min || value > rule.threshold.max
+  }
+  return false
+}
+
+function inRange (rule, measurements) {
+  const value = measurements[rule.metric]
+  if (value === undefined || value === null) return false
+
+  if (rule.condition === 'above') return value <= rule.threshold
+  if (rule.condition === 'below') return value >= rule.threshold
+  if (rule.condition === 'outside_range') {
+    return value >= rule.threshold.min && value <= rule.threshold.max
+  }
+  return false
+}
+
+class AlertService {
+  constructor (db, log, config) {
+    this.db = db
+    this.log = log
+    this.config = config
+    this._transporter = buildTransporter(config)
+  }
+
+  _rules () { return this.db.collection('alert_rules') }
+  _alerts () { return this.db.collection('alerts') }
+
+  // ── Threshold evaluation ────────────────────────────────────────────────────
+
+  async evaluateTelemetry (deviceId, userId, measurements) {
+    try {
+      const rules = await this._rules()
+        .find({ deviceId, enabled: true })
+        .toArray()
+
+      if (!rules.length) return
+
+      await Promise.all(rules.map(rule => this._evaluateRule(rule, deviceId, userId, measurements)))
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: evaluateTelemetry failed')
+    }
+  }
+
+  async _evaluateRule (rule, deviceId, userId, measurements) {
+    try {
+      if (violatesRule(rule, measurements)) {
+        await this._handleViolation(rule, deviceId, userId, measurements)
+      } else if (inRange(rule, measurements)) {
+        await this._autoResolve(rule, deviceId)
+      }
+    } catch (err) {
+      this.log.warn({ err, ruleId: rule._id }, 'alert: _evaluateRule failed')
+    }
+  }
+
+  async _handleViolation (rule, deviceId, userId, measurements) {
+    const now = new Date()
+    const cooldownCutoff = new Date(now.getTime() - rule.cooldownMs)
+
+    const existing = await this._alerts().findOne({
+      userId,
+      deviceId,
+      ruleId: rule._id,
+      resolvedAt: null,
+      at: { $gte: cooldownCutoff }
+    })
+
+    if (existing) return // cooldown active
+
+    const value = measurements[rule.metric]
+
+    const alert = {
+      userId,
+      deviceId,
+      ruleId: rule._id,
+      source: 'backend',
+      severity: rule.severity,
+      type: 'threshold-violation',
+      title: `${rule.metric} threshold violated`,
+      detail: `${rule.metric} value ${value} violates rule condition ${rule.condition}`,
+      metric: rule.metric,
+      value,
+      at: now,
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false
+    }
+
+    const result = await this._alerts().insertOne(alert)
+
+    if (rule.notifyEmail) {
+      await this._maybeSendEmail(result.insertedId, { ...alert, _id: result.insertedId }, userId)
+    }
+  }
+
+  async _autoResolve (rule, deviceId) {
+    try {
+      await this._alerts().updateMany(
+        { deviceId, ruleId: rule._id, source: 'backend', resolvedAt: null },
+        { $set: { resolvedAt: new Date() } }
+      )
+    } catch (err) {
+      this.log.warn({ err, ruleId: rule._id, deviceId }, 'alert: _autoResolve failed')
+    }
+  }
+
+  // ── Device event bridge ─────────────────────────────────────────────────────
+
+  async createDeviceEventAlert (deviceId, userId, event) {
+    try {
+      const now = new Date()
+      const alert = {
+        userId,
+        deviceId,
+        ruleId: null,
+        source: 'device',
+        severity: event.severity || 'warning',
+        type: event.type || 'device-event',
+        title: event.message || event.type || 'Device event',
+        detail: event.details ? JSON.stringify(event.details) : '',
+        metric: null,
+        value: null,
+        at: now,
+        resolvedAt: null,
+        acknowledgedAt: null,
+        snoozedUntil: null,
+        emailSent: false
+      }
+      await this._alerts().insertOne(alert)
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: createDeviceEventAlert failed')
+    }
+  }
+
+  // ── Device offline / online ─────────────────────────────────────────────────
+
+  async createDeviceOfflineAlert (deviceId, userId) {
+    try {
+      const now = new Date()
+      const alert = {
+        userId,
+        deviceId,
+        ruleId: null,
+        source: 'backend',
+        severity: 'critical',
+        type: 'device-offline',
+        title: 'Device went offline unexpectedly',
+        detail: 'Device disconnected with reason: unexpected',
+        metric: null,
+        value: null,
+        at: now,
+        resolvedAt: null,
+        acknowledgedAt: null,
+        snoozedUntil: null,
+        emailSent: false
+      }
+      await this._alerts().insertOne(alert)
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: createDeviceOfflineAlert failed')
+    }
+  }
+
+  async resolveDeviceOfflineAlert (deviceId) {
+    try {
+      await this._alerts().updateMany(
+        { deviceId, type: 'device-offline', resolvedAt: null },
+        { $set: { resolvedAt: new Date() } }
+      )
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: resolveDeviceOfflineAlert failed')
+    }
+  }
+
+  // ── Email ───────────────────────────────────────────────────────────────────
+
+  async _maybeSendEmail (alertId, alert, userId) {
+    try {
+      if (!this._transporter) return
+
+      const user = await this.db.collection('users').findOne(
+        { _id: userId },
+        { projection: { subscriptionTier: 1, email: 1 } }
+      )
+      if (!user || user.subscriptionTier !== 'advanced') return
+
+      try {
+        await this._transporter.sendMail({
+          from: this.config.EMAIL_FROM,
+          to: user.email,
+          subject: `[Phasmida] Alert: ${alert.title}`,
+          text: `An alert has been triggered on your device.\n\nType: ${alert.type}\nSeverity: ${alert.severity}\nDetail: ${alert.detail}\nTime: ${alert.at.toISOString()}`
+        })
+        await this._alerts().updateOne({ _id: alertId }, { $set: { emailSent: true } })
+      } catch (err) {
+        this.log.error({ err, alertId }, 'alert: failed to send email')
+      }
+    } catch (err) {
+      this.log.warn({ err, alertId }, 'alert: _maybeSendEmail failed')
+    }
+  }
+}
+
+module.exports = AlertService

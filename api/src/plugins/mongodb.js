@@ -94,6 +94,18 @@ async function ensureCollections (db, log) {
 
   await ensureCollection(db, log, 'bioactive_systems')
   await db.collection('bioactive_systems').createIndex({ owner_id: 1, updated_at: -1 })
+
+  await ensureCollection(db, log, 'alert_rules')
+  await db.collection('alert_rules').createIndex({ userId: 1 })
+  await db.collection('alert_rules').createIndex({ deviceId: 1, metric: 1, enabled: 1 })
+
+  await ensureCollection(db, log, 'alerts')
+  await db.collection('alerts').createIndex({ userId: 1, at: -1 })
+  await db.collection('alerts').createIndex({ deviceId: 1, ruleId: 1, resolvedAt: 1 })
+
+  await ensureCollection(db, log, 'care_log')
+  await db.collection('care_log').createIndex({ biosystem_id: 1, occurred_at: -1 })
+  await db.collection('care_log').createIndex({ owner_id: 1 })
 }
 
 module.exports = fp(
