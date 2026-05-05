@@ -6,9 +6,14 @@
 export function createAuthenticatedFetch(token) {
   return async function authenticatedFetch(url, options = {}) {
     const headers = {
-      'Content-Type': 'application/json',
       ...options.headers,
     };
+
+    const hasBody = options.body !== undefined && options.body !== null;
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    if (hasBody && !isFormData && !headers['Content-Type'] && !headers['content-type']) {
+      headers['Content-Type'] = 'application/json';
+    }
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;

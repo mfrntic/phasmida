@@ -25,6 +25,16 @@ function toMetricLabel(metric) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+function normalizeMetricKey(metric) {
+  if (typeof metric !== 'string') return '';
+  return metric.replace(/[\s_.-]+/g, '').toLowerCase();
+}
+
+function isHiddenSoilAuxMetric(metric) {
+  const normalized = normalizeMetricKey(metric);
+  return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
+}
+
 // Downsample to at most maxPoints — picks midpoint of each bucket (fast, preserves shape)
 function downsample(points, maxPoints) {
   if (points.length <= maxPoints) return points;
@@ -72,7 +82,16 @@ export default function ProbeTabPanel({
   // Defer heavy filtering+rendering so tab/range buttons respond instantly
   const deferredPoints = useMemo(() => {
     const rangeCfg = RANGES.find((item) => item.key === range) || RANGES[3];
-    const fromMs = Date.now() - rangeCfg.hours * 60 * 60 * 1000;
+    const latestTimestampMs = chartPoints.reduce((maxTs, point) => {
+      if (!point?.timestamp) return maxTs;
+      const ts = new Date(point.timestamp).getTime();
+      return Number.isFinite(ts) ? Math.max(maxTs, ts) : maxTs;
+    }, Number.NEGATIVE_INFINITY);
+
+    const fromMs = Number.isFinite(latestTimestampMs)
+      ? latestTimestampMs - rangeCfg.hours * 60 * 60 * 1000
+      : Number.NEGATIVE_INFINITY;
+
     const filtered = chartPoints.filter((point) => {
       if (!point?.timestamp) return false;
       const ts = new Date(point.timestamp).getTime();
@@ -86,7 +105,9 @@ export default function ProbeTabPanel({
 
   // Order: metrics that have a target entry first (in targets order), then remaining measurements
   const targetKeys = targets ? Object.keys(targets) : [];
-  const measuredMetrics = Object.entries(measurements).filter(([, value]) => typeof value === 'number');
+  const measuredMetrics = Object.entries(measurements).filter(
+    ([metric, value]) => typeof value === 'number' && !isHiddenSoilAuxMetric(metric)
+  );
   const measuredKeys = measuredMetrics.map(([k]) => k);
   const measuredKeysLower = measuredKeys.map((k) => k.toLowerCase());
   const orderedKeys = [
@@ -97,7 +118,7 @@ export default function ProbeTabPanel({
   const chartMetricSet = new Set(orderedKeys);
   for (const point of visibleChartPoints) {
     for (const [key, pointValue] of Object.entries(point)) {
-      if (key !== 'timestamp' && typeof pointValue === 'number') {
+      if (key !== 'timestamp' && typeof pointValue === 'number' && !isHiddenSoilAuxMetric(key)) {
         chartMetricSet.add(key);
       }
     }

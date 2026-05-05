@@ -88,6 +88,7 @@ export default function PortalHomePage() {
   const [latestByDevice, setLatestByDevice] = useState({});
   const [activeBiosystemId, setActiveBiosystemId] = useState(null);
   const [alerts, setAlerts] = useState([]);
+  const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -137,6 +138,24 @@ export default function PortalHomePage() {
     if (!auth.user) return;
     queueMicrotask(() => { void loadOverview(); });
   }, [auth.user, loadOverview]);
+
+  const dismissAlert = useCallback(async (alertId) => {
+    if (!alertId || !coreApiBaseUrl) return;
+    setDismissingAlertId(alertId);
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/alerts/${alertId}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        const message = payload?.error?.message || 'Failed to dismiss alert';
+        throw new Error(message);
+      }
+      setAlerts((prev) => prev.filter((alert) => alert.id !== alertId && alert._id !== alertId));
+    } catch (err) {
+      setError(err?.message || 'Failed to dismiss alert');
+    } finally {
+      setDismissingAlertId((prev) => (prev === alertId ? null : prev));
+    }
+  }, [authedFetch, coreApiBaseUrl]);
 
   const devicesByBiosystem = useMemo(() => {
     const map = {};
@@ -358,7 +377,11 @@ export default function PortalHomePage() {
                 </div>
 
                 <div className={styles.colSide}>
-                  <AlertsPanel alerts={alerts} />
+                  <AlertsPanel
+                    alerts={alerts}
+                    dismissingAlertId={dismissingAlertId}
+                    onDismissAlert={dismissAlert}
+                  />
                   <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
                 </div>
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { FiAlertTriangle, FiInfo, FiZap } from 'react-icons/fi';
+import { FiAlertTriangle, FiInfo, FiX, FiZap } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 const SEVERITY = {
@@ -20,7 +20,7 @@ function relativeTime(iso) {
   return `${days}d ago`;
 }
 
-export default function AlertsPanel({ alerts }) {
+export default function AlertsPanel({ alerts, dismissingAlertId, onDismissAlert }) {
   return (
     <section className={styles.alertsCard} aria-label="Recent alerts">
       <header className={styles.alertsHead}>
@@ -39,6 +39,18 @@ export default function AlertsPanel({ alerts }) {
                 <p className={styles.alertDetail}>{alert.detail}</p>
               </div>
               <span className={styles.alertTime}>{relativeTime(alert.at)}</span>
+              {typeof onDismissAlert === 'function' ? (
+                <button
+                  type="button"
+                  className={styles.alertDismissButton}
+                  onClick={() => onDismissAlert(alert.id)}
+                  disabled={dismissingAlertId === alert.id}
+                  aria-label="Dismiss alert"
+                  title="Dismiss"
+                >
+                  <FiX aria-hidden="true" />
+                </button>
+              ) : null}
             </li>
           );
         })}

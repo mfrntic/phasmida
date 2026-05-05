@@ -1150,7 +1150,7 @@
 
 .alertItem {
   display: grid;
-  grid-template-columns: 28px 1fr auto;
+  grid-template-columns: 28px 1fr auto auto;
   gap: 10px;
   align-items: center;
   padding: 10px;
@@ -1191,6 +1191,31 @@
   font-size: 11px;
   color: var(--portal-text-dim);
   white-space: nowrap;
+}
+
+.alertDismissButton {
+  border: none;
+  background: transparent;
+  color: var(--portal-text-dim);
+  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+}
+
+.alertDismissButton:hover:not(:disabled),
+.alertDismissButton:focus-visible:not(:disabled) {
+  color: #ffffff;
+  background: #d66a6a;
+}
+
+.alertDismissButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* care log timeline */

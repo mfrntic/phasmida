@@ -24,6 +24,29 @@ function getMetricColor(metric) {
   return METRIC_COLORS[metric] ?? '#5b8dd6';
 }
 
+function normalizeMetricKey(metric) {
+  if (typeof metric !== 'string') return null;
+  const trimmed = metric.trim();
+  if (!trimmed) return null;
+  const canonical = trimmed.replace(/[\s_.-]+/g, '').toLowerCase();
+  if (canonical === 'soilmoisture') return 'soilmoisture';
+  return trimmed.toLowerCase();
+}
+
+function resolveTargetForMetric(targets, metricKey) {
+  if (!targets || typeof targets !== 'object') return null;
+  const normalizedMetric = normalizeMetricKey(metricKey);
+  if (!normalizedMetric) return null;
+
+  for (const [targetKey, targetValue] of Object.entries(targets)) {
+    if (normalizeMetricKey(targetKey) === normalizedMetric) {
+      return targetValue;
+    }
+  }
+
+  return null;
+}
+
 function toMetricLabel(metric) {
   return metric
     .replace(/[_.-]+/g, ' ')
@@ -152,7 +175,7 @@ export default function TelemetryChart({ points, targets, height = 320 }) {
 
 export function SingleMetricTelemetryChart({ points, targets, metricKey, height = 260 }) {
   const color = getMetricColor(metricKey);
-  const rawTarget = targets?.[metricKey];
+  const rawTarget = resolveTargetForMetric(targets, metricKey);
   const factor = getUnitFactor(rawTarget);
   const target = scaleTarget(rawTarget, factor);
   const unit = rawTarget?.unit ?? '';
