@@ -43,6 +43,16 @@ function toMetricLabel(metric) {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+function normalizeMetricKey(metric) {
+  if (typeof metric !== 'string') return '';
+  return metric.replace(/[\s_.-]+/g, '').toLowerCase();
+}
+
+function isHiddenSoilAuxMetric(metric) {
+  const normalized = normalizeMetricKey(metric);
+  return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
+}
+
 async function parseJsonSafe(response) {
   try { return await response.json(); } catch { return null; }
 }
@@ -51,6 +61,7 @@ function extractNumericMeasurements(measurements) {
   if (!measurements || typeof measurements !== 'object') return {};
   const out = {};
   for (const [k, v] of Object.entries(measurements)) {
+    if (isHiddenSoilAuxMetric(k)) continue;
     if (typeof v === 'number') out[k] = v;
     else if (v && typeof v === 'object' && typeof v.value === 'number') out[k] = v.value;
   }

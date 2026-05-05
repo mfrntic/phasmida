@@ -44,11 +44,16 @@ function relativeTime(iso) {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-function sensorTypeBadgeClass(sensorType, stylesObj) {
-  if (sensorType === 'env-pro') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgePro}`;
-  if (sensorType === 'env-iii') return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeIII}`;
-  return `${stylesObj.deviceTypeBadge} ${stylesObj.deviceTypeBadgeDefault}`;
+function normalizeMetricKey(metric) {
+  if (typeof metric !== 'string') return '';
+  return metric.replace(/[\s_.-]+/g, '').toLowerCase();
 }
+
+function isHiddenSoilAuxMetric(metric) {
+  const normalized = normalizeMetricKey(metric);
+  return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
+}
+ 
 
 function extractErrorMessage(payload, fallback) {
   if (!payload) return fallback;
@@ -70,6 +75,8 @@ function extractNumericMeasurements(measurements) {
 
   const result = {};
   for (const [metric, rawValue] of Object.entries(measurements)) {
+    if (isHiddenSoilAuxMetric(metric)) continue;
+
     if (typeof rawValue === 'number') {
       result[metric] = rawValue;
       continue;

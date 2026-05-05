@@ -37,9 +37,10 @@ export default function MetricCard({
   const targetStart = min != null ? Math.max(0, ((min - visualMin) / visualSpan) * 100) : 0;
   const targetEnd = max != null ? Math.min(100, ((max - visualMin) / visualSpan) * 100) : 100;
   const cardStateClass = hasTargetRange && !inRange ? styles.metricAlert : styles.metricOk;
+  const noRangeClass = hasTargetRange ? '' : styles.metricCardNoRange;
 
   return (
-    <article className={`${styles.metricCard} ${cardStateClass}`}>
+    <article className={`${styles.metricCard} ${cardStateClass} ${noRangeClass}`}>
       <header className={styles.metricHead}>
         <span className={styles.metricIcon}><Icon aria-hidden="true" /></span>
         <span className={styles.metricLabel}>{label}</span>
