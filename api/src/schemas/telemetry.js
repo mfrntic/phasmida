@@ -25,7 +25,8 @@ const probeListItem = {
       type: 'object',
       additionalProperties: sensorMetaSchema
     },
-    last_seen_at: { type: 'string', format: 'date-time' }
+    last_seen_at: { type: 'string', format: 'date-time' },
+    is_active: { type: 'boolean' }
   }
 }
 
@@ -49,12 +50,13 @@ const latestPerProbeItemCompact = {
     sensorType: { type: 'string' },
     timestamp: { type: 'string', format: 'date-time' },
     received_at: { type: 'string', format: 'date-time' },
+    is_active: { type: 'boolean' },
     measurements: {
       type: 'object',
       additionalProperties: { type: ['number', 'boolean', 'string'] }
     }
   },
-  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'measurements']
+  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'is_active', 'measurements']
 }
 
 const latestPerProbeItemExpanded = {
@@ -65,12 +67,13 @@ const latestPerProbeItemExpanded = {
     sensorType: { type: 'string' },
     timestamp: { type: 'string', format: 'date-time' },
     received_at: { type: 'string', format: 'date-time' },
+    is_active: { type: 'boolean' },
     measurements: {
       type: 'object',
       additionalProperties: expandedMeasurementValue
     }
   },
-  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'measurements']
+  required: ['probe', 'sensorType', 'timestamp', 'received_at', 'is_active', 'measurements']
 }
 
 const telemetryRecordMetadata = {

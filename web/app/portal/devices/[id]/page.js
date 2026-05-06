@@ -13,15 +13,6 @@ import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
 import Collapsible from '../../components/Collapsible';
 
-const DEFAULT_PROBE_INACTIVE_MINUTES = 10;
-
-function getProbeInactiveMinutes() {
-  const raw = process.env.NEXT_PUBLIC_PROBE_INACTIVE_MINUTES;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed) || parsed <= 0) return DEFAULT_PROBE_INACTIVE_MINUTES;
-  return parsed;
-}
-
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1 },
@@ -39,11 +30,6 @@ const DEFAULT_TARGETS = {
 function isOnline(last_seen_at) {
   if (!last_seen_at) return false;
   return Date.now() - new Date(last_seen_at).getTime() < 5 * 60 * 1000;
-}
-
-function isActiveWithin(lastSeenAt, minutes) {
-  if (!lastSeenAt) return false;
-  return Date.now() - new Date(lastSeenAt).getTime() < minutes * 60 * 1000;
 }
 
 function relativeTime(iso) {
@@ -178,6 +164,7 @@ export default function PhysicalDeviceDetailPage() {
   const [biosystem, setBiosystem] = useState(null);
   const [latestReadings, setLatestReadings] = useState([]);
   const [probeLastSeenByKey, setProbeLastSeenByKey] = useState({});
+  const [probeIsActiveByKey, setProbeIsActiveByKey] = useState({});
   const [telemetryByProbe, setTelemetryByProbe] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
@@ -230,11 +217,13 @@ export default function PhysicalDeviceDetailPage() {
 
       const probesPayload = await parseJsonSafe(probesResponse);
       const probeLastSeen = {};
+      const probeIsActive = {};
 
       if (probesResponse.ok && Array.isArray(probesPayload)) {
         for (const probeEntry of probesPayload) {
           const probeKey = probeEntry?.probe ?? '__legacy';
           probeLastSeen[probeKey] = probeEntry?.last_seen_at || null;
+          probeIsActive[probeKey] = probeEntry?.is_active === true;
         }
       }
 
@@ -242,9 +231,11 @@ export default function PhysicalDeviceDetailPage() {
         const probeKey = latestEntry?.probe ?? '__legacy';
         if (probeLastSeen[probeKey]) continue;
         probeLastSeen[probeKey] = latestEntry?.received_at || latestEntry?.timestamp || null;
+        probeIsActive[probeKey] = latestEntry?.is_active === true;
       }
 
       setProbeLastSeenByKey(probeLastSeen);
+      setProbeIsActiveByKey(probeIsActive);
     } catch {
       setError('Failed to load device');
     } finally {
@@ -312,7 +303,6 @@ export default function PhysicalDeviceDetailPage() {
 
   const online = useMemo(() => isOnline(device?.last_seen_at), [device]);
   const targets = useMemo(() => buildTargets(biosystem), [biosystem]);
-  const probeInactiveMinutes = useMemo(() => getProbeInactiveMinutes(), []);
 
   const probeTabItems = useMemo(
     () =>
@@ -320,9 +310,9 @@ export default function PhysicalDeviceDetailPage() {
         key: p.probe ?? '__legacy',
         label: p.probe || p.sensorType || 'Sensor',
         lastSeenAt: probeLastSeenByKey[p.probe ?? '__legacy'] || null,
-        isActive: isActiveWithin(probeLastSeenByKey[p.probe ?? '__legacy'] || null, probeInactiveMinutes),
+        isActive: probeIsActiveByKey[p.probe ?? '__legacy'] === true,
       })),
-    [latestReadings, probeLastSeenByKey, probeInactiveMinutes]
+    [latestReadings, probeLastSeenByKey, probeIsActiveByKey]
   );
 
   const activeProbeEntry = useMemo(

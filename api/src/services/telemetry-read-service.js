@@ -8,8 +8,9 @@ const { ObjectId } = require('mongodb')
  * Service for reading telemetry data with probe awareness.
  * No dependencies on Fastify — pure MongoDB queries.
  */
-function createTelemetryReadService (db) {
+function createTelemetryReadService (db, options = {}) {
   const col = () => db.collection('telemetry')
+  const probeInactiveMinutes = normalizeProbeInactiveMinutes(options.probeInactiveMinutes)
 
   /**
    * listProbesForDevice(deviceId)
@@ -44,7 +45,11 @@ function createTelemetryReadService (db) {
       }
     ]
 
-    return col().aggregate(pipeline).toArray()
+    const probes = await col().aggregate(pipeline).toArray()
+    return probes.map(probe => ({
+      ...probe,
+      is_active: isActiveWithin(probe.last_seen_at, probeInactiveMinutes)
+    }))
   }
 
   /**
@@ -196,12 +201,14 @@ function createTelemetryReadService (db) {
    */
   function transformLatestDoc (doc, includeUnits = false) {
     const measurements = extractMeasurements(doc, includeUnits)
+    const receivedAt = doc.meta?.received_at?.toISOString?.() || doc.meta?.received_at
 
     const item = {
       probe: doc.meta?.probe ?? null,
       sensorType: doc.meta?.sensorType,
       timestamp: doc.timestamp.toISOString(),
-      received_at: doc.meta?.received_at?.toISOString?.() || doc.meta?.received_at,
+      received_at: receivedAt,
+      is_active: isActiveWithin(receivedAt || doc.timestamp, probeInactiveMinutes),
       measurements
     }
 
@@ -267,6 +274,19 @@ function createTelemetryReadService (db) {
     }
 
     return measurements
+  }
+
+  function isActiveWithin (value, minutes) {
+    if (!value) return false
+
+    const ts = new Date(value).getTime()
+    if (Number.isNaN(ts)) return false
+
+    return Date.now() - ts < minutes * 60 * 1000
+  }
+
+  function normalizeProbeInactiveMinutes (value) {
+    return Number.isFinite(value) && value > 0 ? value : 10
   }
 
   return {

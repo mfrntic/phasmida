@@ -97,6 +97,10 @@ const schema = {
     APP_BASE_URL: {
       type: 'string',
       default: 'http://localhost:3000'
+    },
+    PROBE_INACTIVE_MINUTES: {
+      type: 'integer',
+      default: 10
     }
   }
 }

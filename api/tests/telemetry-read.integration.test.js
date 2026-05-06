@@ -21,6 +21,7 @@ before(async () => {
   process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-123'
   process.env.MQTT_BROKER_URL = 'mqtt://127.0.0.1:11883'
   process.env.JWT_EXPIRES_IN = '1h'
+  process.env.PROBE_INACTIVE_MINUTES = '10'
 
   const buildApp = require('../src/app')
   app = await buildApp({ logger: false })
@@ -93,6 +94,7 @@ async function setupFixtures () {
   ])
 
   const now = new Date()
+  const threeMinutesAgo = new Date(now - 3 * 60 * 1000)
   const oneHourAgo = new Date(now - 60 * 60 * 1000)
   const twoHoursAgo = new Date(now - 2 * 60 * 60 * 1000)
 
@@ -133,12 +135,12 @@ async function setupFixtures () {
       pressure: 1013.30
     },
     {
-      timestamp: new Date(oneHourAgo.getTime() + 30 * 60 * 1000),
+      timestamp: threeMinutesAgo,
       meta: {
         device_id: deviceAId,
         probe: 'ENV 3',
         sensorType: 'env-iii',
-        received_at: new Date(oneHourAgo.getTime() + 30 * 60 * 1000),
+        received_at: threeMinutesAgo,
         sensors: {
           temperature: { unit: 'C' },
           humidity: { unit: 'percent' },
@@ -252,7 +254,13 @@ test('GET /devices/:id/telemetry/probes — list probes for owned device', async
     assert(probe.sensorType)
     assert(probe.sensors)
     assert(probe.last_seen_at)
+    assert.equal(typeof probe.is_active, 'boolean')
   })
+
+  const envProProbe = probes.find(probe => probe.probe === 'ENV PRO')
+  const env3Probe = probes.find(probe => probe.probe === 'ENV 3')
+  assert.equal(envProProbe?.is_active, false)
+  assert.equal(env3Probe?.is_active, true)
 })
 
 test('GET /devices/:id/telemetry/probes — returns 404 for foreign device', async () => {
@@ -335,9 +343,13 @@ test('GET /devices/:id/telemetry/latest — returns latest per probe', async () 
 
   // Find ENV PRO latest
   const envProLatest = latest.find(l => l.probe === 'ENV PRO')
+  const env3Latest = latest.find(l => l.probe === 'ENV 3')
   assert(envProLatest)
   assert(envProLatest.timestamp)
+  assert.equal(typeof envProLatest.is_active, 'boolean')
   assert(envProLatest.measurements.temperature !== undefined)
+  assert.equal(envProLatest.is_active, false)
+  assert.equal(env3Latest?.is_active, true)
 })
 
 test('GET /devices/:id/telemetry/latest — compact mode (default)', async () => {

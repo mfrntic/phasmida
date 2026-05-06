@@ -20,7 +20,9 @@ const MAX_LIMIT = 5000
 
 async function telemetryRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
-  const service = createTelemetryReadService(fastify.mongo.db)
+  const service = createTelemetryReadService(fastify.mongo.db, {
+    probeInactiveMinutes: fastify.config.PROBE_INACTIVE_MINUTES
+  })
 
   /**
    * Verify device ownership and status.
