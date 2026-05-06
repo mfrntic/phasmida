@@ -205,19 +205,36 @@ class AlertService {
 
   async _handleViolation (rule, deviceId, userId, measurements) {
     const now = new Date()
-    const cooldownCutoff = new Date(now.getTime() - rule.cooldownMs)
+    const value = measurements[normalizeMetric(rule.metric)]
 
+    // Check if unresolved alert already exists for this rule
     const existing = await this._alerts().findOne({
       userId,
       deviceId,
       ruleId: rule._id,
       resolvedAt: null,
+      type: 'threshold-violation'
+    })
+
+    // If alert exists, just update the value and timestamp instead of creating a new one
+    if (existing) {
+      await this._alerts().updateOne(
+        { _id: existing._id },
+        { $set: { value, at: now } }
+      )
+      return
+    }
+
+    // Cooldown check: only create new alert if cooldown period has passed
+    const cooldownCutoff = new Date(now.getTime() - rule.cooldownMs)
+    const recentAlert = await this._alerts().findOne({
+      userId,
+      deviceId,
+      ruleId: rule._id,
       at: { $gte: cooldownCutoff }
     })
 
-    if (existing) return // cooldown active
-
-    const value = measurements[normalizeMetric(rule.metric)]
+    if (recentAlert) return // cooldown active
 
     const alert = {
       userId,
@@ -333,6 +350,19 @@ class AlertService {
         { projection: { subscriptionTier: 1, email: 1 } }
       )
       if (!user || user.subscriptionTier !== 'advanced') return
+
+      // Email cooldown: don't send more than once per 24 hours for the same rule
+      const emailCooldownMs = 24 * 60 * 60 * 1000
+      const emailCooldownCutoff = new Date(Date.now() - emailCooldownMs)
+
+      const recentEmail = await this._alerts().findOne({
+        userId,
+        ruleId: alert.ruleId,
+        emailSent: true,
+        at: { $gte: emailCooldownCutoff }
+      })
+
+      if (recentEmail) return // Email cooldown active
 
       try {
         await this._transporter.sendMail({
