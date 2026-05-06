@@ -335,7 +335,7 @@ export default function PortalHomePage() {
                               <p className={styles.message}>No probe readings yet.</p>
                             ) : (
                               <div className={styles.probeStack}>
-                                {readings.map((reading, idx) => {
+                                {readings.filter((reading) => isOnline(reading?.timestamp)).map((reading, idx) => {
                                   const m = extractNumericMeasurements(reading?.measurements);
                                   const measuredKeys = Object.keys(m);
                                   const measuredKeysLower = measuredKeys.map((k) => k.toLowerCase());
@@ -365,6 +365,7 @@ export default function PortalHomePage() {
                                             <MetricCard
                                               key={metric}
                                               icon={getMetricIcon(metric)}
+                                              metricKey={metric}
                                               label={toMetricLabel(metric)}
                                               value={m[metric]}
                                               unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}

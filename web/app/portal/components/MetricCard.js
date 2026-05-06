@@ -15,6 +15,7 @@ import styles from '../portal.module.css';
  */
 export default function MetricCard({
   icon: Icon = FiThermometer,
+  metricKey,
   label,
   value,
   unit,
@@ -22,6 +23,10 @@ export default function MetricCard({
   target,
   format = 1,
 }) {
+  const normalizedMetricKey = String(metricKey || label || '')
+    .replace(/[\s_.-]+/g, '')
+    .toLowerCase();
+  const normalizedUnit = String(unit || '').trim().toLowerCase();
   const factor = Number.isFinite(unitFactor) ? unitFactor : 1;
   const scaledValue = value * factor;
   const min = target?.min != null ? target.min * factor : null;
@@ -38,6 +43,13 @@ export default function MetricCard({
   const targetEnd = max != null ? Math.min(100, ((max - visualMin) / visualSpan) * 100) : 100;
   const cardStateClass = hasTargetRange && !inRange ? styles.metricAlert : styles.metricOk;
   const noRangeClass = hasTargetRange ? '' : styles.metricCardNoRange;
+  const luxDescriptor = (() => {
+    const isLuxMetric = normalizedUnit === 'lx' || normalizedMetricKey === 'light' || normalizedMetricKey === 'illuminance';
+    if (!isLuxMetric || typeof scaledValue !== 'number') return null;
+    if (scaledValue < 200) return 'LOW · < 200 lx';
+    if (scaledValue <= 2000) return 'MED · 200–2000 lx';
+    return 'HIGH · > 2000 lx';
+  })();
 
   return (
     <article className={`${styles.metricCard} ${cardStateClass} ${noRangeClass}`}>
@@ -60,6 +72,9 @@ export default function MetricCard({
             : scaledValue}
         <span className={styles.metricUnit}>{unit}</span>
       </p>
+      {luxDescriptor ? (
+        <p className={styles.metricDescriptor}>{luxDescriptor}</p>
+      ) : null}
       {hasTargetRange ? (
         <div className={styles.metricBar} aria-hidden="true">
           <div className={styles.metricBarTrack} />

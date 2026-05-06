@@ -28,6 +28,7 @@ function extractManagedTargets (targets) {
     const metric = normalizeMetric(target?.metric)
     if (!metric) continue
     if (typeof target.min !== 'number' || typeof target.max !== 'number') continue
+    if (target.min === 0 && target.max === 0) continue
 
     managedTargets.set(metric, {
       metric,
@@ -70,7 +71,9 @@ function violatesRule (rule, measurements) {
     return value < rule.threshold
   }
   if (rule.condition === 'outside_range') {
-    return value < rule.threshold.min || value > rule.threshold.max
+    const { min, max } = rule.threshold || {}
+    if (min == null || max == null || (min === 0 && max === 0)) return false
+    return value < min || value > max
   }
   return false
 }
@@ -82,7 +85,9 @@ function inRange (rule, measurements) {
   if (rule.condition === 'above') return value <= rule.threshold
   if (rule.condition === 'below') return value >= rule.threshold
   if (rule.condition === 'outside_range') {
-    return value >= rule.threshold.min && value <= rule.threshold.max
+    const { min, max } = rule.threshold || {}
+    if (min == null || max == null || (min === 0 && max === 0)) return false
+    return value >= min && value <= max
   }
   return false
 }

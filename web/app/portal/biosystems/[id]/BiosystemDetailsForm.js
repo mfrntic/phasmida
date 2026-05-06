@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiSave, FiX, FiRotateCcw, FiCheck } from 'react-icons/fi';
+import { FiSave, FiX, FiRotateCcw, FiCheck, FiSettings, FiSliders } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
@@ -84,6 +84,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
 
   const initial = useMemo(() => buildInitialState(biosystem), [biosystem]);
   const [form, setForm] = useState(initial);
+  const [activeTab, setActiveTab] = useState('general');
   const [speciesDraft, setSpeciesDraft] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
@@ -260,86 +261,113 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
       </header>
 
       <div className={styles.bsBody}>
-        <div className={styles.bsRow2}>
-          <div className={styles.bsField}>
-            <label className={styles.bsLabel} htmlFor="bs-label">Label</label>
-            <input
-              id="bs-label"
-              type="text"
-              className={styles.bsInput}
-              value={form.label}
-              onChange={(e) => setField('label', e.target.value)}
-              maxLength={120}
-              required
-            />
-          </div>
-          <div className={styles.bsField}>
-            <label className={styles.bsLabel} htmlFor="bs-type">Type</label>
-            <select
-              id="bs-type"
-              className={styles.bsSelect}
-              value={form.biosystem_type}
-              onChange={(e) => setField('biosystem_type', e.target.value)}
-            >
-              {BIOSYSTEM_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>{t.label}</option>
-              ))}
-            </select>
-          </div>
+        <div className={styles.probeTabs} role="tablist" aria-label="Biosystem detail tabs">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'general'}
+            className={`${styles.probeTab} ${activeTab === 'general' ? styles.probeTabActive : ''}`}
+            onClick={() => setActiveTab('general')}
+          >
+            <span className={styles.probeTabIcon}><FiSettings aria-hidden="true" /></span>
+            <span className={styles.probeTabLabel}>General</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'targets'}
+            className={`${styles.probeTab} ${activeTab === 'targets' ? styles.probeTabActive : ''}`}
+            onClick={() => setActiveTab('targets')}
+          >
+            <span className={styles.probeTabIcon}><FiSliders aria-hidden="true" /></span>
+            <span className={styles.probeTabLabel}>Target ranges</span>
+          </button>
         </div>
 
-        <div className={styles.bsField}>
-          <label className={styles.bsLabel}>Species</label>
-          <div className={styles.bsTagList}>
-            {form.speciesList.map((sp, idx) => (
-              <span key={`${sp.latin}-${idx}`} className={styles.bsTag}>
-                <span className={styles.bsTagLatin}>{sp.latin}</span>
-                {sp.common ? <span className={styles.bsTagCommon}>{sp.common}</span> : null}
-                <button
-                  type="button"
-                  className={styles.bsTagRemove}
-                  onClick={() => removeSpecies(idx)}
-                  aria-label={`Remove ${sp.latin}`}
+        {activeTab === 'general' ? (
+          <>
+            <div className={styles.bsRow2}>
+              <div className={styles.bsField}>
+                <label className={styles.bsLabel} htmlFor="bs-label">Label</label>
+                <input
+                  id="bs-label"
+                  type="text"
+                  className={styles.bsInput}
+                  value={form.label}
+                  onChange={(e) => setField('label', e.target.value)}
+                  maxLength={120}
+                  required
+                />
+              </div>
+              <div className={styles.bsField}>
+                <label className={styles.bsLabel} htmlFor="bs-type">Type</label>
+                <select
+                  id="bs-type"
+                  className={styles.bsSelect}
+                  value={form.biosystem_type}
+                  onChange={(e) => setField('biosystem_type', e.target.value)}
                 >
-                  <FiX aria-hidden="true" />
-                </button>
+                  {BIOSYSTEM_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className={styles.bsField}>
+              <label className={styles.bsLabel}>Species</label>
+              <div className={styles.bsTagList}>
+                {form.speciesList.map((sp, idx) => (
+                  <span key={`${sp.latin}-${idx}`} className={styles.bsTag}>
+                    <span className={styles.bsTagLatin}>{sp.latin}</span>
+                    {sp.common ? <span className={styles.bsTagCommon}>{sp.common}</span> : null}
+                    <button
+                      type="button"
+                      className={styles.bsTagRemove}
+                      onClick={() => removeSpecies(idx)}
+                      aria-label={`Remove ${sp.latin}`}
+                    >
+                      <FiX aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  type="text"
+                  className={styles.bsTagInput}
+                  value={speciesDraft}
+                  onChange={(e) => setSpeciesDraft(e.target.value)}
+                  onKeyDown={handleSpeciesKey}
+                  onBlur={commitSpeciesDraft}
+                  placeholder={form.speciesList.length === 0 ? 'Add species, e.g. Phasmida (Stick insect)' : 'Add another…'}
+                />
+              </div>
+              <span className={styles.bsHint}>
+                Press <code>Enter</code> or <code>,</code> to add. Format: <code>Latin (Common)</code> or <code>Latin - Common</code>.
               </span>
-            ))}
-            <input
-              type="text"
-              className={styles.bsTagInput}
-              value={speciesDraft}
-              onChange={(e) => setSpeciesDraft(e.target.value)}
-              onKeyDown={handleSpeciesKey}
-              onBlur={commitSpeciesDraft}
-              placeholder={form.speciesList.length === 0 ? 'Add species, e.g. Phasmida (Stick insect)' : 'Add another…'}
-            />
-          </div>
-          <span className={styles.bsHint}>
-            Press <code>Enter</code> or <code>,</code> to add. Format: <code>Latin (Common)</code> or <code>Latin - Common</code>.
-          </span>
-        </div>
+            </div>
 
-        <div className={styles.bsField}>
-          <label className={styles.bsLabel} htmlFor="bs-description">Description</label>
-          <textarea
-            id="bs-description"
-            className={styles.bsTextarea}
-            value={form.description}
-            onChange={(e) => setField('description', e.target.value)}
-            maxLength={500}
-            rows={3}
-            placeholder="Optional notes about substrate, plants, location…"
+            <div className={styles.bsField}>
+              <label className={styles.bsLabel} htmlFor="bs-description">Description</label>
+              <textarea
+                id="bs-description"
+                className={styles.bsTextarea}
+                value={form.description}
+                onChange={(e) => setField('description', e.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="Optional notes about substrate, plants, location…"
+              />
+            </div>
+          </>
+        ) : (
+          <TargetRangesField
+            targets={form.targets}
+            availablePresets={availablePresets}
+            addTarget={addTarget}
+            removeTarget={removeTarget}
+            setTargetField={setTargetField}
           />
-        </div>
-
-        <TargetRangesField
-          targets={form.targets}
-          availablePresets={availablePresets}
-          addTarget={addTarget}
-          removeTarget={removeTarget}
-          setTargetField={setTargetField}
-        />
+        )}
 
         {error ? <p className={styles.bsError}>{error}</p> : null}
       </div>

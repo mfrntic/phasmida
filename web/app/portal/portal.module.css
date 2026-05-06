@@ -839,6 +839,10 @@
   color: #d66a6a;
 }
 
+.metricAlert .metricDescriptor {
+  color: #d66a6a;
+}
+
 .metricValue {
   font-family: var(--font-display);
   font-size: 32px;
@@ -857,6 +861,16 @@
   font-weight: 300;
   letter-spacing: 0.04em;
   color: var(--portal-text-dim);
+}
+
+.metricDescriptor {
+  margin-top: -2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  text-align: center;
 }
 
 .metricBar {

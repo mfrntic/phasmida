@@ -143,6 +143,7 @@ export default function ProbeTabPanel({
           <MetricCard
             key={metric}
             icon={getIcon(metric)}
+            metricKey={metric}
             label={toMetricLabel(metric)}
             value={val}
             unit={targets?.[metric.toLowerCase()]?.unit ?? ''}
