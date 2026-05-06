@@ -2,6 +2,7 @@
 
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
+const { normalizeMetric } = require('../../services/alert-service')
 
 const MAX_SNOOZE_MS = 72 * 60 * 60 * 1000 // 72h
 const DEFAULT_LIMIT = 50
@@ -66,11 +67,12 @@ async function alertRoutes (fastify) {
   // POST /api/alerts/rules
   fastify.post('/rules', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
     const { deviceId, metric, condition, threshold, severity, cooldownMs, notifyEmail, enabled } = request.body || {}
+    const normalizedMetric = normalizeMetric(metric)
 
     if (!deviceId || !ObjectId.isValid(deviceId)) {
       return sendError(reply, 400, 'INVALID_DEVICE_ID', 'deviceId is required and must be valid')
     }
-    if (!metric || typeof metric !== 'string') {
+    if (!normalizedMetric) {
       return sendError(reply, 400, 'INVALID_METRIC', 'metric is required')
     }
     if (!VALID_CONDITIONS.includes(condition)) {
@@ -107,13 +109,14 @@ async function alertRoutes (fastify) {
     const rule = {
       userId: request.authUser._id,
       deviceId: new ObjectId(deviceId),
-      metric,
+      metric: normalizedMetric,
       condition,
       threshold,
       severity,
       cooldownMs: typeof cooldownMs === 'number' ? cooldownMs : 900000,
       notifyEmail: Boolean(notifyEmail),
       enabled: enabled !== false,
+      systemManaged: false,
       createdAt: now,
       updatedAt: now
     }
@@ -131,7 +134,13 @@ async function alertRoutes (fastify) {
     const { metric, condition, threshold, severity, cooldownMs, notifyEmail, enabled } = request.body || {}
     const $set = { updatedAt: new Date() }
 
-    if (metric !== undefined) $set.metric = metric
+    if (metric !== undefined) {
+      const normalizedMetric = normalizeMetric(metric)
+      if (!normalizedMetric) {
+        return sendError(reply, 400, 'INVALID_METRIC', 'metric is required')
+      }
+      $set.metric = normalizedMetric
+    }
     if (condition !== undefined) {
       if (!VALID_CONDITIONS.includes(condition)) {
         return sendError(reply, 400, 'INVALID_CONDITION', `condition must be one of: ${VALID_CONDITIONS.join(', ')}`)

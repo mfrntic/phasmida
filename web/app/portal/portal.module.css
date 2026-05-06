@@ -1395,6 +1395,10 @@
   transition: color 0.15s, border-color 0.15s;
 }
 
+.probeTabLabel {
+  white-space: nowrap;
+}
+
 .probeTab:hover {
   color: var(--portal-text);
 }
@@ -1413,8 +1417,33 @@
   opacity: 0.6;
 }
 
+.probeStatusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  display: inline-block;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.probeStatusDotActive {
+  background: #4dbd88;
+  box-shadow: 0 0 0 2px rgba(77, 189, 136, 0.2);
+}
+
+.probeStatusDotInactive {
+  background: #d66a6a;
+  box-shadow: 0 0 0 2px rgba(214, 106, 106, 0.2);
+}
+
 .probeTabActive .probeTabIcon {
   opacity: 1;
+}
+
+.probeLastSeenText {
+  margin-top: 4px;
+  color: var(--portal-text-dim);
+  font-size: 12px;
 }
 
 .viewToggle {

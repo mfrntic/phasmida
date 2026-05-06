@@ -61,6 +61,8 @@ const RANGES = [
  *
  * Props:
  *   probeLabel      – string, displayed in chart header
+ *   probeLastSeenRelative – relative probe last-seen label (e.g. 3m ago)
+ *   probeLastSeenAbsolute – absolute probe last-seen label (localized)
  *   measurements    – object of metric → number (e.g. { temperature: 24.1, humidity: 65 })
  *   targets         – { temperature: { min, max, unit }, humidity: { min, max, unit } }
  *   chartPoints     – array of { timestamp, temperature?, humidity? }
@@ -71,6 +73,8 @@ const RANGES = [
  */
 export default function ProbeTabPanel({
   probeLabel,
+  probeLastSeenRelative,
+  probeLastSeenAbsolute,
   measurements = {},
   targets,
   chartPoints = [],
@@ -154,6 +158,9 @@ export default function ProbeTabPanel({
         <header className={styles.chartHead}>
           <div>
             <p className={styles.panelTitle}>Telemetry · {probeLabel}</p>
+            <p className={styles.probeLastSeenText}>
+              Last seen {probeLastSeenRelative} ({probeLastSeenAbsolute})
+            </p>
           </div>
           <div className={styles.rangeRow} role="tablist" aria-label="Time range">
             {RANGES.map((r) => (

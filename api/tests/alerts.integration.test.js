@@ -85,6 +85,16 @@ async function claimDevice (userToken, pairingCode) {
   return response.json()
 }
 
+async function waitFor (lookup, message) {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const value = await lookup()
+    if (value) return value
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+
+  assert.fail(message)
+}
+
 // ─── Alert Rule CRUD ──────────────────────────────────────────────────────────
 
 describe('Alert Rules CRUD', () => {
@@ -125,6 +135,25 @@ describe('Alert Rules CRUD', () => {
     assert.equal(body.cooldownMs, 900000)
     assert.equal(body.notifyEmail, false)
     assert.equal(body.enabled, true)
+  })
+
+  test('POST /alerts/rules normalizes metric casing and spacing', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/alerts/rules',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        deviceId,
+        metric: ' Temperature ',
+        condition: 'above',
+        threshold: 28,
+        severity: 'warning'
+      }
+    })
+
+    assert.equal(res.statusCode, 201)
+    assert.equal(res.json().metric, 'temperature')
+    assert.equal(res.json().systemManaged, false)
   })
 
   test('POST /alerts/rules returns 400 for outside_range with scalar threshold', async () => {
@@ -567,5 +596,132 @@ describe('Email tier gating', () => {
     const alert = await db.collection('alerts').findOne({ deviceId, ruleId })
     assert.ok(alert)
     assert.equal(alert.emailSent, false, 'emailSent must be false for free tier')
+  })
+})
+
+describe('HTTP telemetry alert parity', () => {
+  let adminToken
+  let userToken
+  let device
+  let biosystemId
+  let deviceApiKey
+
+  before(async () => {
+    await createVerifiedUser('http-telemetry-admin@example.com', 'admin')
+    await createVerifiedUser('http-telemetry-user@example.com')
+
+    adminToken = await loginAs('http-telemetry-admin@example.com')
+    userToken = await loginAs('http-telemetry-user@example.com')
+
+    device = await issueDevice(adminToken)
+
+    const claim = await claimDevice(userToken, device.pairing_code)
+    const claimedDevice = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(claim.id) })
+    deviceApiKey = claimedDevice.api_key
+
+    const biosystem = await app.inject({
+      method: 'POST',
+      url: '/biosystem',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        label: 'HTTP Sync System',
+        targets: [
+          { metric: 'Humidity', min: 60, max: 75 }
+        ]
+      }
+    })
+    assert.equal(biosystem.statusCode, 201)
+    biosystemId = biosystem.json().id
+
+    const assign = await app.inject({
+      method: 'POST',
+      url: `/biosystem/${biosystemId}/devices`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { device_id: device.id }
+    })
+    assert.equal(assign.statusCode, 200)
+  })
+
+  test('POST /telemetry creates and resolves alert from managed humidity target', async () => {
+    const highRes = await app.inject({
+      method: 'POST',
+      url: '/telemetry',
+      headers: { authorization: `Bearer ${deviceApiKey}` },
+      payload: {
+        apiVersion: 1,
+        macaddress: 'AA:BB:CC:DD:EE:FF',
+        sensorType: 'ENV',
+        timestampMs: Date.now(),
+        measurements: [
+          { metric: 'humidity', value: 80, unit: '%' }
+        ]
+      }
+    })
+    assert.equal(highRes.statusCode, 201)
+
+    const deviceDoc = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+    const managedRule = await app.mongo.db.collection('alert_rules').findOne({
+      deviceId: deviceDoc._id,
+      metric: 'humidity',
+      systemManaged: true
+    })
+    assert.ok(managedRule)
+
+    const createdAlert = await waitFor(
+      () => app.mongo.db.collection('alerts').findOne({ ruleId: managedRule._id, resolvedAt: null }),
+      'expected unresolved alert for HTTP telemetry violation'
+    )
+    assert.equal(createdAlert.type, 'threshold-violation')
+
+    const inRangeRes = await app.inject({
+      method: 'POST',
+      url: '/telemetry',
+      headers: { authorization: `Bearer ${deviceApiKey}` },
+      payload: {
+        apiVersion: 1,
+        macaddress: 'AA:BB:CC:DD:EE:FF',
+        sensorType: 'ENV',
+        timestampMs: Date.now() + 1000,
+        measurements: [
+          { metric: 'humidity', value: 70, unit: '%' }
+        ]
+      }
+    })
+    assert.equal(inRangeRes.statusCode, 201)
+
+    const resolvedAlert = await waitFor(
+      async () => {
+        const alert = await app.mongo.db.collection('alerts').findOne({ _id: createdAlert._id })
+        return alert && alert.resolvedAt ? alert : null
+      },
+      'expected HTTP telemetry recovery to resolve alert'
+    )
+    assert.ok(resolvedAlert.resolvedAt)
+  })
+
+  test('managed rules evaluate normalized telemetry metric names', async () => {
+    await app.mongo.db.collection('alerts').deleteMany({})
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/telemetry',
+      headers: { authorization: `Bearer ${deviceApiKey}` },
+      payload: {
+        apiVersion: 1,
+        macaddress: 'AA:BB:CC:DD:EE:FF',
+        sensorType: 'ENV',
+        timestampMs: Date.now() + 2000,
+        measurements: [
+          { metric: ' Humidity ', value: 80, unit: '%' }
+        ]
+      }
+    })
+    assert.equal(res.statusCode, 201)
+
+    const createdAlert = await waitFor(
+      () => app.mongo.db.collection('alerts').findOne({ metric: 'humidity', resolvedAt: null }),
+      'expected normalized telemetry metric to trigger managed alert'
+    )
+    assert.ok(createdAlert)
   })
 })

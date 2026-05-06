@@ -27,8 +27,8 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const stored = sessionStorage.getItem('phasmida.auth.token');
-      const storedUser = sessionStorage.getItem('phasmida.auth.user');
+      const stored = localStorage.getItem('phasmida.auth.token');
+      const storedUser = localStorage.getItem('phasmida.auth.user');
 
       if (stored && storedUser) {
         return {
@@ -63,8 +63,8 @@ export function AuthProvider({ children }) {
 
   const login = useCallback((token, user) => {
     try {
-      sessionStorage.setItem('phasmida.auth.token', token);
-      sessionStorage.setItem('phasmida.auth.user', JSON.stringify(user));
+      localStorage.setItem('phasmida.auth.token', token);
+      localStorage.setItem('phasmida.auth.user', JSON.stringify(user));
       setSessionMarkerCookie();
 
       setState({
@@ -81,8 +81,8 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(() => {
     try {
-      sessionStorage.removeItem('phasmida.auth.token');
-      sessionStorage.removeItem('phasmida.auth.user');
+      localStorage.removeItem('phasmida.auth.token');
+      localStorage.removeItem('phasmida.auth.user');
       clearSessionMarkerCookie();
 
       setState({
@@ -99,7 +99,7 @@ export function AuthProvider({ children }) {
 
   const updateUser = useCallback((user) => {
     try {
-      sessionStorage.setItem('phasmida.auth.user', JSON.stringify(user));
+      localStorage.setItem('phasmida.auth.user', JSON.stringify(user));
 
       setState((prev) => ({
         ...prev,

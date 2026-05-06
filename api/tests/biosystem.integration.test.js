@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const bcrypt = require('bcryptjs')
 const { MongoMemoryServer } = require('mongodb-memory-server')
+const { ObjectId } = require('mongodb')
 
 let mongod
 let app
@@ -158,7 +159,14 @@ test('POST /biosystem/:id/devices assigns owned active device', async () => {
     method: 'POST',
     url: '/biosystem',
     headers: { authorization: `Bearer ${userToken}` },
-    payload: { label: 'Canopy System' }
+    payload: {
+      label: 'Canopy System',
+      targets: [
+        { metric: 'temperature', min: 22, max: 26, unit: 'C' },
+        { metric: 'humidity', min: 60, max: 75, unit: '%' },
+        { metric: 'co2', min: 400, max: 900, unit: 'ppm' }
+      ]
+    }
   })
   assert.equal(createBiosystem.statusCode, 201)
   const biosystemId = createBiosystem.json().id
@@ -180,6 +188,106 @@ test('POST /biosystem/:id/devices assigns owned active device', async () => {
   })
   assert.equal(listDevices.statusCode, 200)
   assert.equal(listDevices.json()[0].biosystem_id, biosystemId)
+
+  const rules = await app.mongo.db.collection('alert_rules').find({
+    deviceId: new ObjectId(device.id),
+    systemManaged: true
+  }).sort({ metric: 1 }).toArray()
+
+  assert.equal(rules.length, 3)
+  assert.equal(rules[0].condition, 'outside_range')
+  assert.equal(rules[0].metric, 'co2')
+  assert.deepEqual(rules[0].threshold, { min: 400, max: 900 })
+  assert.equal(rules[1].condition, 'outside_range')
+  assert.equal(rules[1].metric, 'humidity')
+  assert.deepEqual(rules[1].threshold, { min: 60, max: 75 })
+  assert.equal(rules[2].condition, 'outside_range')
+  assert.equal(rules[2].metric, 'temperature')
+  assert.deepEqual(rules[2].threshold, { min: 22, max: 26 })
+})
+
+test('PATCH /biosystem/:id updates managed target rules without touching user-managed rules', async () => {
+  await createVerifiedUser('admin-biosystem-sync@example.com', 'admin')
+  await createVerifiedUser('biosystem-user-sync@example.com', 'user')
+
+  const adminToken = await loginAs('admin-biosystem-sync@example.com')
+  const userToken = await loginAs('biosystem-user-sync@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(claim.statusCode, 200)
+
+  const createBiosystem = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      label: 'Sync System',
+      targets: [
+        { metric: 'temperature', min: 22, max: 26 },
+        { metric: 'humidity', min: 60, max: 75 },
+        { metric: 'co2', min: 400, max: 900 }
+      ]
+    }
+  })
+  const biosystemId = createBiosystem.json().id
+
+  await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemId}/devices`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { device_id: device.id }
+  })
+
+  const manualRuleResult = await app.mongo.db.collection('alert_rules').insertOne({
+    userId: new ObjectId(claim.json().id),
+    deviceId: new ObjectId(device.id),
+    metric: 'humidity',
+    condition: 'above',
+    threshold: 90,
+    severity: 'warning',
+    cooldownMs: 900000,
+    notifyEmail: false,
+    enabled: true,
+    systemManaged: false,
+    createdAt: new Date(),
+    updatedAt: new Date()
+  })
+
+  const patch = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      targets: [
+        { metric: 'humidity', min: 65, max: 80 },
+        { metric: 'co2', min: 500, max: 1000 }
+      ]
+    }
+  })
+  assert.equal(patch.statusCode, 200)
+
+  const managedRules = await app.mongo.db.collection('alert_rules').find({
+    deviceId: new ObjectId(device.id),
+    systemManaged: true
+  }).toArray()
+  assert.equal(managedRules.length, 2)
+  const co2Rule = managedRules.find(rule => rule.metric === 'co2')
+  const humidityRule = managedRules.find(rule => rule.metric === 'humidity')
+  assert.ok(co2Rule)
+  assert.ok(humidityRule)
+  assert.deepEqual(humidityRule.threshold, { min: 65, max: 80 })
+  assert.deepEqual(co2Rule.threshold, { min: 500, max: 1000 })
+
+  const manualRule = await app.mongo.db.collection('alert_rules').findOne({ _id: manualRuleResult.insertedId })
+  assert.ok(manualRule)
+  assert.equal(manualRule.condition, 'above')
 })
 
 test('cannot assign a device owned by another user', async () => {

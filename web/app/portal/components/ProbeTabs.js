@@ -7,7 +7,7 @@ import styles from '../portal.module.css';
  * Tab bar for selecting a probe/sensor stream.
  *
  * Props:
- *   probes       – array of { key: string, label: string }
+ *   probes       – array of { key: string, label: string, isActive?: boolean, lastSeenAt?: string | null }
  *   activeKey    – currently selected key
  *   onChange     – (key: string) => void
  */
@@ -27,9 +27,14 @@ export default function ProbeTabs({ probes, activeKey, onChange }) {
           aria-selected={activeKey === p.key}
           onClick={() => onChange(p.key)}
           className={`${styles.probeTab} ${activeKey === p.key ? styles.probeTabActive : ''}`}
+          title={p.lastSeenAt ? `Last seen ${new Date(p.lastSeenAt).toLocaleString('hr-HR')}` : 'Last seen never'}
         >
           <MdOutlineSensors size={15} className={styles.probeTabIcon} aria-hidden="true" />
-          {p.label}
+          <span className={styles.probeTabLabel}>{p.label}</span>
+          <span
+            className={`${styles.probeStatusDot} ${p.isActive ? styles.probeStatusDotActive : styles.probeStatusDotInactive}`}
+            aria-hidden="true"
+          />
         </button>
       ))}
     </div>

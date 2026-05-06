@@ -3,6 +3,42 @@
 const nodemailer = require('nodemailer')
 const { ObjectId } = require('mongodb')
 
+function normalizeMetric (metric) {
+  if (typeof metric !== 'string') return null
+  const normalized = metric.trim().toLowerCase()
+  return normalized.length > 0 ? normalized : null
+}
+
+function normalizeMeasurements (measurements) {
+  const normalized = {}
+
+  for (const [metric, value] of Object.entries(measurements || {})) {
+    const normalizedMetric = normalizeMetric(metric)
+    if (!normalizedMetric) continue
+    normalized[normalizedMetric] = value
+  }
+
+  return normalized
+}
+
+function extractManagedTargets (targets) {
+  const managedTargets = new Map()
+
+  for (const target of Array.isArray(targets) ? targets : []) {
+    const metric = normalizeMetric(target?.metric)
+    if (!metric) continue
+    if (typeof target.min !== 'number' || typeof target.max !== 'number') continue
+
+    managedTargets.set(metric, {
+      metric,
+      min: target.min,
+      max: target.max
+    })
+  }
+
+  return [...managedTargets.values()]
+}
+
 function buildTransporter (config) {
   const hasSmtpConfig = Boolean(
     config.SMTP_HOST &&
@@ -24,7 +60,7 @@ function buildTransporter (config) {
 }
 
 function violatesRule (rule, measurements) {
-  const value = measurements[rule.metric]
+  const value = measurements[normalizeMetric(rule.metric)]
   if (value === undefined || value === null) return false
 
   if (rule.condition === 'above') {
@@ -40,7 +76,7 @@ function violatesRule (rule, measurements) {
 }
 
 function inRange (rule, measurements) {
-  const value = measurements[rule.metric]
+  const value = measurements[normalizeMetric(rule.metric)]
   if (value === undefined || value === null) return false
 
   if (rule.condition === 'above') return value <= rule.threshold
@@ -66,16 +102,88 @@ class AlertService {
 
   async evaluateTelemetry (deviceId, userId, measurements) {
     try {
+      const normalizedMeasurements = normalizeMeasurements(measurements)
       const rules = await this._rules()
         .find({ deviceId, enabled: true })
         .toArray()
 
       if (!rules.length) return
 
-      await Promise.all(rules.map(rule => this._evaluateRule(rule, deviceId, userId, measurements)))
+      await Promise.all(rules.map(rule => this._evaluateRule({ ...rule, metric: normalizeMetric(rule.metric) }, deviceId, userId, normalizedMeasurements)))
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: evaluateTelemetry failed')
     }
+  }
+
+  async upsertManagedTargetRulesForDevice (deviceId, userId, targets) {
+    const managedTargets = extractManagedTargets(targets)
+    const activeMetrics = new Set(managedTargets.map(target => target.metric))
+    const now = new Date()
+
+    await Promise.all(managedTargets.map(async (target) => {
+      await this._rules().updateOne(
+        {
+          userId,
+          deviceId,
+          metric: target.metric,
+          condition: 'outside_range',
+          systemManaged: true
+        },
+        {
+          $set: {
+            threshold: { min: target.min, max: target.max },
+            severity: 'warning',
+            cooldownMs: 900000,
+            notifyEmail: false,
+            enabled: true,
+            updatedAt: now
+          },
+          $setOnInsert: {
+            createdAt: now,
+            userId,
+            deviceId,
+            metric: target.metric,
+            condition: 'outside_range',
+            systemManaged: true
+          }
+        },
+        { upsert: true }
+      )
+    }))
+
+    const existingManagedRules = await this._rules()
+      .find(
+        { userId, deviceId, condition: 'outside_range', systemManaged: true },
+        { projection: { metric: 1 } }
+      )
+      .toArray()
+
+    const staleMetrics = existingManagedRules
+      .map(rule => normalizeMetric(rule.metric))
+      .filter(metric => metric && !activeMetrics.has(metric))
+
+    if (staleMetrics.length > 0) {
+      await this.removeManagedTargetRulesForDevice(deviceId, userId, staleMetrics)
+    }
+  }
+
+  async removeManagedTargetRulesForDevice (deviceId, userId, metrics) {
+    const normalizedMetrics = Array.isArray(metrics)
+      ? metrics.map(normalizeMetric).filter(Boolean)
+      : null
+
+    const query = {
+      userId,
+      deviceId,
+      condition: 'outside_range',
+      systemManaged: true
+    }
+
+    if (normalizedMetrics && normalizedMetrics.length > 0) {
+      query.metric = { $in: normalizedMetrics }
+    }
+
+    await this._rules().deleteMany(query)
   }
 
   async _evaluateRule (rule, deviceId, userId, measurements) {
@@ -104,7 +212,7 @@ class AlertService {
 
     if (existing) return // cooldown active
 
-    const value = measurements[rule.metric]
+    const value = measurements[normalizeMetric(rule.metric)]
 
     const alert = {
       userId,
@@ -239,3 +347,4 @@ class AlertService {
 }
 
 module.exports = AlertService
+module.exports.normalizeMetric = normalizeMetric

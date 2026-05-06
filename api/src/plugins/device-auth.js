@@ -67,6 +67,7 @@ async function deviceAuthPlugin (fastify) {
 
     request.device = {
       _id: device._id,
+      owner_id: device.owner_id,
       device_type: device.device_type,
       key_type: device.key_type,
       status: device.status

@@ -98,6 +98,10 @@ async function ensureCollections (db, log) {
   await ensureCollection(db, log, 'alert_rules')
   await db.collection('alert_rules').createIndex({ userId: 1 })
   await db.collection('alert_rules').createIndex({ deviceId: 1, metric: 1, enabled: 1 })
+  await db.collection('alert_rules').createIndex(
+    { userId: 1, deviceId: 1, metric: 1, condition: 1, systemManaged: 1 },
+    { unique: true, partialFilterExpression: { systemManaged: true } }
+  )
 
   await ensureCollection(db, log, 'alerts')
   await db.collection('alerts').createIndex({ userId: 1, at: -1 })

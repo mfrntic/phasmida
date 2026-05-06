@@ -6,6 +6,7 @@ const { deviceClaimResponse, deviceListItem } = require('../../schemas/device')
 
 async function deviceRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
+  const alertService = fastify.alertService
 
   // POST /devices/claim — claim a device by pairing_code
   fastify.post('/claim', {
@@ -135,6 +136,10 @@ async function deviceRoutes (fastify) {
 
     if (!result) {
       return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+    }
+
+    if (alertService) {
+      await alertService.removeManagedTargetRulesForDevice(_id, owner_id)
     }
 
     reply.code(204).send()

@@ -7,6 +7,7 @@ const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = requir
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
+  const alertService = fastify.alertService
 
   fastify.post('/', {
     preHandler: fastify.verifyUserJwt,
@@ -75,6 +76,10 @@ async function biosystemRoutes (fastify) {
     }
 
     const result = await systems().insertOne(doc)
+
+    if (alertService && Array.isArray(targets) && targets.length > 0) {
+      await syncManagedRulesForBiosystemDevices(alertService, devices(), result.insertedId, owner_id, targets)
+    }
 
     reply.code(201)
     return {
@@ -263,6 +268,10 @@ async function biosystemRoutes (fastify) {
       return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
     }
 
+    if (alertService && Object.prototype.hasOwnProperty.call(request.body, 'targets')) {
+      await syncManagedRulesForBiosystemDevices(alertService, devices(), biosystemId, owner_id, result.targets)
+    }
+
     return {
       id: result._id,
       label: result.label ?? result.name,
@@ -305,10 +314,18 @@ async function biosystemRoutes (fastify) {
       return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
     }
 
+    const assignedDevices = await devices()
+      .find({ owner_id, biosystem_id: biosystemId }, { projection: { _id: 1 } })
+      .toArray()
+
     await devices().updateMany(
       { owner_id, biosystem_id: biosystemId },
       { $set: { biosystem_id: null } }
     )
+
+    if (alertService) {
+      await Promise.all(assignedDevices.map(device => alertService.removeManagedTargetRulesForDevice(device._id, owner_id)))
+    }
 
     await systems().deleteOne({ _id: biosystemId, owner_id })
 
@@ -378,6 +395,10 @@ async function biosystemRoutes (fastify) {
       return sendError(reply, 409, 'DEVICE_ASSIGNMENT_FAILED', 'Unable to assign device to biosystem')
     }
 
+    if (alertService) {
+      await alertService.upsertManagedTargetRulesForDevice(deviceId, owner_id, biosystem.targets)
+    }
+
     return { id: result._id, biosystem_id: result.biosystem_id }
   })
 
@@ -421,6 +442,10 @@ async function biosystemRoutes (fastify) {
       return sendError(reply, 404, 'DEVICE_NOT_ASSIGNED_TO_BIOSYSTEM', 'Device is not assigned to this biosystem')
     }
 
+    if (alertService) {
+      await alertService.removeManagedTargetRulesForDevice(deviceId, owner_id)
+    }
+
     reply.code(204).send()
   })
 
@@ -459,6 +484,14 @@ async function deviceCountsByBiosystem (devicesCollection, owner_id, biosystemId
   }
 
   return counts
+}
+
+async function syncManagedRulesForBiosystemDevices (alertService, devicesCollection, biosystemId, owner_id, targets) {
+  const boundDevices = await devicesCollection
+    .find({ owner_id, biosystem_id: biosystemId }, { projection: { _id: 1 } })
+    .toArray()
+
+  await Promise.all(boundDevices.map(device => alertService.upsertManagedTargetRulesForDevice(device._id, owner_id, targets)))
 }
 
 module.exports = biosystemRoutes

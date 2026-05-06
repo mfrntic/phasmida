@@ -2,7 +2,7 @@
 title: 'Backend v1.10 Alert Targets Sync and Metric Normalization'
 type: 'feature'
 created: '2026-05-05'
-status: 'ready-for-dev'
+status: 'done'
 baseline_commit: 'fefd49fde823f9e15d3263fd00f7042f829c963b'
 language: 'en'
 context:
@@ -96,30 +96,30 @@ Recommended managed rule mapping:
 
 ## Tasks and Subtasks
 
-- [ ] Add system-managed rule utilities in alert service layer.
-  - [ ] Implement upsertManagedTargetRulesForDevice(deviceId, userId, targets)
-  - [ ] Implement removeManagedTargetRulesForDevice(deviceId, userId, metrics?)
+- [x] Add system-managed rule utilities in alert service layer.
+  - [x] Implement upsertManagedTargetRulesForDevice(deviceId, userId, targets)
+  - [x] Implement removeManagedTargetRulesForDevice(deviceId, userId, metrics?)
 
-- [ ] Wire biosystem target sync.
-  - [ ] Invoke managed-rule sync in biosystem create/update route.
-  - [ ] Resolve bound devices from devices collection by biosystem_id.
+- [x] Wire biosystem target sync.
+  - [x] Invoke managed-rule sync in biosystem create/update route.
+  - [x] Resolve bound devices from devices collection by biosystem_id.
 
-- [ ] Wire device bind/unbind sync.
-  - [ ] On bind, apply managed rules from biosystem targets.
-  - [ ] On unbind/unclaim, remove managed rules for target metrics.
+- [x] Wire device bind/unbind sync.
+  - [x] On bind, apply managed rules from biosystem targets.
+  - [x] On unbind/unclaim, remove managed rules for target metrics.
 
-- [ ] Implement metric normalization.
-  - [ ] Normalize rule metric on POST/PATCH /alerts/rules.
-  - [ ] Normalize telemetry measurement map before rule matching.
+- [x] Implement metric normalization.
+  - [x] Normalize rule metric on POST/PATCH /alerts/rules.
+  - [x] Normalize telemetry measurement map before rule matching.
 
-- [ ] Add HTTP telemetry alert hook.
-  - [ ] In POST /telemetry route, call alertService.evaluateTelemetry when owner_id exists.
+- [x] Add HTTP telemetry alert hook.
+  - [x] In POST /telemetry route, call alertService.evaluateTelemetry when owner_id exists.
 
-- [ ] Extend tests.
-  - [ ] Integration test: biosystem targets create managed rules.
-  - [ ] Integration test: biosystem target update updates managed rules.
-  - [ ] Integration test: HTTP telemetry above/below target creates and resolves alert.
-  - [ ] Integration test: normalization matches Temperature vs temperature.
+- [x] Extend tests.
+  - [x] Integration test: biosystem targets create managed rules.
+  - [x] Integration test: biosystem target update updates managed rules.
+  - [x] Integration test: HTTP telemetry above/below target creates and resolves alert.
+  - [x] Integration test: normalization matches Temperature vs temperature.
 
 ## Acceptance Criteria
 

@@ -82,6 +82,10 @@ async function telemetryRoutes (fastify) {
 
       const result = await collection.insertOne(doc)
 
+      if (fastify.alertService && request.device.owner_id) {
+        void fastify.alertService.evaluateTelemetry(request.device._id, request.device.owner_id, measurementValues)
+      }
+
       reply.code(201)
       return {
         success: true,
