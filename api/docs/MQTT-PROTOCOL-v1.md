@@ -317,6 +317,7 @@ Polja:
 
 #### Reserved (nije implementirano u v1)
 - `firmware-update` — rezervirano, doći će s OTA infrastrukturom.
+- `set-light` — implementirano u fw `8bb5f56`; vidi `docs/set-light-command.md` za Cloud integracijsku specifikaciju.
 
 ---
 

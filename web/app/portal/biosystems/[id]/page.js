@@ -292,15 +292,17 @@ export default function BiosystemDetailPage() {
   useEffect(() => {
     if (!showAssignModal) return;
 
-    if (assignableDevices.length === 0) {
-      setAssignDeviceId('');
-      return;
-    }
+    queueMicrotask(() => {
+      if (assignableDevices.length === 0) {
+        setAssignDeviceId('');
+        return;
+      }
 
-    const hasCurrentSelection = assignableDevices.some((device) => device.id === assignDeviceId);
-    if (!hasCurrentSelection) {
-      setAssignDeviceId(assignableDevices[0].id);
-    }
+      const hasCurrentSelection = assignableDevices.some((device) => device.id === assignDeviceId);
+      if (!hasCurrentSelection) {
+        setAssignDeviceId(assignableDevices[0].id);
+      }
+    });
   }, [assignDeviceId, assignableDevices, showAssignModal]);
 
   const handleAssignDevice = useCallback(async () => {
