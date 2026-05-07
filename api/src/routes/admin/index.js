@@ -11,6 +11,7 @@ const { buildEmailVerificationService } = require('../../services/email-verifica
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
+  const users = () => fastify.mongo.db.collection('users')
   const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
   const authService = buildAuthService(fastify)
   const verificationService = buildEmailVerificationService(fastify, authService)
@@ -99,16 +100,34 @@ async function adminRoutes (fastify) {
     }
   }, async (request, reply) => {
     const docs = await devices().find({}).sort({ created_at: -1 }).toArray()
+    const ownerIds = docs
+      .map(d => d.owner_id)
+      .filter(Boolean)
+      .map(id => String(id))
+
+    const ownerEmailsById = new Map()
+    if (ownerIds.length > 0) {
+      const ownerDocs = await users().find(
+        { _id: { $in: ownerIds.map(id => new ObjectId(id)) } },
+        { projection: { email: 1 } }
+      ).toArray()
+
+      for (const owner of ownerDocs) {
+        ownerEmailsById.set(String(owner._id), owner.email)
+      }
+    }
 
     return docs.map(d => ({
       id: d._id,
       api_key: d.api_key,
+      pairing_code: d.pairing_code ?? null,
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
       mac_address: d.mac_address,
       bound_at: d.bound_at,
       owner_id: d.owner_id,
+      owner_email: d.owner_id ? ownerEmailsById.get(String(d.owner_id)) ?? null : null,
       biosystem_id: d.biosystem_id ?? null,
       claimed_at: d.claimed_at,
       label: d.label,
@@ -147,15 +166,26 @@ async function adminRoutes (fastify) {
     const d = await devices().findOne({ _id: id })
     if (!d) return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
 
+    let ownerEmail = null
+    if (d.owner_id) {
+      const owner = await users().findOne(
+        { _id: d.owner_id },
+        { projection: { email: 1 } }
+      )
+      ownerEmail = owner?.email ?? null
+    }
+
     return {
       id: d._id,
       api_key: d.api_key,
+      pairing_code: d.pairing_code ?? null,
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
       mac_address: d.mac_address,
       bound_at: d.bound_at,
       owner_id: d.owner_id,
+      owner_email: ownerEmail,
       biosystem_id: d.biosystem_id ?? null,
       claimed_at: d.claimed_at,
       label: d.label,
@@ -164,6 +194,51 @@ async function adminRoutes (fastify) {
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }
+  })
+
+  // PATCH /admin/devices/:id/pairing-code
+  fastify.patch('/devices/:id/pairing-code', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Reissue pairing code for a device',
+      description: 'Generates and assigns a new 8-character pairing code for the selected device. Useful when legacy records are missing a pairing code or when a code must be rotated.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Pairing code reissued successfully.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            pairing_code: { type: 'string', description: 'Newly issued 8-character pairing code.' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseObjectId(request.params.id, reply)
+    if (!id) return
+
+    const existing = await devices().findOne({ _id: id }, { projection: { _id: 1 } })
+    if (!existing) return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+
+    const pairing_code = await generateUniquePairingCode(devices(), id)
+    if (!pairing_code) {
+      return sendError(reply, 500, 'PAIRING_CODE_GENERATION_FAILED', 'Unable to generate unique pairing code')
+    }
+
+    await devices().updateOne(
+      { _id: id },
+      { $set: { pairing_code } }
+    )
+
+    return { id, pairing_code }
   })
 
   // PATCH /admin/devices/:id/revoke
@@ -519,6 +594,18 @@ function generatePairingCode () {
     code += PAIRING_CODE_CHARS[bytes[i] % PAIRING_CODE_CHARS.length]
   }
   return code
+}
+
+async function generateUniquePairingCode (devicesCol, excludeId, maxAttempts = 20) {
+  for (let i = 0; i < maxAttempts; i++) {
+    const pairing_code = generatePairingCode()
+    const exists = await devicesCol.findOne({
+      pairing_code,
+      ...(excludeId ? { _id: { $ne: excludeId } } : {})
+    }, { projection: { _id: 1 } })
+    if (!exists) return pairing_code
+  }
+  return null
 }
 
 module.exports = adminRoutes

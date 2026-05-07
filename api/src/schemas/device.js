@@ -61,7 +61,10 @@ const deviceProvisionResponse = {
  */
 const deviceAdminFullView = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'hide_inactive_units', 'created_at', 'last_seen_at')
+  properties: {
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'hide_inactive_units', 'created_at', 'last_seen_at'),
+    owner_email: { type: 'string', nullable: true, description: 'Email address of the current device owner.' }
+  }
 }
 
 module.exports = {

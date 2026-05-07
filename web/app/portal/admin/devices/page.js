@@ -45,6 +45,9 @@ function matchesQuery(device, needle) {
     device.label,
     device.device_type,
     device.mac_address,
+    device.api_key,
+    device.pairing_code,
+    device.owner_email,
     device.id,
     device.owner_id,
     device.biosystem_id,
@@ -140,7 +143,7 @@ export default function PortalAdminDevicesPage() {
           return;
         }
 
-        setNotice(successMessage);
+        setNotice(typeof successMessage === 'function' ? successMessage(payload) : successMessage);
         await loadDevices();
       } catch {
         setError('Action failed');
@@ -163,6 +166,15 @@ export default function PortalAdminDevicesPage() {
 
   const handleUnclaim = useCallback(
     (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unclaim`, 'Device ownership reset'),
+    [runDeviceAction]
+  );
+
+  const handleReissuePairingCode = useCallback(
+    (device) => runDeviceAction(
+      device.id,
+      `/admin/devices/${device.id}/pairing-code`,
+      (payload) => `New pairing code issued: ${payload?.pairing_code || 'updated'}`
+    ),
     [runDeviceAction]
   );
 
@@ -202,6 +214,7 @@ export default function PortalAdminDevicesPage() {
         devices={pagedDevices}
         isLoading={isLoading}
         actionDeviceId={actionDeviceId}
+        onReissuePairingCode={handleReissuePairingCode}
         onRevoke={handleRevoke}
         onUnbind={handleUnbind}
         onUnclaim={handleUnclaim}

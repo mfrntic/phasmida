@@ -39,7 +39,7 @@ export default function DevicesToolbar({
         <input
           type="search"
           className={styles.searchInput}
-          placeholder="Search by label, type, MAC, ID"
+          placeholder="Search by label, type, MAC, codes, ID"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
         />

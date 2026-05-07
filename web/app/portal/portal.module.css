@@ -1722,6 +1722,60 @@
   margin-top: 2px;
 }
 
+.tableCodeStack {
+  display: grid;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.tableCodeValue {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--portal-text);
+  word-break: break-all;
+}
+
+.rowActionsCompact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.iconGhostButton {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text);
+  cursor: pointer;
+}
+
+.iconGhostButton:hover:not(:disabled) {
+  border-color: var(--portal-border-strong);
+  background: var(--portal-nav-hover);
+}
+
+.iconGhostButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.iconGhostButtonDanger {
+  color: #c65f5f;
+  border-color: rgba(214, 106, 106, 0.28);
+}
+
+.iconGhostButtonDanger:hover:not(:disabled) {
+  border-color: rgba(214, 106, 106, 0.6);
+  background: rgba(214, 106, 106, 0.08);
+}
+
 .cellAlert {
   color: #d66a6a;
   font-weight: 600;

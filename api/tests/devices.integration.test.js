@@ -104,8 +104,35 @@ test('POST /admin/devices pairing_code not exposed in GET /admin/devices listing
   assert.equal(response.statusCode, 200)
   const devices = response.json()
   for (const d of devices) {
-    assert.equal(d.pairing_code, undefined, 'pairing_code must not be in GET listing')
+    assert.ok(Object.hasOwn(d, 'pairing_code'), 'pairing_code should now be in GET listing')
   }
+})
+
+test('GET /admin/devices — includes owner_email for claimed devices', async () => {
+  await createVerifiedUser('admin-owner-email@example.com', 'admin')
+  await createVerifiedUser('owner-email@example.com', 'user')
+
+  const adminToken = await loginAs('admin-owner-email@example.com')
+  const userToken = await loginAs('owner-email@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: '/admin/devices',
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const listed = response.json().find((item) => item.id === device.id)
+  assert.equal(listed.owner_email, 'owner-email@example.com')
+  assert.equal(listed.pairing_code, device.pairing_code)
 })
 
 test('POST /devices/claim — success flow', async () => {
@@ -538,6 +565,59 @@ test('PATCH /admin/devices/:id/unclaim — 404 for non-existent device', async (
   })
 
   assert.equal(response.statusCode, 404)
+})
+
+test('PATCH /admin/devices/:id/pairing-code — admin can reissue pairing code and claim works with new code', async () => {
+  await createVerifiedUser('admin-reissue@example.com', 'admin')
+  await createVerifiedUser('user-reissue@example.com', 'user')
+
+  const adminToken = await loginAs('admin-reissue@example.com')
+  const userToken = await loginAs('user-reissue@example.com')
+
+  const device = await issueDevice(adminToken)
+  const oldCode = device.pairing_code
+
+  // Simulate a legacy/broken record with missing pairing code
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { pairing_code: null } }
+  )
+
+  const reissue = await app.inject({
+    method: 'PATCH',
+    url: `/admin/devices/${device.id}/pairing-code`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(reissue.statusCode, 200)
+  const payload = reissue.json()
+  assert.ok(payload.pairing_code)
+  assert.equal(payload.pairing_code.length, 8)
+  assert.match(payload.pairing_code, /^[A-Z2-9]{8}$/)
+  assert.notEqual(payload.pairing_code, oldCode)
+
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: payload.pairing_code }
+  })
+
+  assert.equal(claim.statusCode, 200)
+})
+
+test('PATCH /admin/devices/:id/pairing-code — 404 for non-existent device', async () => {
+  await createVerifiedUser('admin-reissue404@example.com', 'admin')
+  const adminToken = await loginAs('admin-reissue404@example.com')
+
+  const response = await app.inject({
+    method: 'PATCH',
+    url: `/admin/devices/${new ObjectId().toString()}/pairing-code`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(response.statusCode, 404)
+  assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
 })
 
 test('/devices routes require JWT authentication', async () => {
