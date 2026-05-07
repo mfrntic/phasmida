@@ -71,6 +71,10 @@ export default function PortalUserMenu() {
             <FiHome aria-hidden="true" className={styles.userDropdownIcon} />
             Back to site
           </Link>
+          <Link href="/portal/profile" role="menuitem" className={styles.userDropdownItem} onClick={() => setOpen(false)}>
+            <FiUser aria-hidden="true" className={styles.userDropdownIcon} />
+            My Profile
+          </Link>
           <div className={styles.userDropdownDivider} role="separator" aria-hidden="true" />
           <button type="button" role="menuitem" className={styles.userDropdownItemButton} onClick={onSignOut}>
             <FiLogOut aria-hidden="true" className={styles.userDropdownIcon} />

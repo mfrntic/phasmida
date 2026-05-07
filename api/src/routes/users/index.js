@@ -1,0 +1,413 @@
+'use strict'
+
+const crypto = require('node:crypto')
+const fs = require('node:fs/promises')
+const path = require('node:path')
+const bcrypt = require('bcryptjs')
+const { selfUserView } = require('../../schemas/user')
+const { sendError } = require('../../utils/http-errors')
+
+const SALT_ROUNDS = 12
+const CHANGE_PASSWORD_RATE_LIMIT_MAX = 5
+const CHANGE_PASSWORD_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+const AVATAR_STORAGE_DIR = path.resolve(__dirname, '../../../storage/avatars')
+const AVATAR_PATH_PREFIX = '/users/public/avatars/'
+const AVATAR_FILE_NAME_RE = /^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|gif)$/
+
+const AVATAR_MIME_TO_EXT = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif'
+}
+
+const AVATAR_EXT_TO_MIME = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif'
+}
+
+function toSelfUserView (user) {
+  return {
+    id: user._id,
+    email: user.email,
+    role: user.role,
+    display_name: user.display_name ?? null,
+    avatar_url: user.avatar_url ?? null,
+    locale: user.locale ?? 'en',
+    timezone: user.timezone ?? 'Europe/Zagreb',
+    phone: user.phone ?? null,
+    subscriptionTier: user.subscriptionTier ?? 'free',
+    status: user.active === false ? 'inactive' : 'active',
+    email_verified: Boolean(user.email_verified),
+    email_verified_at: user.email_verified_at ?? null,
+    created_at: user.created_at,
+    updated_at: user.updated_at
+  }
+}
+
+function normalizeNullableString (value, maxLength) {
+  if (value === null || value === undefined) return null
+  const normalized = String(value).trim()
+  if (!normalized) return null
+  if (normalized.length > maxLength) return { error: `Must be at most ${maxLength} characters` }
+  return normalized
+}
+
+function parseImageDataUrl (value) {
+  const raw = String(value || '').trim()
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([a-zA-Z0-9+/=\r\n]+)$/.exec(raw)
+  if (!match) {
+    return { ok: false, message: 'Avatar must be a valid base64 image data URL' }
+  }
+
+  const base64 = match[2].replace(/\s+/g, '')
+  let buffer
+  try {
+    buffer = Buffer.from(base64, 'base64')
+  } catch {
+    return { ok: false, message: 'Avatar encoding is invalid' }
+  }
+
+  if (!buffer || buffer.length === 0) {
+    return { ok: false, message: 'Avatar image is empty' }
+  }
+
+  if (buffer.length > AVATAR_MAX_BYTES) {
+    return { ok: false, message: 'Avatar image is too large (max 2MB)' }
+  }
+
+  return { ok: true, mimeType: match[1].toLowerCase(), buffer }
+}
+
+function resolveStoredAvatarPathFromUrl (avatarUrl) {
+  if (!avatarUrl) return null
+
+  let pathname = String(avatarUrl)
+  if (/^https?:\/\//.test(pathname)) {
+    try {
+      pathname = new URL(pathname).pathname
+    } catch {
+      return null
+    }
+  }
+
+  if (!pathname.startsWith(AVATAR_PATH_PREFIX)) {
+    return null
+  }
+
+  const fileName = pathname.slice(AVATAR_PATH_PREFIX.length)
+  if (!AVATAR_FILE_NAME_RE.test(fileName)) {
+    return null
+  }
+
+  return path.join(AVATAR_STORAGE_DIR, fileName)
+}
+
+async function userRoutes (fastify) {
+  const users = () => fastify.mongo.db.collection('users')
+
+  fastify.get('/public/avatars/:fileName', {
+    schema: {
+      tags: ['Users'],
+      summary: 'Get public avatar image',
+      description: 'Serves a previously uploaded user avatar image by file name.',
+      params: {
+        type: 'object',
+        required: ['fileName'],
+        properties: {
+          fileName: { type: 'string', minLength: 5, maxLength: 128 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const fileName = String(request.params.fileName || '')
+    if (!AVATAR_FILE_NAME_RE.test(fileName)) {
+      return sendError(reply, 400, 'INVALID_AVATAR_FILE', 'Avatar file name is invalid')
+    }
+
+    const extension = fileName.split('.').pop().toLowerCase()
+    const mimeType = AVATAR_EXT_TO_MIME[extension]
+    if (!mimeType) {
+      return sendError(reply, 400, 'INVALID_AVATAR_FILE', 'Avatar file extension is invalid')
+    }
+
+    const filePath = path.join(AVATAR_STORAGE_DIR, fileName)
+
+    try {
+      const content = await fs.readFile(filePath)
+      reply.type(mimeType)
+      return reply.send(content)
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        return sendError(reply, 404, 'AVATAR_NOT_FOUND', 'Avatar image not found')
+      }
+      throw err
+    }
+  })
+
+  fastify.get('/me', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Get current user profile',
+      description: 'Returns the full current user profile for the authenticated user.',
+      security: [{ bearerUserAuth: [] }],
+      response: {
+        200: {
+          description: 'Current user profile',
+          ...selfUserView
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const user = await users().findOne({ _id: request.authUser._id })
+    if (!user) {
+      return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+    }
+
+    return toSelfUserView(user)
+  })
+
+  fastify.patch('/me', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Update current user profile',
+      description: 'Updates editable profile fields for the currently authenticated user.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        minProperties: 1,
+        properties: {
+          display_name: { type: ['string', 'null'], minLength: 0, maxLength: 100 },
+          locale: { type: ['string', 'null'], minLength: 0, maxLength: 20 },
+          timezone: { type: ['string', 'null'], minLength: 0, maxLength: 64 },
+          phone: { type: ['string', 'null'], minLength: 0, maxLength: 32 },
+          avatar_url: { type: ['string', 'null'], minLength: 0, maxLength: 4000000 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Updated user profile',
+          ...selfUserView
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const updates = {}
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'display_name')) {
+      const result = normalizeNullableString(request.body.display_name, 100)
+      if (result && result.error) {
+        return sendError(reply, 400, 'INVALID_DISPLAY_NAME', result.error)
+      }
+      updates.display_name = result
+    }
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'locale')) {
+      const result = normalizeNullableString(request.body.locale, 20)
+      if (result && result.error) {
+        return sendError(reply, 400, 'INVALID_LOCALE', result.error)
+      }
+      updates.locale = result || 'en'
+    }
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'timezone')) {
+      const result = normalizeNullableString(request.body.timezone, 64)
+      if (result && result.error) {
+        return sendError(reply, 400, 'INVALID_TIMEZONE', result.error)
+      }
+      updates.timezone = result || 'Europe/Zagreb'
+    }
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'phone')) {
+      const result = normalizeNullableString(request.body.phone, 32)
+      if (result && result.error) {
+        return sendError(reply, 400, 'INVALID_PHONE', result.error)
+      }
+      updates.phone = result
+    }
+
+    if (Object.prototype.hasOwnProperty.call(request.body, 'avatar_url')) {
+      const value = request.body.avatar_url
+      if (value === null || String(value).trim() === '') {
+        updates.avatar_url = null
+      } else {
+        const normalized = String(value).trim()
+        if (!/^https?:\/\//.test(normalized) && !normalized.startsWith('data:image/')) {
+          return sendError(reply, 400, 'INVALID_AVATAR_URL', 'Avatar URL must be http(s) or data:image/...')
+        }
+        updates.avatar_url = normalized
+      }
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return sendError(reply, 400, 'EMPTY_UPDATE', 'Provide at least one editable field')
+    }
+
+    updates.updated_at = new Date()
+
+    const updated = await users().findOneAndUpdate(
+      { _id: request.authUser._id },
+      { $set: updates },
+      { returnDocument: 'after' }
+    )
+
+    if (!updated) {
+      return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+    }
+
+    return toSelfUserView(updated)
+  })
+
+  fastify.post('/me/change-password', {
+    preHandler: [fastify.verifyUserJwt],
+    config: {
+      rateLimit: {
+        max: CHANGE_PASSWORD_RATE_LIMIT_MAX,
+        timeWindow: CHANGE_PASSWORD_RATE_LIMIT_WINDOW_MS
+      }
+    },
+    schema: {
+      tags: ['Users'],
+      summary: 'Change current user password',
+      description: 'Changes password for currently authenticated user after validating current password.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['current_password', 'new_password'],
+        additionalProperties: false,
+        properties: {
+          current_password: { type: 'string', minLength: 1 },
+          new_password: { type: 'string', minLength: 8 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Password changed',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            message: { type: 'string' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const { current_password, new_password } = request.body
+
+    if (current_password === new_password) {
+      return sendError(reply, 400, 'PASSWORD_UNCHANGED', 'New password must be different from current password')
+    }
+
+    const user = await users().findOne({ _id: request.authUser._id })
+    if (!user) {
+      return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+    }
+
+    const currentValid = await bcrypt.compare(current_password, user.password_hash)
+    if (!currentValid) {
+      return sendError(reply, 400, 'INVALID_CURRENT_PASSWORD', 'Current password is incorrect')
+    }
+
+    const nextPasswordHash = await bcrypt.hash(new_password, SALT_ROUNDS)
+
+    await users().updateOne(
+      { _id: request.authUser._id },
+      {
+        $set: {
+          password_hash: nextPasswordHash,
+          updated_at: new Date()
+        }
+      }
+    )
+
+    return {
+      success: true,
+      message: 'Password changed successfully'
+    }
+  })
+
+  fastify.post('/me/avatar', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Upload avatar image',
+      description: 'Uploads avatar from an image data URL and stores it on API local storage.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['image_data_url'],
+        additionalProperties: false,
+        properties: {
+          image_data_url: { type: 'string', minLength: 32, maxLength: 4000000 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Avatar updated',
+          type: 'object',
+          properties: {
+            avatar_url: { type: ['string', 'null'] }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const parsed = parseImageDataUrl(request.body.image_data_url)
+    if (!parsed.ok) {
+      return sendError(reply, 400, 'INVALID_AVATAR_IMAGE', parsed.message)
+    }
+
+    const extension = AVATAR_MIME_TO_EXT[parsed.mimeType]
+    if (!extension) {
+      return sendError(reply, 400, 'INVALID_AVATAR_IMAGE', 'Avatar image type is not supported')
+    }
+
+    const existingUser = await users().findOne({ _id: request.authUser._id })
+    if (!existingUser) {
+      return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+    }
+
+    const fileName = `${request.authUser._id}-${Date.now()}-${crypto.randomUUID()}.${extension}`
+    const filePath = path.join(AVATAR_STORAGE_DIR, fileName)
+
+    await fs.mkdir(AVATAR_STORAGE_DIR, { recursive: true })
+    await fs.writeFile(filePath, parsed.buffer)
+
+    const avatarPath = `${AVATAR_PATH_PREFIX}${fileName}`
+
+    const updated = await users().findOneAndUpdate(
+      { _id: request.authUser._id },
+      {
+        $set: {
+          avatar_url: avatarPath,
+          updated_at: new Date()
+        }
+      },
+      { returnDocument: 'after' }
+    )
+
+    if (!updated) {
+      await fs.unlink(filePath).catch(() => {})
+      return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+    }
+
+    const previousAvatarPath = resolveStoredAvatarPathFromUrl(existingUser.avatar_url)
+    if (previousAvatarPath && previousAvatarPath !== filePath) {
+      await fs.unlink(previousAvatarPath).catch(() => {})
+    }
+
+    return {
+      avatar_url: updated.avatar_url ?? null
+    }
+  })
+}
+
+module.exports = userRoutes

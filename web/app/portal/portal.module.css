@@ -3874,3 +3874,70 @@
   background: color-mix(in oklab, #e25555 10%, transparent);
   border: 1px solid color-mix(in oklab, #e25555 35%, var(--portal-border));
 }
+
+.profileGrid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(280px, 1fr));
+}
+
+.profileAvatarWrap {
+  width: 108px;
+  height: 108px;
+  border-radius: 50%;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.profileAvatarImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profileAvatarFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--portal-text-dim);
+}
+
+.profileAvatarFallback svg {
+  width: 30px;
+  height: 30px;
+}
+
+.profilePlanBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border-strong);
+  padding: 8px 12px;
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+}
+
+.profilePlanValue {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.profileHint {
+  font-size: 13px;
+  color: var(--portal-text-dim);
+  line-height: 1.5;
+}
+
+@media (max-width: 1100px) {
+  .profileGrid {
+    grid-template-columns: 1fr;
+  }
+}

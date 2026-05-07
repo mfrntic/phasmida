@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
-import { FiFeather, FiGrid, FiMonitor, FiServer, FiUsers } from 'react-icons/fi';
+import { FiFeather, FiGrid, FiMonitor, FiServer, FiUser, FiUsers } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import PortalUserMenu from './components/PortalUserMenu';
 import ThemeToggleIcon from './components/ThemeToggleIcon';
@@ -74,6 +74,10 @@ export default function PortalLayout({ children }) {
             <Link href="/portal/devices" className={navClass(pathname, '/portal/devices')}>
               <FiMonitor aria-hidden="true" className={styles.navIcon} />
               <span>My Devices</span>
+            </Link>
+            <Link href="/portal/profile" className={navClass(pathname, '/portal/profile')}>
+              <FiUser aria-hidden="true" className={styles.navIcon} />
+              <span>My Profile</span>
             </Link>
 
             {isAdmin ? <p className={styles.navSection}>Administration</p> : null}

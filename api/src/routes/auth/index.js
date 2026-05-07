@@ -146,7 +146,13 @@ async function authRoutes (fastify) {
               properties: {
                 id: { type: 'string', description: 'MongoDB ObjectId of the user.' },
                 email: { type: 'string', format: 'email' },
-                role: { type: 'string', example: 'user' }
+                role: { type: 'string', example: 'user' },
+                display_name: { type: 'string', nullable: true },
+                avatar_url: { type: 'string', nullable: true },
+                locale: { type: 'string', nullable: true },
+                timezone: { type: 'string', nullable: true },
+                phone: { type: 'string', nullable: true },
+                subscriptionTier: { type: 'string', nullable: true }
               }
             }
           }
@@ -178,7 +184,13 @@ async function authRoutes (fastify) {
       user: {
         id: user._id,
         email: user.email,
-        role: user.role
+        role: user.role,
+        display_name: user.display_name ?? null,
+        avatar_url: user.avatar_url ?? null,
+        locale: user.locale ?? 'en',
+        timezone: user.timezone ?? 'Europe/Zagreb',
+        phone: user.phone ?? null,
+        subscriptionTier: user.subscriptionTier ?? 'free'
       }
     }
   })

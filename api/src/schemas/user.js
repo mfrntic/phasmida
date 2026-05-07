@@ -10,6 +10,12 @@ const userFields = {
   id: { type: 'string', description: 'MongoDB ObjectId of the user.' },
   email: { type: 'string', format: 'email' },
   role: { type: 'string', enum: ['admin', 'user'] },
+  display_name: { type: 'string', nullable: true },
+  avatar_url: { type: 'string', nullable: true },
+  locale: { type: 'string', nullable: true },
+  timezone: { type: 'string', nullable: true },
+  phone: { type: 'string', nullable: true },
+  subscriptionTier: { type: 'string', nullable: true },
   status: { type: 'string', enum: ['active', 'inactive'] },
   email_verified: { type: 'boolean' },
   email_verified_at: { type: 'string', format: 'date-time', nullable: true },
@@ -55,8 +61,29 @@ const adminUserListResponse = {
   }
 }
 
+const selfUserView = {
+  type: 'object',
+  properties: pick(
+    'id',
+    'email',
+    'role',
+    'display_name',
+    'avatar_url',
+    'locale',
+    'timezone',
+    'phone',
+    'subscriptionTier',
+    'status',
+    'email_verified',
+    'email_verified_at',
+    'created_at',
+    'updated_at'
+  )
+}
+
 module.exports = {
   adminUserListItem,
   adminUserDetail,
-  adminUserListResponse
+  adminUserListResponse,
+  selfUserView
 }

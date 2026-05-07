@@ -251,6 +251,97 @@
   color: #2f4931;
 }
 
+/* ─── DASHBOARD SCREEN GALLERY ───────────────────────── */
+.screensStack {
+  margin-top: 36px;
+  display: grid;
+  gap: 30px;
+}
+
+.screenRow {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.45fr);
+  gap: 24px;
+  align-items: stretch;
+}
+
+.screenRowReverse {
+  grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.9fr);
+}
+
+.screenRowReverse .screenTextPanel {
+  order: 2;
+}
+
+.screenRowReverse .screenImagePanel {
+  order: 1;
+}
+
+.screenTextPanel {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.screenIndex {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-forest);
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.screenRowTitle {
+  font-size: clamp(24px, 2.2vw, 30px);
+  line-height: 1.2;
+  margin-bottom: 12px;
+}
+
+.screenRowText {
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.screenImagePanel {
+  border: none;
+  background: transparent;
+  display: block;
+  padding: 0;
+  cursor: zoom-in;
+  position: relative;
+  text-align: left;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+}
+
+.screenRowImage {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.screenCardZoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: #fff;
+  background: rgba(24, 24, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 999px;
+  padding: 6px 10px;
+}
+
 /* ─── STEPS ─────────────────────────────────────────── */
 .steps {
   margin-top: 48px;
@@ -326,6 +417,71 @@
 
 .splitReverse > * {
   direction: ltr;
+}
+
+.dashboardShowcaseIntro {
+  margin-bottom: 8px;
+}
+
+.dashboardShowcaseTitle {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 52px);
+  font-weight: 400;
+  line-height: 1.16;
+  letter-spacing: 0.045em;
+  margin: 0 0 16px;
+}
+
+.dashboardShowcaseBody {
+  color: var(--text-secondary);
+  font-size: 19px;
+  line-height: 1.68;
+  margin: 0;
+}
+
+.dashboardShowcaseRows {
+  margin-top: 40px;
+  display: grid;
+  gap: 52px;
+}
+
+.dashboardShowcaseRow {
+  align-items: center;
+}
+
+.alertScreenshotWrap {
+  width: min(100%, 340px);
+  justify-self: center;
+  align-self: start;
+}
+
+.dashboardShowcaseCopy {
+  max-width: 560px;
+}
+
+.dashboardScreenLabel {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(61, 90, 62, 0.8);
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+.dashboardScreenTitle {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.6vw, 34px);
+  font-weight: 400;
+  line-height: 1.22;
+  letter-spacing: 0.04em;
+  margin: 0 0 12px;
+}
+
+.dashboardScreenBody {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 17px;
+  line-height: 1.66;
 }
 
 /* ─── PRICING TABLE ──────────────────────────────────── */
@@ -438,13 +594,132 @@
 
 /* ─── DASHBOARD MOCKUP ───────────────────────────────── */
 .dashMockup {
-  background: var(--dark-soft, #2a2a26);
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 20px;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.screenshotTrigger {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: zoom-in;
+  display: block;
+  position: relative;
+  text-align: left;
+}
+
+.screenshotImage {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.screenshotTrigger:hover .screenshotImage,
+.screenshotTrigger:focus-visible .screenshotImage {
+  transform: scale(1.01);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.16);
+}
+
+.screenshotTrigger:focus-visible {
+  outline: none;
+}
+
+.screenshotHint {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #fff;
+  background: rgba(28, 28, 26, 0.74);
+  padding: 6px 10px;
+  border-radius: 999px;
+}
+
+.lightboxOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(16, 16, 14, 0.88);
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 40px);
+}
+
+.lightboxContent {
+  max-width: min(1500px, 96vw);
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.lightboxImage {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  display: block;
+}
+
+.lightboxCaption {
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.9);
+  display: grid;
+  gap: 6px;
+}
+
+.lightboxCaption strong {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.lightboxCaption span {
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.lightboxClose {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 20, 18, 0.62);
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightboxNav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(20, 20, 18, 0.62);
+  color: #fff;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 61;
+}
+
+.lightboxNavPrev {
+  left: 16px;
+}
+
+.lightboxNavNext {
+  right: 16px;
 }
 
 .dashMockupTitle {
@@ -1209,6 +1484,17 @@
     gap: 16px;
   }
 
+  .screenRow,
+  .screenRowReverse {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .screenRowReverse .screenTextPanel,
+  .screenRowReverse .screenImagePanel {
+    order: initial;
+  }
+
   .pricingGrid {
     grid-template-columns: 1fr;
     max-width: 440px;
@@ -1219,6 +1505,19 @@
   .split {
     grid-template-columns: 1fr;
     gap: 40px;
+  }
+
+  .dashboardShowcaseRows {
+    margin-top: 28px;
+    gap: 34px;
+  }
+
+  .alertScreenshotWrap {
+    max-width: none;
+  }
+
+  .dashboardShowcaseCopy {
+    max-width: none;
   }
 
   .heroContent {
@@ -1239,6 +1538,37 @@
 
   .steps {
     grid-template-columns: 1fr;
+  }
+
+  .screenTextPanel {
+    padding: 18px;
+  }
+
+  .dashboardShowcaseBody,
+  .dashboardScreenBody {
+    font-size: 16px;
+  }
+
+  .dashboardShowcaseTitle {
+    font-size: clamp(28px, 8vw, 38px);
+  }
+
+  .dashboardScreenTitle {
+    font-size: clamp(22px, 6.5vw, 30px);
+  }
+
+  .screenRowTitle {
+    font-size: 22px;
+  }
+
+  .screenRowText {
+    font-size: 16px;
+  }
+
+  .lightboxNav {
+    width: 38px;
+    height: 38px;
+    font-size: 26px;
   }
 
   .dashRow {

@@ -1,20 +1,16 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
-import Link from 'next/link';
 import { getDatabase } from '@/lib/mongo';
 import {
   dashboardFeatures,
-  dashTiles,
-  dashDevices,
-  alertHeader,
-  alertItems,
   plans,
   pairingSteps as pairingStepsContent,
 } from './content';
 import GadgetRailSlider from './GadgetRailSlider';
 import SmartProductCard from './SmartProductCard';
 import PricingSection from './PricingSection';
+import DashboardScreenshotLightbox from './DashboardScreenshotLightbox';
 import PageHero from '@/app/components/PageHero';
 import styles from './page.module.css';
 
@@ -114,51 +110,6 @@ const DEFAULT_PAIRING_STEPS = [
 ];
 
 // ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
-
-function DashTile({ label, value, sub, bar, color, status }) {
-  return (
-    <div className={styles.dashTile}>
-      <p className={styles.dashTileLabel}>{label}</p>
-      <p className={styles.dashTileValue} style={color ? { color } : undefined}>{value}</p>
-      {sub && <p className={styles.dashTileSub}>{sub}</p>}
-      {status && (
-        <p className={styles.dashTileStatus}>
-          <span className={styles.dashDeviceDot} /> {status}
-        </p>
-      )}
-      {bar != null && (
-        <div className={styles.dashTileBar}>
-          <div className={styles.dashTileBarFill} style={{ width: `${bar}%` }} />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DashDeviceRow({ name }) {
-  return (
-    <div className={styles.dashDeviceRow}>
-      <span className={styles.dashDeviceName}>{name}</span>
-      <span className={styles.dashDeviceStatus}>
-        <span className={styles.dashDeviceDot} /> Online
-      </span>
-    </div>
-  );
-}
-
-function AlertItem({ ok, label, sub }) {
-  return (
-    <div className={styles.alertItem}>
-      <div className={`${styles.alertIcon} ${ok ? styles.alertIconOk : styles.alertIconWarn}`}>
-        {ok ? '✅' : '⚠️'}
-      </div>
-      <div>
-        <p className={styles.alertLabel}>{label}</p>
-        <p className={styles.alertSub}>{sub}</p>
-      </div>
-    </div>
-  );
-}
 
 function formatPriceLabel(product) {
   if (typeof product.price === 'number') {
@@ -271,10 +222,6 @@ async function loadSmartCloudData() {
 
     return {
       dashboardFeatures,
-      dashTiles,
-      dashDevices,
-      alertHeader,
-      alertItems,
       plans,
       pairingSteps: buildPairingSteps(pairingStepsContent),
       featuredProducts: bundles.map(mapFeaturedProduct),
@@ -291,10 +238,6 @@ async function loadSmartCloudData() {
 export default async function SmartCloudPage() {
   const {
     dashboardFeatures,
-    dashTiles,
-    dashDevices,
-    alertHeader,
-    alertItems,
     plans,
     pairingSteps,
     featuredProducts,
@@ -347,69 +290,40 @@ export default async function SmartCloudPage() {
           </div>
         </div>
       </section>
-      {/* ── DASHBOARD FEATURES ───────────────────── */}
-      <section className={styles.section}>
-        <div className={styles.container}>
-          <p className={styles.sectionLabel}>WHAT YOU SEE</p>
-          <h2 className={styles.sectionTitle}>One dashboard. Every reading that matters.</h2>
-          <p className={styles.sectionBody}>
-            Each paired gadget gets its own card. Every card shows live data, a daily trend graph,
-            and your configured alert range. Multiple devices live side-by-side on one screen.
-          </p>
-          <div className={styles.grid4}>
-            {dashboardFeatures.map((f) => (
-              <article className={styles.card} key={f.title}>
-                <div className={styles.cardImage} style={{ backgroundImage: `url(${f.image})` }} />
-                <div className={styles.cardBody}>
-                  <h3 className={styles.cardTitle}>{f.title}</h3>
-                  <p className={styles.cardText}>{f.text}</p>
-                  {f.href && (
-                    <Link href={f.href} className={styles.cardLink}>
-                      Read more →
-                    </Link>
-                  )}
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-      {/* ── WHY SMART CLOUD ─────────────────────── */}
+      {/* ── THE DASHBOARD SHOWCASE ──────────────── */}
       <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.container}>
-          <div className={styles.split}>
-            <div>
-              <p className={styles.sectionLabel}>THE DASHBOARD</p>
-              <h2 className={styles.sectionTitle}>Data in front of you the moment you need it.</h2>
-              <p className={styles.sectionBody}>
-                Designed for keepers who maintain more than one enclosure. The overview page lists
-                all your devices with their current status — online, reading, alert state.
-                Drill into any device for the full 24-hour trend and alert configuration.
-              </p>
-              <p className={styles.sectionBody} style={{ marginTop: '16px' }}>
-                Free tier keeps 7 days of history. Keeper plan extends that to 30 days —
-                long enough to track seasonal cycles and see how a molt correlates with
-                the humidity curve that preceded it.
-              </p>
-            </div>
-            <div className={styles.dashMockup}>
-              <p className={styles.dashMockupTitle}>My enclosures — 5 online</p>
-              <div className={styles.dashRow}>
-                <DashTile {...dashTiles[0]} />
-                <DashTile {...dashTiles[1]} />
-              </div>
-              <div className={styles.dashRow}>
-                <DashTile {...dashTiles[2]} />
-                <DashTile {...dashTiles[3]} />
-              </div>
-              <div className={styles.dashRow}>
-                <DashTile {...dashTiles[4]} />
-                <DashTile {...dashTiles[5]} />
-              </div>
-              <div>
-                {dashDevices.map((name) => <DashDeviceRow key={name} name={name} />)}
-              </div>
-            </div>
+          <div className={styles.dashboardShowcaseIntro}>
+            <p className={styles.sectionLabel}>SMART CLOUD DASHBOARD</p>
+            <h2 className={styles.dashboardShowcaseTitle}>Data in front of you the moment you need it.</h2>
+            <p className={styles.dashboardShowcaseBody}>
+              One premium view, from top-level status to deep telemetry. Open any screen
+              in full view and move through the flow naturally.
+            </p>
+          </div>
+
+          <div className={styles.dashboardShowcaseRows}>
+            {dashboardFeatures.map((feature, index) => {
+              const reverse = index % 2 === 1;
+
+              return (
+                <div
+                  className={`${styles.split} ${reverse ? styles.splitReverse : ''} ${styles.dashboardShowcaseRow}`}
+                  key={feature.title}
+                >
+                  <div className={styles.dashboardShowcaseCopy}>
+                    <p className={styles.dashboardScreenLabel}>SCREEN {index + 1}</p>
+                    <h3 className={styles.dashboardScreenTitle}>{feature.title}</h3>
+                    <p className={styles.dashboardScreenBody}>{feature.text}</p>
+                  </div>
+
+                  <DashboardScreenshotLightbox
+                    src={feature.image}
+                    alt={`${feature.title} screenshot`}
+                  />
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -442,21 +356,23 @@ export default async function SmartCloudPage() {
       <section className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.container}>
           <div className={styles.split}>
-            <div className={styles.alertMockup}>
-              <div className={styles.alertMockupHeader}>{alertHeader}</div>
-              {alertItems.map((a) => <AlertItem key={a.label} {...a} />)}
+            <div className={styles.alertScreenshotWrap}>
+              <DashboardScreenshotLightbox
+                src="/assets/images/screenshot05.jpg"
+                alt="Smart Cloud alerts and Quick Care Log screenshot"
+              />
             </div>
             <div>
-              <p className={styles.sectionLabel}>EMAIL ALERTS</p>
-              <h2 className={styles.sectionTitle}>Know before it becomes a problem.</h2>
+              <p className={styles.sectionLabel}>EMAIL ALERTS · QUICK CARE LOG</p>
+              <h2 className={styles.sectionTitle}>Know early. Act fast. Log every intervention.</h2>
               <p className={styles.sectionBody}>
                 Set a temperature and humidity range per device. The moment a reading leaves your
                 configured window, Smart Cloud sends you an email — once per event, no spam.
               </p>
               <p className={styles.sectionBody} style={{ marginTop: '16px' }}>
                 Also alerts you when a device goes offline for more than 5 minutes.
-                Useful if the power goes out or the gadget loses WiFi.
-                Alerts are included in all plans.
+                Then use Quick Care Log to record what you changed, when you changed it,
+                and why. That gives you clean context when you review the telemetry later.
               </p>
             </div>
           </div>
@@ -473,7 +389,7 @@ export default async function SmartCloudPage() {
             Create your account.<br />Pair your first gadget. See it live.
           </h2>
           <p className={styles.sectionBody} style={{ maxWidth: '560px', margin: '0 auto 8px' }}>
-            Free account. No credit card. Every gadget purchase includes 6 months of Keeper plan
+            Free account. No credit card. Every gadget purchase includes 12 months of Keeper plan
             so you can experience the full platform before deciding to subscribe.
           </p>
           <div className={styles.ctaRow}>
