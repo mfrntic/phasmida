@@ -1735,6 +1735,89 @@
   word-break: break-all;
 }
 
+.tableMonoCell {
+  font-family: var(--font-mono, monospace);
+}
+
+.tableMacTile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.tableMacValue {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--portal-text);
+  word-break: break-all;
+}
+
+.tableMacCopyButton {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: 1px solid var(--portal-border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tableMacCopyButton:hover:not(:disabled),
+.tableMacCopyButton:focus-visible:not(:disabled) {
+  border-color: var(--portal-border-strong);
+  color: var(--portal-text);
+  background: var(--portal-nav-hover);
+  outline: none;
+}
+
+.tableMacCopyButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.tableActionsHeader,
+.tableActionsCell {
+  text-align: right !important;
+}
+
+.tableActionsCell {
+  white-space: nowrap;
+}
+
+.tableCredentialsReveal {
+  display: grid;
+  gap: 8px;
+  min-width: 220px;
+}
+
+.tableCredentialsTrigger {
+  width: fit-content;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  padding: 5px 9px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  font-size: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tableCredentialsTrigger:hover,
+.tableCredentialsTrigger:focus-visible {
+  border-color: var(--portal-border-strong);
+  color: var(--portal-text);
+  outline: none;
+}
+
 .rowActionsCompact {
   display: inline-flex;
   align-items: center;
@@ -1774,6 +1857,209 @@
 .iconGhostButtonDanger:hover:not(:disabled) {
   border-color: rgba(214, 106, 106, 0.6);
   background: rgba(214, 106, 106, 0.08);
+}
+
+.rowActionMenu {
+  position: relative;
+  display: inline-block;
+}
+
+.actionMenuTrigger {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.actionMenuTrigger::-webkit-details-marker {
+  display: none;
+}
+
+.actionMenuTrigger::marker {
+  content: '';
+}
+
+.actionMenuTrigger:hover,
+.actionMenuTrigger:focus-visible {
+  border-color: var(--portal-border-strong);
+  background: var(--portal-nav-hover);
+  outline: none;
+}
+
+.actionMenuTriggerPlain {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--portal-text);
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.actionMenuTriggerPlain:hover,
+.actionMenuTriggerPlain:focus-visible {
+  background: var(--portal-nav-hover);
+  color: var(--portal-accent);
+  outline: none;
+}
+
+.actionMenuDropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 200px;
+  display: grid;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  box-shadow: 0 14px 28px rgba(20, 20, 18, 0.18);
+  z-index: 20;
+}
+
+.actionMenuDropdownFloating {
+  position: fixed;
+  min-width: 220px;
+  display: grid;
+  gap: 4px;
+  padding: 7px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  box-shadow: 0 14px 28px rgba(20, 20, 18, 0.18);
+  z-index: 120;
+}
+
+.actionMenuItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--portal-text);
+  text-align: left;
+  font-size: 13px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.actionMenuItemIcon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.actionMenuDivider {
+  height: 1px;
+  width: calc(100% - 8px);
+  margin: 2px 4px;
+  background: var(--portal-border);
+}
+
+.actionMenuItem:hover:not(:disabled),
+.actionMenuItem:focus-visible:not(:disabled) {
+  background: var(--portal-nav-hover);
+  outline: none;
+}
+
+.actionMenuItem:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.actionMenuItemDanger {
+  color: #c65f5f;
+}
+
+.actionMenuItemDanger:hover:not(:disabled),
+.actionMenuItemDanger:focus-visible:not(:disabled) {
+  background: rgba(214, 106, 106, 0.08);
+}
+
+.credentialsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+
+.credentialsCopyButton {
+  min-width: 92px;
+  justify-content: center;
+}
+
+.credentialsModalCloseIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.credentialsModalCloseIcon:hover,
+.credentialsModalCloseIcon:focus-visible {
+  border-color: var(--portal-border-strong);
+  color: var(--portal-text);
+  background: var(--portal-nav-hover);
+  outline: none;
+}
+
+.credentialsMetaHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.credentialsInlineCopy {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.credentialsInlineCopy:hover:not(:disabled),
+.credentialsInlineCopy:focus-visible:not(:disabled) {
+  border-color: var(--portal-border-strong);
+  color: var(--portal-text);
+  background: var(--portal-nav-hover);
+  outline: none;
+}
+
+.credentialsInlineCopy:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.credentialsValueWrap {
+  white-space: normal;
+  word-break: break-all;
 }
 
 .cellAlert {
