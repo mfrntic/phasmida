@@ -2,7 +2,7 @@
 title: 'Backend v1.4 MQTT Broker Auth'
 type: 'feature'
 created: '2026-04-30'
-status: 'ready'
+status: 'done'
 context:
   - '{project-root}/api/docs/MQTT-PROTOCOL-v1.md'
   - '{project-root}/_bmad-output/planning-artifacts/prd-phasmida-backend-v1.md'

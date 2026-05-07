@@ -2,7 +2,7 @@
 title: 'Backend v1.5 MQTT Ingestion'
 type: 'feature'
 created: '2026-04-30'
-status: 'draft — pending revision after v1.4'
+status: 'done'
 context:
   - '{project-root}/api/docs/MQTT-PROTOCOL-v1.md'
   - '{project-root}/_bmad-output/implementation-artifacts/spec-backend-v1-4-mqtt-broker-auth.md'

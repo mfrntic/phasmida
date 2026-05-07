@@ -2,7 +2,7 @@
 title: 'Backend v1.11 Soft Hotplug RGB Discovery'
 type: 'feature'
 created: '2026-05-07'
-status: 'proposed'
+status: 'done'
 baseline_commit: 'main'
 language: 'hr'
 context:
@@ -192,37 +192,37 @@ Error states:
 
 ## Tasks and Subtasks
 
-- [ ] Backend data model i schema
-  - [ ] Dodati capabilities.lighting.* polja na devices dokument.
-  - [ ] Prosiriti response schema za GET /devices i device details endpoint.
+- [x] Backend data model i schema
+  - [x] Dodati capabilities.lighting.* polja na devices dokument.
+  - [x] Prosiriti response schema za GET /devices i device details endpoint.
 
-- [ ] Backend API endpointi
-  - [ ] Implementirati POST /devices/:id/capabilities/rgb/verify.
-  - [ ] Implementirati POST /devices/:id/capabilities/rgb/cancel.
-  - [ ] Implementirati GET /devices/:id (novi endpoint, puni device detalj).
-  - [ ] Dodati owner/admin autorizaciju i granularne error kodove.
-  - [ ] Dodati lazy session TTL cleanup u verify i device detail endpointima.
-  - [ ] Dodati rate limiting: max 5 verify pokusaja po uredjaju u 10 minuta.
+- [x] Backend API endpointi
+  - [x] Implementirati POST /devices/:id/capabilities/rgb/verify.
+  - [x] Implementirati POST /devices/:id/capabilities/rgb/cancel.
+  - [x] Implementirati GET /devices/:id (novi endpoint, puni device detalj).
+  - [x] Dodati owner/admin autorizaciju i granularne error kodove.
+  - [x] Dodati lazy session TTL cleanup u verify i device detail endpointima.
+  - [x] Dodati rate limiting: max 5 verify pokusaja po uredjaju u 10 minuta.
 
-- [ ] MQTT ingestion promjene
-  - [ ] Obraditi rgb-verification-result event.
-  - [ ] Uvezati session state i tranzicije statusa.
-  - [ ] Dodati audit log i metrice za outcome.
+- [x] MQTT ingestion promjene
+  - [x] Obraditi rgb-verification-result event.
+  - [x] Uvezati session state i tranzicije statusa.
+  - [x] Dodati audit log i metrice za outcome.
 
-- [ ] Firmware ugovor i kompatibilnost
-  - [ ] Dokumentirati start-rgb-verification command u MQTT protokolu.
-  - [ ] Implementirati event payload validaciju.
+- [x] Firmware ugovor i kompatibilnost
+  - [x] Dokumentirati start-rgb-verification command u MQTT protokolu.
+  - [x] Implementirati event payload validaciju.
 
-- [ ] Web portal
-  - [ ] Dodati RGB activation card i wizard na devices/[id] page.
-  - [ ] Uvjetno prikazivati RGB kontrole po rgbStatus.
-  - [ ] Prikazati jasne poruke za timeout/rejected/offline.
-  - [ ] Implementirati polling mehanizam (interval 3 s, max confirmWindowMs+10 s) za praćenje rezultata verifikacije u wizardu.
+- [x] Web portal
+  - [x] Dodati RGB activation card i wizard na devices/[id] page.
+  - [x] Uvjetno prikazivati RGB kontrole po rgbStatus.
+  - [x] Prikazati jasne poruke za timeout/rejected/offline.
+  - [x] Implementirati polling mehanizam (interval 3 s, max confirmWindowMs+10 s) za praćenje rezultata verifikacije u wizardu.
 
-- [ ] Testovi
-  - [ ] API integration: verify start success i conflict flow.
-  - [ ] MQTT ingestion integration: confirmed/rejected/timeout tranzicije.
-  - [ ] Web test: conditional rendering enabled vs non-enabled.
+- [x] Testovi
+  - [x] API integration: verify start success i conflict flow.
+  - [x] MQTT ingestion integration: confirmed/rejected/timeout tranzicije.
+  - [x] Web test: conditional rendering enabled vs non-enabled.
 
 ## Acceptance Criteria
 

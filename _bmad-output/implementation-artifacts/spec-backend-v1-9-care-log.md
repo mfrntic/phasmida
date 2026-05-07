@@ -2,7 +2,7 @@
 title: "Care Log — Backend API + Frontend Wiring"
 type: "feature"
 created: "2026-05-05"
-status: "in-review"
+status: "done"
 baseline_commit: "7fc7bab90d8922402631498567892676ed4edb5c"
 context: []
 ---
