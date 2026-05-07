@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiImage, FiLock, FiSave, FiUploadCloud, FiUser } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -46,6 +46,7 @@ export default function PortalProfilePage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
+  const authUserRef = useRef(auth.user);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -75,6 +76,10 @@ export default function PortalProfilePage() {
   const [passwordError, setPasswordError] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
 
+  useEffect(() => {
+    authUserRef.current = auth.user;
+  }, [auth.user]);
+
   const loadProfile = useCallback(async () => {
     if (!coreApiBaseUrl || !auth.isAuthenticated) return;
 
@@ -97,13 +102,18 @@ export default function PortalProfilePage() {
         timezone: payload.timezone ?? 'Europe/Zagreb',
         phone: payload.phone ?? '',
       });
-      auth.updateUser(mapProfileToAuthUser(payload, auth.user));
+      const mappedUser = mapProfileToAuthUser(payload, authUserRef.current);
+      const currentUser = authUserRef.current;
+
+      if (JSON.stringify(currentUser) !== JSON.stringify(mappedUser)) {
+        auth.updateUser(mappedUser);
+      }
     } catch {
       setError('Failed to load profile');
     } finally {
       setIsLoading(false);
     }
-  }, [auth, authedFetch, coreApiBaseUrl]);
+  }, [auth.isAuthenticated, auth.updateUser, authedFetch, coreApiBaseUrl]);
 
   useEffect(() => {
     if (!auth.isAuthenticated) return;
