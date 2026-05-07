@@ -48,7 +48,9 @@ export default function DevicesTable({
             const isBusy = actionDeviceId === device.id;
             const isActive = device.status === 'active';
             const hasOwner = Boolean(device.owner_id);
-            const ownerLabel = device.owner_email || device.owner_id || 'Unclaimed';
+            const ownerLabel = hasOwner
+              ? (device.owner_email || 'Owner email unavailable')
+              : 'Unclaimed';
             const hasMac = Boolean(device.mac_address);
 
             return (
@@ -76,7 +78,7 @@ export default function DevicesTable({
                     </div>
                   </div>
                 </td>
-                <td title={hasOwner ? ownerLabel : 'Unclaimed'}>{hasOwner ? ownerLabel : 'Unclaimed'}</td>
+                <td title={ownerLabel}>{ownerLabel}</td>
                 <td>{device.mac_address || '—'}</td>
                 <td>{formatDate(device.last_seen_at)}</td>
                 <td>
