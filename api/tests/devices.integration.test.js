@@ -188,6 +188,69 @@ test('POST /devices/claim — 409 when device already claimed', async () => {
   assert.equal(second.json().error.code, 'DEVICE_ALREADY_CLAIMED')
 })
 
+test('POST /devices/claim — returns 200 when already claimed by same user', async () => {
+  await createVerifiedUser('admin-claim-idem@example.com', 'admin')
+  await createVerifiedUser('user-claim-idem@example.com', 'user')
+
+  const adminToken = await loginAs('admin-claim-idem@example.com')
+  const userToken = await loginAs('user-claim-idem@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(first.statusCode, 200)
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(second.statusCode, 200)
+  assert.equal(second.json().id.toString(), device.id.toString())
+})
+
+test('POST /devices/claim — restores missing claimed_at for already-owned device', async () => {
+  await createVerifiedUser('admin-claim-restore@example.com', 'admin')
+  await createVerifiedUser('user-claim-restore@example.com', 'user')
+
+  const adminToken = await loginAs('admin-claim-restore@example.com')
+  const userToken = await loginAs('user-claim-restore@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(first.statusCode, 200)
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { claimed_at: null } }
+  )
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  assert.equal(second.statusCode, 200)
+  assert.ok(second.json().claimed_at)
+
+  const doc = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.ok(doc.claimed_at)
+})
+
 test('POST /devices/claim — 404 for unknown pairing_code', async () => {
   await createVerifiedUser('user-badcode@example.com', 'user')
   const userToken = await loginAs('user-badcode@example.com')

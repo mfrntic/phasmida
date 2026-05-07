@@ -62,6 +62,29 @@ async function deviceRoutes (fastify) {
     if (existing.status !== 'active') {
       return sendError(reply, 400, 'DEVICE_REVOKED', 'Device is revoked and cannot be claimed')
     }
+
+    // Idempotent claim for the same account to avoid false 409 responses.
+    if (existing.owner_id && existing.owner_id.toString() === owner_id.toString()) {
+      let owned = existing
+      if (!owned.claimed_at) {
+        const refreshed = await col().findOneAndUpdate(
+          { _id: existing._id, owner_id },
+          { $set: { claimed_at: now } },
+          { returnDocument: 'after' }
+        )
+        if (refreshed) owned = refreshed
+      }
+
+      return {
+        id: owned._id,
+        device_type: owned.device_type,
+        key_type: owned.key_type,
+        label: owned.label,
+        hide_inactive_units: owned.hide_inactive_units ?? false,
+        claimed_at: owned.claimed_at ?? now
+      }
+    }
+
     return sendError(reply, 409, 'DEVICE_ALREADY_CLAIMED', 'Device is already claimed by another account')
   })
 

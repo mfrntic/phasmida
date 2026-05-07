@@ -151,6 +151,48 @@ function buildTargets(biosystem) {
   return result;
 }
 
+function DeviceLabelEditor({ initialValue, isSaving, onSave, onCancel }) {
+  const [draft, setDraft] = useState(initialValue);
+
+  return (
+    <form
+      className={styles.deviceLabelEditForm}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave(draft);
+      }}
+    >
+      <input
+        type="text"
+        className={styles.bsInput}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder="Enter device label"
+        maxLength={120}
+        disabled={isSaving}
+        autoFocus
+      />
+      <button
+        type="submit"
+        className={styles.iconGhostButton}
+        aria-label="Save label"
+        disabled={isSaving}
+      >
+        <FiCheck size={15} aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={styles.iconGhostButton}
+        aria-label="Cancel label edit"
+        disabled={isSaving}
+        onClick={onCancel}
+      >
+        <FiX size={15} aria-hidden="true" />
+      </button>
+    </form>
+  );
+}
+
 export default function PhysicalDeviceDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -183,7 +225,6 @@ export default function PhysicalDeviceDetailPage() {
   const [claimError, setClaimError] = useState('');
   const [showUnbindModal, setShowUnbindModal] = useState(false);
   const [isEditingLabel, setIsEditingLabel] = useState(false);
-  const [labelDraft, setLabelDraft] = useState('');
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
@@ -208,7 +249,6 @@ export default function PhysicalDeviceDetailPage() {
       }
 
       setDevice(found);
-      setLabelDraft(typeof found.label === 'string' ? found.label : '');
       setHideInactiveUnits(found.hide_inactive_units === true);
 
       const [bsResponse, latestResponse, probesResponse] = await Promise.all([
@@ -257,12 +297,6 @@ export default function PhysicalDeviceDetailPage() {
       setIsLoading(false);
     }
   }, [auth.user, authedFetch, coreApiBaseUrl, deviceId]);
-
-  useEffect(() => {
-    if (!isEditingLabel) {
-      setLabelDraft(typeof device?.label === 'string' ? device.label : '');
-    }
-  }, [device?.label, isEditingLabel]);
 
   useEffect(() => {
     if (!auth.user) return;
@@ -392,10 +426,10 @@ export default function PhysicalDeviceDetailPage() {
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, hideInactiveUnits]);
 
-  const handleLabelSave = useCallback(async () => {
+  const handleLabelSave = useCallback(async (draftValue) => {
     if (!deviceId || !coreApiBaseUrl || !device) return;
 
-    const normalizedLabel = labelDraft.trim();
+    const normalizedLabel = draftValue.trim();
     const nextLabel = normalizedLabel.length > 0 ? normalizedLabel : null;
     const currentLabel = typeof device.label === 'string' && device.label.trim().length > 0
       ? device.label.trim()
@@ -424,14 +458,13 @@ export default function PhysicalDeviceDetailPage() {
 
       const persistedLabel = typeof payload?.label === 'string' ? payload.label : null;
       setDevice((prev) => (prev ? { ...prev, label: persistedLabel } : prev));
-      setLabelDraft(persistedLabel ?? '');
       setIsEditingLabel(false);
     } catch {
       setError('Failed to update device label');
     } finally {
       setIsLabelMutating(false);
     }
-  }, [authedFetch, coreApiBaseUrl, device, deviceId, labelDraft]);
+  }, [authedFetch, coreApiBaseUrl, device, deviceId]);
 
   // Per-probe chart telemetry — refetched on range change
   useEffect(() => {
@@ -547,44 +580,12 @@ export default function PhysicalDeviceDetailPage() {
       <section className={styles.activeHeader}>
         <div className={styles.deviceHeaderMain}>
           {isEditingLabel ? (
-            <form
-              className={styles.deviceLabelEditForm}
-              onSubmit={(event) => {
-                event.preventDefault();
-                void handleLabelSave();
-              }}
-            >
-              <input
-                type="text"
-                className={styles.bsInput}
-                value={labelDraft}
-                onChange={(event) => setLabelDraft(event.target.value)}
-                placeholder="Enter device label"
-                maxLength={120}
-                disabled={isLabelMutating}
-                autoFocus
-              />
-              <button
-                type="submit"
-                className={styles.iconGhostButton}
-                aria-label="Save label"
-                disabled={isLabelMutating}
-              >
-                <FiCheck size={15} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={styles.iconGhostButton}
-                aria-label="Cancel label edit"
-                disabled={isLabelMutating}
-                onClick={() => {
-                  setLabelDraft(typeof device.label === 'string' ? device.label : '');
-                  setIsEditingLabel(false);
-                }}
-              >
-                <FiX size={15} aria-hidden="true" />
-              </button>
-            </form>
+            <DeviceLabelEditor
+              initialValue={typeof device.label === 'string' ? device.label : ''}
+              isSaving={isLabelMutating}
+              onSave={handleLabelSave}
+              onCancel={() => setIsEditingLabel(false)}
+            />
           ) : (
             <div className={styles.deviceTitleRow}>
               <h1 className={styles.activeTitle}>{titleLabel}</h1>
@@ -592,10 +593,7 @@ export default function PhysicalDeviceDetailPage() {
                 type="button"
                 className={styles.iconGhostButton}
                 aria-label="Edit device label"
-                onClick={() => {
-                  setLabelDraft(typeof device.label === 'string' ? device.label : '');
-                  setIsEditingLabel(true);
-                }}
+                onClick={() => setIsEditingLabel(true)}
               >
                 <FiEdit2 size={14} aria-hidden="true" />
               </button>

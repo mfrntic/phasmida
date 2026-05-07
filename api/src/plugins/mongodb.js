@@ -67,6 +67,26 @@ async function ensureCollections (db, log) {
     log.info({ modifiedCount: backfillDeviceSettings.modifiedCount }, 'Backfilled devices.hide_inactive_units default value')
   }
 
+  const backfillClaimedAt = await db.collection('devices').updateMany(
+    {
+      owner_id: { $ne: null },
+      $or: [
+        { claimed_at: { $exists: false } },
+        { claimed_at: null }
+      ]
+    },
+    [
+      {
+        $set: {
+          claimed_at: { $ifNull: ['$created_at', '$$NOW'] }
+        }
+      }
+    ]
+  )
+  if (backfillClaimedAt.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillClaimedAt.modifiedCount }, 'Backfilled devices.claimed_at for owned records')
+  }
+
   const usersExists = await db.listCollections({ name: 'users' }).toArray()
   if (usersExists.length === 0) {
     await db.createCollection('users')
