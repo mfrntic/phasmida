@@ -6,6 +6,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
 import { isOnline, relativeTime } from '../biosystems/utils';
+import { extractErrorMessage, parseJsonSafe } from '../utils/api';
 import DevicesHeader from './DevicesHeader';
 import Spinner from '../components/Spinner';
 import DevicesToolbar from './DevicesToolbar';
@@ -20,21 +21,6 @@ const FILTERS = [
   { key: 'unclaimed', label: 'Unassigned' },
   { key: 'rgb-enabled', label: 'RGB Enabled' },
 ];
-
-function extractErrorMessage(payload, fallback) {
-  if (!payload) return fallback;
-  if (payload?.error?.message) return payload.error.message;
-  if (payload?.message) return payload.message;
-  return fallback;
-}
-
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
-}
 
 export default function PortalDevicesPage() {
   const auth = useAuth();

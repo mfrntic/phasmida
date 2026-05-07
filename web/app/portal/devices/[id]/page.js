@@ -3,19 +3,20 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { FiArrowLeft, FiCheck, FiEdit2, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
+import { FiArrowLeft, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
-import ProbeTabs from '../../components/ProbeTabs';
-import ProbeTabPanel from '../../components/ProbeTabPanel';
-import DeviceInfoCard from '../../components/DeviceInfoCard';
+import { formatAbsoluteTime, isOnline, relativeTime } from '../../biosystems/utils';
+import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import UnbindDeviceModal from '../../components/UnbindDeviceModal';
 import RgbVerificationModal from '../../components/RgbVerificationModal';
-import Collapsible from '../../components/Collapsible';
 import Spinner from '../../components/Spinner';
+import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
+import DeviceDetailsSection from './components/DeviceDetailsSection';
+import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 
 
 const RANGES = [
@@ -31,29 +32,6 @@ const DEFAULT_TARGETS = {
   humidity: { min: 40, max: 80, unit: '%' },
 };
 
-function isOnline(last_seen_at) {
-  if (!last_seen_at) return false;
-  return Date.now() - new Date(last_seen_at).getTime() < 5 * 60 * 1000;
-}
-
-function relativeTime(iso) {
-  if (!iso) return 'never';
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.round(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
-}
-
-function formatAbsoluteTime(iso) {
-  if (!iso) return 'never';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return 'never';
-  return date.toLocaleString('hr-HR');
-}
-
 function normalizeMetricKey(metric) {
   if (typeof metric !== 'string') return '';
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
@@ -62,22 +40,6 @@ function normalizeMetricKey(metric) {
 function isHiddenSoilAuxMetric(metric) {
   const normalized = normalizeMetricKey(metric);
   return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
-}
- 
-
-function extractErrorMessage(payload, fallback) {
-  if (!payload) return fallback;
-  if (payload?.error?.message) return payload.error.message;
-  if (payload?.message) return payload.message;
-  return fallback;
-}
-
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
 }
 
 function extractNumericMeasurements(measurements) {
@@ -234,6 +196,7 @@ export default function PhysicalDeviceDetailPage() {
   const [showRgbModal, setShowRgbModal] = useState(false);
   const [isRgbStarting, setIsRgbStarting] = useState(false);
   const [isRgbCancelling, setIsRgbCancelling] = useState(false);
+  const [isRgbResetting, setIsRgbResetting] = useState(false);
   const [rgbError, setRgbError] = useState('');
   const [rgbSessionStartedAtMs, setRgbSessionStartedAtMs] = useState(null);
   const [rgbConfirmWindowMs, setRgbConfirmWindowMs] = useState(15000);
@@ -367,6 +330,30 @@ export default function PhysicalDeviceDetailPage() {
       setRgbError('Failed to cancel verification');
     } finally {
       setIsRgbCancelling(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId, loadData]);
+
+  const handleResetRgbCapability = useCallback(async () => {
+    if (!coreApiBaseUrl || !deviceId) return;
+
+    setIsRgbResetting(true);
+    setRgbError('');
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/capabilities/rgb`, {
+        method: 'DELETE'
+      });
+
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        setRgbError(extractErrorMessage(payload, 'Failed to remove RGB capability'));
+        return;
+      }
+
+      await loadData();
+    } catch {
+      setRgbError('Failed to remove RGB capability');
+    } finally {
+      setIsRgbResetting(false);
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, loadData]);
 
@@ -708,6 +695,26 @@ export default function PhysicalDeviceDetailPage() {
     ? device.label.trim()
     : (biosystemTitle || displayName);
   const badgeClass = `${styles.deviceTypeBadge} ${styles.deviceTypeBadgeDefault}`;
+  const titleContent = isEditingLabel ? (
+    <DeviceLabelEditor
+      initialValue={typeof device.label === 'string' ? device.label : ''}
+      isSaving={isLabelMutating}
+      onSave={handleLabelSave}
+      onCancel={() => setIsEditingLabel(false)}
+    />
+  ) : (
+    <div className={styles.deviceTitleRow}>
+      <h1 className={styles.activeTitle}>{titleLabel}</h1>
+      <button
+        type="button"
+        className={styles.iconGhostButton}
+        aria-label="Edit device label"
+        onClick={() => setIsEditingLabel(true)}
+      >
+        <FiEdit2 size={14} aria-hidden="true" />
+      </button>
+    </div>
+  );
 
   return (
     <div className={styles.dashboard}>
@@ -715,103 +722,48 @@ export default function PhysicalDeviceDetailPage() {
         <FiArrowLeft aria-hidden="true" /> Back to devices
       </Link>
 
-      <section className={styles.activeHeader}>
-        <div className={styles.deviceHeaderMain}>
-          {isEditingLabel ? (
-            <DeviceLabelEditor
-              initialValue={typeof device.label === 'string' ? device.label : ''}
-              isSaving={isLabelMutating}
-              onSave={handleLabelSave}
-              onCancel={() => setIsEditingLabel(false)}
-            />
-          ) : (
-            <div className={styles.deviceTitleRow}>
-              <h1 className={styles.activeTitle}>{titleLabel}</h1>
-              <button
-                type="button"
-                className={styles.iconGhostButton}
-                aria-label="Edit device label"
-                onClick={() => setIsEditingLabel(true)}
-              >
-                <FiEdit2 size={14} aria-hidden="true" />
-              </button>
-            </div>
-          )}
-          <div className={styles.deviceHeaderMetaRow}>
-            {biosystem ? (
-              <Link href={`/portal/biosystems/${biosystem.id}`}>
-                <span className={badgeClass}>{biosystemTitle}</span>
-              </Link>
-            ) : null}
-            <span className={styles.activeSub}>Last seen {relativeTime(device.last_seen_at)}</span>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
-            <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
-            {online ? 'Online' : 'Offline'}
-          </span>
-          <button
-            className={`${styles.detailsToggle}${showDetails ? ` ${styles.detailsToggleActive}` : ''}`}
-            onClick={() => setShowDetails((v) => !v)}
-            aria-label="Toggle device details"
-            aria-expanded={showDetails}
-          >
-            <FiMoreHorizontal size={14} aria-hidden="true" />
-          </button>
-        </div>
-      </section>
+      <DeviceDetailHeaderSection
+        titleContent={titleContent}
+        biosystem={biosystem}
+        biosystemTitle={biosystemTitle}
+        badgeClass={badgeClass}
+        lastSeenText={relativeTime(device.last_seen_at)}
+        online={online}
+        showDetails={showDetails}
+        onToggleDetails={() => setShowDetails((v) => !v)}
+      />
 
-      <Collapsible open={showDetails}>
-        <div className={styles.deviceDetailsControls}>
-          <div className={styles.deviceDetailsActionGroup}>
-            <button
-              type="button"
-              className={`${styles.ghostButton} ${device?.claimed_at ? styles.deviceClaimButtonDanger : ''}`}
-              onClick={() => {
-                void handleClaimToggle();
-              }}
-              disabled={isClaimMutating}
-            >
-              <FiLink2 size={14} aria-hidden="true" />
-              <span>
-                {isClaimMutating
-                  ? 'Updating...'
-                  : device?.claimed_at
-                    ? 'Unclaim Device'
-                    : 'Claim Device'}
-              </span>
-            </button>
-
-            {device?.mac_address ? (
-              <button
-                type="button"
-                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
-                onClick={() => setShowUnbindModal(true)}
-                disabled={isUnbindMutating}
-              >
-                <FiSlash size={14} aria-hidden="true" />
-                <span>{isUnbindMutating ? 'Unbinding...' : 'Unbind Device'}</span>
-              </button>
-            ) : null}
-          </div>
-
-          <label className={styles.deviceHideInactiveToggle}>
-            <input
-              type="checkbox"
-              checked={hideInactiveUnits}
-              onChange={(event) => {
-                void handleHideInactiveToggle(event.target.checked);
-              }}
-              disabled={isHideInactiveMutating}
-            />
-            <span>{isHideInactiveMutating ? 'Saving...' : 'Hide Inactive Units'}</span>
-          </label>
-        </div>
-        <div style={{ marginBottom: 16 }}>
-          <DeviceInfoCard device={device} displayName={displayName} />
-        </div>
-      </Collapsible>
+      <DeviceDetailsSection
+        showDetails={showDetails}
+        isClaimMutating={isClaimMutating}
+        isClaimed={Boolean(device?.claimed_at)}
+        onClaimToggle={() => {
+          void handleClaimToggle();
+        }}
+        canUnbind={Boolean(device?.mac_address)}
+        isUnbindMutating={isUnbindMutating}
+        onUnbindOpen={() => setShowUnbindModal(true)}
+        hideInactiveUnits={hideInactiveUnits}
+        isHideInactiveMutating={isHideInactiveMutating}
+        onHideInactiveToggle={(checked) => {
+          void handleHideInactiveToggle(checked);
+        }}
+        device={device}
+        displayName={displayName}
+        rgbStatus={rgbStatus}
+        onOpenRgbModal={() => {
+          setShowRgbModal(true);
+          setRgbError('');
+        }}
+        onWithdrawRgbVerification={() => {
+          void handleCancelRgbVerification();
+        }}
+        isRgbWithdrawing={isRgbCancelling}
+        onResetRgbCapability={() => {
+          void handleResetRgbCapability();
+        }}
+        isRgbResetting={isRgbResetting}
+      />
 
       {showClaimModal ? (
         <ClaimDeviceModal
@@ -868,75 +820,24 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      <section className={styles.rgbActivationCard}>
-        <div>
-          <p className={styles.panelTitle}>RGB Capability</p>
-          <p className={styles.deviceConfirmModalKicker}>Current status: {rgbStatus.replace(/_/g, ' ')}</p>
-          <p className={styles.deviceConfirmModalText}>
-            {rgbStatus === 'enabled'
-              ? 'RGB module is verified and ready for control commands.'
-              : 'RGB module is not active yet. Run the verification wizard to unlock RGB controls.'}
-          </p>
-        </div>
-        <div className={styles.deviceDetailsActionGroup}>
-          {rgbStatus === 'enabled' ? (
-            <span className={`${styles.statusPill} ${styles.statusPillOnline}`}>Enabled</span>
-          ) : (
-            <button
-              type="button"
-              className={styles.ghostButton}
-              onClick={() => {
-                setShowRgbModal(true);
-                setRgbError('');
-              }}
-            >
-              Dodaj RGB modul
-            </button>
-          )}
-        </div>
-      </section>
-
-      {visibleLatestReadings.length > 0 ? (
-        <>
-          <ProbeTabs
-            probes={probeTabItems}
-            activeKey={activeProbeKey}
-            onChange={setActiveProbeKey}
-          />
-          {activeProbeEntry ? (
-            <ProbeTabPanel
-              probeLabel={activeProbeEntry.probe || 'Sensor'}
-              probeLastSeenRelative={relativeTime(activeProbeLastSeenAt)}
-              probeLastSeenAbsolute={formatAbsoluteTime(activeProbeLastSeenAt)}
-              measurements={activeProbeEntry.measurements || {}}
-              targets={targets}
-              chartPoints={telemetryByProbe[activeProbeKey] || []}
-              isLoadingChart={isLoadingChart}
-              range={range}
-              onRangeChange={setRange}
-              chartHeight={260}
-            />
-          ) : null}
-        </>
-      ) : (
-        <div className={styles.noDataState}>
-          <FiWifiOff size={32} aria-hidden="true" style={{ color: 'var(--portal-text-dim)', marginBottom: '8px' }} />
-          <p className={styles.noDataStateTitle}>
-            {hideInactiveUnits && latestReadings.length > 0
-              ? 'No active units visible'
-              : online
-                ? 'No readings yet'
-                : 'Device is offline'}
-          </p>
-          <p className={styles.noDataStateSub}>
-            {hideInactiveUnits && latestReadings.length > 0
-              ? 'All units are currently inactive. Turn off "Hide Inactive Units" to view them.'
-              : online
-                ? 'The device is online but has not sent any readings yet.'
-                : 'No telemetry readings available for this device.'}
-          </p>
-        </div>
-      )}
+      <DeviceTelemetrySection
+        visibleLatestReadings={visibleLatestReadings}
+        probeTabItems={probeTabItems}
+        activeProbeKey={activeProbeKey}
+        onProbeChange={setActiveProbeKey}
+        activeProbeEntry={activeProbeEntry}
+        activeProbeLastSeenAt={activeProbeLastSeenAt}
+        relativeTime={relativeTime}
+        formatAbsoluteTime={formatAbsoluteTime}
+        targets={targets}
+        telemetryByProbe={telemetryByProbe}
+        isLoadingChart={isLoadingChart}
+        range={range}
+        onRangeChange={setRange}
+        hideInactiveUnits={hideInactiveUnits}
+        latestReadingsCount={latestReadings.length}
+        online={online}
+      />
     </div>
   );
 }

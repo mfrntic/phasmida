@@ -1,41 +1,66 @@
 'use client';
 
-import { FiCheckCircle, FiLoader, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheckCircle, FiCpu, FiLoader, FiX } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-const STATUS_COPY = {
+const STEPS = [
+  'Connect the RGB module to the dedicated port.',
+  'Start verification from this dialog.',
+  'Confirm YES or NO on the device screen.',
+];
+
+const STATUS_MAP = {
   pending_verification: {
-    title: 'Verification in progress',
-    subtitle: 'Waiting for device confirmation',
-    body: 'The RGB test pattern is running. Confirm YES or NO on the device screen.'
+    kicker: 'Verification active',
+    title: 'Awaiting device',
+    body: 'The RGB test pattern is running. Confirm YES or NO directly on the device screen.',
+    tone: 'pending',
   },
   enabled: {
+    kicker: 'Verification complete',
     title: 'RGB activated',
-    subtitle: 'Verification completed',
-    body: 'RGB capability is now enabled for this device.'
+    body: 'RGB capability is now enabled for this device.',
+    tone: 'success',
   },
   disabled: {
-    title: 'Verification rejected',
-    subtitle: 'User rejected the pattern',
-    body: 'The device reported that the RGB pattern was not confirmed. You can retry any time.'
+    kicker: 'Verification rejected',
+    title: 'Pattern not confirmed',
+    body: 'The device reported that the RGB test pattern was not confirmed. You can retry at any time.',
+    tone: 'error',
   },
   error: {
-    title: 'Verification error',
-    subtitle: 'Device reported an error',
-    body: 'A technical issue occurred while verifying RGB capability. Please retry.'
+    kicker: 'Verification error',
+    title: 'Device reported an error',
+    body: 'A technical issue occurred during RGB verification. Please retry.',
+    tone: 'error',
   },
-  unknown: {
-    title: 'Verification timeout',
-    subtitle: 'No confirmation received',
-    body: 'Verification session expired before confirmation. Please retry.'
-  }
 };
 
-function formatCountdownMs(remainingMs) {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+const IDLE_COPY = {
+  kicker: 'RGB Module',
+  title: 'Start verification',
+  body: 'Follow the steps below to activate the RGB module on this device.',
+  tone: 'idle',
+};
+
+const TONE_ICON_CLASS = {
+  pending: 'rgbVerifyIconPending',
+  success: 'rgbVerifyIconSuccess',
+  error: 'rgbVerifyIconError',
+  idle: 'rgbVerifyIconIdle',
+};
+
+function formatCountdownMs(ms) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function IconForTone({ tone, isStarting }) {
+  const p = { size: 18, 'aria-hidden': true };
+  if (isStarting || tone === 'pending') return <FiLoader {...p} className={styles.rgbSpinIcon} />;
+  if (tone === 'success') return <FiCheckCircle {...p} />;
+  if (tone === 'error') return <FiAlertTriangle {...p} />;
+  return <FiCpu {...p} />;
 }
 
 export default function RgbVerificationModal({
@@ -49,38 +74,42 @@ export default function RgbVerificationModal({
   onStart,
   onCancel,
   isCancelling,
-  onRetry
+  onRetry,
 }) {
   if (!isOpen) return null;
 
-  const copy = STATUS_COPY[status] || STATUS_COPY.unknown;
-  const statusPending = status === 'pending_verification' || isStarting;
-  const expired = !statusPending && status === 'unknown';
+  const isPending = status === 'pending_verification' || isStarting;
+  const hasResult = status === 'enabled' || status === 'disabled' || status === 'error';
+  const isIdle = !isPending && !hasResult;
+
+  const copy = isPending ? STATUS_MAP.pending_verification : (STATUS_MAP[status] ?? IDLE_COPY);
+  const tone = isPending ? 'pending' : (copy.tone ?? 'idle');
+  const toneClass = TONE_ICON_CLASS[tone] ?? TONE_ICON_CLASS.idle;
+
+  const progressPct =
+    isPending && maxWindowMs > 0 ? Math.max(0, (remainingMs / maxWindowMs) * 100) : 100;
 
   return (
     <div
-      className={styles.deviceModalOverlay}
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !isStarting && !isCancelling) {
-          onClose();
-        }
+      className={`${styles.deviceModalOverlay} ${styles.rgbVerifyOverlay}`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !isStarting && !isCancelling) onClose();
       }}
     >
       <div
-        className={styles.deviceConfirmModal}
+        className={`${styles.rgbVerifyModal} ${styles.rgbVerifyModalEnter}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="rgb-verify-title"
       >
-        <header className={styles.deviceConfirmModalHeader}>
-          <div className={styles.deviceConfirmModalTitleWrap}>
-            <span className={styles.deviceConfirmModalIcon}>
-              {statusPending ? <FiLoader size={16} aria-hidden="true" className={styles.rgbSpinIcon} /> : <FiCheckCircle size={16} aria-hidden="true" />}
-            </span>
-            <div>
-              <p id="rgb-verify-title" className={styles.panelTitle}>{copy.title}</p>
-              <p className={styles.deviceConfirmModalKicker}>{copy.subtitle}</p>
-            </div>
+        {/* Header */}
+        <header className={styles.rgbVerifyHeader}>
+          <div className={`${styles.rgbVerifyIconWrap} ${styles[toneClass]}`}>
+            <IconForTone tone={tone} isStarting={isStarting} />
+          </div>
+          <div className={styles.rgbVerifyTitleBlock}>
+            <span className={styles.rgbVerifyKicker}>{copy.kicker}</span>
+            <p id="rgb-verify-title" className={styles.rgbVerifyTitle}>{copy.title}</p>
           </div>
           <button
             type="button"
@@ -93,55 +122,95 @@ export default function RgbVerificationModal({
           </button>
         </header>
 
-        <div className={styles.deviceConfirmModalBody}>
-          <ol className={styles.deviceClaimStepList}>
-            <li>Connect RGB module to the dedicated port.</li>
-            <li>Start verification from this dialog.</li>
-            <li>Confirm YES or NO directly on the device screen.</li>
-            <li>Wait for portal status update.</li>
-          </ol>
+        <div className={styles.rgbVerifyDivider} />
 
-          <p className={styles.deviceConfirmModalText}>{copy.body}</p>
+        {/* Body */}
+        <div className={styles.rgbVerifyBody}>
+          {/* Step guide — only shown in idle state */}
+          {isIdle && (
+            <ol className={styles.rgbVerifySteps} aria-label="Verification steps">
+              {STEPS.map((text, i) => (
+                <li key={i} className={styles.rgbVerifyStep}>
+                  <span className={styles.rgbVerifyStepNum} aria-hidden="true">{i + 1}</span>
+                  <span className={styles.rgbVerifyStepText}>{text}</span>
+                </li>
+              ))}
+            </ol>
+          )}
 
-          {statusPending ? (
-            <div className={styles.rgbProgressBox}>
-              <span>Confirmation window: {formatCountdownMs(remainingMs)}</span>
-              <span>Max polling window: {Math.ceil((maxWindowMs || 25000) / 1000)}s</span>
+          <p className={styles.rgbVerifyBodyText}>{copy.body}</p>
+
+          {/* Countdown panel — only shown when pending */}
+          {isPending && (
+            <div className={styles.rgbVerifyCountdown}>
+              <div className={styles.rgbVerifyCountdownTop}>
+                <div>
+                  <span className={styles.rgbVerifyCountdownLabel}>Confirmation window</span>
+                  <div className={styles.rgbVerifyCountdownTimer}>{formatCountdownMs(remainingMs)}</div>
+                </div>
+                <div className={styles.rgbVerifyCountdownMetaItem}>
+                  <span className={styles.rgbVerifyCountdownMetaLabel}>Max polling</span>
+                  <span className={styles.rgbVerifyCountdownMetaVal}>
+                    {Math.ceil((maxWindowMs || 25000) / 1000)}s
+                  </span>
+                </div>
+              </div>
+              <div className={styles.rgbVerifyCountdownBarTrack}>
+                <div
+                  className={styles.rgbVerifyCountdownBarFill}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </div>
-          ) : null}
+          )}
 
-          {error ? <p className={styles.deviceClaimError}>{error}</p> : null}
-          {expired ? <p className={styles.deviceClaimHint}>No verification result was confirmed in time.</p> : null}
+          {error && <p className={styles.deviceClaimError}>{error}</p>}
         </div>
 
-        <div className={styles.deviceConfirmModalActions}>
-          {statusPending ? (
+        <div className={styles.rgbVerifyDivider} />
+
+        {/* Actions footer */}
+        <div className={styles.rgbVerifyActions}>
+          {isPending ? (
             <>
               <button
                 type="button"
-                className={styles.ghostButton}
+                className={styles.rgbVerifyActionDanger}
                 onClick={onCancel}
                 disabled={isCancelling}
               >
-                {isCancelling ? 'Cancelling...' : 'Cancel'}
+                {isCancelling ? 'Cancelling…' : 'Cancel verification'}
               </button>
-              <button type="button" className={styles.ghostButton} disabled>
-                Waiting for device...
+              <button type="button" className={styles.rgbVerifyActionWaiting} disabled>
+                <FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" />
+                Awaiting device
+              </button>
+            </>
+          ) : status === 'enabled' ? (
+            <button type="button" className={styles.ghostButton} onClick={onClose}>
+              Close
+            </button>
+          ) : hasResult ? (
+            <>
+              <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
+              <button type="button" className={styles.rgbVerifyActionPrimary} onClick={onRetry}>
+                Retry verification
               </button>
             </>
           ) : (
             <>
               <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
-              <button type="button" className={styles.ghostButton} onClick={onRetry}>
-                Retry verification
-              </button>
               <button
                 type="button"
-                className={styles.ghostButton}
+                className={styles.rgbVerifyActionPrimary}
                 onClick={onStart}
                 disabled={isStarting}
               >
-                {isStarting ? 'Starting...' : 'Start test'}
+                {isStarting ? (
+                  <><FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" /> Starting…</>
+                ) : (
+                  'Start verification'
+                )}
               </button>
             </>
           )}

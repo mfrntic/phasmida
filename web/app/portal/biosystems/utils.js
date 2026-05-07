@@ -13,3 +13,10 @@ export function relativeTime(iso) {
   if (hours < 24) return `${hours}h ago`;
   return `${Math.round(hours / 24)}d ago`;
 }
+
+export function formatAbsoluteTime(iso) {
+  if (!iso) return 'never';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'never';
+  return date.toLocaleString('hr-HR');
+}

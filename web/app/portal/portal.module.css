@@ -784,8 +784,6 @@
 
 .colWide    { min-width: 0; display: grid; gap: 14px; align-content: start; }
 .colMetrics { display: grid; gap: 12px; align-content: start; }
-.colVideo   { }
-.colChart   { }
 .colSide    { display: grid; gap: 14px; align-content: start; }
 
 @media (max-width: 900px) {
@@ -2811,6 +2809,141 @@
   margin-bottom: 14px;
 }
 
+.rgbModuleCard {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  margin-bottom: 14px;
+}
+
+.rgbModuleHeader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.rgbModuleIconWrap {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--portal-accent);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.rgbModuleHeaderText {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rgbModuleTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--portal-text);
+}
+
+.rgbModuleSubtitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--portal-text-dim);
+}
+
+.rgbModuleActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.rgbModuleBadgeEnabled {
+  border-color: color-mix(in oklab, #35b77d 48%, var(--portal-border));
+  color: #35b77d;
+  background: color-mix(in oklab, #35b77d 18%, transparent);
+}
+
+.rgbModuleBadgePending {
+  border-color: color-mix(in oklab, #e0a84f 48%, var(--portal-border));
+  color: #e0a84f;
+  background: color-mix(in oklab, #e0a84f 18%, transparent);
+}
+
+.rgbModuleBadgeError {
+  border-color: color-mix(in oklab, #d97171 48%, var(--portal-border));
+  color: #d97171;
+  background: color-mix(in oklab, #d97171 18%, transparent);
+}
+
+.rgbModuleBadgeIdle {
+  border-color: var(--portal-border);
+  color: var(--portal-text-dim);
+  background: color-mix(in oklab, var(--portal-text-dim) 12%, transparent);
+}
+
+.rgbRemoveConfirm {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, #d97171 38%, var(--portal-border));
+  background: color-mix(in oklab, #d97171 8%, var(--portal-surface-soft));
+  animation: rgbConfirmIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rgbConfirmIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.rgbRemoveConfirmInner {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.rgbRemoveConfirmIcon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #d97171;
+  border: 1px solid color-mix(in oklab, #d97171 40%, transparent);
+  background: color-mix(in oklab, #d97171 16%, transparent);
+}
+
+.rgbRemoveConfirmTitle {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.rgbRemoveConfirmBody {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--portal-text-dim);
+}
+
+.rgbRemoveConfirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .rgbProgressBox {
   display: inline-flex;
   flex-wrap: wrap;
@@ -2830,6 +2963,301 @@
 @keyframes rgbSpin {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
+}
+
+/* ── RGB Verification Modal ──────────────────────────────── */
+.rgbVerifyOverlay {
+  animation: rgbOverlayIn 180ms ease both;
+}
+
+@keyframes rgbOverlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.rgbVerifyModalEnter {
+  animation: rgbModalIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rgbModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rgbVerifyModal {
+  width: min(100%, 500px);
+  display: grid;
+  border-radius: 20px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
+  box-shadow: 0 32px 96px rgba(0, 0, 0, 0.38);
+  overflow: hidden;
+}
+
+.rgbVerifyHeader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 20px 20px 18px;
+}
+
+.rgbVerifyIconWrap {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid;
+}
+
+.rgbVerifyIconPending {
+  color: #e0a84f;
+  border-color: color-mix(in oklab, #e0a84f 40%, transparent);
+  background: color-mix(in oklab, #e0a84f 16%, transparent);
+}
+
+.rgbVerifyIconSuccess {
+  color: #35b77d;
+  border-color: color-mix(in oklab, #35b77d 40%, transparent);
+  background: color-mix(in oklab, #35b77d 16%, transparent);
+}
+
+.rgbVerifyIconError {
+  color: #d97171;
+  border-color: color-mix(in oklab, #d97171 40%, transparent);
+  background: color-mix(in oklab, #d97171 16%, transparent);
+}
+
+.rgbVerifyIconIdle {
+  color: var(--portal-accent);
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 16%, transparent);
+}
+
+.rgbVerifyTitleBlock {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.rgbVerifyKicker {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  line-height: 1;
+}
+
+.rgbVerifyTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--portal-text);
+}
+
+.rgbVerifyDivider {
+  height: 1px;
+  background: var(--portal-border);
+}
+
+.rgbVerifyBody {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+}
+
+.rgbVerifyBodyText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--portal-text);
+}
+
+/* Step list */
+.rgbVerifySteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.rgbVerifyStep {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rgbVerifyStepNum {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--portal-border);
+  color: var(--portal-text-dim);
+  background: var(--portal-surface-soft);
+}
+
+.rgbVerifyStepText {
+  font-size: 13px;
+  color: var(--portal-text-dim);
+  line-height: 1.4;
+}
+
+/* Countdown panel */
+.rgbVerifyCountdown {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklab, #e0a84f 35%, var(--portal-border));
+  background: color-mix(in oklab, #e0a84f 8%, var(--portal-surface-soft));
+}
+
+.rgbVerifyCountdownTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.rgbVerifyCountdownLabel {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, #e0a84f 70%, var(--portal-text-dim));
+  margin-bottom: 4px;
+}
+
+.rgbVerifyCountdownTimer {
+  font-family: var(--font-mono, monospace);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  color: #e0a84f;
+  letter-spacing: -0.02em;
+}
+
+.rgbVerifyCountdownMetaItem {
+  display: grid;
+  gap: 2px;
+  text-align: right;
+}
+
+.rgbVerifyCountdownMetaLabel {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.rgbVerifyCountdownMetaVal {
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.rgbVerifyCountdownBarTrack {
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in oklab, #e0a84f 22%, var(--portal-border));
+  overflow: hidden;
+}
+
+.rgbVerifyCountdownBarFill {
+  height: 100%;
+  border-radius: 999px;
+  background: #e0a84f;
+  transition: width 1s linear;
+}
+
+/* Actions footer */
+.rgbVerifyActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 14px 20px 18px;
+}
+
+.rgbVerifyActionPrimary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 50%, transparent);
+  background: color-mix(in oklab, var(--portal-accent) 22%, transparent);
+  color: var(--portal-accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms, border-color 150ms;
+}
+
+.rgbVerifyActionPrimary:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--portal-accent) 32%, transparent);
+  border-color: color-mix(in oklab, var(--portal-accent) 65%, transparent);
+}
+
+.rgbVerifyActionPrimary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rgbVerifyActionDanger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, #d97171 40%, transparent);
+  background: color-mix(in oklab, #d97171 14%, transparent);
+  color: #d97171;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 150ms;
+}
+
+.rgbVerifyActionDanger:hover:not(:disabled) {
+  background: color-mix(in oklab, #d97171 22%, transparent);
+}
+
+.rgbVerifyActionDanger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rgbVerifyActionWaiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  color: var(--portal-text-dim);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: not-allowed;
 }
 
 .deviceClaimModal {

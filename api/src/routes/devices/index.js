@@ -420,6 +420,51 @@ async function deviceRoutes (fastify) {
     reply.code(204).send()
   })
 
+  // DELETE /devices/:id/capabilities/rgb — remove RGB capability (reset to unknown)
+  fastify.delete('/:id/capabilities/rgb', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Remove RGB capability',
+      description: 'Resets RGB capability status to unknown, allowing the module to be reconnected and re-verified.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        204: { description: 'RGB capability removed. No content returned.' }
+      }
+    }
+  }, async (request, reply) => {
+    const rawDevice = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!rawDevice) return
+
+    const device = await maybeExpireRgbVerificationSession(col(), rawDevice)
+    const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+
+    if (lighting.rgbStatus === 'pending_verification') {
+      return sendError(reply, 409, 'VERIFICATION_ACTIVE', 'A verification session is active. Cancel it before resetting.')
+    }
+
+    await col().updateOne(
+      { _id: device._id },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'unknown',
+          'capabilities.lighting.lastSessionId': null,
+          'capabilities.lighting.verifiedAt': null,
+          'capabilities.lighting.verifiedBy': null
+        }
+      }
+    )
+
+    reply.code(204).send()
+  })
+
   // PATCH /devices/:id — update owner device UI settings
   fastify.patch('/:id', {
     preHandler: fastify.verifyUserJwt,

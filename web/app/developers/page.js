@@ -3,6 +3,7 @@ import Footer from '@/app/components/Footer';
 import PageHero from '@/app/components/PageHero';
 import Button from '@/app/components/Button';
 import TrustBarSection from '@/app/components/TrustBarSection';
+import VersionCompareSlider from './VersionCompareSlider';
 import page from '../page.module.css';
 import s from './developers.module.css';
 
@@ -128,27 +129,6 @@ const keyTypes = [
     details: ['Included in hardware price', 'Pre-flashed at factory', 'Automatic MAC binding', 'Full dashboard access', 'Roadmap features first'],
     cta: { label: 'Browse hardware', href: '/shop' },
     highlight: true,
-  },
-];
-
-const roadmap = [
-  {
-    version: 'v1 — now',
-    title: 'Device identity layer',
-    items: ['API key issuance and management', 'MAC address binding (anti-cloning)', 'Bearer auth on all routes', 'Admin device lifecycle endpoints'],
-    live: true,
-  },
-  {
-    version: 'v1.2',
-    title: 'Telemetry ingest',
-    items: ['POST /telemetry endpoint', 'Time-series sensor storage', 'last_seen_at tracking', 'Data visible in dashboard'],
-    live: false,
-  },
-  {
-    version: 'v1.3',
-    title: 'Device claim & user pairing',
-    items: ['User registration and login', 'QR/token claim flow', 'Device linked to user account', 'Role-based admin access'],
-    live: false,
   },
 ];
 
@@ -377,26 +357,13 @@ Content-Type: application/json
         {/* Roadmap */}
         <section className={`${page.section} ${page.sectionAlt}`}>
           <div className={page.container}>
-            <p className={page.sectionLabel}>ROADMAP</p>
-            <h2 className={page.sectionTitle}>We tell you what is coming. No surprises.</h2>
+            <p className={page.sectionLabel}>RELEASE TRACK</p>
+            <h2 className={page.sectionTitle}>Browse shipped and upcoming versions in one place.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 760 }}>
-              The API grows in planned iterations. Build against v1 now — the auth model is stable and
-              future endpoints follow the same key + MAC pattern.
+              Instead of a static roadmap list, use this interactive timeline to see what is already live,
+              what is currently active, and what is next in the Phasmida backend and portal stack.
             </p>
-            <div className={s.roadmapGrid}>
-              {roadmap.map((r) => (
-                <article className={`${s.roadmapCard} ${r.live ? s.roadmapLive : ''}`} key={r.version}>
-                  <div className={s.roadmapHeader}>
-                    <span className={s.roadmapVersion}>{r.version}</span>
-                    {r.live && <span className={s.roadmapBadge}>Live</span>}
-                  </div>
-                  <h3>{r.title}</h3>
-                  <ul className={s.roadmapList}>
-                    {r.items.map((item) => <li key={item}>{item}</li>)}
-                  </ul>
-                </article>
-              ))}
-            </div>
+            <VersionCompareSlider activeTag="1.10" />
           </div>
         </section>
 
