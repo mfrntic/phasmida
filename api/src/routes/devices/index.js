@@ -6,7 +6,7 @@ const { sendError } = require('../../utils/http-errors')
 const { deviceClaimResponse, deviceListItem, deviceDetailItem } = require('../../schemas/device')
 
 const RGB_COMMAND_TTL_MS = 30000
-const RGB_CONFIRM_WINDOW_MS = 15000
+const RGB_CONFIRM_WINDOW_MS = 60000
 const RGB_PATTERN_DURATION_MS = 5000
 const RGB_SESSION_GRACE_MS = RGB_COMMAND_TTL_MS + 60000
 

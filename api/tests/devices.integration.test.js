@@ -449,7 +449,7 @@ test('POST /devices/:id/capabilities/rgb/verify — starts verification session 
 
   assert.equal(response.statusCode, 201)
   assert.match(response.json().sessionId, /^rgbv_[a-f0-9]+$/)
-  assert.equal(response.json().confirmWindowMs, 15000)
+  assert.equal(response.json().confirmWindowMs, 60000)
 
   const updated = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
   assert.equal(updated.capabilities?.lighting?.rgbStatus, 'pending_verification')

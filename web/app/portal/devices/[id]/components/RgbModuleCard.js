@@ -133,7 +133,7 @@ export default function RgbModuleCard({ rgbStatus, onOpen, onWithdraw, isWithdra
             disabled={isWithdrawing}
           >
             <FiTrash2 size={14} aria-hidden="true" />
-            <span>{isWithdrawing ? 'Povlačim...' : 'Povuci verifikaciju'}</span>
+            <span>{isWithdrawing ? 'Withdrawing...' : 'Withdraw verification'}</span>
           </button>
         ) : null}
         {canRemove && !showRemoveConfirm ? (
@@ -144,7 +144,7 @@ export default function RgbModuleCard({ rgbStatus, onOpen, onWithdraw, isWithdra
             disabled={isResetting}
           >
             <FiRotateCcw size={14} aria-hidden="true" />
-            <span>Remove RGB module</span>
+            <span>{isResetting ? 'Removing...' : 'Remove RGB module'}</span>
           </button>
         ) : null}
       </div>

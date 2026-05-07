@@ -199,9 +199,9 @@ export default function PhysicalDeviceDetailPage() {
   const [isRgbResetting, setIsRgbResetting] = useState(false);
   const [rgbError, setRgbError] = useState('');
   const [rgbSessionStartedAtMs, setRgbSessionStartedAtMs] = useState(null);
-  const [rgbConfirmWindowMs, setRgbConfirmWindowMs] = useState(15000);
+  const [rgbConfirmWindowMs, setRgbConfirmWindowMs] = useState(60000);
   const [rgbMaxWindowMs, setRgbMaxWindowMs] = useState(25000);
-  const [rgbRemainingMs, setRgbRemainingMs] = useState(15000);
+  const [rgbRemainingMs, setRgbRemainingMs] = useState(60000);
   const rgbStatus = getRgbStatus(device);
 
   const loadData = useCallback(async () => {
@@ -293,7 +293,7 @@ export default function PhysicalDeviceDetailPage() {
         return;
       }
 
-      const confirmWindowMs = typeof payload?.confirmWindowMs === 'number' ? payload.confirmWindowMs : 15000;
+      const confirmWindowMs = typeof payload?.confirmWindowMs === 'number' ? payload.confirmWindowMs : 60000;
       setRgbSessionStartedAtMs(Date.now());
       setRgbConfirmWindowMs(confirmWindowMs);
       setRgbMaxWindowMs(confirmWindowMs + 10000);
