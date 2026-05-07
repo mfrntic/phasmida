@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { FiAlertTriangle, FiArrowLeft, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiCheck, FiEdit2, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -13,6 +13,7 @@ import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import Collapsible from '../../components/Collapsible';
+import Spinner from '../../components/Spinner';
 
 
 const RANGES = [
@@ -177,9 +178,12 @@ export default function PhysicalDeviceDetailPage() {
   const [isHideInactiveMutating, setIsHideInactiveMutating] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
   const [isUnbindMutating, setIsUnbindMutating] = useState(false);
+  const [isLabelMutating, setIsLabelMutating] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [showUnbindModal, setShowUnbindModal] = useState(false);
+  const [isEditingLabel, setIsEditingLabel] = useState(false);
+  const [labelDraft, setLabelDraft] = useState('');
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
@@ -204,6 +208,7 @@ export default function PhysicalDeviceDetailPage() {
       }
 
       setDevice(found);
+      setLabelDraft(typeof found.label === 'string' ? found.label : '');
       setHideInactiveUnits(found.hide_inactive_units === true);
 
       const [bsResponse, latestResponse, probesResponse] = await Promise.all([
@@ -252,6 +257,12 @@ export default function PhysicalDeviceDetailPage() {
       setIsLoading(false);
     }
   }, [auth.user, authedFetch, coreApiBaseUrl, deviceId]);
+
+  useEffect(() => {
+    if (!isEditingLabel) {
+      setLabelDraft(typeof device?.label === 'string' ? device.label : '');
+    }
+  }, [device?.label, isEditingLabel]);
 
   useEffect(() => {
     if (!auth.user) return;
@@ -381,6 +392,47 @@ export default function PhysicalDeviceDetailPage() {
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, hideInactiveUnits]);
 
+  const handleLabelSave = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl || !device) return;
+
+    const normalizedLabel = labelDraft.trim();
+    const nextLabel = normalizedLabel.length > 0 ? normalizedLabel : null;
+    const currentLabel = typeof device.label === 'string' && device.label.trim().length > 0
+      ? device.label.trim()
+      : null;
+
+    if (nextLabel === currentLabel) {
+      setIsEditingLabel(false);
+      return;
+    }
+
+    setIsLabelMutating(true);
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: nextLabel }),
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setError(extractErrorMessage(payload, 'Failed to update device label'));
+        return;
+      }
+
+      const persistedLabel = typeof payload?.label === 'string' ? payload.label : null;
+      setDevice((prev) => (prev ? { ...prev, label: persistedLabel } : prev));
+      setLabelDraft(persistedLabel ?? '');
+      setIsEditingLabel(false);
+    } catch {
+      setError('Failed to update device label');
+    } finally {
+      setIsLabelMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, device, deviceId, labelDraft]);
+
   // Per-probe chart telemetry — refetched on range change
   useEffect(() => {
     if (!coreApiBaseUrl || !deviceId || latestReadings.length === 0) return;
@@ -464,7 +516,7 @@ export default function PhysicalDeviceDetailPage() {
   }, [activeProbeEntry, probeLastSeenByKey]);
 
   if (auth.isLoading || isLoading) {
-    return <p className={styles.message}>Loading device...</p>;
+    return  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading device...</div>;
   }
 
   if (!device) {
@@ -480,6 +532,10 @@ export default function PhysicalDeviceDetailPage() {
   }
 
   const displayName = device.device_type;
+  const biosystemTitle = biosystem?.label || biosystem?.name || null;
+  const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
+    ? device.label.trim()
+    : (biosystemTitle || displayName);
   const badgeClass = `${styles.deviceTypeBadge} ${styles.deviceTypeBadgeDefault}`;
 
   return (
@@ -489,15 +545,70 @@ export default function PhysicalDeviceDetailPage() {
       </Link>
 
       <section className={styles.activeHeader}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {biosystem ? (
-            <Link href={`/portal/biosystems/${biosystem.id}`}>
-              <span className={`${badgeClass} ${styles.deviceTypeBadgeLg}`}>{biosystem.label || biosystem.name}</span>
-            </Link>
+        <div className={styles.deviceHeaderMain}>
+          {isEditingLabel ? (
+            <form
+              className={styles.deviceLabelEditForm}
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleLabelSave();
+              }}
+            >
+              <input
+                type="text"
+                className={styles.bsInput}
+                value={labelDraft}
+                onChange={(event) => setLabelDraft(event.target.value)}
+                placeholder="Enter device label"
+                maxLength={120}
+                disabled={isLabelMutating}
+                autoFocus
+              />
+              <button
+                type="submit"
+                className={styles.iconGhostButton}
+                aria-label="Save label"
+                disabled={isLabelMutating}
+              >
+                <FiCheck size={15} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={styles.iconGhostButton}
+                aria-label="Cancel label edit"
+                disabled={isLabelMutating}
+                onClick={() => {
+                  setLabelDraft(typeof device.label === 'string' ? device.label : '');
+                  setIsEditingLabel(false);
+                }}
+              >
+                <FiX size={15} aria-hidden="true" />
+              </button>
+            </form>
           ) : (
-            <span className={`${badgeClass} ${styles.deviceTypeBadgeLg}`}>{displayName}</span>
+            <div className={styles.deviceTitleRow}>
+              <h1 className={styles.activeTitle}>{titleLabel}</h1>
+              <button
+                type="button"
+                className={styles.iconGhostButton}
+                aria-label="Edit device label"
+                onClick={() => {
+                  setLabelDraft(typeof device.label === 'string' ? device.label : '');
+                  setIsEditingLabel(true);
+                }}
+              >
+                <FiEdit2 size={14} aria-hidden="true" />
+              </button>
+            </div>
           )}
-          <span className={styles.activeSub}>Last seen {relativeTime(device.last_seen_at)}</span>
+          <div className={styles.deviceHeaderMetaRow}>
+            {biosystem ? (
+              <Link href={`/portal/biosystems/${biosystem.id}`}>
+                <span className={badgeClass}>{biosystemTitle}</span>
+              </Link>
+            ) : null}
+            <span className={styles.activeSub}>Last seen {relativeTime(device.last_seen_at)}</span>
+          </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>

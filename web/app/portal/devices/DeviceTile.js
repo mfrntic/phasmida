@@ -8,7 +8,6 @@ export default function DeviceTile({ device, biosystemMap, isOnline, relativeTim
   const online = isOnline(device.last_seen_at);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
   const displayName = device.device_type;
-  const badgeClass = styles.deviceTypeBadge;
 
   return (
     <Link
@@ -28,8 +27,12 @@ export default function DeviceTile({ device, biosystemMap, isOnline, relativeTim
 
       <div className={styles.physTileBody}>
         <div className={styles.physTileRow}>
+          <span className={styles.physTileRowLabel}>Label</span>
+          <span className={styles.physTileRowValue}>{device.label || '-'}</span>
+        </div>
+        <div className={styles.physTileRow}>
           <span className={styles.physTileRowLabel}>Model</span>
-          <span className={badgeClass}>{displayName}</span>
+          <span className={styles.physTileRowValue}>{displayName}</span>
         </div>
         <div className={styles.physTileRow}>
           <span className={styles.physTileRowLabel}>Biosystem</span>

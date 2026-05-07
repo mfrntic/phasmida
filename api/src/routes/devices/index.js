@@ -122,10 +122,19 @@ async function deviceRoutes (fastify) {
       },
       body: {
         type: 'object',
-        required: ['hide_inactive_units'],
+        minProperties: 1,
+        anyOf: [
+          { required: ['hide_inactive_units'] },
+          { required: ['label'] }
+        ],
         additionalProperties: false,
         properties: {
-          hide_inactive_units: { type: 'boolean', description: 'Hide inactive probe units in UI for this device.' }
+          hide_inactive_units: { type: 'boolean', description: 'Hide inactive probe units in UI for this device.' },
+          label: {
+            type: ['string', 'null'],
+            maxLength: 120,
+            description: 'Optional device label shown in portal UI. Send null to clear.'
+          }
         }
       },
       response: {
@@ -134,7 +143,8 @@ async function deviceRoutes (fastify) {
           type: 'object',
           properties: {
             id: { type: 'string' },
-            hide_inactive_units: { type: 'boolean' }
+            hide_inactive_units: { type: 'boolean' },
+            label: { type: 'string', nullable: true }
           }
         }
       }
@@ -147,11 +157,23 @@ async function deviceRoutes (fastify) {
 
     const _id = new ObjectId(raw)
     const owner_id = request.authUser._id
-    const { hide_inactive_units } = request.body
+    const updates = {}
+    if (Object.prototype.hasOwnProperty.call(request.body, 'hide_inactive_units')) {
+      updates.hide_inactive_units = request.body.hide_inactive_units === true
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'label')) {
+      const rawLabel = request.body.label
+      if (typeof rawLabel === 'string') {
+        const trimmed = rawLabel.trim()
+        updates.label = trimmed.length > 0 ? trimmed : null
+      } else {
+        updates.label = null
+      }
+    }
 
     const result = await col().findOneAndUpdate(
       { _id, owner_id },
-      { $set: { hide_inactive_units } },
+      { $set: updates },
       { returnDocument: 'after' }
     )
 
@@ -161,7 +183,8 @@ async function deviceRoutes (fastify) {
 
     return {
       id: result._id,
-      hide_inactive_units: result.hide_inactive_units ?? false
+      hide_inactive_units: result.hide_inactive_units ?? false,
+      label: result.label ?? null
     }
   })
 

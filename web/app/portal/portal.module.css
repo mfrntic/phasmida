@@ -658,6 +658,41 @@
   font-size: 13px;
 }
 
+.deviceHeaderMain {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.deviceTitleRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.deviceTitleRow .activeTitle {
+  margin: 0;
+}
+
+.deviceHeaderMetaRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.deviceLabelEditForm {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 520px);
+}
+
+.deviceLabelEditForm .bsInput {
+  width: 100%;
+}
+
 .italicSpecies {
   font-style: italic;
 }
