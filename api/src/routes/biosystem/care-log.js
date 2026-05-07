@@ -27,7 +27,13 @@ async function careLogRoutes (fastify) {
   }
 
   // GET /biosystem/:id/care-log
-  fastify.get('/', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.get('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'List care log entries'
+    }
+  }, async (request, reply) => {
     const owner_id = request.authUser._id
     const biosystemId = await resolveBiosystem(request.params.id, owner_id, reply)
     if (!biosystemId) return
@@ -63,7 +69,13 @@ async function careLogRoutes (fastify) {
   })
 
   // POST /biosystem/:id/care-log
-  fastify.post('/', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.post('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Create care log entry'
+    }
+  }, async (request, reply) => {
     const owner_id = request.authUser._id
     const biosystemId = await resolveBiosystem(request.params.id, owner_id, reply)
     if (!biosystemId) return
@@ -113,7 +125,13 @@ async function careLogRoutes (fastify) {
   })
 
   // DELETE /biosystem/:id/care-log/:entryId
-  fastify.delete('/:entryId', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.delete('/:entryId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Delete care log entry'
+    }
+  }, async (request, reply) => {
     const owner_id = request.authUser._id
     const biosystemId = await resolveBiosystem(request.params.id, owner_id, reply)
     if (!biosystemId) return

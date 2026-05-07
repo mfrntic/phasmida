@@ -204,7 +204,7 @@ test('POST /devices/claim — 400 for revoked device', async () => {
   assert.equal(claim.json().error.code, 'DEVICE_REVOKED')
 })
 
-test('GET /devices — returns only the requesting user\'s claimed devices with api_key', async () => {
+test('GET /devices — returns only the requesting user\'s claimed devices with api_key and pairing_code', async () => {
   await createVerifiedUser('admin-get@example.com', 'admin')
   await createVerifiedUser('user-get@example.com', 'user')
   await createVerifiedUser('user-other@example.com', 'user')
@@ -245,10 +245,9 @@ test('GET /devices — returns only the requesting user\'s claimed devices with 
   // api_key must be present and full (64-char hex)
   assert.ok(devices[0].api_key, 'api_key is present')
   assert.equal(devices[0].api_key.length, 64)
+  assert.equal(devices[0].pairing_code, deviceA.pairing_code)
   assert.equal(devices[0].biosystem_id, null)
   assert.equal(devices[0].hide_inactive_units, false)
-  // pairing_code must not be exposed
-  assert.equal(devices[0].pairing_code, undefined)
 })
 
 test('PATCH /devices/:id — owner can persist hide_inactive_units', async () => {
@@ -415,6 +414,85 @@ test('DELETE /devices/:id — 404 when trying to unclaim a device owned by anoth
   })
 
   assert.equal(response.statusCode, 404)
+})
+
+test('DELETE /devices/:id/mac — owner can unbind device hardware', async () => {
+  await createVerifiedUser('admin-unbind@example.com', 'admin')
+  await createVerifiedUser('user-unbind@example.com', 'user')
+
+  const adminToken = await loginAs('admin-unbind@example.com')
+  const userToken = await loginAs('user-unbind@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  // Claim the device
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  // Simulate a hardware binding by directly setting mac_address in DB
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new (require('mongodb').ObjectId)(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:EE:FF', bound_at: new Date() } }
+  )
+
+  const unbind = await app.inject({
+    method: 'DELETE',
+    url: `/devices/${device.id}/mac`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(unbind.statusCode, 204)
+
+  // Verify mac_address is cleared
+  const list = await app.inject({
+    method: 'GET',
+    url: '/devices',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  const found = list.json().find(d => d.id === device.id)
+  assert.equal(found.mac_address, null)
+  assert.equal(found.bound_at, null)
+})
+
+test('DELETE /devices/:id/mac — 404 when device owned by another user', async () => {
+  await createVerifiedUser('admin-unbind2@example.com', 'admin')
+  await createVerifiedUser('user-unbind2a@example.com', 'user')
+  await createVerifiedUser('user-unbind2b@example.com', 'user')
+
+  const adminToken = await loginAs('admin-unbind2@example.com')
+  const tokenA = await loginAs('user-unbind2a@example.com')
+  const tokenB = await loginAs('user-unbind2b@example.com')
+
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${tokenA}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'DELETE',
+    url: `/devices/${device.id}/mac`,
+    headers: { authorization: `Bearer ${tokenB}` }
+  })
+
+  assert.equal(response.statusCode, 404)
+  assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
+})
+
+test('DELETE /devices/:id/mac — 401 without auth', async () => {
+  const response = await app.inject({
+    method: 'DELETE',
+    url: `/devices/${new (require('mongodb').ObjectId)()}/mac`
+  })
+
+  assert.equal(response.statusCode, 401)
 })
 
 test('PATCH /admin/devices/:id/unclaim — admin can reset ownership', async () => {

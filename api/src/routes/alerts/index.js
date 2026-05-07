@@ -49,7 +49,13 @@ async function alertRoutes (fastify) {
   // ═══════════════════════════════════════════════════════════════════════════
 
   // GET /api/alerts/rules
-  fastify.get('/rules', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.get('/rules', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'List alert rules'
+    }
+  }, async (request, reply) => {
     const admin = isAdmin(request)
     const query = admin ? {} : { userId: request.authUser._id }
 
@@ -65,7 +71,13 @@ async function alertRoutes (fastify) {
   })
 
   // POST /api/alerts/rules
-  fastify.post('/rules', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.post('/rules', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Create alert rule'
+    }
+  }, async (request, reply) => {
     const { deviceId, metric, condition, threshold, severity, cooldownMs, notifyEmail, enabled } = request.body || {}
     const normalizedMetric = normalizeMetric(metric)
 
@@ -127,7 +139,13 @@ async function alertRoutes (fastify) {
   })
 
   // PATCH /api/alerts/rules/:id
-  fastify.patch('/rules/:id', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.patch('/rules/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Update alert rule'
+    }
+  }, async (request, reply) => {
     const rule = await resolveRuleOwnership(request.params.id, request)
     if (!rule) return sendError(reply, 404, 'RULE_NOT_FOUND', 'Alert rule not found')
 
@@ -173,7 +191,13 @@ async function alertRoutes (fastify) {
   })
 
   // DELETE /api/alerts/rules/:id
-  fastify.delete('/rules/:id', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.delete('/rules/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Delete alert rule'
+    }
+  }, async (request, reply) => {
     const rule = await resolveRuleOwnership(request.params.id, request)
     if (!rule) return sendError(reply, 404, 'RULE_NOT_FOUND', 'Alert rule not found')
 
@@ -186,7 +210,13 @@ async function alertRoutes (fastify) {
   // ═══════════════════════════════════════════════════════════════════════════
 
   // GET /api/alerts
-  fastify.get('/', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.get('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'List alerts'
+    }
+  }, async (request, reply) => {
     const admin = isAdmin(request)
     const { deviceId, severity, resolved, from, to, before } = request.query
     let limit = parseInt(request.query.limit, 10) || DEFAULT_LIMIT
@@ -243,7 +273,13 @@ async function alertRoutes (fastify) {
   })
 
   // PATCH /api/alerts/:id/acknowledge
-  fastify.patch('/:id/acknowledge', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.patch('/:id/acknowledge', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Acknowledge alert'
+    }
+  }, async (request, reply) => {
     const alert = await resolveAlertOwnership(request.params.id, request)
     if (!alert) return sendError(reply, 404, 'ALERT_NOT_FOUND', 'Alert not found')
 
@@ -253,7 +289,13 @@ async function alertRoutes (fastify) {
   })
 
   // PATCH /api/alerts/:id/snooze
-  fastify.patch('/:id/snooze', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.patch('/:id/snooze', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Snooze alert'
+    }
+  }, async (request, reply) => {
     const alert = await resolveAlertOwnership(request.params.id, request)
     if (!alert) return sendError(reply, 404, 'ALERT_NOT_FOUND', 'Alert not found')
 
@@ -268,7 +310,13 @@ async function alertRoutes (fastify) {
   })
 
   // DELETE /api/alerts/:id
-  fastify.delete('/:id', { preHandler: fastify.verifyUserJwt }, async (request, reply) => {
+  fastify.delete('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Alerts'],
+      summary: 'Delete alert'
+    }
+  }, async (request, reply) => {
     const alert = await resolveAlertOwnership(request.params.id, request)
     if (!alert) return sendError(reply, 404, 'ALERT_NOT_FOUND', 'Alert not found')
 

@@ -44,7 +44,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'claimed_at', 'last_seen_at', 'created_at')
 }
 
 /**

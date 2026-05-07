@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { FiArrowLeft, FiMoreHorizontal, FiWifiOff } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowLeft, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -11,6 +11,7 @@ import styles from '../../portal.module.css';
 import ProbeTabs from '../../components/ProbeTabs';
 import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
+import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import Collapsible from '../../components/Collapsible';
 
 
@@ -175,6 +176,10 @@ export default function PhysicalDeviceDetailPage() {
   const [hideInactiveUnits, setHideInactiveUnits] = useState(false);
   const [isHideInactiveMutating, setIsHideInactiveMutating] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
+  const [isUnbindMutating, setIsUnbindMutating] = useState(false);
+  const [showClaimModal, setShowClaimModal] = useState(false);
+  const [claimError, setClaimError] = useState('');
+  const [showUnbindModal, setShowUnbindModal] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
@@ -255,29 +260,14 @@ export default function PhysicalDeviceDetailPage() {
     });
   }, [auth.user, loadData]);
 
-  const handleClaimToggle = useCallback(async () => {
+  const handleClaim = useCallback(async (pairing_code) => {
     if (!deviceId || !coreApiBaseUrl) return;
 
     setIsClaimMutating(true);
     setError('');
+    setClaimError('');
 
     try {
-      if (device?.claimed_at) {
-        const releaseResponse = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`, { method: 'DELETE' });
-        if (!releaseResponse.ok) {
-          const releasePayload = await parseJsonSafe(releaseResponse);
-          setError(extractErrorMessage(releasePayload, 'Failed to unclaim device'));
-          return;
-        }
-
-        router.push('/portal/devices');
-        return;
-      }
-
-      const pairingCodeRaw = window.prompt('Enter pairing code to claim a device:');
-      const pairing_code = pairingCodeRaw?.trim().toUpperCase() || '';
-      if (!pairing_code) return;
-
       const claimResponse = await authedFetch(`${coreApiBaseUrl}/devices/claim`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -286,10 +276,11 @@ export default function PhysicalDeviceDetailPage() {
       const claimPayload = await parseJsonSafe(claimResponse);
 
       if (!claimResponse.ok) {
-        setError(extractErrorMessage(claimPayload, 'Failed to claim device'));
+        setClaimError(extractErrorMessage(claimPayload, 'Failed to claim device'));
         return;
       }
 
+      setShowClaimModal(false);
       const claimedId = typeof claimPayload?.id === 'string' ? claimPayload.id : null;
       if (claimedId && claimedId !== deviceId) {
         router.push(`/portal/devices/${claimedId}`);
@@ -298,11 +289,61 @@ export default function PhysicalDeviceDetailPage() {
 
       await loadData();
     } catch {
+      setClaimError('Failed to claim device');
+    } finally {
+      setIsClaimMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId, loadData, router]);
+
+  const handleClaimToggle = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl) return;
+
+    if (!device?.claimed_at) {
+      setClaimError('');
+      setShowClaimModal(true);
+      return;
+    }
+
+    setIsClaimMutating(true);
+    setError('');
+
+    try {
+      const releaseResponse = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`, { method: 'DELETE' });
+      if (!releaseResponse.ok) {
+        const releasePayload = await parseJsonSafe(releaseResponse);
+        setError(extractErrorMessage(releasePayload, 'Failed to unclaim device'));
+        return;
+      }
+
+      router.push('/portal/devices');
+    } catch {
       setError('Failed to update device claim status');
     } finally {
       setIsClaimMutating(false);
     }
-  }, [authedFetch, coreApiBaseUrl, device?.claimed_at, deviceId, loadData, router]);
+  }, [authedFetch, coreApiBaseUrl, device?.claimed_at, deviceId, router]);
+
+  const handleUnbind = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl) return;
+
+    setIsUnbindMutating(true);
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/mac`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        setError(extractErrorMessage(payload, 'Failed to unbind device'));
+        return;
+      }
+      setDevice((prev) => (prev ? { ...prev, mac_address: null, bound_at: null } : prev));
+      setShowUnbindModal(false);
+    } catch {
+      setError('Failed to unbind device');
+    } finally {
+      setIsUnbindMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId]);
 
   const handleHideInactiveToggle = useCallback(async (checked) => {
     if (!deviceId || !coreApiBaseUrl) {
@@ -476,20 +517,37 @@ export default function PhysicalDeviceDetailPage() {
 
       <Collapsible open={showDetails}>
         <div className={styles.deviceDetailsControls}>
-          <button
-            type="button"
-            className={`${styles.ghostButton} ${device?.claimed_at ? styles.deviceClaimButtonDanger : ''}`}
-            onClick={() => {
-              void handleClaimToggle();
-            }}
-            disabled={isClaimMutating}
-          >
-            {isClaimMutating
-              ? 'Updating...'
-              : device?.claimed_at
-                ? 'Unclaim Device'
-                : 'Claim Device'}
-          </button>
+          <div className={styles.deviceDetailsActionGroup}>
+            <button
+              type="button"
+              className={`${styles.ghostButton} ${device?.claimed_at ? styles.deviceClaimButtonDanger : ''}`}
+              onClick={() => {
+                void handleClaimToggle();
+              }}
+              disabled={isClaimMutating}
+            >
+              <FiLink2 size={14} aria-hidden="true" />
+              <span>
+                {isClaimMutating
+                  ? 'Updating...'
+                  : device?.claimed_at
+                    ? 'Unclaim Device'
+                    : 'Claim Device'}
+              </span>
+            </button>
+
+            {device?.mac_address ? (
+              <button
+                type="button"
+                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+                onClick={() => setShowUnbindModal(true)}
+                disabled={isUnbindMutating}
+              >
+                <FiSlash size={14} aria-hidden="true" />
+                <span>{isUnbindMutating ? 'Unbinding...' : 'Unbind Device'}</span>
+              </button>
+            ) : null}
+          </div>
 
           <label className={styles.deviceHideInactiveToggle}>
             <input
@@ -507,6 +565,101 @@ export default function PhysicalDeviceDetailPage() {
           <DeviceInfoCard device={device} displayName={displayName} />
         </div>
       </Collapsible>
+
+      {showClaimModal ? (
+        <ClaimDeviceModal
+          isOpen={showClaimModal}
+          onClose={() => {
+            if (isClaimMutating) return;
+            setShowClaimModal(false);
+            setClaimError('');
+          }}
+          onSubmit={(pairingCode) => {
+            void handleClaim(pairingCode);
+          }}
+          isSubmitting={isClaimMutating}
+          error={claimError}
+          initialPairingCode=""
+          pairingCodePreview={device?.pairing_code || ''}
+        />
+      ) : null}
+
+      {showUnbindModal ? (
+        <div
+          className={styles.deviceModalOverlay}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isUnbindMutating) {
+              setShowUnbindModal(false);
+            }
+          }}
+        >
+          <div
+            className={styles.deviceConfirmModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="unbind-device-title"
+            aria-describedby="unbind-device-description"
+          >
+            <header className={styles.deviceConfirmModalHeader}>
+              <div className={styles.deviceConfirmModalTitleWrap}>
+                <span className={styles.deviceConfirmModalIcon}>
+                  <FiAlertTriangle size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <p id="unbind-device-title" className={styles.panelTitle}>Unbind Device</p>
+                  <p className={styles.deviceConfirmModalKicker}>Reset hardware binding</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setShowUnbindModal(false)}
+                aria-label="Close dialog"
+                disabled={isUnbindMutating}
+              >
+                <FiX aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className={styles.deviceConfirmModalBody}>
+              <p id="unbind-device-description" className={styles.deviceConfirmModalText}>
+                This removes the current MAC binding from this device record. Use it when you move the device key to different hardware or when the binding needs to be reset.
+              </p>
+              <p className={styles.deviceConfirmModalText}>
+                The device is not unclaimed. Ownership, settings, and telemetry history stay intact. The firmware will bind again automatically on its next successful connection.
+              </p>
+              {device?.mac_address ? (
+                <div className={styles.deviceConfirmModalMeta}>
+                  <span className={styles.deviceConfirmModalMetaLabel}>Current MAC</span>
+                  <span className={styles.deviceConfirmModalMetaValue}>{device.mac_address}</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className={styles.deviceConfirmModalActions}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setShowUnbindModal(false)}
+                disabled={isUnbindMutating}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+                onClick={() => {
+                  void handleUnbind();
+                }}
+                disabled={isUnbindMutating}
+              >
+                <FiSlash size={14} aria-hidden="true" />
+                <span>{isUnbindMutating ? 'Unbinding...' : 'Yes, Unbind Device'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

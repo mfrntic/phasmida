@@ -89,6 +89,7 @@ async function deviceRoutes (fastify) {
     return docs.map(d => ({
       id: d._id,
       api_key: d.api_key,
+      pairing_code: d.pairing_code,
       device_type: d.device_type,
       key_type: d.key_type,
       status: d.status,
@@ -202,6 +203,45 @@ async function deviceRoutes (fastify) {
 
     if (alertService) {
       await alertService.removeManagedTargetRulesForDevice(_id, owner_id)
+    }
+
+    reply.code(204).send()
+  })
+
+  // DELETE /devices/:id/mac — unbind device (owner clears MAC + bound_at)
+  fastify.delete('/:id/mac', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Unbind device hardware',
+      description: 'Clears the MAC address and hardware binding for the specified device. The device will need to re-bind on next firmware connection. Only the current owner can perform this action.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        204: { description: 'Device hardware binding cleared. No content returned.' }
+      }
+    }
+  }, async (request, reply) => {
+    const raw = request.params.id
+    if (!ObjectId.isValid(raw)) {
+      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+    }
+    const _id = new ObjectId(raw)
+    const owner_id = request.authUser._id
+
+    const result = await col().findOneAndUpdate(
+      { _id, owner_id },
+      { $set: { mac_address: null, bound_at: null } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
     }
 
     reply.code(204).send()

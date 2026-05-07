@@ -24,6 +24,7 @@ export default function DeviceInfoCard({ device, displayName }) {
     <div className={styles.deviceInfoCard}>
       <div className={styles.deviceInfoGrid}>
         <Tile icon={FiHash} label="MAC Address" mono>{device.mac_address || '—'}</Tile>
+        <Tile icon={FiKey} label="Pairing Code" mono>{device.pairing_code || '—'}</Tile>
         <Tile icon={FiKey} label="Key Type">{device.key_type || '—'}</Tile>
         <Tile icon={FiActivity} label="Status">{device.status || '—'}</Tile>
         <Tile icon={FiCheckCircle} label="Claimed">

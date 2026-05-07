@@ -65,8 +65,20 @@ module.exports = fp(
             description: 'User registration, email verification, and login. Returns a signed JWT access token on successful authentication.'
           },
           {
+            name: 'Health',
+            description: 'Service health and readiness checks used by monitoring and deployment tooling.'
+          },
+          {
             name: 'Devices',
-            description: 'User-scoped device operations: claim a device using a pairing code, list all owned devices, and release device ownership.'
+            description: 'User-scoped device operations: claim/unclaim devices, manage device settings, and unbind hardware mapping.'
+          },
+          {
+            name: 'Biosystem',
+            description: 'Bioactive system management, device assignment, and care log operations for authenticated users.'
+          },
+          {
+            name: 'Alerts',
+            description: 'Alert rule management and alert lifecycle actions (list, acknowledge, snooze, delete).'
           },
           {
             name: 'Admin',
