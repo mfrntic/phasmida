@@ -20,6 +20,7 @@ const deviceFields = {
   claimed_at: { type: 'string', format: 'date-time', nullable: true },
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
+  hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: false },
   created_at: { type: 'string', format: 'date-time' },
   last_seen_at: { type: 'string', format: 'date-time', nullable: true }
 }
@@ -35,7 +36,7 @@ function pick (...keys) {
  */
 const deviceClaimResponse = {
   type: 'object',
-  properties: pick('id', 'device_type', 'key_type', 'label', 'claimed_at')
+  properties: pick('id', 'device_type', 'key_type', 'label', 'hide_inactive_units', 'claimed_at')
 }
 
 /**
@@ -43,7 +44,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'claimed_at', 'last_seen_at', 'created_at')
 }
 
 /**
@@ -51,7 +52,7 @@ const deviceListItem = {
  */
 const deviceProvisionResponse = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'hide_inactive_units', 'created_at')
 }
 
 /**
@@ -60,7 +61,7 @@ const deviceProvisionResponse = {
  */
 const deviceAdminFullView = {
   type: 'object',
-  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'created_at', 'last_seen_at')
+  properties: pick('id', 'api_key', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'hide_inactive_units', 'created_at', 'last_seen_at')
 }
 
 module.exports = {

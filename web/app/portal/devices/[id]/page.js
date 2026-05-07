@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { FiArrowLeft, FiMoreHorizontal, FiWifiOff } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -151,6 +151,7 @@ function buildTargets(biosystem) {
 
 export default function PhysicalDeviceDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const deviceId = params?.id;
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -171,6 +172,9 @@ export default function PhysicalDeviceDetailPage() {
   const [error, setError] = useState('');
   const [activeProbeKey, setActiveProbeKey] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
+  const [hideInactiveUnits, setHideInactiveUnits] = useState(false);
+  const [isHideInactiveMutating, setIsHideInactiveMutating] = useState(false);
+  const [isClaimMutating, setIsClaimMutating] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
@@ -195,6 +199,7 @@ export default function PhysicalDeviceDetailPage() {
       }
 
       setDevice(found);
+      setHideInactiveUnits(found.hide_inactive_units === true);
 
       const [bsResponse, latestResponse, probesResponse] = await Promise.all([
         found.biosystem_id
@@ -250,6 +255,91 @@ export default function PhysicalDeviceDetailPage() {
     });
   }, [auth.user, loadData]);
 
+  const handleClaimToggle = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl) return;
+
+    setIsClaimMutating(true);
+    setError('');
+
+    try {
+      if (device?.claimed_at) {
+        const releaseResponse = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`, { method: 'DELETE' });
+        if (!releaseResponse.ok) {
+          const releasePayload = await parseJsonSafe(releaseResponse);
+          setError(extractErrorMessage(releasePayload, 'Failed to unclaim device'));
+          return;
+        }
+
+        router.push('/portal/devices');
+        return;
+      }
+
+      const pairingCodeRaw = window.prompt('Enter pairing code to claim a device:');
+      const pairing_code = pairingCodeRaw?.trim().toUpperCase() || '';
+      if (!pairing_code) return;
+
+      const claimResponse = await authedFetch(`${coreApiBaseUrl}/devices/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairing_code }),
+      });
+      const claimPayload = await parseJsonSafe(claimResponse);
+
+      if (!claimResponse.ok) {
+        setError(extractErrorMessage(claimPayload, 'Failed to claim device'));
+        return;
+      }
+
+      const claimedId = typeof claimPayload?.id === 'string' ? claimPayload.id : null;
+      if (claimedId && claimedId !== deviceId) {
+        router.push(`/portal/devices/${claimedId}`);
+        return;
+      }
+
+      await loadData();
+    } catch {
+      setError('Failed to update device claim status');
+    } finally {
+      setIsClaimMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, device?.claimed_at, deviceId, loadData, router]);
+
+  const handleHideInactiveToggle = useCallback(async (checked) => {
+    if (!deviceId || !coreApiBaseUrl) {
+      setHideInactiveUnits(checked);
+      return;
+    }
+
+    const previousValue = hideInactiveUnits;
+    setHideInactiveUnits(checked);
+    setIsHideInactiveMutating(true);
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hide_inactive_units: checked }),
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setHideInactiveUnits(previousValue);
+        setError(extractErrorMessage(payload, 'Failed to save device setting'));
+        return;
+      }
+
+      const persisted = payload?.hide_inactive_units === true;
+      setHideInactiveUnits(persisted);
+      setDevice((prev) => (prev ? { ...prev, hide_inactive_units: persisted } : prev));
+    } catch {
+      setHideInactiveUnits(previousValue);
+      setError('Failed to save device setting');
+    } finally {
+      setIsHideInactiveMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId, hideInactiveUnits]);
+
   // Per-probe chart telemetry — refetched on range change
   useEffect(() => {
     if (!coreApiBaseUrl || !deviceId || latestReadings.length === 0) return;
@@ -288,36 +378,43 @@ export default function PhysicalDeviceDetailPage() {
     };
   }, [authedFetch, coreApiBaseUrl, deviceId, latestReadings, range]);
 
-  // Auto-select first probe when latestReadings loads
+  const visibleLatestReadings = useMemo(() => {
+    if (!hideInactiveUnits) return latestReadings;
+    return latestReadings.filter((entry) => probeIsActiveByKey[entry?.probe ?? '__legacy'] === true);
+  }, [hideInactiveUnits, latestReadings, probeIsActiveByKey]);
+
+  // Auto-select first visible probe when probes/filter changes
   useEffect(() => {
     const set_key = async () => {
-      if (latestReadings.length > 0) {
+      if (visibleLatestReadings.length > 0) {
         setActiveProbeKey((prev) => {
-          const keys = latestReadings.map((p) => p.probe ?? '__legacy');
+          const keys = visibleLatestReadings.map((p) => p.probe ?? '__legacy');
           return keys.includes(prev) ? prev : keys[0];
         });
+      } else {
+        setActiveProbeKey(null);
       }
     };
     set_key();
-  }, [latestReadings]);
+  }, [visibleLatestReadings]);
 
   const online = useMemo(() => isOnline(device?.last_seen_at), [device]);
   const targets = useMemo(() => buildTargets(biosystem), [biosystem]);
 
   const probeTabItems = useMemo(
     () =>
-      latestReadings.map((p) => ({
+      visibleLatestReadings.map((p) => ({
         key: p.probe ?? '__legacy',
         label: p.probe || p.sensorType || 'Sensor',
         lastSeenAt: probeLastSeenByKey[p.probe ?? '__legacy'] || null,
         isActive: probeIsActiveByKey[p.probe ?? '__legacy'] === true,
       })),
-    [latestReadings, probeLastSeenByKey, probeIsActiveByKey]
+    [visibleLatestReadings, probeLastSeenByKey, probeIsActiveByKey]
   );
 
   const activeProbeEntry = useMemo(
-    () => latestReadings.find((p) => (p.probe ?? '__legacy') === activeProbeKey) ?? null,
-    [latestReadings, activeProbeKey]
+    () => visibleLatestReadings.find((p) => (p.probe ?? '__legacy') === activeProbeKey) ?? null,
+    [visibleLatestReadings, activeProbeKey]
   );
 
   const activeProbeLastSeenAt = useMemo(() => {
@@ -378,14 +475,42 @@ export default function PhysicalDeviceDetailPage() {
       </section>
 
       <Collapsible open={showDetails}>
+        <div className={styles.deviceDetailsControls}>
+          <button
+            type="button"
+            className={`${styles.ghostButton} ${device?.claimed_at ? styles.deviceClaimButtonDanger : ''}`}
+            onClick={() => {
+              void handleClaimToggle();
+            }}
+            disabled={isClaimMutating}
+          >
+            {isClaimMutating
+              ? 'Updating...'
+              : device?.claimed_at
+                ? 'Unclaim Device'
+                : 'Claim Device'}
+          </button>
+
+          <label className={styles.deviceHideInactiveToggle}>
+            <input
+              type="checkbox"
+              checked={hideInactiveUnits}
+              onChange={(event) => {
+                void handleHideInactiveToggle(event.target.checked);
+              }}
+              disabled={isHideInactiveMutating}
+            />
+            <span>{isHideInactiveMutating ? 'Saving...' : 'Hide Inactive Units'}</span>
+          </label>
+        </div>
         <div style={{ marginBottom: 16 }}>
-          <DeviceInfoCard device={device} displayName={displayName} biosystem={biosystem} />
+          <DeviceInfoCard device={device} displayName={displayName} />
         </div>
       </Collapsible>
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      {latestReadings.length > 0 ? (
+      {visibleLatestReadings.length > 0 ? (
         <>
           <ProbeTabs
             probes={probeTabItems}
@@ -410,11 +535,19 @@ export default function PhysicalDeviceDetailPage() {
       ) : (
         <div className={styles.noDataState}>
           <FiWifiOff size={32} aria-hidden="true" style={{ color: 'var(--portal-text-dim)', marginBottom: '8px' }} />
-          <p className={styles.noDataStateTitle}>{online ? 'No readings yet' : 'Device is offline'}</p>
+          <p className={styles.noDataStateTitle}>
+            {hideInactiveUnits && latestReadings.length > 0
+              ? 'No active units visible'
+              : online
+                ? 'No readings yet'
+                : 'Device is offline'}
+          </p>
           <p className={styles.noDataStateSub}>
-            {online
-              ? 'The device is online but has not sent any readings yet.'
-              : 'No telemetry readings available for this device.'}
+            {hideInactiveUnits && latestReadings.length > 0
+              ? 'All units are currently inactive. Turn off "Hide Inactive Units" to view them.'
+              : online
+                ? 'The device is online but has not sent any readings yet.'
+                : 'No telemetry readings available for this device.'}
           </p>
         </div>
       )}

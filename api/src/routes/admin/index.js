@@ -54,6 +54,7 @@ async function adminRoutes (fastify) {
       status: 'active',
       device_type,
       key_type,
+      hide_inactive_units: false,
       mac_address: null,
       bound_at: null,
       owner_id: null,
@@ -75,6 +76,7 @@ async function adminRoutes (fastify) {
       device_type,
       key_type,
       status: 'active',
+      hide_inactive_units: false,
       created_at: now
     }
   })
@@ -111,6 +113,7 @@ async function adminRoutes (fastify) {
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
+      hide_inactive_units: d.hide_inactive_units ?? false,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }))
@@ -157,6 +160,7 @@ async function adminRoutes (fastify) {
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
+      hide_inactive_units: d.hide_inactive_units ?? false,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }

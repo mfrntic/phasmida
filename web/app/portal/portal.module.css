@@ -2080,8 +2080,20 @@
 
 .deviceInfoGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+
+@media (max-width: 1200px) {
+  .deviceInfoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .deviceInfoGrid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .deviceInfoTile {
@@ -2102,6 +2114,33 @@
 
 .deviceInfoTileFull {
   grid-column: 1 / -1;
+}
+
+.deviceInfoBiosystemRow {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+
+.deviceInfoBiosystemTile {
+  min-width: 0;
+}
+
+.deviceInfoLastSeenTile {
+  width: fit-content;
+  min-width: 220px;
+}
+
+@media (max-width: 720px) {
+  .deviceInfoBiosystemRow {
+    grid-template-columns: 1fr;
+  }
+
+  .deviceInfoLastSeenTile {
+    width: auto;
+    min-width: 0;
+  }
 }
 
 .deviceInfoTileIcon {
@@ -2226,6 +2265,40 @@
   font-family: var(--font-mono, monospace);
   font-size: 13px;
   color: var(--portal-text);
+}
+
+.deviceDetailsControls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.deviceHideInactiveToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--portal-text);
+  user-select: none;
+}
+
+.deviceHideInactiveToggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--portal-accent);
+}
+
+.deviceClaimButtonDanger {
+  border-color: rgba(214, 106, 106, 0.42);
+  color: #c65f5f;
+}
+
+.deviceClaimButtonDanger:hover:not(:disabled) {
+  border-color: rgba(214, 106, 106, 0.65);
+  background: rgba(214, 106, 106, 0.1);
 }
 
 /* Probe reading card */

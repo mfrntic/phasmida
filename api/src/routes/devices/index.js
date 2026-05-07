@@ -49,6 +49,7 @@ async function deviceRoutes (fastify) {
         device_type: claimed.device_type,
         key_type: claimed.key_type,
         label: claimed.label,
+        hide_inactive_units: claimed.hide_inactive_units ?? false,
         claimed_at: now
       }
     }
@@ -96,10 +97,71 @@ async function deviceRoutes (fastify) {
       biosystem_id: d.biosystem_id ?? null,
       label: d.label,
       notes: d.notes,
+      hide_inactive_units: d.hide_inactive_units ?? false,
       claimed_at: d.claimed_at,
       last_seen_at: d.last_seen_at,
       created_at: d.created_at
     }))
+  })
+
+  // PATCH /devices/:id — update owner device UI settings
+  fastify.patch('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Update device settings',
+      description: 'Updates owner-controlled device settings for the authenticated user. Only the owner of the device can update these settings.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['hide_inactive_units'],
+        additionalProperties: false,
+        properties: {
+          hide_inactive_units: { type: 'boolean', description: 'Hide inactive probe units in UI for this device.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Updated device settings.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            hide_inactive_units: { type: 'boolean' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const raw = request.params.id
+    if (!ObjectId.isValid(raw)) {
+      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+    }
+
+    const _id = new ObjectId(raw)
+    const owner_id = request.authUser._id
+    const { hide_inactive_units } = request.body
+
+    const result = await col().findOneAndUpdate(
+      { _id, owner_id },
+      { $set: { hide_inactive_units } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+    }
+
+    return {
+      id: result._id,
+      hide_inactive_units: result.hide_inactive_units ?? false
+    }
   })
 
   // DELETE /devices/:id — unclaim a device (owner only)

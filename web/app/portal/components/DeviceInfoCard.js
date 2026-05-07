@@ -1,12 +1,11 @@
 'use client';
 
-import Link from 'next/link';
-import { FiCpu, FiHash, FiKey, FiActivity, FiCheckCircle, FiClock, FiLink2 } from 'react-icons/fi';
+import { FiCpu, FiHash, FiKey, FiActivity, FiCheckCircle, FiClock } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-function Tile({ icon: Icon, label, children, mono = false, full = false }) {
+function Tile({ icon: Icon, label, children, mono = false, full = false, className = '' }) {
   return (
-    <div className={`${styles.deviceInfoTile} ${full ? styles.deviceInfoTileFull : ''}`}>
+    <div className={`${styles.deviceInfoTile} ${full ? styles.deviceInfoTileFull : ''} ${className}`}>
       <span className={styles.deviceInfoTileIcon}><Icon aria-hidden="true" /></span>
       <div className={styles.deviceInfoTileBody}>
         <span className={styles.deviceInfoTileLabel}>{label}</span>
@@ -18,29 +17,27 @@ function Tile({ icon: Icon, label, children, mono = false, full = false }) {
   );
 }
 
-export default function DeviceInfoCard({ device, displayName, biosystem }) {
+export default function DeviceInfoCard({ device, displayName }) {
   if (!device) return null;
 
   return (
     <div className={styles.deviceInfoCard}>
       <div className={styles.deviceInfoGrid}>
-        <Tile icon={FiCpu} label="Model">{displayName || '—'}</Tile>
         <Tile icon={FiHash} label="MAC Address" mono>{device.mac_address || '—'}</Tile>
         <Tile icon={FiKey} label="Key Type">{device.key_type || '—'}</Tile>
         <Tile icon={FiActivity} label="Status">{device.status || '—'}</Tile>
         <Tile icon={FiCheckCircle} label="Claimed">
           {device.claimed_at ? new Date(device.claimed_at).toLocaleString('hr-HR') : '—'}
         </Tile>
-        <Tile icon={FiClock} label="Last Seen">
-          {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('hr-HR') : '—'}
-        </Tile>
-        {biosystem ? (
-          <Tile icon={FiLink2} label="Biosystem" full>
-            <Link href={`/portal/biosystems/${biosystem.id}`} className={styles.inlineLink}>
-              {biosystem.label || biosystem.name}
-            </Link>
+
+        <div className={styles.deviceInfoBiosystemRow}>
+          <Tile icon={FiCpu} label="Model" className={styles.deviceInfoBiosystemTile}>
+            {displayName || '—'}
           </Tile>
-        ) : null}
+          <Tile icon={FiClock} label="Last Seen" className={styles.deviceInfoLastSeenTile}>
+            {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('hr-HR') : '—'}
+          </Tile>
+        </div>
       </div>
     </div>
   );

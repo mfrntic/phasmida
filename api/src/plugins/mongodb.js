@@ -59,6 +59,13 @@ async function ensureCollections (db, log) {
   await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
   await db.collection('devices').createIndex({ owner_id: 1 })
   await db.collection('devices').createIndex({ owner_id: 1, biosystem_id: 1 })
+  const backfillDeviceSettings = await db.collection('devices').updateMany(
+    { hide_inactive_units: { $exists: false } },
+    { $set: { hide_inactive_units: false } }
+  )
+  if (backfillDeviceSettings.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillDeviceSettings.modifiedCount }, 'Backfilled devices.hide_inactive_units default value')
+  }
 
   const usersExists = await db.listCollections({ name: 'users' }).toArray()
   if (usersExists.length === 0) {
