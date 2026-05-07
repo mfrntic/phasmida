@@ -14,6 +14,7 @@ export default function DeviceTable({ devices, biosystemMap, isOnline, relativeT
             <th className={styles.th}>Model</th>
             <th className={styles.th}>MAC Address</th>
             <th className={styles.th}>Biosystem</th>
+            <th className={styles.th}>RGB</th>
             <th className={styles.th}>Status</th>
             <th className={styles.th}>Last seen</th>
             <th className={styles.th} />
@@ -25,6 +26,7 @@ export default function DeviceTable({ devices, biosystemMap, isOnline, relativeT
             const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
             const displayName = device.device_type;
             const badgeClass = styles.deviceTypeBadge;
+            const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
             return (
               <tr key={device.id} className={styles.tr}>
@@ -46,6 +48,7 @@ export default function DeviceTable({ devices, biosystemMap, isOnline, relativeT
                     <em style={{ color: 'var(--portal-text-dim)', fontSize: 13 }}>Unclaimed</em>
                   )}
                 </td>
+                <td className={styles.td}>{rgbStatus.replace(/_/g, ' ')}</td>
                 <td className={styles.td}>
                   <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
                     <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />

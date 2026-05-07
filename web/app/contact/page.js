@@ -13,6 +13,7 @@ const quickSubjects = [
   'Smart Cloud support',
   'Hardware question',
   'API / developer topic',
+  'Testing and feedback',
 ];
 
 const contactChannels = [

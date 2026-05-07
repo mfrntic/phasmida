@@ -8,6 +8,7 @@ export default function DeviceTile({ device, biosystemMap, isOnline, relativeTim
   const online = isOnline(device.last_seen_at);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
   const displayName = device.device_type;
+  const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
   return (
     <Link
@@ -43,6 +44,10 @@ export default function DeviceTile({ device, biosystemMap, isOnline, relativeTim
         <div className={styles.physTileRow}>
           <span className={styles.physTileRowLabel}>Key type</span>
           <span className={styles.physTileRowValue}>{device.key_type}</span>
+        </div>
+        <div className={styles.physTileRow}>
+          <span className={styles.physTileRowLabel}>RGB</span>
+          <span className={styles.physTileRowValue}>{rgbStatus.replace(/_/g, ' ')}</span>
         </div>
       </div>
 

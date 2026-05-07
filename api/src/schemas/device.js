@@ -21,6 +21,24 @@ const deviceFields = {
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
   hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: false },
+  capabilities: {
+    type: 'object',
+    nullable: true,
+    properties: {
+      lighting: {
+        type: 'object',
+        nullable: true,
+        properties: {
+          rgbStatus: { type: 'string', enum: ['unknown', 'pending_verification', 'enabled', 'disabled', 'error'] },
+          verifiedAt: { type: 'string', format: 'date-time', nullable: true },
+          verifiedBy: { type: 'string', nullable: true },
+          verificationMethod: { type: 'string', nullable: true },
+          lastAttemptAt: { type: 'string', format: 'date-time', nullable: true },
+          lastSessionId: { type: 'string', nullable: true }
+        }
+      }
+    }
+  },
   created_at: { type: 'string', format: 'date-time' },
   last_seen_at: { type: 'string', format: 'date-time', nullable: true }
 }
@@ -44,7 +62,15 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+}
+
+/**
+ * GET /devices/:id — user-facing detail view
+ */
+const deviceDetailItem = {
+  type: 'object',
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
 }
 
 /**
@@ -70,6 +96,7 @@ const deviceAdminFullView = {
 module.exports = {
   deviceClaimResponse,
   deviceListItem,
+  deviceDetailItem,
   deviceProvisionResponse,
   deviceAdminFullView
 }

@@ -56,6 +56,16 @@ async function adminRoutes (fastify) {
       device_type,
       key_type,
       hide_inactive_units: false,
+      capabilities: {
+        lighting: {
+          rgbStatus: 'unknown',
+          verifiedAt: null,
+          verifiedBy: null,
+          verificationMethod: null,
+          lastAttemptAt: null,
+          lastSessionId: null
+        }
+      },
       mac_address: null,
       bound_at: null,
       owner_id: null,

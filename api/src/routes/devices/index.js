@@ -1,12 +1,137 @@
 'use strict'
 
+const { randomBytes, randomUUID } = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
-const { deviceClaimResponse, deviceListItem } = require('../../schemas/device')
+const { deviceClaimResponse, deviceListItem, deviceDetailItem } = require('../../schemas/device')
+
+const RGB_COMMAND_TTL_MS = 30000
+const RGB_CONFIRM_WINDOW_MS = 15000
+const RGB_PATTERN_DURATION_MS = 5000
+const RGB_SESSION_GRACE_MS = RGB_COMMAND_TTL_MS + 60000
+
+function normalizeMacToSlug (macAddress) {
+  if (typeof macAddress !== 'string') return null
+  const normalized = macAddress.replace(/[^a-fA-F0-9]/g, '').toLowerCase()
+  return normalized.length === 12 ? normalized : null
+}
+
+function normalizeLightingCapabilities (lighting) {
+  return {
+    rgbStatus: lighting?.rgbStatus || 'unknown',
+    verifiedAt: lighting?.verifiedAt ?? null,
+    verifiedBy: lighting?.verifiedBy ?? null,
+    verificationMethod: lighting?.verificationMethod ?? null,
+    lastAttemptAt: lighting?.lastAttemptAt ?? null,
+    lastSessionId: lighting?.lastSessionId ?? null
+  }
+}
+
+function isRgbSessionExpired (lighting, nowMs = Date.now()) {
+  if (lighting.rgbStatus !== 'pending_verification') return false
+  if (!lighting.lastSessionId || !lighting.lastAttemptAt) return false
+
+  const lastAttemptMs = new Date(lighting.lastAttemptAt).getTime()
+  if (Number.isNaN(lastAttemptMs)) return false
+  return nowMs > lastAttemptMs + RGB_SESSION_GRACE_MS
+}
+
+async function maybeExpireRgbVerificationSession (collection, device) {
+  const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+  if (!isRgbSessionExpired(lighting)) return device
+
+  await collection.updateOne(
+    { _id: device._id },
+    {
+      $set: {
+        'capabilities.lighting.rgbStatus': 'unknown',
+        'capabilities.lighting.lastSessionId': null
+      }
+    }
+  )
+
+  return {
+    ...device,
+    capabilities: {
+      ...(device.capabilities || {}),
+      lighting: {
+        ...lighting,
+        rgbStatus: 'unknown',
+        lastSessionId: null
+      }
+    }
+  }
+}
+
+function toListDeviceResponse (device) {
+  const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+  return {
+    id: device._id,
+    api_key: device.api_key,
+    pairing_code: device.pairing_code,
+    device_type: device.device_type,
+    key_type: device.key_type,
+    status: device.status,
+    mac_address: device.mac_address,
+    bound_at: device.bound_at,
+    biosystem_id: device.biosystem_id ?? null,
+    label: device.label,
+    notes: device.notes,
+    hide_inactive_units: device.hide_inactive_units ?? false,
+    capabilities: {
+      lighting: {
+        rgbStatus: lighting.rgbStatus
+      }
+    },
+    claimed_at: device.claimed_at,
+    last_seen_at: device.last_seen_at,
+    created_at: device.created_at
+  }
+}
+
+function toDetailDeviceResponse (device) {
+  const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+  return {
+    ...toListDeviceResponse(device),
+    capabilities: {
+      lighting: {
+        rgbStatus: lighting.rgbStatus,
+        verifiedAt: lighting.verifiedAt,
+        verifiedBy: lighting.verifiedBy ? String(lighting.verifiedBy) : null,
+        verificationMethod: lighting.verificationMethod,
+        lastAttemptAt: lighting.lastAttemptAt,
+        lastSessionId: lighting.lastSessionId
+      }
+    }
+  }
+}
 
 async function deviceRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
   const alertService = fastify.alertService
+
+  async function getAccessibleDeviceOrReply (rawId, authUser, reply) {
+    if (!ObjectId.isValid(rawId)) {
+      sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+      return null
+    }
+
+    const _id = new ObjectId(rawId)
+    const device = await col().findOne({ _id })
+    if (!device) {
+      sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+      return null
+    }
+
+    const isAdmin = authUser?.role === 'admin'
+    const isOwner = device.owner_id && String(device.owner_id) === String(authUser?._id)
+    if (!isAdmin && (!isOwner || device.status === 'revoked')) {
+      sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+      return null
+    }
+
+    return device
+  }
 
   // POST /devices/claim — claim a device by pairing_code
   fastify.post('/claim', {
@@ -109,23 +234,190 @@ async function deviceRoutes (fastify) {
 
     const docs = await col().find({ owner_id }).sort({ claimed_at: -1 }).toArray()
 
-    return docs.map(d => ({
-      id: d._id,
-      api_key: d.api_key,
-      pairing_code: d.pairing_code,
-      device_type: d.device_type,
-      key_type: d.key_type,
-      status: d.status,
-      mac_address: d.mac_address,
-      bound_at: d.bound_at,
-      biosystem_id: d.biosystem_id ?? null,
-      label: d.label,
-      notes: d.notes,
-      hide_inactive_units: d.hide_inactive_units ?? false,
-      claimed_at: d.claimed_at,
-      last_seen_at: d.last_seen_at,
-      created_at: d.created_at
-    }))
+    return docs.map(toListDeviceResponse)
+  })
+
+  // GET /devices/:id — single device detail for owner/admin
+  fastify.get('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get single device details',
+      description: 'Returns details for one owned device including RGB capability metadata.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Owned device details.',
+          ...deviceDetailItem
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
+    return toDetailDeviceResponse(normalizedDevice)
+  })
+
+  // POST /devices/:id/capabilities/rgb/verify — start soft hotplug verification
+  fastify.post('/:id/capabilities/rgb/verify', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Start RGB verification',
+      description: 'Starts a soft-hotplug verification session for RGB capability on an owned device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        201: {
+          description: 'Verification session started.',
+          type: 'object',
+          properties: {
+            sessionId: { type: 'string' },
+            expiresAt: { type: 'string', format: 'date-time' },
+            confirmWindowMs: { type: 'integer' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const rawDevice = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!rawDevice) return
+
+    const device = await maybeExpireRgbVerificationSession(col(), rawDevice)
+    const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+    if (lighting.rgbStatus === 'pending_verification' && lighting.lastSessionId) {
+      return sendError(reply, 409, 'ACTIVE_VERIFICATION', 'A verification session is already active for this device')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const cmdId = randomUUID()
+    const sessionId = `rgbv_${randomBytes(8).toString('hex')}`
+    const now = new Date()
+    const expiresAt = new Date(now.getTime() + RGB_SESSION_GRACE_MS)
+
+    await col().updateOne(
+      { _id: device._id },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastAttemptAt': now,
+          'capabilities.lighting.lastSessionId': sessionId
+        }
+      }
+    )
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'start-rgb-verification',
+          verification_session_id: sessionId,
+          status: 'sent',
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const topic = `phasmida/${slug}/cmd`
+    const command = {
+      cmdId,
+      type: 'start-rgb-verification',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params: {
+        sessionId,
+        pattern: 'discovery_rgb',
+        durationMs: RGB_PATTERN_DURATION_MS,
+        confirmWindowMs: RGB_CONFIRM_WINDOW_MS
+      }
+    }
+
+    try {
+      fastify.mqttClient.publish(topic, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish rgb verification command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch verification command')
+    }
+
+    reply.code(201)
+    return {
+      sessionId,
+      expiresAt,
+      confirmWindowMs: RGB_CONFIRM_WINDOW_MS
+    }
+  })
+
+  // POST /devices/:id/capabilities/rgb/cancel — cancel active verification session
+  fastify.post('/:id/capabilities/rgb/cancel', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Cancel RGB verification',
+      description: 'Cancels active RGB verification state for an owned device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        204: { description: 'Verification state cleared. No content returned.' }
+      }
+    }
+  }, async (request, reply) => {
+    const rawDevice = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!rawDevice) return
+
+    const device = await maybeExpireRgbVerificationSession(col(), rawDevice)
+    const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+    if (lighting.rgbStatus !== 'pending_verification' || !lighting.lastSessionId) {
+      return reply.code(204).send()
+    }
+
+    await col().updateOne(
+      { _id: device._id },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'unknown',
+          'capabilities.lighting.lastSessionId': null
+        }
+      }
+    )
+
+    reply.code(204).send()
   })
 
   // PATCH /devices/:id — update owner device UI settings

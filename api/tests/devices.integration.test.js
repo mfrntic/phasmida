@@ -76,6 +76,21 @@ async function issueDevice (adminToken, overrides = {}) {
   return response.json()
 }
 
+async function upsertDeviceOnlineState (deviceId, online = true) {
+  await app.mongo.db.collection('device_status').updateOne(
+    { device_id: new ObjectId(deviceId) },
+    {
+      $set: {
+        device_id: new ObjectId(deviceId),
+        online,
+        updated_at: new Date(),
+        last_seen_at: new Date()
+      }
+    },
+    { upsert: true }
+  )
+}
+
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
 test('POST /admin/devices returns pairing_code (8 uppercase alphanumeric)', async () => {
@@ -338,6 +353,247 @@ test('GET /devices — returns only the requesting user\'s claimed devices with 
   assert.equal(devices[0].pairing_code, deviceA.pairing_code)
   assert.equal(devices[0].biosystem_id, null)
   assert.equal(devices[0].hide_inactive_units, false)
+  assert.equal(devices[0].capabilities?.lighting?.rgbStatus, 'unknown')
+})
+
+test('GET /devices/:id — returns detailed owned device including RGB capability metadata', async () => {
+  await createVerifiedUser('admin-device-detail@example.com', 'admin')
+  await createVerifiedUser('user-device-detail@example.com', 'user')
+
+  const adminToken = await loginAs('admin-device-detail@example.com')
+  const userToken = await loginAs('user-device-detail@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/devices/${device.id}`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.json().id.toString(), device.id.toString())
+  assert.equal(response.json().capabilities?.lighting?.rgbStatus, 'unknown')
+  assert.equal(response.json().capabilities?.lighting?.lastSessionId, null)
+})
+
+test('GET /devices/:id — lazily expires stale pending RGB verification session', async () => {
+  await createVerifiedUser('admin-rgb-expiry@example.com', 'admin')
+  await createVerifiedUser('user-rgb-expiry@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-expiry@example.com')
+  const userToken = await loginAs('user-rgb-expiry@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    {
+      $set: {
+        'capabilities.lighting.rgbStatus': 'pending_verification',
+        'capabilities.lighting.lastSessionId': 'rgbv_stale',
+        'capabilities.lighting.lastAttemptAt': new Date(Date.now() - (31 * 1000 + 60 * 1000 + 10 * 1000))
+      }
+    }
+  )
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/devices/${device.id}`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  assert.equal(response.json().capabilities?.lighting?.rgbStatus, 'unknown')
+  assert.equal(response.json().capabilities?.lighting?.lastSessionId, null)
+})
+
+test('POST /devices/:id/capabilities/rgb/verify — starts verification session for online device', async () => {
+  await createVerifiedUser('admin-rgb-verify@example.com', 'admin')
+  await createVerifiedUser('user-rgb-verify@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-verify@example.com')
+  const userToken = await loginAs('user-rgb-verify@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:EE:FF', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, true)
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/capabilities/rgb/verify`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 201)
+  assert.match(response.json().sessionId, /^rgbv_[a-f0-9]+$/)
+  assert.equal(response.json().confirmWindowMs, 15000)
+
+  const updated = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.equal(updated.capabilities?.lighting?.rgbStatus, 'pending_verification')
+  assert.ok(updated.capabilities?.lighting?.lastSessionId)
+
+  const commandLog = await app.mongo.db.collection('command_log').findOne({
+    device_id: new ObjectId(device.id),
+    command_type: 'start-rgb-verification',
+    verification_session_id: updated.capabilities?.lighting?.lastSessionId
+  })
+  assert.ok(commandLog)
+})
+
+test('POST /devices/:id/capabilities/rgb/verify — returns 503 when device is offline', async () => {
+  await createVerifiedUser('admin-rgb-offline@example.com', 'admin')
+  await createVerifiedUser('user-rgb-offline@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-offline@example.com')
+  const userToken = await loginAs('user-rgb-offline@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:EE:11', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, false)
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/capabilities/rgb/verify`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 503)
+  assert.equal(response.json().error.code, 'DEVICE_OFFLINE')
+})
+
+test('POST /devices/:id/capabilities/rgb/verify — returns 409 when active verification exists', async () => {
+  await createVerifiedUser('admin-rgb-active@example.com', 'admin')
+  await createVerifiedUser('user-rgb-active@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-active@example.com')
+  const userToken = await loginAs('user-rgb-active@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    {
+      $set: {
+        mac_address: 'AA:BB:CC:DD:EE:22',
+        bound_at: new Date(),
+        'capabilities.lighting.rgbStatus': 'pending_verification',
+        'capabilities.lighting.lastSessionId': 'rgbv_active',
+        'capabilities.lighting.lastAttemptAt': new Date()
+      }
+    }
+  )
+  await upsertDeviceOnlineState(device.id, true)
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/capabilities/rgb/verify`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 409)
+  assert.equal(response.json().error.code, 'ACTIVE_VERIFICATION')
+})
+
+test('POST /devices/:id/capabilities/rgb/cancel — idempotent 204 without active session', async () => {
+  await createVerifiedUser('admin-rgb-cancel-idem@example.com', 'admin')
+  await createVerifiedUser('user-rgb-cancel-idem@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-cancel-idem@example.com')
+  const userToken = await loginAs('user-rgb-cancel-idem@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/capabilities/rgb/cancel`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 204)
+})
+
+test('POST /devices/:id/capabilities/rgb/cancel — clears active pending session', async () => {
+  await createVerifiedUser('admin-rgb-cancel-active@example.com', 'admin')
+  await createVerifiedUser('user-rgb-cancel-active@example.com', 'user')
+
+  const adminToken = await loginAs('admin-rgb-cancel-active@example.com')
+  const userToken = await loginAs('user-rgb-cancel-active@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    {
+      $set: {
+        'capabilities.lighting.rgbStatus': 'pending_verification',
+        'capabilities.lighting.lastSessionId': 'rgbv_cancel_me',
+        'capabilities.lighting.lastAttemptAt': new Date()
+      }
+    }
+  )
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/capabilities/rgb/cancel`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 204)
+
+  const updated = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.equal(updated.capabilities?.lighting?.rgbStatus, 'unknown')
+  assert.equal(updated.capabilities?.lighting?.lastSessionId, null)
 })
 
 test('PATCH /devices/:id — owner can persist hide_inactive_units', async () => {

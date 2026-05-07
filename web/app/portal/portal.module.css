@@ -2799,6 +2799,39 @@
   flex-wrap: wrap;
 }
 
+.rgbActivationCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  margin-bottom: 14px;
+}
+
+.rgbProgressBox {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+}
+
+.rgbSpinIcon {
+  animation: rgbSpin 900ms linear infinite;
+}
+
+@keyframes rgbSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
 .deviceClaimModal {
   width: min(100%, 760px);
   display: grid;

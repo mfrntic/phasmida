@@ -3,6 +3,14 @@
 const MAX_TELEMETRY_BYTES = 8192
 const DEDUP_WINDOW_MS = 5 * 60 * 1000
 const DEDUP_CLEANUP_INTERVAL_MS = 5 * 60 * 1000
+const RGB_VERIFICATION_METHOD = 'soft-hotplug'
+
+function normalizeRgbVerificationResult (rawResult) {
+  if (typeof rawResult !== 'string') return null
+  const value = rawResult.toLowerCase()
+  if (value === 'confirmed' || value === 'rejected' || value === 'timeout' || value === 'error') return value
+  return null
+}
 
 class MqttIngestionService {
   constructor (db, log, alertService) {
@@ -251,6 +259,52 @@ class MqttIngestionService {
 
     await this.db.collection('device_events').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events stored')
+
+    for (const evt of events) {
+      if (evt?.type !== 'rgb-verification-result') continue
+
+      const sessionId = typeof evt.sessionId === 'string' && evt.sessionId.length > 0
+        ? evt.sessionId
+        : (typeof evt?.details?.sessionId === 'string' ? evt.details.sessionId : null)
+      const result = normalizeRgbVerificationResult(evt?.result ?? evt?.details?.result)
+      if (!sessionId || !result) {
+        this.log.warn({ device_id: deviceDoc._id, msgId }, 'rgb verification event missing sessionId/result')
+        continue
+      }
+
+      const statusByResult = {
+        confirmed: 'enabled',
+        rejected: 'disabled',
+        timeout: 'unknown',
+        error: 'error'
+      }
+
+      const now = new Date()
+      const update = {
+        $set: {
+          'capabilities.lighting.rgbStatus': statusByResult[result],
+          'capabilities.lighting.lastSessionId': null
+        }
+      }
+
+      if (result === 'confirmed') {
+        update.$set['capabilities.lighting.verifiedAt'] = now
+        update.$set['capabilities.lighting.verificationMethod'] = RGB_VERIFICATION_METHOD
+      }
+
+      const updated = await this.db.collection('devices').updateOne(
+        {
+          _id: deviceDoc._id,
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastSessionId': sessionId
+        },
+        update
+      )
+
+      if (updated.matchedCount === 0) {
+        this.log.debug({ device_id: deviceDoc._id, sessionId, result }, 'rgb verification event ignored due to stale/mismatched session')
+      }
+    }
 
     if (this._alertService && deviceDoc.owner_id) {
       for (const evt of events) {

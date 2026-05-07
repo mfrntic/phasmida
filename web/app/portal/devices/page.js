@@ -18,6 +18,7 @@ const FILTERS = [
   { key: 'online', label: 'Online' },
   { key: 'offline', label: 'Offline' },
   { key: 'unclaimed', label: 'Unassigned' },
+  { key: 'rgb-enabled', label: 'RGB Enabled' },
 ];
 
 function extractErrorMessage(payload, fallback) {
@@ -131,9 +132,11 @@ export default function PortalDevicesPage() {
     return devices.filter((d) => {
       const online = isOnline(d.last_seen_at);
       const unassigned = !d.biosystem_id;
+      const rgbEnabled = d?.capabilities?.lighting?.rgbStatus === 'enabled';
       if (filter === 'online' && !online) return false;
       if (filter === 'offline' && (online || unassigned)) return false;
       if (filter === 'unclaimed' && !unassigned) return false;
+      if (filter === 'rgb-enabled' && !rgbEnabled) return false;
       if (query) {
         const q = query.toLowerCase();
         const label = (d.label || '').toLowerCase();

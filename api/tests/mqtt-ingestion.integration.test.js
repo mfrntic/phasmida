@@ -240,6 +240,112 @@ describe('handleEvents', () => {
     const count = await db.collection('device_events').countDocuments({ device_id: DEVICE_ID })
     assert.equal(count, 0)
   })
+
+  test('updates device capability to enabled on rgb verification confirmed result', async () => {
+    await db.collection('devices').updateOne(
+      { _id: DEVICE_ID },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastSessionId': 'rgbv_evt_1',
+          'capabilities.lighting.lastAttemptAt': new Date()
+        }
+      }
+    )
+
+    const payload = JSON.stringify({
+      msgId: 'evt-rgb-confirmed',
+      type: 'rgb-verification-result',
+      sessionId: 'rgbv_evt_1',
+      result: 'confirmed'
+    })
+
+    await service.handleEvents(deviceDoc, payload)
+
+    const updatedDevice = await db.collection('devices').findOne({ _id: DEVICE_ID })
+    assert.equal(updatedDevice.capabilities?.lighting?.rgbStatus, 'enabled')
+    assert.equal(updatedDevice.capabilities?.lighting?.lastSessionId, null)
+    assert.equal(updatedDevice.capabilities?.lighting?.verificationMethod, 'soft-hotplug')
+    assert.ok(updatedDevice.capabilities?.lighting?.verifiedAt)
+  })
+
+  test('updates device capability to disabled on rgb verification rejected result', async () => {
+    await db.collection('devices').updateOne(
+      { _id: DEVICE_ID },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastSessionId': 'rgbv_evt_2',
+          'capabilities.lighting.lastAttemptAt': new Date()
+        }
+      }
+    )
+
+    const payload = JSON.stringify({
+      msgId: 'evt-rgb-rejected',
+      type: 'rgb-verification-result',
+      sessionId: 'rgbv_evt_2',
+      result: 'rejected'
+    })
+
+    await service.handleEvents(deviceDoc, payload)
+
+    const updatedDevice = await db.collection('devices').findOne({ _id: DEVICE_ID })
+    assert.equal(updatedDevice.capabilities?.lighting?.rgbStatus, 'disabled')
+    assert.equal(updatedDevice.capabilities?.lighting?.lastSessionId, null)
+  })
+
+  test('updates device capability to unknown on rgb verification timeout result', async () => {
+    await db.collection('devices').updateOne(
+      { _id: DEVICE_ID },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastSessionId': 'rgbv_evt_3',
+          'capabilities.lighting.lastAttemptAt': new Date()
+        }
+      }
+    )
+
+    const payload = JSON.stringify({
+      msgId: 'evt-rgb-timeout',
+      type: 'rgb-verification-result',
+      sessionId: 'rgbv_evt_3',
+      result: 'timeout'
+    })
+
+    await service.handleEvents(deviceDoc, payload)
+
+    const updatedDevice = await db.collection('devices').findOne({ _id: DEVICE_ID })
+    assert.equal(updatedDevice.capabilities?.lighting?.rgbStatus, 'unknown')
+    assert.equal(updatedDevice.capabilities?.lighting?.lastSessionId, null)
+  })
+
+  test('ignores rgb verification event when session id does not match active session', async () => {
+    await db.collection('devices').updateOne(
+      { _id: DEVICE_ID },
+      {
+        $set: {
+          'capabilities.lighting.rgbStatus': 'pending_verification',
+          'capabilities.lighting.lastSessionId': 'rgbv_expected',
+          'capabilities.lighting.lastAttemptAt': new Date()
+        }
+      }
+    )
+
+    const payload = JSON.stringify({
+      msgId: 'evt-rgb-mismatch',
+      type: 'rgb-verification-result',
+      sessionId: 'rgbv_other',
+      result: 'confirmed'
+    })
+
+    await service.handleEvents(deviceDoc, payload)
+
+    const updatedDevice = await db.collection('devices').findOne({ _id: DEVICE_ID })
+    assert.equal(updatedDevice.capabilities?.lighting?.rgbStatus, 'pending_verification')
+    assert.equal(updatedDevice.capabilities?.lighting?.lastSessionId, 'rgbv_expected')
+  })
 })
 
 // ── cmd/ack ──────────────────────────────────────────────────────────────────

@@ -13,6 +13,7 @@ import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import UnbindDeviceModal from '../../components/UnbindDeviceModal';
+import RgbVerificationModal from '../../components/RgbVerificationModal';
 import Collapsible from '../../components/Collapsible';
 import Spinner from '../../components/Spinner';
 
@@ -97,6 +98,10 @@ function extractNumericMeasurements(measurements) {
   }
 
   return result;
+}
+
+function getRgbStatus(device) {
+  return device?.capabilities?.lighting?.rgbStatus || 'unknown';
 }
 
 async function fetchAllTelemetryPages(authedFetch, baseUrl) {
@@ -226,6 +231,15 @@ export default function PhysicalDeviceDetailPage() {
   const [claimError, setClaimError] = useState('');
   const [showUnbindModal, setShowUnbindModal] = useState(false);
   const [isEditingLabel, setIsEditingLabel] = useState(false);
+  const [showRgbModal, setShowRgbModal] = useState(false);
+  const [isRgbStarting, setIsRgbStarting] = useState(false);
+  const [isRgbCancelling, setIsRgbCancelling] = useState(false);
+  const [rgbError, setRgbError] = useState('');
+  const [rgbSessionStartedAtMs, setRgbSessionStartedAtMs] = useState(null);
+  const [rgbConfirmWindowMs, setRgbConfirmWindowMs] = useState(15000);
+  const [rgbMaxWindowMs, setRgbMaxWindowMs] = useState(25000);
+  const [rgbRemainingMs, setRgbRemainingMs] = useState(15000);
+  const rgbStatus = getRgbStatus(device);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
@@ -234,7 +248,7 @@ export default function PhysicalDeviceDetailPage() {
     setError('');
 
     try {
-      const devResponse = await authedFetch(`${coreApiBaseUrl}/devices/`);
+      const devResponse = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`);
       const devPayload = await parseJsonSafe(devResponse);
 
       if (!devResponse.ok) {
@@ -242,8 +256,8 @@ export default function PhysicalDeviceDetailPage() {
         return;
       }
 
-      const found = (Array.isArray(devPayload) ? devPayload : []).find((d) => d.id === deviceId) || null;
-      if (!found) {
+      const found = devPayload && typeof devPayload === 'object' ? devPayload : null;
+      if (!found?.id) {
         setDevice(null);
         setError('Device not found');
         return;
@@ -299,12 +313,135 @@ export default function PhysicalDeviceDetailPage() {
     }
   }, [auth.user, authedFetch, coreApiBaseUrl, deviceId]);
 
+  const handleStartRgbVerification = useCallback(async () => {
+    if (!coreApiBaseUrl || !deviceId) return;
+
+    setRgbError('');
+    setIsRgbStarting(true);
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/capabilities/rgb/verify`, {
+        method: 'POST'
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setRgbError(extractErrorMessage(payload, 'Failed to start RGB verification'));
+        return;
+      }
+
+      const confirmWindowMs = typeof payload?.confirmWindowMs === 'number' ? payload.confirmWindowMs : 15000;
+      setRgbSessionStartedAtMs(Date.now());
+      setRgbConfirmWindowMs(confirmWindowMs);
+      setRgbMaxWindowMs(confirmWindowMs + 10000);
+      setRgbRemainingMs(confirmWindowMs);
+      setShowRgbModal(true);
+      await loadData();
+    } catch {
+      setRgbError('Failed to start RGB verification');
+    } finally {
+      setIsRgbStarting(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId, loadData]);
+
+  const handleCancelRgbVerification = useCallback(async () => {
+    if (!coreApiBaseUrl || !deviceId) return;
+
+    setIsRgbCancelling(true);
+    setRgbError('');
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/capabilities/rgb/cancel`, {
+        method: 'POST'
+      });
+
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        setRgbError(extractErrorMessage(payload, 'Failed to cancel verification'));
+        return;
+      }
+
+      await loadData();
+      setShowRgbModal(false);
+      setRgbSessionStartedAtMs(null);
+    } catch {
+      setRgbError('Failed to cancel verification');
+    } finally {
+      setIsRgbCancelling(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId, loadData]);
+
   useEffect(() => {
     if (!auth.user) return;
     queueMicrotask(() => {
       void loadData();
     });
   }, [auth.user, loadData]);
+
+  useEffect(() => {
+    if (!showRgbModal) return;
+    if (!coreApiBaseUrl || !deviceId) return;
+    if (getRgbStatus(device) !== 'pending_verification') return;
+
+    const startedAtMs = rgbSessionStartedAtMs || Date.now();
+    const deadlineMs = startedAtMs + (rgbMaxWindowMs || 25000);
+
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled) return;
+      if (Date.now() > deadlineMs) {
+        setRgbError('Verification timeout. Please retry.');
+        await loadData();
+        return;
+      }
+
+      try {
+        const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`);
+        const payload = await parseJsonSafe(response);
+        if (!response.ok) return;
+
+        if (payload && typeof payload === 'object') {
+          setDevice(payload);
+          const nextStatus = getRgbStatus(payload);
+          if (nextStatus !== 'pending_verification') {
+            return;
+          }
+        }
+      } catch {
+        // keep polling in case of transient failures
+      }
+
+      if (!cancelled) {
+        setTimeout(() => {
+          void poll();
+        }, 3000);
+      }
+    };
+
+    setTimeout(() => {
+      void poll();
+    }, 1000);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authedFetch, coreApiBaseUrl, device, deviceId, loadData, rgbMaxWindowMs, rgbSessionStartedAtMs, showRgbModal]);
+
+  useEffect(() => {
+    if (!showRgbModal) return;
+    if (rgbStatus !== 'pending_verification') return;
+    if (!rgbSessionStartedAtMs) return;
+
+    const updateRemaining = () => {
+      const next = Math.max(0, rgbSessionStartedAtMs + rgbConfirmWindowMs - Date.now());
+      setRgbRemainingMs(next);
+    };
+
+    updateRemaining();
+    const intervalId = setInterval(updateRemaining, 1000);
+    return () => {
+      clearInterval(intervalId);
+    };
+  }, [rgbConfirmWindowMs, rgbSessionStartedAtMs, rgbStatus, showRgbModal]);
 
   const handleClaim = useCallback(async (pairing_code) => {
     if (!deviceId || !coreApiBaseUrl) return;
@@ -704,7 +841,60 @@ export default function PhysicalDeviceDetailPage() {
         macAddress={device?.mac_address || ''}
       />
 
+      <RgbVerificationModal
+        isOpen={showRgbModal}
+        status={rgbStatus}
+        remainingMs={rgbRemainingMs}
+        maxWindowMs={rgbMaxWindowMs}
+        isStarting={isRgbStarting}
+        error={rgbError}
+        onClose={() => {
+          if (isRgbStarting || isRgbCancelling) return;
+          setShowRgbModal(false);
+          setRgbError('');
+        }}
+        onStart={() => {
+          void handleStartRgbVerification();
+        }}
+        onCancel={() => {
+          void handleCancelRgbVerification();
+        }}
+        isCancelling={isRgbCancelling}
+        onRetry={() => {
+          setRgbError('');
+          void handleStartRgbVerification();
+        }}
+      />
+
       {error ? <p className={styles.message}>{error}</p> : null}
+
+      <section className={styles.rgbActivationCard}>
+        <div>
+          <p className={styles.panelTitle}>RGB Capability</p>
+          <p className={styles.deviceConfirmModalKicker}>Current status: {rgbStatus.replace(/_/g, ' ')}</p>
+          <p className={styles.deviceConfirmModalText}>
+            {rgbStatus === 'enabled'
+              ? 'RGB module is verified and ready for control commands.'
+              : 'RGB module is not active yet. Run the verification wizard to unlock RGB controls.'}
+          </p>
+        </div>
+        <div className={styles.deviceDetailsActionGroup}>
+          {rgbStatus === 'enabled' ? (
+            <span className={`${styles.statusPill} ${styles.statusPillOnline}`}>Enabled</span>
+          ) : (
+            <button
+              type="button"
+              className={styles.ghostButton}
+              onClick={() => {
+                setShowRgbModal(true);
+                setRgbError('');
+              }}
+            >
+              Dodaj RGB modul
+            </button>
+          )}
+        </div>
+      </section>
 
       {visibleLatestReadings.length > 0 ? (
         <>
