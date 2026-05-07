@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { FiAlertTriangle, FiArrowLeft, FiCheck, FiEdit2, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
+import { FiArrowLeft, FiCheck, FiEdit2, FiLink2, FiMoreHorizontal, FiSlash, FiWifiOff, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -12,6 +12,7 @@ import ProbeTabs from '../../components/ProbeTabs';
 import ProbeTabPanel from '../../components/ProbeTabPanel';
 import DeviceInfoCard from '../../components/DeviceInfoCard';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
+import UnbindDeviceModal from '../../components/UnbindDeviceModal';
 import Collapsible from '../../components/Collapsible';
 import Spinner from '../../components/Spinner';
 
@@ -693,82 +694,15 @@ export default function PhysicalDeviceDetailPage() {
         />
       ) : null}
 
-      {showUnbindModal ? (
-        <div
-          className={styles.deviceModalOverlay}
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isUnbindMutating) {
-              setShowUnbindModal(false);
-            }
-          }}
-        >
-          <div
-            className={styles.deviceConfirmModal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="unbind-device-title"
-            aria-describedby="unbind-device-description"
-          >
-            <header className={styles.deviceConfirmModalHeader}>
-              <div className={styles.deviceConfirmModalTitleWrap}>
-                <span className={styles.deviceConfirmModalIcon}>
-                  <FiAlertTriangle size={16} aria-hidden="true" />
-                </span>
-                <div>
-                  <p id="unbind-device-title" className={styles.panelTitle}>Unbind Device</p>
-                  <p className={styles.deviceConfirmModalKicker}>Reset hardware binding</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => setShowUnbindModal(false)}
-                aria-label="Close dialog"
-                disabled={isUnbindMutating}
-              >
-                <FiX aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className={styles.deviceConfirmModalBody}>
-              <p id="unbind-device-description" className={styles.deviceConfirmModalText}>
-                This removes the current MAC binding from this device record. Use it when you move the device key to different hardware or when the binding needs to be reset.
-              </p>
-              <p className={styles.deviceConfirmModalText}>
-                The device is not unclaimed. Ownership, settings, and telemetry history stay intact. The firmware will bind again automatically on its next successful connection.
-              </p>
-              {device?.mac_address ? (
-                <div className={styles.deviceConfirmModalMeta}>
-                  <span className={styles.deviceConfirmModalMetaLabel}>Current MAC</span>
-                  <span className={styles.deviceConfirmModalMetaValue}>{device.mac_address}</span>
-                </div>
-              ) : null}
-            </div>
-
-            <div className={styles.deviceConfirmModalActions}>
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => setShowUnbindModal(false)}
-                disabled={isUnbindMutating}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
-                onClick={() => {
-                  void handleUnbind();
-                }}
-                disabled={isUnbindMutating}
-              >
-                <FiSlash size={14} aria-hidden="true" />
-                <span>{isUnbindMutating ? 'Unbinding...' : 'Yes, Unbind Device'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <UnbindDeviceModal
+        isOpen={showUnbindModal}
+        onClose={() => setShowUnbindModal(false)}
+        onConfirm={() => {
+          void handleUnbind();
+        }}
+        isSubmitting={isUnbindMutating}
+        macAddress={device?.mac_address || ''}
+      />
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

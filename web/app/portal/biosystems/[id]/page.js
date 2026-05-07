@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiActivity, FiArrowLeft, FiThermometer } from 'react-icons/fi';
+import { FiActivity, FiArrowLeft, FiLink2, FiSlash, FiThermometer, FiX } from 'react-icons/fi';
 import { MdOutlineSensors, MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -213,11 +213,17 @@ export default function BiosystemDetailPage() {
   }, [range]);
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
+  const [allDevices, setAllDevices] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
   const [combinedChartPoints, setCombinedChartPoints] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
+  const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assignDeviceId, setAssignDeviceId] = useState('');
+  const [assignError, setAssignError] = useState('');
+  const [isAssignMutating, setIsAssignMutating] = useState(false);
+  const [unassigningDeviceId, setUnassigningDeviceId] = useState('');
 
   const loadBiosystemAndDevices = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !biosystemId) return;
@@ -242,6 +248,7 @@ export default function BiosystemDetailPage() {
 
       setBiosystem(bsPayload);
       const allDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
+      setAllDevices(allDevices);
       const nextAttachedDevices = allDevices.filter((d) => d.biosystem_id === biosystemId);
       setAttachedDevices(nextAttachedDevices);
 
@@ -272,6 +279,84 @@ export default function BiosystemDetailPage() {
   }, [auth.user, loadBiosystemAndDevices]);
 
   const activeTargets = useMemo(() => buildTargets(biosystem), [biosystem]);
+
+  const assignableDevices = useMemo(() => {
+    return allDevices.filter((device) => {
+      if (!device) return false;
+      if (device.biosystem_id) return false;
+      if (!device.claimed_at) return false;
+      return device.status === 'active';
+    });
+  }, [allDevices]);
+
+  useEffect(() => {
+    if (!showAssignModal) return;
+
+    if (assignableDevices.length === 0) {
+      setAssignDeviceId('');
+      return;
+    }
+
+    const hasCurrentSelection = assignableDevices.some((device) => device.id === assignDeviceId);
+    if (!hasCurrentSelection) {
+      setAssignDeviceId(assignableDevices[0].id);
+    }
+  }, [assignDeviceId, assignableDevices, showAssignModal]);
+
+  const handleAssignDevice = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl || !biosystemId || !assignDeviceId) return;
+
+    setIsAssignMutating(true);
+    setAssignError('');
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/devices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: assignDeviceId }),
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setAssignError(extractErrorMessage(payload, 'Failed to assign device to biosystem'));
+        return;
+      }
+
+      setShowAssignModal(false);
+      setAssignDeviceId('');
+      await loadBiosystemAndDevices();
+    } catch {
+      setAssignError('Failed to assign device to biosystem');
+    } finally {
+      setIsAssignMutating(false);
+    }
+  }, [assignDeviceId, auth.user, authedFetch, biosystemId, coreApiBaseUrl, loadBiosystemAndDevices]);
+
+  const handleUnassignDevice = useCallback(async (deviceId) => {
+    if (!auth.user || !coreApiBaseUrl || !biosystemId || !deviceId) return;
+
+    setUnassigningDeviceId(deviceId);
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/devices/${deviceId}`, {
+        method: 'DELETE',
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setError(extractErrorMessage(payload, 'Failed to unassign device from biosystem'));
+        return;
+      }
+
+      await loadBiosystemAndDevices();
+    } catch {
+      setError('Failed to unassign device from biosystem');
+    } finally {
+      setUnassigningDeviceId('');
+    }
+  }, [auth.user, authedFetch, biosystemId, coreApiBaseUrl, loadBiosystemAndDevices]);
 
   const activeProbeEntries = useMemo(() => {
     return attachedDevices.flatMap((device) => {
@@ -523,7 +608,22 @@ export default function BiosystemDetailPage() {
       </section>
 
       <section className={styles.attachedDevicesSection}>
-        <h2 className={styles.attachedDevicesTitle}>Attached Devices</h2>
+        <div className={styles.attachedDevicesHeader}>
+          <h2 className={styles.attachedDevicesTitle}>Attached Devices</h2>
+          <div className={styles.attachedDevicesActions}>
+            <button
+              type="button"
+              className={styles.bsPrimaryBtn}
+              onClick={() => {
+                setAssignError('');
+                setShowAssignModal(true);
+              }}
+            >
+              <FiLink2 size={14} aria-hidden="true" />
+              <span>Add Device</span>
+            </button>
+          </div>
+        </div>
         {attachedDevices.length === 0 ? (
           <div className={styles.noDataState}>
             <p className={styles.noDataStateTitle}>No devices assigned</p>
@@ -532,17 +632,131 @@ export default function BiosystemDetailPage() {
         ) : (
           <div className={styles.deviceTiles}>
             {attachedDevices.map((d) => (
-              <DeviceTile
-                key={d.id}
-                device={d}
-                biosystemMap={{ [biosystem.id]: biosystem }}
-                isOnline={isOnline}
-                relativeTime={relativeTime}
-              />
+              <div key={d.id} className={styles.attachedDeviceCard}>
+                <DeviceTile
+                  device={d}
+                  biosystemMap={{ [biosystem.id]: biosystem }}
+                  isOnline={isOnline}
+                  relativeTime={relativeTime}
+                />
+                <div className={styles.attachedDeviceCardActions}>
+                  <button
+                    type="button"
+                    className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+                    onClick={() => {
+                      void handleUnassignDevice(d.id);
+                    }}
+                    disabled={unassigningDeviceId === d.id}
+                  >
+                    <FiSlash size={14} aria-hidden="true" />
+                    <span>{unassigningDeviceId === d.id ? 'Removing...' : 'Unassign Device'}</span>
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
         )}
       </section>
+
+      {showAssignModal ? (
+        <div
+          className={styles.deviceModalOverlay}
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !isAssignMutating) {
+              setShowAssignModal(false);
+              setAssignError('');
+            }
+          }}
+        >
+          <div
+            className={styles.deviceConfirmModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="assign-device-title"
+            aria-describedby="assign-device-description"
+          >
+            <header className={styles.deviceConfirmModalHeader}>
+              <div className={styles.deviceConfirmModalTitleWrap}>
+                <span className={styles.deviceConfirmModalIcon}>
+                  <FiLink2 size={16} aria-hidden="true" />
+                </span>
+                <div>
+                  <p id="assign-device-title" className={styles.panelTitle}>Assign Device</p>
+                  <p className={styles.deviceConfirmModalKicker}>Attach an active claimed device</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => {
+                  setShowAssignModal(false);
+                  setAssignError('');
+                }}
+                aria-label="Close dialog"
+                disabled={isAssignMutating}
+              >
+                <FiX aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className={styles.deviceConfirmModalBody}>
+              {assignableDevices.length === 0 ? (
+                <p id="assign-device-description" className={styles.deviceConfirmModalText}>
+                  There are no eligible devices to assign. Claim a device first, and ensure it is active and not already assigned to another biosystem.
+                </p>
+              ) : (
+                <>
+                  <p id="assign-device-description" className={styles.deviceConfirmModalText}>
+                    Select one of your unassigned active devices and attach it to this biosystem.
+                  </p>
+                  <label className={styles.bsField}>
+                    <span className={styles.bsLabel}>Available device</span>
+                    <select
+                      className={styles.bsSelect}
+                      value={assignDeviceId}
+                      onChange={(event) => setAssignDeviceId(event.target.value)}
+                      disabled={isAssignMutating}
+                    >
+                      {assignableDevices.map((device) => (
+                        <option key={device.id} value={device.id}>
+                          {device.label || device.device_type} ({device.device_type})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+
+              {assignError ? <p className={styles.message}>{assignError}</p> : null}
+
+              <div className={styles.deviceConfirmModalActions}>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => {
+                    setShowAssignModal(false);
+                    setAssignError('');
+                  }}
+                  disabled={isAssignMutating}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={() => {
+                    void handleAssignDevice();
+                  }}
+                  disabled={isAssignMutating || assignableDevices.length === 0 || !assignDeviceId}
+                >
+                  <FiLink2 size={14} aria-hidden="true" />
+                  <span>{isAssignMutating ? 'Assigning...' : 'Assign Device'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
     </div>
   );

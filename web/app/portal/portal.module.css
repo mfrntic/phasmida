@@ -2367,6 +2367,35 @@
   margin: 0 5px 12px;
 }
 
+.attachedDevicesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.attachedDevicesHeader .attachedDevicesTitle {
+  margin: 0;
+}
+
+.attachedDevicesActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.attachedDeviceCard {
+  display: grid;
+  gap: 10px;
+}
+
+.attachedDeviceCardActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .attachedDevicesList {
   display: flex;
   flex-direction: column;

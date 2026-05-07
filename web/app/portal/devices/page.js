@@ -11,6 +11,7 @@ import Spinner from '../components/Spinner';
 import DevicesToolbar from './DevicesToolbar';
 import DeviceTile from './DeviceTile';
 import DeviceTable from './DeviceTable';
+import ClaimDeviceModal from '../components/ClaimDeviceModal';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -45,6 +46,9 @@ export default function PortalDevicesPage() {
   const [devices, setDevices] = useState([]);
   const [biosystems, setBiosystems] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isClaimMutating, setIsClaimMutating] = useState(false);
+  const [showClaimModal, setShowClaimModal] = useState(false);
+  const [claimError, setClaimError] = useState('');
   const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
@@ -86,6 +90,35 @@ export default function PortalDevicesPage() {
     });
   }, [auth.user, loadData]);
 
+  const handleClaim = useCallback(async (pairing_code) => {
+    if (!coreApiBaseUrl) return;
+
+    setIsClaimMutating(true);
+    setClaimError('');
+    setError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairing_code }),
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setClaimError(extractErrorMessage(payload, 'Failed to claim device'));
+        return;
+      }
+
+      setShowClaimModal(false);
+      await loadData();
+    } catch {
+      setClaimError('Failed to claim device');
+    } finally {
+      setIsClaimMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, loadData]);
+
   const biosystemMap = useMemo(() => {
     const map = {};
     biosystems.forEach((bs) => {
@@ -120,7 +153,14 @@ export default function PortalDevicesPage() {
 
   return (
     <div className={styles.devicesPage}>
-      <DevicesHeader totalCount={devices.length} onlineCount={onlineCount} />
+      <DevicesHeader
+        totalCount={devices.length}
+        onlineCount={onlineCount}
+        onPairClick={() => {
+          setClaimError('');
+          setShowClaimModal(true);
+        }}
+      />
 
       <DevicesToolbar
         filters={FILTERS}
@@ -160,6 +200,22 @@ export default function PortalDevicesPage() {
 
         />
       )}
+
+      <ClaimDeviceModal
+        isOpen={showClaimModal}
+        onClose={() => {
+          if (isClaimMutating) return;
+          setShowClaimModal(false);
+          setClaimError('');
+        }}
+        onSubmit={(pairingCode) => {
+          void handleClaim(pairingCode);
+        }}
+        isSubmitting={isClaimMutating}
+        error={claimError}
+        initialPairingCode=""
+        pairingCodePreview=""
+      />
     </div>
   );
 }
