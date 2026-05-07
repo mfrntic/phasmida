@@ -55,7 +55,7 @@ async function adminRoutes (fastify) {
       status: 'active',
       device_type,
       key_type,
-      hide_inactive_units: false,
+      hide_inactive_units: true,
       capabilities: {
         lighting: {
           rgbStatus: 'unknown',
@@ -87,7 +87,7 @@ async function adminRoutes (fastify) {
       device_type,
       key_type,
       status: 'active',
-      hide_inactive_units: false,
+      hide_inactive_units: true,
       created_at: now
     }
   })
@@ -142,7 +142,7 @@ async function adminRoutes (fastify) {
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
-      hide_inactive_units: d.hide_inactive_units ?? false,
+      hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }))
@@ -200,7 +200,7 @@ async function adminRoutes (fastify) {
       claimed_at: d.claimed_at,
       label: d.label,
       notes: d.notes,
-      hide_inactive_units: d.hide_inactive_units ?? false,
+      hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }

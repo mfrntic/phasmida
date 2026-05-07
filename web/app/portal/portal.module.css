@@ -2674,16 +2674,77 @@
 .deviceHideInactiveToggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--portal-text);
+  gap: 10px;
   user-select: none;
+  cursor: pointer;
 }
 
-.deviceHideInactiveToggle input {
+.deviceHideInactiveInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  border: 0;
+  padding: 0;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+
+.deviceHideInactiveSwitch {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  background: color-mix(in oklab, var(--portal-text-dim) 26%, var(--portal-surface-soft));
+  border: 1px solid color-mix(in oklab, var(--portal-border) 90%, transparent);
+  transition: background 180ms ease, border-color 180ms ease;
+}
+
+.deviceHideInactiveThumb {
   width: 16px;
   height: 16px;
-  accent-color: var(--portal-accent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--portal-card-bg) 94%, white 6%);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background 180ms ease;
+}
+
+.deviceHideInactiveTextWrap {
+  display: grid;
+  gap: 0;
+  line-height: 1.15;
+}
+
+.deviceHideInactiveLabel {
+  font-size: 12px;
+  color: var(--portal-text);
+  font-weight: 400;
+}
+
+.deviceHideInactiveInput:checked + .deviceHideInactiveSwitch {
+  background: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-surface-soft));
+  border-color: color-mix(in oklab, var(--portal-accent) 58%, transparent);
+}
+
+.deviceHideInactiveInput:checked + .deviceHideInactiveSwitch .deviceHideInactiveThumb {
+  transform: translateX(16px);
+  background: color-mix(in oklab, var(--portal-accent) 10%, white 90%);
+}
+
+.deviceHideInactiveInput:focus-visible + .deviceHideInactiveSwitch {
+  outline: 2px solid color-mix(in oklab, var(--portal-accent) 68%, transparent);
+  outline-offset: 2px;
+}
+
+.deviceHideInactiveInput:disabled + .deviceHideInactiveSwitch {
+  opacity: 0.6;
+}
+
+.deviceHideInactiveInput:disabled ~ .deviceHideInactiveTextWrap {
+  opacity: 0.72;
 }
 
 .deviceDangerZone {
@@ -2773,24 +2834,16 @@
   padding: 16px;
   background: rgba(10, 14, 18, 0.6);
   backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 180ms ease;
 }
 
 .modalShellOverlayVisible {
-  animation: modalOverlayIn 180ms ease both;
+  opacity: 1;
 }
 
 .modalShellOverlayHidden {
-  animation: modalOverlayOut 180ms ease both;
-}
-
-@keyframes modalOverlayIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes modalOverlayOut {
-  from { opacity: 1; }
-  to { opacity: 0; }
+  opacity: 0;
 }
 
 .deviceConfirmModal {
@@ -3047,15 +3100,6 @@
 }
 
 /* ── RGB Verification Modal ──────────────────────────────── */
-.rgbVerifyOverlay {
-  animation: rgbOverlayIn 180ms ease both;
-}
-
-@keyframes rgbOverlayIn {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
 .rgbVerifyModalEnter {
   animation: rgbModalIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

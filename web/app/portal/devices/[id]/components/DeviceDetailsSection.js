@@ -51,11 +51,17 @@ export default function DeviceDetailsSection({
         <label className={styles.deviceHideInactiveToggle}>
           <input
             type="checkbox"
+            className={styles.deviceHideInactiveInput}
             checked={hideInactiveUnits}
             onChange={(event) => onHideInactiveToggle(event.target.checked)}
             disabled={isHideInactiveMutating}
           />
-          <span>{isHideInactiveMutating ? 'Saving...' : 'Hide Inactive Units'}</span>
+          <span className={styles.deviceHideInactiveSwitch} aria-hidden="true">
+            <span className={styles.deviceHideInactiveThumb} />
+          </span>
+          <span className={styles.deviceHideInactiveTextWrap}>
+            <span className={styles.deviceHideInactiveLabel}>Hide Inactive Units</span>
+          </span>
         </label>
       </div>
       <div style={{ marginBottom: 16 }}>

@@ -20,7 +20,7 @@ const deviceFields = {
   claimed_at: { type: 'string', format: 'date-time', nullable: true },
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
-  hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: false },
+  hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: true },
   capabilities: {
     type: 'object',
     nullable: true,

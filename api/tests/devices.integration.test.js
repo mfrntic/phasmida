@@ -102,7 +102,7 @@ test('POST /admin/devices returns pairing_code (8 uppercase alphanumeric)', asyn
   assert.ok(device.pairing_code, 'pairing_code is present')
   assert.equal(device.pairing_code.length, 8, 'pairing_code length is 8')
   assert.match(device.pairing_code, /^[A-Z0-9]+$/, 'pairing_code is uppercase alphanumeric')
-  assert.equal(device.hide_inactive_units, false, 'hide_inactive_units defaults to false')
+  assert.equal(device.hide_inactive_units, true, 'hide_inactive_units defaults to true')
 })
 
 test('POST /admin/devices pairing_code not exposed in GET /admin/devices listing', async () => {
@@ -171,7 +171,7 @@ test('POST /devices/claim — success flow', async () => {
   assert.ok(body.id)
   assert.ok(body.claimed_at)
   assert.equal(body.device_type, 'GAD-CLIMATE-01')
-  assert.equal(body.hide_inactive_units, false)
+  assert.equal(body.hide_inactive_units, true)
 })
 
 test('POST /devices/claim — 409 when device already claimed', async () => {
@@ -352,7 +352,7 @@ test('GET /devices — returns only the requesting user\'s claimed devices with 
   assert.equal(devices[0].api_key.length, 64)
   assert.equal(devices[0].pairing_code, deviceA.pairing_code)
   assert.equal(devices[0].biosystem_id, null)
-  assert.equal(devices[0].hide_inactive_units, false)
+  assert.equal(devices[0].hide_inactive_units, true)
   assert.equal(devices[0].capabilities?.lighting?.rgbStatus, 'unknown')
 })
 

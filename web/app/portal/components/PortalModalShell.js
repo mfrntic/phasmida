@@ -26,8 +26,8 @@ export default function PortalModalShell({
   useEffect(() => {
     if (isOpen) {
       setIsRendered(true);
-      const rafId = window.requestAnimationFrame(() => setIsVisible(true));
-      return () => window.cancelAnimationFrame(rafId);
+      setIsVisible(true);
+      return;
     }
 
     setIsVisible(false);

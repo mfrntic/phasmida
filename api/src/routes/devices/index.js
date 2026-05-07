@@ -77,7 +77,7 @@ function toListDeviceResponse (device) {
     biosystem_id: device.biosystem_id ?? null,
     label: device.label,
     notes: device.notes,
-    hide_inactive_units: device.hide_inactive_units ?? false,
+    hide_inactive_units: device.hide_inactive_units ?? true,
     capabilities: {
       lighting: {
         rgbStatus: lighting.rgbStatus
@@ -174,7 +174,7 @@ async function deviceRoutes (fastify) {
         device_type: claimed.device_type,
         key_type: claimed.key_type,
         label: claimed.label,
-        hide_inactive_units: claimed.hide_inactive_units ?? false,
+        hide_inactive_units: claimed.hide_inactive_units ?? true,
         claimed_at: now
       }
     }
@@ -205,7 +205,7 @@ async function deviceRoutes (fastify) {
         device_type: owned.device_type,
         key_type: owned.key_type,
         label: owned.label,
-        hide_inactive_units: owned.hide_inactive_units ?? false,
+        hide_inactive_units: owned.hide_inactive_units ?? true,
         claimed_at: owned.claimed_at ?? now
       }
     }
@@ -543,7 +543,7 @@ async function deviceRoutes (fastify) {
 
     return {
       id: result._id,
-      hide_inactive_units: result.hide_inactive_units ?? false,
+      hide_inactive_units: result.hide_inactive_units ?? true,
       label: result.label ?? null
     }
   })

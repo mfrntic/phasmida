@@ -100,7 +100,6 @@ export default function RgbVerificationModal({
       title={copy.title}
       icon={<IconForTone tone={tone} isStarting={isStarting} />}
       iconToneClassName={toneClass}
-      overlayClassName={styles.rgbVerifyOverlay}
       footer={isPending ? (
         <>
           <button

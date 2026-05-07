@@ -186,7 +186,7 @@ export default function PhysicalDeviceDetailPage() {
   const [error, setError] = useState('');
   const [activeProbeKey, setActiveProbeKey] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
-  const [hideInactiveUnits, setHideInactiveUnits] = useState(false);
+  const [hideInactiveUnits, setHideInactiveUnits] = useState(true);
   const [isHideInactiveMutating, setIsHideInactiveMutating] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
   const [isUnbindMutating, setIsUnbindMutating] = useState(false);
@@ -232,7 +232,7 @@ export default function PhysicalDeviceDetailPage() {
       }
 
       setDevice(found);
-      setHideInactiveUnits(found.hide_inactive_units === true);
+      setHideInactiveUnits(found.hide_inactive_units !== false);
 
       const [bsResponse, latestResponse, probesResponse] = await Promise.all([
         found.biosystem_id
@@ -580,7 +580,7 @@ export default function PhysicalDeviceDetailPage() {
         return;
       }
 
-      const persisted = payload?.hide_inactive_units === true;
+      const persisted = payload?.hide_inactive_units !== false;
       setHideInactiveUnits(persisted);
       setDevice((prev) => (prev ? { ...prev, hide_inactive_units: persisted } : prev));
     } catch {
