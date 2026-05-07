@@ -302,7 +302,7 @@ export default function BiosystemsPage() {
       {error ? <p className={styles.message}>{error}</p> : null}
 
       {isLoading ? (
-        <p className={styles.message}>Loading biosystems...</p>
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystems...</div>
       ) : filtered.length === 0 ? (
         <p className={styles.message}>No biosystems match your filters.</p>
       ) : view === 'grid' ? (

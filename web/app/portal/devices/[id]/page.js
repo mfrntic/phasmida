@@ -12,6 +12,8 @@ import { formatAbsoluteTime, isOnline, relativeTime } from '../../biosystems/uti
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import UnbindDeviceModal from '../../components/UnbindDeviceModal';
+import UnclaimDeviceModal from '../../components/UnclaimDeviceModal';
+import UnassignDeviceModal from '../../components/UnassignDeviceModal';
 import RgbVerificationModal from '../../components/RgbVerificationModal';
 import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
@@ -191,6 +193,9 @@ export default function PhysicalDeviceDetailPage() {
   const [isLabelMutating, setIsLabelMutating] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimError, setClaimError] = useState('');
+  const [showUnclaimModal, setShowUnclaimModal] = useState(false);
+  const [showUnassignModal, setShowUnassignModal] = useState(false);
+  const [isUnassignMutating, setIsUnassignMutating] = useState(false);
   const [showUnbindModal, setShowUnbindModal] = useState(false);
   const [isEditingLabel, setIsEditingLabel] = useState(false);
   const [showRgbModal, setShowRgbModal] = useState(false);
@@ -474,6 +479,12 @@ export default function PhysicalDeviceDetailPage() {
       return;
     }
 
+    setShowUnclaimModal(true);
+  }, [coreApiBaseUrl, device?.claimed_at, deviceId]);
+
+  const handleUnclaim = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl) return;
+
     setIsClaimMutating(true);
     setError('');
 
@@ -485,13 +496,42 @@ export default function PhysicalDeviceDetailPage() {
         return;
       }
 
+      setShowUnclaimModal(false);
       router.push('/portal/devices');
     } catch {
       setError('Failed to update device claim status');
     } finally {
       setIsClaimMutating(false);
     }
-  }, [authedFetch, coreApiBaseUrl, device?.claimed_at, deviceId, router]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, router]);
+
+  const handleUnassign = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl || !deviceId || !device?.biosystem_id) return;
+
+    setIsUnassignMutating(true);
+    setError('');
+
+    try {
+      const response = await authedFetch(
+        `${coreApiBaseUrl}/biosystem/${device.biosystem_id}/devices/${deviceId}`,
+        { method: 'DELETE' }
+      );
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setError(extractErrorMessage(payload, 'Failed to unassign device from biosystem'));
+        return;
+      }
+
+      setShowUnassignModal(false);
+      setDevice((prev) => (prev ? { ...prev, biosystem_id: null } : prev));
+      await loadData();
+    } catch {
+      setError('Failed to unassign device from biosystem');
+    } finally {
+      setIsUnassignMutating(false);
+    }
+  }, [auth.user, authedFetch, coreApiBaseUrl, device, deviceId, loadData]);
 
   const handleUnbind = useCallback(async () => {
     if (!deviceId || !coreApiBaseUrl) return;
@@ -740,6 +780,9 @@ export default function PhysicalDeviceDetailPage() {
         onClaimToggle={() => {
           void handleClaimToggle();
         }}
+        canUnassign={Boolean(device?.biosystem_id)}
+        isUnassignMutating={isUnassignMutating}
+        onUnassignOpen={() => setShowUnassignModal(true)}
         canUnbind={Boolean(device?.mac_address)}
         isUnbindMutating={isUnbindMutating}
         onUnbindOpen={() => setShowUnbindModal(true)}
@@ -782,6 +825,31 @@ export default function PhysicalDeviceDetailPage() {
           pairingCodePreview={device?.pairing_code || ''}
         />
       ) : null}
+
+      <UnclaimDeviceModal
+        isOpen={showUnclaimModal}
+        onClose={() => {
+          if (isClaimMutating) return;
+          setShowUnclaimModal(false);
+        }}
+        onConfirm={() => {
+          void handleUnclaim();
+        }}
+        isSubmitting={isClaimMutating}
+      />
+
+      <UnassignDeviceModal
+        isOpen={showUnassignModal}
+        onClose={() => {
+          if (isUnassignMutating) return;
+          setShowUnassignModal(false);
+        }}
+        onConfirm={() => {
+          void handleUnassign();
+        }}
+        isSubmitting={isUnassignMutating}
+        biosystemName={biosystem?.label || biosystem?.name || ''}
+      />
 
       <UnbindDeviceModal
         isOpen={showUnbindModal}

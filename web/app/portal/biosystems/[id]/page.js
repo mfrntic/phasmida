@@ -14,6 +14,7 @@ import MetricCard from '../../components/MetricCard';
 import TelemetryChart from '../../components/TelemetryChart';
 import { isOnline, relativeTime } from '../utils';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
+import Spinner from '../../components/Spinner';
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1 },
@@ -451,7 +452,7 @@ export default function BiosystemDetailPage() {
   }, [attachedDevices, authedFetch, coreApiBaseUrl, latestByDevice, range]);
 
   if (auth.isLoading || isLoading) {
-    return <p className={styles.message}>Loading biosystem...</p>;
+    return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystem...</div>;
   }
 
   if (!biosystem) {
@@ -641,19 +642,7 @@ export default function BiosystemDetailPage() {
                   isOnline={isOnline}
                   relativeTime={relativeTime}
                 />
-                <div className={styles.attachedDeviceCardActions}>
-                  <button
-                    type="button"
-                    className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
-                    onClick={() => {
-                      void handleUnassignDevice(d.id);
-                    }}
-                    disabled={unassigningDeviceId === d.id}
-                  >
-                    <FiSlash size={14} aria-hidden="true" />
-                    <span>{unassigningDeviceId === d.id ? 'Removing...' : 'Unassign Device'}</span>
-                  </button>
-                </div>
+                
               </div>
             ))}
           </div>

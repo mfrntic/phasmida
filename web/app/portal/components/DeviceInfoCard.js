@@ -26,7 +26,6 @@ export default function DeviceInfoCard({ device, displayName }) {
         <Tile icon={FiHash} label="MAC Address" mono>{device.mac_address || '—'}</Tile>
         <Tile icon={FiKey} label="Pairing Code" mono>{device.pairing_code || '—'}</Tile>
         <Tile icon={FiKey} label="Key Type">{device.key_type || '—'}</Tile>
-        <Tile icon={FiActivity} label="Status">{device.status || '—'}</Tile>
         <Tile icon={FiCheckCircle} label="Claimed">
           {device.claimed_at ? new Date(device.claimed_at).toLocaleString('hr-HR') : '—'}
         </Tile>
@@ -35,6 +34,7 @@ export default function DeviceInfoCard({ device, displayName }) {
           <Tile icon={FiCpu} label="Model" className={styles.deviceInfoBiosystemTile}>
             {displayName || '—'}
           </Tile>
+          <Tile icon={FiActivity} label="Status">{device.status || '—'}</Tile>
           <Tile icon={FiClock} label="Last Seen" className={styles.deviceInfoLastSeenTile}>
             {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('hr-HR') : '—'}
           </Tile>

@@ -1,7 +1,8 @@
 'use client';
 
-import { FiAlertTriangle, FiCheckCircle, FiCpu, FiLoader, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheckCircle, FiCpu, FiLoader } from 'react-icons/fi';
 import styles from '../portal.module.css';
+import PortalModalShell from './PortalModalShell';
 
 const STEPS = [
   'Connect the RGB module to the dedicated port.',
@@ -90,132 +91,97 @@ export default function RgbVerificationModal({
     isPending && maxWindowMs > 0 ? Math.max(0, (remainingMs / maxWindowMs) * 100) : 100;
 
   return (
-    <div
-      className={`${styles.deviceModalOverlay} ${styles.rgbVerifyOverlay}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isStarting && !isCancelling) onClose();
-      }}
-    >
-      <div
-        className={`${styles.rgbVerifyModal} ${styles.rgbVerifyModalEnter}`}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rgb-verify-title"
-      >
-        {/* Header */}
-        <header className={styles.rgbVerifyHeader}>
-          <div className={`${styles.rgbVerifyIconWrap} ${styles[toneClass]}`}>
-            <IconForTone tone={tone} isStarting={isStarting} />
-          </div>
-          <div className={styles.rgbVerifyTitleBlock}>
-            <span className={styles.rgbVerifyKicker}>{copy.kicker}</span>
-            <p id="rgb-verify-title" className={styles.rgbVerifyTitle}>{copy.title}</p>
-          </div>
+    <PortalModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      closeDisabled={isStarting || isCancelling}
+      titleId="rgb-verify-title"
+      kicker={copy.kicker}
+      title={copy.title}
+      icon={<IconForTone tone={tone} isStarting={isStarting} />}
+      iconToneClassName={toneClass}
+      overlayClassName={styles.rgbVerifyOverlay}
+      footer={isPending ? (
+        <>
           <button
             type="button"
-            className={styles.ghostButton}
-            onClick={onClose}
-            aria-label="Close dialog"
-            disabled={isStarting || isCancelling}
+            className={styles.rgbVerifyActionDanger}
+            onClick={onCancel}
+            disabled={isCancelling}
           >
-            <FiX aria-hidden="true" />
+            {isCancelling ? 'Cancelling…' : 'Cancel verification'}
           </button>
-        </header>
+          <button type="button" className={styles.rgbVerifyActionWaiting} disabled>
+            <FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" />
+            Awaiting device
+          </button>
+        </>
+      ) : status === 'enabled' ? (
+        <button type="button" className={styles.ghostButton} onClick={onClose}>
+          Close
+        </button>
+      ) : hasResult ? (
+        <>
+          <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
+          <button type="button" className={styles.rgbVerifyActionPrimary} onClick={onRetry}>
+            Retry verification
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
+          <button
+            type="button"
+            className={styles.rgbVerifyActionPrimary}
+            onClick={onStart}
+            disabled={isStarting}
+          >
+            {isStarting ? (
+              <><FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" /> Starting…</>
+            ) : (
+              'Start verification'
+            )}
+          </button>
+        </>
+      )}
+    >
+      {isIdle && (
+        <ol className={styles.rgbVerifySteps} aria-label="Verification steps">
+          {STEPS.map((text, i) => (
+            <li key={i} className={styles.rgbVerifyStep}>
+              <span className={styles.rgbVerifyStepNum} aria-hidden="true">{i + 1}</span>
+              <span className={styles.rgbVerifyStepText}>{text}</span>
+            </li>
+          ))}
+        </ol>
+      )}
 
-        <div className={styles.rgbVerifyDivider} />
+      <p className={styles.rgbVerifyBodyText}>{copy.body}</p>
 
-        {/* Body */}
-        <div className={styles.rgbVerifyBody}>
-          {/* Step guide — only shown in idle state */}
-          {isIdle && (
-            <ol className={styles.rgbVerifySteps} aria-label="Verification steps">
-              {STEPS.map((text, i) => (
-                <li key={i} className={styles.rgbVerifyStep}>
-                  <span className={styles.rgbVerifyStepNum} aria-hidden="true">{i + 1}</span>
-                  <span className={styles.rgbVerifyStepText}>{text}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-
-          <p className={styles.rgbVerifyBodyText}>{copy.body}</p>
-
-          {/* Countdown panel — only shown when pending */}
-          {isPending && (
-            <div className={styles.rgbVerifyCountdown}>
-              <div className={styles.rgbVerifyCountdownTop}>
-                <div>
-                  <span className={styles.rgbVerifyCountdownLabel}>Confirmation window</span>
-                  <div className={styles.rgbVerifyCountdownTimer}>{formatCountdownMs(remainingMs)}</div>
-                </div>
-                <div className={styles.rgbVerifyCountdownMetaItem}>
-                  <span className={styles.rgbVerifyCountdownMetaLabel}>Max polling</span>
-                  <span className={styles.rgbVerifyCountdownMetaVal}>
-                    {Math.ceil((maxWindowMs || 25000) / 1000)}s
-                  </span>
-                </div>
-              </div>
-              <div className={styles.rgbVerifyCountdownBarTrack}>
-                <div
-                  className={styles.rgbVerifyCountdownBarFill}
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
+      {isPending && (
+        <div className={styles.rgbVerifyCountdown}>
+          <div className={styles.rgbVerifyCountdownTop}>
+            <div>
+              <span className={styles.rgbVerifyCountdownLabel}>Confirmation window</span>
+              <div className={styles.rgbVerifyCountdownTimer}>{formatCountdownMs(remainingMs)}</div>
             </div>
-          )}
-
-          {error && <p className={styles.deviceClaimError}>{error}</p>}
+            <div className={styles.rgbVerifyCountdownMetaItem}>
+              <span className={styles.rgbVerifyCountdownMetaLabel}>Max polling</span>
+              <span className={styles.rgbVerifyCountdownMetaVal}>
+                {Math.ceil((maxWindowMs || 25000) / 1000)}s
+              </span>
+            </div>
+          </div>
+          <div className={styles.rgbVerifyCountdownBarTrack}>
+            <div
+              className={styles.rgbVerifyCountdownBarFill}
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
         </div>
+      )}
 
-        <div className={styles.rgbVerifyDivider} />
-
-        {/* Actions footer */}
-        <div className={styles.rgbVerifyActions}>
-          {isPending ? (
-            <>
-              <button
-                type="button"
-                className={styles.rgbVerifyActionDanger}
-                onClick={onCancel}
-                disabled={isCancelling}
-              >
-                {isCancelling ? 'Cancelling…' : 'Cancel verification'}
-              </button>
-              <button type="button" className={styles.rgbVerifyActionWaiting} disabled>
-                <FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" />
-                Awaiting device
-              </button>
-            </>
-          ) : status === 'enabled' ? (
-            <button type="button" className={styles.ghostButton} onClick={onClose}>
-              Close
-            </button>
-          ) : hasResult ? (
-            <>
-              <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
-              <button type="button" className={styles.rgbVerifyActionPrimary} onClick={onRetry}>
-                Retry verification
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" className={styles.ghostButton} onClick={onClose}>Close</button>
-              <button
-                type="button"
-                className={styles.rgbVerifyActionPrimary}
-                onClick={onStart}
-                disabled={isStarting}
-              >
-                {isStarting ? (
-                  <><FiLoader size={13} className={styles.rgbSpinIcon} aria-hidden="true" /> Starting…</>
-                ) : (
-                  'Start verification'
-                )}
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
+      {error && <p className={styles.deviceClaimError}>{error}</p>}
+    </PortalModalShell>
   );
 }

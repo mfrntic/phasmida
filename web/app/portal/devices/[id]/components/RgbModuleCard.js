@@ -49,7 +49,7 @@ function buildStatusCopy(rgbStatus) {
     title: 'RGB module not configured',
     body: 'Connect the RGB module and start verification to unlock lighting controls.',
     badge: 'Inactive',
-    cta: 'Dodaj RGB modul',
+    cta: 'Activate RGB module',
     tone: 'unknown',
   };
 }

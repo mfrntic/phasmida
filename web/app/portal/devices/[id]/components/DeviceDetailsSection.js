@@ -11,6 +11,9 @@ export default function DeviceDetailsSection({
   isClaimMutating,
   isClaimed,
   onClaimToggle,
+  canUnassign,
+  isUnassignMutating,
+  onUnassignOpen,
   canUnbind,
   isUnbindMutating,
   onUnbindOpen,
@@ -26,35 +29,21 @@ export default function DeviceDetailsSection({
   onResetRgbCapability,
   isRgbResetting,
 }) {
+  const hasDangerActions = isClaimed || canUnassign || canUnbind;
+
   return (
     <Collapsible open={showDetails}>
       <div className={styles.deviceDetailsControls}>
         <div className={styles.deviceDetailsActionGroup}>
-          <button
-            type="button"
-            className={`${styles.ghostButton} ${isClaimed ? styles.deviceClaimButtonDanger : ''}`}
-            onClick={onClaimToggle}
-            disabled={isClaimMutating}
-          >
-            <FiLink2 size={14} aria-hidden="true" />
-            <span>
-              {isClaimMutating
-                ? 'Updating...'
-                : isClaimed
-                  ? 'Unclaim Device'
-                  : 'Claim Device'}
-            </span>
-          </button>
-
-          {canUnbind ? (
+          {!isClaimed ? (
             <button
               type="button"
-              className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
-              onClick={onUnbindOpen}
-              disabled={isUnbindMutating}
+              className={styles.ghostButton}
+              onClick={onClaimToggle}
+              disabled={isClaimMutating}
             >
-              <FiSlash size={14} aria-hidden="true" />
-              <span>{isUnbindMutating ? 'Unbinding...' : 'Unbind Device'}</span>
+              <FiLink2 size={14} aria-hidden="true" />
+              <span>{isClaimMutating ? 'Claiming...' : 'Claim Device'}</span>
             </button>
           ) : null}
         </div>
@@ -81,6 +70,77 @@ export default function DeviceDetailsSection({
         onReset={onResetRgbCapability}
         isResetting={isRgbResetting}
       />
+
+      {hasDangerActions ? (
+        <section className={styles.deviceDangerZone} aria-labelledby="device-danger-zone-title">
+          <div className={styles.deviceDangerZoneHeader}>
+            <h3 id="device-danger-zone-title" className={styles.deviceDangerZoneTitle}>Danger Zone</h3>
+            <p className={styles.deviceDangerZoneSub}>
+              Destructive actions are grouped here and always require confirmation.
+            </p>
+          </div>
+
+          {isClaimed ? (
+            <div className={styles.deviceDangerZoneRow}>
+              <div className={styles.deviceDangerZoneRowCopy}>
+                <p className={styles.deviceDangerZoneRowTitle}>Release device ownership</p>
+                <p className={styles.deviceDangerZoneRowDesc}>
+                  Removes this device from your account so it can be claimed by another user.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger} ${styles.deviceDangerZoneButton}`}
+                onClick={onClaimToggle}
+                disabled={isClaimMutating}
+              >
+                <FiLink2 size={14} aria-hidden="true" />
+                <span>{isClaimMutating ? 'Releasing...' : 'Release Ownership'}</span>
+              </button>
+            </div>
+          ) : null}
+
+          {canUnassign ? (
+            <div className={styles.deviceDangerZoneRow}>
+              <div className={styles.deviceDangerZoneRowCopy}>
+                <p className={styles.deviceDangerZoneRowTitle}>Remove from biosystem</p>
+                <p className={styles.deviceDangerZoneRowDesc}>
+                  Detaches this device from its biosystem while keeping ownership on your account.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger} ${styles.deviceDangerZoneButton}`}
+                onClick={onUnassignOpen}
+                disabled={isUnassignMutating}
+              >
+                <FiLink2 size={14} aria-hidden="true" />
+                <span>{isUnassignMutating ? 'Removing...' : 'Remove from Biosystem'}</span>
+              </button>
+            </div>
+          ) : null}
+
+          {canUnbind ? (
+            <div className={styles.deviceDangerZoneRow}>
+              <div className={styles.deviceDangerZoneRowCopy}>
+                <p className={styles.deviceDangerZoneRowTitle}>Reset hardware binding</p>
+                <p className={styles.deviceDangerZoneRowDesc}>
+                  Clears the current MAC binding so firmware can re-bind on the next successful connection.
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger} ${styles.deviceDangerZoneButton}`}
+                onClick={onUnbindOpen}
+                disabled={isUnbindMutating}
+              >
+                <FiSlash size={14} aria-hidden="true" />
+                <span>{isUnbindMutating ? 'Resetting Binding...' : 'Reset Hardware Binding'}</span>
+              </button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </Collapsible>
   );
 }

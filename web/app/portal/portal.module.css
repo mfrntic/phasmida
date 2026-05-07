@@ -2521,27 +2521,13 @@
 .deviceInfoBiosystemRow {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-}
-
-.deviceInfoBiosystemTile {
-  min-width: 0;
-}
-
-.deviceInfoLastSeenTile {
-  width: fit-content;
-  min-width: 220px;
 }
 
 @media (max-width: 720px) {
   .deviceInfoBiosystemRow {
     grid-template-columns: 1fr;
-  }
-
-  .deviceInfoLastSeenTile {
-    width: auto;
-    min-width: 0;
   }
 }
 
@@ -2700,6 +2686,83 @@
   accent-color: var(--portal-accent);
 }
 
+.deviceDangerZone {
+  margin-top: 18px;
+  border: 1px solid rgba(214, 106, 106, 0.44);
+  background:
+    linear-gradient(180deg, rgba(214, 106, 106, 0.1), rgba(214, 106, 106, 0.04)),
+    color-mix(in oklab, var(--portal-card-bg) 97%, #a64848 3%);
+  border-radius: 14px;
+  padding: 16px;
+  display: grid;
+  gap: 14px;
+}
+
+.deviceDangerZoneHeader {
+  display: grid;
+  gap: 4px;
+}
+
+.deviceDangerZoneTitle {
+  margin: 0;
+  color: #e27b7b;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.015em;
+}
+
+.deviceDangerZoneSub {
+  margin: 0;
+  color: color-mix(in oklab, var(--portal-text-dim) 84%, #a64848 16%);
+  font-size: 13px;
+}
+
+.deviceDangerZoneRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(214, 106, 106, 0.28);
+}
+
+.deviceDangerZoneRowCopy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.deviceDangerZoneRowTitle {
+  margin: 0;
+  color: var(--portal-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.deviceDangerZoneRowDesc {
+  margin: 0;
+  color: var(--portal-text-dim);
+  font-size: 13px;
+}
+
+.deviceDangerZoneButton {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .deviceDangerZoneRow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .deviceDangerZoneButton {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .deviceModalOverlay {
   position: fixed;
   inset: 0;
@@ -2710,6 +2773,24 @@
   padding: 16px;
   background: rgba(10, 14, 18, 0.6);
   backdrop-filter: blur(6px);
+}
+
+.modalShellOverlayVisible {
+  animation: modalOverlayIn 180ms ease both;
+}
+
+.modalShellOverlayHidden {
+  animation: modalOverlayOut 180ms ease both;
+}
+
+@keyframes modalOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalOverlayOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 .deviceConfirmModal {
@@ -2979,6 +3060,10 @@
   animation: rgbModalIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.rgbVerifyModalExit {
+  animation: rgbModalOut 180ms ease both;
+}
+
 @keyframes rgbModalIn {
   from {
     opacity: 0;
@@ -2987,6 +3072,17 @@
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes rgbModalOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
   }
 }
 
@@ -3269,6 +3365,10 @@
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 94%, black 6%);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
+}
+
+.deviceClaimModalShell {
+  width: min(100%, 760px);
 }
 
 .deviceClaimModalBody {
