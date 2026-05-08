@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { FiArrowLeft } from 'react-icons/fi';
+import { useParams, useRouter } from 'next/navigation';
+import { FiAlertTriangle, FiArrowLeft } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../../../components/Spinner';
+import PortalModalShell from '../../../components/PortalModalShell';
 import { extractErrorMessage, parseJsonSafe } from '../../../utils/api';
 import SceneEditorToolbar from '../_components/SceneEditorToolbar';
 import SceneCodeEditor from '../_components/SceneCodeEditor';
@@ -57,6 +58,7 @@ function targetDeviceStorageKey(sceneId) {
 
 export default function PortalAdminSceneManagePage() {
   const params = useParams();
+  const router = useRouter();
   const sceneId = String(params?.id || '').trim();
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -80,6 +82,9 @@ export default function PortalAdminSceneManagePage() {
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isBuilding, setIsBuilding] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [isStopping, setIsStopping] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [pageError, setPageError] = useState('');
 
   const runtimePollRef = useRef(null);
@@ -256,7 +261,7 @@ export default function PortalAdminSceneManagePage() {
   }, [appendLog, authedFetch, coreApiBaseUrl, currentVersion, loadVersionsList, sceneId, yamlSource]);
 
   const handleBuild = useCallback(async () => {
-    if (isBuilding || isPlaying) return;
+    if (isBuilding || isPlaying || isStopping) return;
     setIsBuilding(true);
     appendLog('info', `Build started (v${currentVersion ?? 1})…`);
     try {
@@ -264,10 +269,10 @@ export default function PortalAdminSceneManagePage() {
     } finally {
       setIsBuilding(false);
     }
-  }, [appendLog, buildCurrentVersion, currentVersion, isBuilding, isPlaying]);
+  }, [appendLog, buildCurrentVersion, currentVersion, isBuilding, isPlaying, isStopping]);
 
   const handlePlay = useCallback(async () => {
-    if (isBuilding || isPlaying) return;
+    if (isBuilding || isPlaying || isStopping) return;
     if (!targetDeviceId) {
       appendLog('error', 'Select a target RGB device first.');
       return;
@@ -311,7 +316,44 @@ export default function PortalAdminSceneManagePage() {
     } finally {
       setIsPlaying(false);
     }
-  }, [appendLog, authedFetch, buildCurrentVersion, coreApiBaseUrl, isBuilding, isPlaying, sceneId, startRuntimePolling, targetDeviceId]);
+  }, [appendLog, authedFetch, buildCurrentVersion, coreApiBaseUrl, isBuilding, isPlaying, isStopping, sceneId, startRuntimePolling, targetDeviceId]);
+
+  const handleStop = useCallback(async () => {
+    if (isBuilding || isPlaying || isStopping) return;
+    if (!targetDeviceId) {
+      appendLog('error', 'Select a target RGB device first.');
+      return;
+    }
+
+    setIsStopping(true);
+    appendLog('info', `Stopping scene on device ${targetDeviceId}…`);
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${targetDeviceId}/scene-stop`, {
+        method: 'POST',
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        appendLog('error', extractErrorMessage(payload, 'Stop failed'));
+        return;
+      }
+
+      if (payload?.commandDispatched === false) {
+        appendLog('warn', payload?.warning || 'Scene disabled, but OFF command was not dispatched.');
+      } else {
+        appendLog('ok', 'Scene stopped and OFF command dispatched.');
+      }
+
+      stopRuntimePolling();
+      const data = await fetchRuntimeOnce(targetDeviceId);
+      if (data) setRuntime(data);
+    } catch {
+      appendLog('error', 'Stop failed (network or unknown error).');
+    } finally {
+      setIsStopping(false);
+    }
+  }, [appendLog, authedFetch, coreApiBaseUrl, fetchRuntimeOnce, isBuilding, isPlaying, isStopping, stopRuntimePolling, targetDeviceId]);
 
   const handleVersionChange = useCallback(async (newVersion) => {
     if (newVersion === currentVersion) return;
@@ -363,6 +405,39 @@ export default function PortalAdminSceneManagePage() {
     await loadVersionsList();
   }, [appendLog, authedFetch, coreApiBaseUrl, loadVersionsList, sceneId, yamlSource]);
 
+  const handleDeleteScene = useCallback(async () => {
+    if (!coreApiBaseUrl || !sceneId || isDeleting) return;
+
+    setIsDeleting(true);
+    setPageError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}`, {
+        method: 'DELETE',
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setPageError(extractErrorMessage(payload, 'Failed to delete scene'));
+        return;
+      }
+
+      try {
+        window.localStorage.removeItem(targetDeviceStorageKey(sceneId));
+      } catch {
+        // ignore storage errors
+      }
+
+      router.push('/portal/admin/scenes');
+      router.refresh();
+    } catch {
+      setPageError('Failed to delete scene');
+    } finally {
+      setIsDeleting(false);
+      setIsDeleteModalOpen(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, isDeleting, router, sceneId]);
+
   if (auth.isLoading) return <Spinner />;
 
   if (!isAdmin) {
@@ -380,6 +455,16 @@ export default function PortalAdminSceneManagePage() {
           <h2 className={styles.sceneEditorTitle}>Scene editor</h2>
           <span className={styles.sceneEditorSceneId}>{sceneId || 'n/a'}</span>
         </div>
+        <div className={styles.bsFormActions}>
+          <button
+            type="button"
+            className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+            onClick={() => setIsDeleteModalOpen(true)}
+            disabled={isDeleting || isBuilding || isPlaying || isStopping}
+          >
+            Delete scene
+          </button>
+        </div>
         {pageError ? <p className={styles.message}>{pageError}</p> : null}
       </header>
  
@@ -387,8 +472,10 @@ export default function PortalAdminSceneManagePage() {
         isDirty={isDirty}
         isBuilding={isBuilding}
         isPlaying={isPlaying}
+        isStopping={isStopping}
         onBuild={handleBuild}
         onPlay={handlePlay}
+        onStop={handleStop}
         devices={devices}
         targetDeviceId={targetDeviceId}
         onTargetDeviceChange={setTargetDeviceId}
@@ -414,6 +501,50 @@ export default function PortalAdminSceneManagePage() {
         collapsed={outputCollapsed}
         onToggleCollapsed={() => setOutputCollapsed((prev) => !prev)}
       />
+
+      <PortalModalShell
+        isOpen={isDeleteModalOpen}
+        onClose={() => {
+          if (!isDeleting) setIsDeleteModalOpen(false);
+        }}
+        closeDisabled={isDeleting}
+        titleId="scene-delete-title"
+        kicker="Destructive action"
+        title="Delete scene"
+        icon={<FiAlertTriangle size={18} aria-hidden="true" />}
+        iconToneClassName="rgbVerifyIconError"
+        footer={(
+          <>
+            <button
+              type="button"
+              className={styles.ghostButton}
+              onClick={() => setIsDeleteModalOpen(false)}
+              disabled={isDeleting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+              onClick={handleDeleteScene}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete scene'}
+            </button>
+          </>
+        )}
+      >
+        <p className={styles.deviceConfirmModalText}>
+          This will permanently delete this scene together with all its versions, compiled plans, assignments, and runtime state.
+        </p>
+        <div className={styles.deviceConfirmModalMeta}>
+          <span className={styles.deviceConfirmModalMetaLabel}>Scene ID</span>
+          <span className={styles.deviceConfirmModalMetaValue}>{sceneId || 'n/a'}</span>
+        </div>
+        {isDirty ? (
+          <p className={styles.message}>Unsaved editor changes will be lost.</p>
+        ) : null}
+      </PortalModalShell>
     </div>
   );
 }

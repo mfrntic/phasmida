@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiTool, FiPlay, FiGitBranch, FiPlus, FiCircle } from 'react-icons/fi';
+import { FiTool, FiPlay, FiSquare, FiGitBranch, FiPlus, FiCircle } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 export default function SceneEditorToolbar({
   isDirty,
   isBuilding,
   isPlaying,
+  isStopping,
   onBuild,
   onPlay,
+  onStop,
   devices,
   targetDeviceId,
   onTargetDeviceChange,
@@ -33,8 +35,9 @@ export default function SceneEditorToolbar({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, [versionMenuOpen]);
 
-  const buildDisabled = isBuilding || isPlaying;
-  const playDisabled = isBuilding || isPlaying || !targetDeviceId;
+  const buildDisabled = isBuilding || isPlaying || isStopping;
+  const playDisabled = isBuilding || isPlaying || isStopping || !targetDeviceId;
+  const stopDisabled = isBuilding || isPlaying || isStopping || !targetDeviceId;
 
   return (
     <div className={styles.sceneEditorToolbar}>
@@ -61,6 +64,17 @@ export default function SceneEditorToolbar({
         >
           <FiPlay size={15} aria-hidden="true" />
           <span>{isPlaying ? 'Running…' : 'Play'}</span>
+        </button>
+        <button
+          type="button"
+          className={`${styles.sceneEditorIconBtn} ${styles.sceneEditorIconBtnStop}`}
+          onClick={onStop}
+          disabled={stopDisabled}
+          title={targetDeviceId ? 'Stop scene assignment and turn unit off' : 'Select a target device first'}
+          aria-label="Stop"
+        >
+          <FiSquare size={14} aria-hidden="true" />
+          <span>{isStopping ? 'Stopping…' : 'Stop'}</span>
         </button>
       </div>
 

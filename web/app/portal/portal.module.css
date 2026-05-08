@@ -4804,6 +4804,12 @@
   background: color-mix(in oklab, #3ca674 10%, var(--portal-surface-soft));
 }
 
+.sceneEditorIconBtnStop {
+  color: #d66a6a;
+  border-color: color-mix(in oklab, #d66a6a 45%, var(--portal-border));
+  background: color-mix(in oklab, #d66a6a 12%, var(--portal-surface-soft));
+}
+
 .sceneEditorDirtyDot {
   color: #e6a35a;
   margin-left: 2px;

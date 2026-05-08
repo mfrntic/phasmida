@@ -532,6 +532,130 @@ async function deviceRoutes (fastify) {
     }
   })
 
+  // POST /devices/:id/scene-stop — disable scene assignment and attempt immediate light off
+  fastify.post('/:id/scene-stop', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Stop scene execution on device',
+      description: 'Disables scene assignment for a device and tries to dispatch an immediate lights-off command.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const now = new Date()
+
+    await fastify.mongo.db.collection('scene_assignments').updateOne(
+      { deviceId: device._id },
+      {
+        $set: {
+          enabled: false,
+          endsAt: now,
+          updatedAt: now
+        }
+      }
+    )
+
+    await fastify.mongo.db.collection('scene_runtime').updateOne(
+      { deviceId: device._id },
+      {
+        $set: {
+          updatedAt: now,
+          lastDesiredState: {
+            color: '#000000',
+            brightness: 0,
+            fadeMs: 0
+          }
+        }
+      },
+      { upsert: true }
+    )
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    const slug = normalizeMacToSlug(device.mac_address)
+
+    if (!statusDoc?.online || !slug) {
+      if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
+        await fastify.sceneWorker.trigger()
+      }
+
+      return {
+        deviceId: device._id,
+        sceneStopped: true,
+        commandDispatched: false,
+        warning: 'Scene assignment disabled, but device is offline so immediate OFF command was not dispatched.'
+      }
+    }
+
+    const cmdId = randomUUID()
+    const command = {
+      cmdId,
+      type: 'set-light',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params: {
+        targetColor: '#000000',
+        brightness: 0,
+        fadeMs: 0,
+        holdMs: 0
+      }
+    }
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'set-light',
+          status: 'sent',
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish scene stop command')
+      if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
+        await fastify.sceneWorker.trigger()
+      }
+
+      return {
+        deviceId: device._id,
+        sceneStopped: true,
+        commandDispatched: false,
+        warning: 'Scene assignment disabled, but OFF command dispatch failed.'
+      }
+    }
+
+    if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
+      await fastify.sceneWorker.trigger()
+    }
+
+    return {
+      deviceId: device._id,
+      sceneStopped: true,
+      commandDispatched: true,
+      cmdId
+    }
+  })
+
   // GET /devices/:id/scene-runtime — runtime status of scene assignment for a device
   fastify.get('/:id/scene-runtime', {
     preHandler: fastify.verifyUserJwt,
