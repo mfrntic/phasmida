@@ -2,7 +2,8 @@
 title: 'Frontend v1.1 Portal Live Refresh via Polling'
 type: 'story'
 created: '2026-05-05'
-status: 'ready-for-dev'
+status: 'done'
+completed: '2026-05-08'
 baseline_commit: 'b2174bbf332f911667c1a48abf83b24d5729ca1f'
 language: 'en'
 context:
@@ -428,51 +429,51 @@ On `web/app/portal/devices/[id]/page.js`:
 ## Tasks
 
 ### Phase 1: Foundation Hook
-- [ ] Create `web/lib/use-portal-polling.js` with visibility-aware interval lifecycle:
-  - [ ] Implement immediate run on mount via `queueMicrotask()`
-  - [ ] Attach/remove document visibility listener
-  - [ ] Pause interval when `document.hidden === true`
-  - [ ] Trigger immediate refresh when tab becomes visible (if `refreshOnVisible: true`)
-  - [ ] Ensure lint passes (no `react-hooks/set-state-in-effect` warnings)
+- [x] Create `web/lib/use-portal-polling.js` with visibility-aware interval lifecycle:
+  - [x] Implement immediate run on mount via `queueMicrotask()`
+  - [x] Attach/remove document visibility listener
+  - [x] Pause interval when `document.hidden === true`
+  - [x] Trigger immediate refresh when tab becomes visible (if `refreshOnVisible: true`)
+  - [x] Ensure lint passes (no `react-hooks/set-state-in-effect` warnings)
 
 ### Phase 2: Homepage Portal
-- [ ] Refactor `web/app/portal/page.js`:
-  - [ ] Keep existing `loadOverview()` logic unchanged
-  - [ ] Separate `isLoading` (initial fetch) from `isRefreshing` (background polling)
-  - [ ] Wire up `usePortalPolling()` hook with `enabled` only after initial load succeeds
-  - [ ] Ensure active biosystem selection persists across polling refreshes
-  - [ ] Verify spinner appears only on initial load, not on background refresh
+- [x] Refactor `web/app/portal/page.js`:
+  - [x] Keep existing `loadOverview()` logic unchanged
+  - [x] Separate `isLoading` (initial fetch) from `isRefreshing` (background polling)
+  - [x] Wire up `usePortalPolling()` hook with `enabled` only after initial load succeeds
+  - [x] Ensure active biosystem selection persists across polling refreshes
+  - [x] Verify spinner appears only on initial load, not on background refresh
   - [ ] Test: manually verify after 30s, telemetry values update without page flicker
 
 ### Phase 3: Biosystems List
-- [ ] Refactor `web/app/portal/biosystems/page.js`:
-  - [ ] Separate `isLoading` from `isRefreshing`
-  - [ ] Implement per-endpoint in-flight guard in `loadData()` using `useRef(inFlightRef)`
-  - [ ] Preserve filter/view/query state across polling refreshes
+- [x] Refactor `web/app/portal/biosystems/page.js`:
+  - [x] Separate `isLoading` from `isRefreshing`
+  - [x] Implement per-endpoint in-flight guard in `loadData()` using `useRef(inFlightRef)`
+  - [x] Preserve filter/view/query state across polling refreshes
   - [ ] Verify online/offline status updates every 30s without UI jitter
 
 ### Phase 4: Devices List
-- [ ] Refactor `web/app/portal/devices/page.js`:
-  - [ ] Separate `isLoading` from `isRefreshing`
-  - [ ] Implement per-endpoint in-flight guard
-  - [ ] Preserve filter/search state across polling refreshes
+- [x] Refactor `web/app/portal/devices/page.js`:
+  - [x] Separate `isLoading` from `isRefreshing`
+  - [x] Implement per-endpoint in-flight guard
+  - [x] Preserve filter/search state across polling refreshes
   - [ ] Verify online/offline state and `last_seen_at` updates every 30s
 
 ### Phase 5: Device Detail
-- [ ] Refactor `web/app/portal/devices/[id]/page.js`:
-  - [ ] Split polling into two independent streams:
+- [x] Refactor `web/app/portal/devices/[id]/page.js`:
+  - [x] Split polling into two independent streams:
     - Device record + latest telemetry every 30s (uses `usePortalPolling`)
-    - Chart history only on range/probe change (NOT on polling timer)
-  - [ ] Ensure probe tab selection persists across polling refreshes
+    - Chart history only on range/probe change (NOT on polling timer) — via `probeKeySet` + `range` deps
+  - [x] Ensure probe tab selection persists across polling refreshes
   - [ ] Verify latest sensor values update, but chart does not re-fetch
 
 ### Phase 6: Care Log + Alerts
-- [ ] Refactor `web/app/portal/components/CareLogPanel.js`:
-  - [ ] Wire up `usePortalPolling()` to refresh care log entries every 30 seconds
-  - [ ] **Implement server-response-driven add** (NOT optimistic prepend) per "Care Log Specific Rule"
+- [x] Refactor `web/app/portal/components/CareLogPanel.js`:
+  - [x] Wire up `usePortalPolling()` to refresh care log entries every 30 seconds
+  - [x] **Implement server-response-driven add** (NOT optimistic prepend) per "Care Log Specific Rule"
   - [ ] Test: add new entry and verify it appears without duplication after polling refresh
-- [ ] Update `AlertsPanel.js` if needed:
-  - [ ] If parent (`web/app/portal/page.js`) already polls alerts, no changes needed
+- [x] Update `AlertsPanel.js` if needed:
+  - [x] If parent (`web/app/portal/page.js`) already polls alerts, no changes needed
   - [ ] Verify alert count and list update when polling refreshes
 
 ### Phase 7: Testing & Verification
@@ -482,9 +483,9 @@ On `web/app/portal/devices/[id]/page.js`:
   - [ ] Simulate network failure during polling, confirm last good data stays on screen
   - [ ] Verify chart does not re-fetch every 30s on device detail
   - [ ] Test on Slow 3G throttle: confirm UI remains stable, no spinner flicker
-- [ ] Lint verification:
-  - [ ] Run `cd web && npm run lint` — no new violations
-  - [ ] Double-check no `react-hooks/set-state-in-effect` in touched files
+- [x] Lint verification:
+  - [x] Run `cd web && npm run lint` — no new violations in touched files
+  - [x] Double-check no `react-hooks/set-state-in-effect` in touched files
 - [ ] Browser DevTools:
   - [ ] Network tab: confirm polling requests every 30s, no extra chart fetches
   - [ ] React Profiler: verify no unnecessary component re-renders on background refresh

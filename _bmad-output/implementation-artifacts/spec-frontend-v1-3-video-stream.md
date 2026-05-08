@@ -1,7 +1,8 @@
 ---
-title: 'Frontend v1.3 + Backend v1.12 Video Streaming (HLS via ESP32-CAM)'
+title: 'Frontend v1.3 + Backend v1.12 Video Streaming (MJPEG via Timer Camera F WebSocket Push)'
 type: 'story'
 created: '2026-05-07'
+updated: '2026-05-08'
 status: 'proposed'
 language: 'en'
 context:
@@ -9,179 +10,272 @@ context:
   - '{project-root}/web/app/portal/devices/[id]/page.js'
   - '{project-root}/web/app/portal/portal.module.css'
   - '{project-root}/api/src/routes/devices/index.js'
+  - '{project-root}/api/src/routes/cameras/index.js'
+  - '{project-root}/api/src/routes/cameras/ws.js'
   - '{project-root}/api/src/plugins/mongodb.js'
   - '{project-root}/api/docs/FIRMWARE_README.md'
   - '{project-root}/_bmad-output/planning-artifacts/prd-phasmida-exotics-v1.md'
 ---
 
-> ⚠️ **Ova spec je preliminarna.** Zahtijeva odluku o streaming protokolu i infrastrukturne preduvjete (RTMP/HLS ingest ili direktni ESP32-CAM stream). Konkretna arhitektura mora biti potvrđena prije dev-a.
+> ✅ **Hardware i arhitektura potvrđeni:** M5Stack Timer Camera Fisheye (OV3660, SKU U082-F), custom firmware, WebSocket push prema backendu, MJPEG relay prema portalu. Vidi Architecture Decision.
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
 
 ## Intent
 
-**Problem:** `VideoStreamCard.js` renders a static placeholder ("Camera preview") for any online device. There is no actual video stream, no camera configuration on the device model, and no backend infrastructure for video ingest or proxying. The portal UI promises live camera visibility but delivers nothing.
+**Problem:** `VideoStreamCard.js` renders a static placeholder ("Camera preview") for any online device. There is no actual video stream, no camera registered in the system, and no backend infrastructure for video ingest or relay. The portal UI promises live camera visibility but delivers nothing.
 
-**Approach:** Implement a pragmatic two-phase solution:
+**Approach:** Two-phase implementation:
 
-**Phase A — Camera capability flag + stub UX** (low risk, no infrastructure): Add a `capabilities.camera` boolean to the `devices` collection schema. Admin sets it during device provisioning. The portal reads this flag and shows either the stream card or hides it entirely — eliminating the current misleading placeholder for devices without cameras. No streaming backend required for Phase A.
+**Phase A — Camera device model + linked device UX** (low risk, no streaming): Introduce `type: "camera"` as a new device type in the `devices` collection. Admin registers a Timer Camera F as a separate device and links it to a CoreS3 device via `linkedDeviceId`. The portal reads the linked camera from the CoreS3 device response and shows `VideoStreamCard` (with offline state) or hides it — eliminating the current misleading placeholder for devices without cameras. No streaming infrastructure required for Phase A.
 
-**Phase B — HLS stream via ESP32-CAM + reverse proxy** (infrastructure needed): The Phasmida hardware optionally includes an ESP32-CAM module. The camera publishes an MJPEG or HLS stream on its local IP. The backend acts as an authenticated HLS proxy — forwarding requests to the camera's local stream URL while applying the existing device JWT auth. The portal's `VideoStreamCard` loads the proxied HLS stream via `hls.js`. Snapshot capture calls the proxy's snapshot endpoint.
+**Phase B — WebSocket push ingest + MJPEG relay** (custom firmware + backend infrastructure): The Timer Camera F runs custom firmware that opens a persistent outbound WebSocket connection to the backend, pushing binary JPEG frames. The backend holds the latest frame per camera in a module-level frame buffer and relays them as a `multipart/x-mixed-replace` MJPEG stream. The portal authenticates via a short-lived stream token and renders the stream using a plain `<img>` tag — no third-party video libraries needed.
 
 This story covers both phases as a unit. Phase A is a safe prerequisite; Phase B is the full feature.
 
 ## Architecture Decision
 
-### Streaming protocol: HLS over MJPEG direct
+### Protocol comparison
 
 | Option | Pros | Cons |
 |--------|------|------|
-| MJPEG direct from ESP32-CAM | Simplest firmware, no encoding | Browser CORS blocked, leaks camera IP, no auth |
-| Backend MJPEG proxy | Auth, hides IP | High CPU on server (frame-by-frame forwarding) |
-| **HLS via backend proxy** | Auth, standard `<video>` tag, low server load | Requires ffmpeg on server to segment, small latency |
-| WebRTC | True real-time, low latency | Complex signalling, overkill for terrarium monitoring |
+| MJPEG direct from camera LAN IP | Zero backend | Browser can't reach LAN camera from internet; leaks IP; no auth |
+| Backend pulls MJPEG from camera LAN IP | Simple backend | Camera is behind NAT — backend **cannot reach** camera's private IP |
+| HLS via backend + ffmpeg | Standard `<video>` tag | Requires ffmpeg on server; camera still behind NAT; complex |
+| WebRTC | True real-time | Complex STUN/TURN; ESP32 WebRTC libraries unstable |
+| **Camera pushes frames via WebSocket** | **Camera initiates outbound connection — works behind any NAT; no ffmpeg; no third-party libs; MJPEG relay is trivial** | Custom firmware required; ~150–300ms latency |
 
-**Decision: HLS via backend proxy with `hls.js` on frontend.** The backend streams MJPEG from the ESP32-CAM and converts it to HLS segments using `ffmpeg` spawned per-device. A segment TTL of 2s with a 3-segment playlist gives ~6s latency — acceptable for terrarium monitoring.
+**Decision: Camera pushes binary JPEG frames over an authenticated outbound WebSocket connection. Backend buffers the latest frame per camera and relays as MJPEG via short-lived stream token.**
 
 ### Stream lifecycle
 
 ```
-ESP32-CAM (local IP, MJPEG HTTP)
-    ↓ streamed via HTTP to backend
-Backend (ffmpeg process per camera, HLS output to /tmp/streams/{deviceId}/)
-    ↓ authenticated HLS endpoint
-GET /api/devices/:id/stream/playlist.m3u8   (requires JWT)
-GET /api/devices/:id/stream/:segment.ts     (requires JWT)
-    ↓
-VideoStreamCard (hls.js player)
+Timer Camera F (custom firmware, USB-powered, on any home WiFi)
+    ↓ outbound WebSocket: wss://api.phasmida.eu/ws/camera/{cameraSlug}
+    ↓ auth: ?apiKey={cameraApiKey}  (issued by admin, same pattern as CoreS3)
+    ↓ binary frames: raw JPEG, ~6–7 fps (one frame per WS message)
+Backend — frame buffer registry: Map<cameraId, { frame: Buffer, ts: number }>
+    ↓ camera status: 'online' (WS connected) | 'offline' (WS closed/absent)
+    ↑ GET /api/devices/:id  →  includes { linkedCamera: { id, status } } in response
+    ↑ POST /api/cameras/:id/stream-token  (requires user JWT + device ownership)
+    ↑   →  returns { token, expiresAt }  (UUID, 5 min TTL, stored in memory)
+    ↑ GET /api/cameras/stream/:token   →  multipart/x-mixed-replace MJPEG relay
+    ↑ GET /api/cameras/snapshot/:token →  latest frame as image/jpeg
+Portal — VideoStreamCard
+    → fetch stream token on mount (via user's JWT)
+    → <img src="/api/cameras/stream/{token}" />  (browser decodes MJPEG natively)
+    → refresh token 60s before expiry
+    → snapshot button: fetch /api/cameras/snapshot/{token} → trigger download
 ```
 
-Stream is started lazily on first `GET /playlist.m3u8` and torn down after 30s of inactivity (no segment requests). At most one ffmpeg process per device.
+### Linked device model
 
-### Camera URL storage
+Camera is a **first-class device** in the `devices` collection with `type: "camera"`. It is registered independently and linked to a CoreS3 device via `linkedDeviceId` (set by admin). Relationship is 1:1 for V1 — one camera per CoreS3.
 
-`devices.capabilities.cameraStreamUrl` — the LAN IP + path of the MJPEG feed (e.g. `http://192.168.1.42/stream`). Set by admin. Not exposed to the frontend directly (backend proxies it). This field is write-only from user perspective — never returned in user-facing `GET /devices`.
+**The camera and CoreS3 are physically and firmware-wise completely independent.** The camera does not know CoreS3 exists. CoreS3 does not know the camera exists. Both connect directly and separately to the backend. The link between them exists solely as an admin-configured database field — the same pattern used for RGB units: an RGB unit is physically on the CoreS3 Grove port, but the system only "knows" it's there because admin registered and linked it. The camera is identical in concept, just wireless instead of wired.
+
+**Admin setup flow:**
+1. Register CoreS3 (`POST /admin/devices`) → gets `s3-001`
+2. Register camera (`POST /admin/cameras`) → gets `cam-001`
+3. Link them (`PATCH /admin/cameras/cam-001 { linkedDeviceId: "s3-001" }`)
+
+The link can be removed or moved to a different CoreS3 device at any time without any physical or firmware changes.
+
+**Independent failure behaviour:**
+
+| State | Effect |
+|-------|--------|
+| CoreS3 offline, camera online | Sensor data stops; stream continues working |
+| Camera offline, CoreS3 online | Sensor data works; `VideoStreamCard` shows offline state |
+| Both offline | Everything offline |
+
+Neither device blocks the other.
+
+```json
+{
+  "_id": "...",
+  "type": "camera",
+  "name": "Terrarium kamera",
+  "mac": "aabbccddeeff",
+  "apiKey": "<hashed>",
+  "linkedDeviceId": "<CoreS3 deviceId>",
+  "ownerId": "<userId>",
+  "status": "online",
+  "createdAt": "..."
+}
+```
+
+The `GET /api/devices/:id` response for a CoreS3 device is enriched server-side with a lookup by `linkedDeviceId`:
+
+```json
+{
+  "id": "...",
+  "type": "sensor",
+  "linkedCamera": {
+    "id": "<cameraId>",
+    "status": "online"
+  }
+}
+```
+
+`linkedCamera` is `null` if no camera is linked. Frontend uses this field to conditionally render `VideoStreamCard`.
+
+### Stream token — `<img>` auth
+
+`<img>` and MJPEG relay cannot send `Authorization` headers. Short-lived stream tokens solve this without exposing the user's JWT in a URL. Token is a UUID stored in a backend in-memory `Map<token, { cameraId, userId, expiresAt }>`. TTL: 5 minutes. Frontend refreshes 60s before expiry via `setTimeout`.
 
 ## Scope and Non-Goals
 
 **In scope:**
-- `capabilities.camera` boolean field on device document (Phase A)
-- Admin endpoint to set `capabilities.cameraStreamUrl` (Phase A — admin-only write)
-- `VideoStreamCard` updated: hide card if `capabilities.camera` is false (Phase A)
-- Backend HLS proxy: spawn ffmpeg, serve playlist and segments under JWT auth (Phase B)
-- `hls.js` integration in `VideoStreamCard` for authenticated segment fetching (Phase B)
-- Snapshot endpoint: `GET /api/devices/:id/stream/snapshot` → returns JPEG (Phase B)
-- Inactive stream teardown after 30s (Phase B)
-- Admin UI to toggle `capabilities.camera` and set `cameraStreamUrl` (in existing admin device edit)
+- `type: "camera"` device registration and `linkedDeviceId` field (Phase A)
+- `GET /api/devices/:id` enriched with `linkedCamera: { id, status }` (Phase A)
+- Admin: `POST /admin/cameras` to register camera, `PATCH /admin/cameras/:id` to link/unlink to CoreS3 (Phase A)
+- `VideoStreamCard`: hide if no `linkedCamera`; show offline state if camera is offline (Phase A)
+- Camera firmware: WiFi provisioning, WebSocket push loop, reconnect with backoff (Phase B)
+- Backend WebSocket ingest: `wss://.../ws/camera/:slug` with apiKey auth, frame buffer (Phase B)
+- Stream token endpoint: `POST /api/cameras/:id/stream-token` (Phase B)
+- MJPEG relay: `GET /api/cameras/stream/:token` (Phase B)
+- Snapshot: `GET /api/cameras/snapshot/:token` → `image/jpeg` (Phase B)
+- `VideoStreamCard`: `<img>` MJPEG stream, token refresh, snapshot download (Phase B)
 
 **Out of scope:**
 - Recording / DVR / clip storage
 - Motion detection or event triggering from camera
-- Multiple simultaneous cameras per device
+- Multiple cameras per CoreS3 device (V2)
 - WebRTC or RTSP
 - Mobile app video playback
 - Public/shared stream links (no anonymous access)
+- Camera firmware OTA updates
 
 ## I/O & Edge-Case Matrix
 
 | Scenario | State | Expected behaviour |
 |----------|-------|--------------------|
-| Device has no camera | `capabilities.camera: false` | `VideoStreamCard` is not rendered — device detail shows no video section |
-| Device has camera, is online | `capabilities.camera: true`, `status: online` | Stream card shown, hls.js loads playlist, stream plays |
-| Device has camera, is offline | `capabilities.camera: true`, `status: offline` | Stream card shown, offline state with "Reconnect device to resume" message |
-| Stream request — camera unreachable | ffmpeg fails to open `cameraStreamUrl` | Backend returns `503 STREAM_UNAVAILABLE`; frontend shows "Stream temporarily unavailable" |
-| No activity for 30s | No segment requests | Backend kills ffmpeg process, removes segment files from /tmp |
-| Second user requests same stream | ffmpeg already running | Reuse existing ffmpeg process (keyed by deviceId) |
-| Admin sets wrong `cameraStreamUrl` | ffmpeg can't connect | Same as "camera unreachable" — 503 to client |
-| Snapshot request | `GET /api/devices/:id/stream/snapshot` | Grab single JPEG frame from MJPEG feed, return as `image/jpeg` |
-| JWT expired during stream | hls.js 401 on segment fetch | Frontend intercepts, triggers auth refresh, retries segment |
+| CoreS3 has no linked camera | `linkedCamera: null` | `VideoStreamCard` is not rendered |
+| Camera linked, WS offline | `linkedCamera.status: 'offline'` | Stream card shown, offline state: "Kamera nije dostupna" |
+| Camera linked, WS online | `linkedCamera.status: 'online'` | Token fetched, `<img>` loads MJPEG stream |
+| Token request while camera offline | WS not connected | Backend returns `503 CAMERA_OFFLINE`; frontend shows offline state |
+| Token expires during viewing | `expiresAt` passed | Frontend refreshes token silently via `setTimeout`; `<img>` src swapped |
+| Camera WS disconnects mid-stream | Frame buffer stale | MJPEG relay closes HTTP response; browser resets `<img>`; frontend detects error, polls camera status, shows offline state |
+| Two users watching same camera | Both have valid tokens | Both receive frames from same frame buffer — no duplication |
+| Camera reconnects after offline | WS re-established | Backend updates status to `online`; frontend polls status and re-fetches token |
+| Admin links wrong camera (wrong `linkedDeviceId`) | Mismatch | `GET /api/devices/:id` returns `linkedCamera: null` if no camera matches; admin must correct link |
+| Snapshot request | Valid token | Returns last buffered JPEG frame as `image/jpeg` |
+| Admin revokes camera apiKey | WS auth fails | Camera disconnects; backend sets status `offline`; existing streams close |
 
 ## Critical Implementation Notes
 
-### ⚠️ ffmpeg process management
+### ⚠️ Timer Camera F — firmware zahtjevi
 
-One ffmpeg process per device, stored in a module-level `Map<deviceId, ffmpegProcess>`. Use `child_process.spawn`, not `exec`. Kill on SIGINT/SIGTERM and on Fastify `onClose` hook.
+Kamera zahtijeva **custom firmware** (nije M5Stack default). Firmware mora:
+
+1. **WiFi provisioning** — captive portal AP (`Phasmida-Cam-XXXX`) via `WiFiManager` kada nema kredencijala u NVS — isti obrazac kao CoreS3 firmware.
+2. **WebSocket klijent** — spoji na `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}`. Preporučena biblioteka: [`arduinoWebSockets`](https://github.com/Links2004/arduinoWebSockets) (stabilan ESP32 Arduino port).
+3. **Kamera init** — `esp_camera_init()` s OV3660 pin mappingom (vidi schematic U082-F); FRAMESIZE_VGA (640×480) za balans kvalitete i latencije.
+4. **Push loop** — `esp_camera_fb_get()` → pošalji kao binary WebSocket frame → `esp_camera_fb_return()` → `delay(150)` (~6–7 fps).
+5. **Brownout disable** — `WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0)` u `setup()` (USB power draw pri WiFi + camera inicijalizaciji).
+6. **Reconnect s backoff** — eksponencijalni backoff 1s→60s pri WS disconnect; isti obrazac kao CoreS3 MQTT reconnect.
+7. **Heartbeat** — WS ping svakih 30s; backend odgovara pong; bez ponga 60s → disconnect + reconnect.
+
+Kamera **mora biti USB-napajana** — baterija (270 mAh) nije dovoljna za kontinuirani WiFi + kamera rad. Timer/wakeup mod default firmwarea nije kompatibilan s ovom arhitekturom.
+
+Firmware je zasebni PlatformIO projekt; detalji u `api/docs/FIRMWARE_README.md` (nova sekcija: Timer Camera F).
+
+### ⚠️ Frame buffer registry
+
+Modul-level singleton — jedan objekt po backend procesu. Frame buffer **ne smije** koristiti disk ili Redis za V1 — čista memorija je dovoljna (jedan JPEG frame ~20–50 KB per kamera).
 
 ```js
-// Pseudocode — process registry
-const streamRegistry = new Map(); // deviceId → { proc, lastActivity }
+// api/src/plugins/cameraRegistry.js
+const registry = new Map();
+// Map<cameraId, { frame: Buffer | null, ts: number, ws: WebSocket | null }>
 
-function getOrStartStream(deviceId, cameraUrl) {
-  const entry = streamRegistry.get(deviceId);
-  if (entry) { entry.lastActivity = Date.now(); return entry; }
-  const proc = spawnFfmpegHls(cameraUrl, deviceId); // writes to /tmp/streams/{deviceId}/
-  const newEntry = { proc, lastActivity: Date.now() };
-  streamRegistry.set(deviceId, newEntry);
-  return newEntry;
+export function registerCamera(cameraId, ws) {
+  registry.set(cameraId, { frame: null, ts: 0, ws });
 }
-
-// Cleanup interval — every 10s
-setInterval(() => {
-  for (const [deviceId, entry] of streamRegistry) {
-    if (Date.now() - entry.lastActivity > 30000) {
-      entry.proc.kill();
-      streamRegistry.delete(deviceId);
-      fs.rmSync(`/tmp/streams/${deviceId}`, { recursive: true, force: true });
-    }
-  }
-}, 10000);
+export function pushFrame(cameraId, frameBuffer) {
+  const entry = registry.get(cameraId);
+  if (entry) { entry.frame = frameBuffer; entry.ts = Date.now(); }
+}
+export function getFrame(cameraId) {
+  return registry.get(cameraId) ?? null;
+}
+export function disconnectCamera(cameraId) {
+  const entry = registry.get(cameraId);
+  if (entry) { entry.ws = null; entry.frame = null; }
+}
 ```
 
-### ⚠️ HLS segment auth — custom loader in hls.js
+Registrirati kao Fastify plugin (`fastify.decorate('cameraRegistry', ...)`) — dostupan svim route handlerima.
 
-Default `hls.js` does not send Authorization headers on segment requests. Must configure a custom `xhrLoader` or `fetchLoader` that injects the JWT:
+### ⚠️ MJPEG relay — multipart streaming
+
+`GET /api/cameras/stream/:token` ostaje otvoren dok kamera šalje frames. Svaki novi frame se pipea direktno u HTTP response — nema buffering, nema ffmpeg.
 
 ```js
-import Hls from 'hls.js';
-
-const hls = new Hls({
-  xhrSetup: (xhr, url) => {
-    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
-  }
+reply.raw.writeHead(200, {
+  'Content-Type': 'multipart/x-mixed-replace; boundary=--phasmidaframe',
+  'Cache-Control': 'no-cache',
+  'Connection': 'close',
 });
-hls.loadSource(`/api/devices/${deviceId}/stream/playlist.m3u8`);
-hls.attachMedia(videoRef.current);
+
+const interval = setInterval(() => {
+  const entry = cameraRegistry.getFrame(cameraId);
+  if (!entry?.frame) return;
+  reply.raw.write(
+    `--phasmidaframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${entry.frame.length}\r\n\r\n`
+  );
+  reply.raw.write(entry.frame);
+  reply.raw.write('\r\n');
+}, 150); // poll frame buffer ~6fps
+
+request.raw.on('close', () => clearInterval(interval));
 ```
 
-### ⚠️ `cameraStreamUrl` — never in user-facing responses
+Ako kamera ode offline (`entry.frame === null` dulje od 5s), relay zatvara response.
 
-The camera's LAN IP must not leak to users. The admin `GET /admin/devices/:id` can include it; `GET /devices` (user-facing) must strip the entire `capabilities.cameraStreamUrl` field.
+### ⚠️ WebSocket ingest auth
+
+Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL query parametra i validira ga prema `devices` kolekciji (isti `bcrypt.compare` kao za MQTT apiKey). Ako auth failuje, WS se zatvara s kodom `4401`.
 
 </frozen-after-approval>
 
 ## Code Map
 
 **Backend:**
-- `api/src/plugins/mongodb.js` — `ensureCollections`: no schema change needed; `capabilities` is a flexible embedded object already. Add note to README.
-- `api/src/routes/admin/index.js` — `PATCH /admin/devices/:id` (or new endpoint): accept `capabilities.camera` (bool) and `capabilities.cameraStreamUrl` (string). Strip `cameraStreamUrl` from all user-facing routes.
-- `api/src/routes/devices/index.js` — `GET /devices` and `GET /devices/:id`: ensure `capabilities.cameraStreamUrl` is stripped from response projection.
-- `api/src/routes/devices/stream.js` — NEW: register under `/api/devices/:id/stream`. Endpoints: `GET /playlist.m3u8`, `GET /:segment.ts`, `GET /snapshot`. All require `verifyUserJwt` and device ownership check. Manages ffmpeg registry.
-- `api/src/app.js` — Register stream routes.
-- `api/package.json` — No new npm dep needed; `fluent-ffmpeg` optional wrapper for process management. `ffmpeg` must be installed on the server.
+- `api/src/plugins/cameraRegistry.js` — NEW: module-level frame buffer registry, Fastify plugin. Exports `registerCamera`, `pushFrame`, `getFrame`, `disconnectCamera`, `getCameraStatus`.
+- `api/src/routes/cameras/ws.js` — NEW: WebSocket upgrade handler na `/ws/camera/:slug`. Auth via `?apiKey`. Calls `cameraRegistry.registerCamera` on connect, `pushFrame` per message, `disconnectCamera` on close.
+- `api/src/routes/cameras/index.js` — NEW: REST endpoints pod `/api/cameras`. `POST /api/cameras/:id/stream-token` (zahtijeva user JWT + device ownership), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token`.
+- `api/src/routes/admin/index.js` — Dodati `POST /admin/cameras` (registracija kamere) i `PATCH /admin/cameras/:id` (link/unlink na CoreS3, deactivate). Kamera je `devices` dokument s `type: "camera"`.
+- `api/src/routes/devices/index.js` — `GET /devices/:id`: enrich response sa `linkedCamera: { id, status }` ili `null`. Status čita iz `cameraRegistry`.
+- `api/src/app.js` — Register camera routes i WS handler.
+- `api/package.json` — Bez novih npm dep-ova. `ws` je već Fastify dependency; `bcryptjs` već postoji za apiKey validaciju.
 
 **Frontend:**
-- `web/app/portal/components/VideoStreamCard.js` — Rewrite: if `!terrarium.capabilities?.camera` return `null`. Add `hls.js` integration with auth loader. Add snapshot button that calls `/api/devices/:id/stream/snapshot` and triggers download. Handle offline / stream-unavailable states.
-- `web/app/portal/devices/[id]/page.js` — Conditionally render `<VideoStreamCard>` based on `device.capabilities?.camera`.
-- `web/package.json` — Add `hls.js` dependency.
-- `web/app/portal/portal.module.css` — Add `.videoHlsPlayer` styles; update `.videoPlaceholder` / `.videoOffline` for new states.
+- `web/app/portal/components/VideoStreamCard.js` — Rewrite: ako `device.linkedCamera === null` return `null`; ako `linkedCamera.status === 'offline'` prikaži offline state. Za online: `POST /api/cameras/:id/stream-token` → `<img src="/api/cameras/stream/{token}" />`; `setTimeout` za refresh tokena 60s prije isteka; snapshot button → `GET /api/cameras/snapshot/{token}` → download.
+- `web/app/portal/devices/[id]/page.js` — Nema promjena u fetch logici; `linkedCamera` dolazi u postojećem `GET /api/devices/:id` odgovoru.
+- `web/package.json` — **Nema novih ovisnosti.** `hls.js` nije potreban.
+- `web/app/portal/portal.module.css` — Dodati `.videoMjpegPlayer` (aspect-ratio 4/3, object-fit cover); update `.videoOffline` za novi offline state text.
 
 ## Tasks & Acceptance
 
-**Phase A (capability flag):**
-- [ ] `api/src/routes/admin/index.js` — Add ability to set `capabilities.camera` (bool) and `capabilities.cameraStreamUrl` (string) when issuing or patching a device -- Admin can flag a device as having a camera.
-- [ ] `api/src/routes/devices/index.js` — Strip `capabilities.cameraStreamUrl` from all user-facing device responses -- Camera LAN URL never reaches the browser.
-- [ ] `web/app/portal/components/VideoStreamCard.js` — Return `null` if `terrarium.capabilities?.camera !== true`; update offline state copy -- No misleading placeholder for devices without cameras.
+**Phase A (linked device model):**
+- [ ] `api/src/routes/admin/index.js` — `POST /admin/cameras` registrira `type: "camera"` dokument; `PATCH /admin/cameras/:id` prima `{ linkedDeviceId }` za link/unlink — Admin može registrirati kameru i vezati je na CoreS3.
+- [ ] `api/src/routes/devices/index.js` — `GET /devices/:id` enriches response with `linkedCamera: { id, status } | null` — Portal zna je li kamera prisutna i kakav je njen status.
+- [ ] `web/app/portal/components/VideoStreamCard.js` — Return `null` ako `device.linkedCamera === null`; prikaži offline state ako `linkedCamera.status === 'offline'` — Nema misleading placeholdera.
 
-**Phase B (HLS stream):**
-- [ ] `api/src/routes/devices/stream.js` — Implement `GET /playlist.m3u8` with ffmpeg HLS generation, `GET /:segment.ts` for segment delivery, `GET /snapshot` for JPEG frame -- Authenticated HLS stream available for camera-equipped devices.
-- [ ] `api/src/routes/devices/stream.js` — Implement ffmpeg process registry with 30s inactivity teardown and Fastify `onClose` cleanup -- No leaked processes on server.
-- [ ] `web/app/portal/components/VideoStreamCard.js` — Integrate `hls.js` with auth `xhrSetup`, attach to `<video>` element, handle stream errors (503 → "Stream temporarily unavailable"), implement snapshot download -- Live stream plays in portal for camera-equipped online devices.
+**Phase B (WebSocket push + MJPEG relay):**
+- [ ] `api/src/plugins/cameraRegistry.js` — Implementirati frame buffer registry kao Fastify plugin — Centralni state za sve camera rute.
+- [ ] `api/src/routes/cameras/ws.js` — WebSocket ingest s apiKey auth, `pushFrame` per message, `disconnectCamera` on close — Backend prima stream od kamere.
+- [ ] `api/src/routes/cameras/index.js` — `POST /api/cameras/:id/stream-token` (JWT auth), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token` — Autenticirani stream dostupan portalu.
+- [ ] `web/app/portal/components/VideoStreamCard.js` — Token fetch, `<img>` MJPEG stream, token refresh timer, snapshot download, offline/error handling — Live stream prikazan u portalu.
 
 **Acceptance Criteria:**
-- Given a device with `capabilities.camera: false`, when a user views the device detail page, then no video section is rendered.
-- Given a device with `capabilities.camera: true` and `status: offline`, when the user views the device detail page, then the video card shows the offline state.
-- Given a device with `capabilities.camera: true` and `status: online`, when the user opens the device detail page, then `VideoStreamCard` initialises `hls.js`, the backend spawns ffmpeg, and the stream begins playing within 10 seconds.
-- Given the stream has had no segment requests for 30 seconds, then the backend kills the ffmpeg process and cleans up segment files.
-- Given two simultaneous users watching the same device stream, then only one ffmpeg process exists for that device.
+- Given a CoreS3 device has no linked camera, when a user views the device detail page, then no video section is rendered.
+- Given a CoreS3 device has a linked camera with `status: offline`, when the user views the device detail page, then `VideoStreamCard` shows the offline state ("Kamera nije dostupna").
+- Given a CoreS3 device has a linked camera with `status: online`, when the user opens the device detail page, then `VideoStreamCard` fetches a stream token, sets `<img src>`, and the MJPEG stream appears within 5 seconds.
+- Given the camera WebSocket disconnects, then the MJPEG relay closes its HTTP response and `VideoStreamCard` transitions to offline state.
+- Given two simultaneous users watching the same camera, then both receive frames from the same backend frame buffer without duplication.
+- Given the stream token is 60 seconds from expiry, then `VideoStreamCard` silently fetches a new token and swaps the `<img>` src without visual interruption.
 - Given the user clicks "Snapshot", then a JPEG of the current frame is downloaded to their device.
-- Given `GET /devices/:id` returns a device response, then `capabilities.cameraStreamUrl` is absent from the response body regardless of admin role.
+- Given a camera apiKey is revoked by admin, then the camera's WebSocket is closed and `linkedCamera.status` transitions to `offline` within the next status poll.

@@ -2,7 +2,8 @@
 title: 'Frontend v1.2 Portal Alert Rules UI'
 type: 'story'
 created: '2026-05-07'
-status: 'ready-for-dev'
+status: 'deferred'
+deferred_reason: 'Biosystem targets (v1.10) auto-generate systemManaged alert rules for all bound devices, covering the primary use case. Custom per-device rules (above/below, IAQ, email notify, configurable cooldown/severity) remain valid but are low-priority until a concrete user need surfaces.'
 language: 'en'
 context:
   - '{project-root}/web/app/portal/page.js'
