@@ -4628,6 +4628,13 @@
   color: var(--portal-text-dim);
 }
 
+.sceneSessionDesc {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  white-space: pre-line;
+}
+
 .sceneIdentityBar {
   display: flex;
   justify-content: space-between;
@@ -4745,6 +4752,58 @@
   border-radius: 999px;
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
+}
+
+.sceneEditorDescRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 6px clamp(12px, 2vw, 20px) 8px;
+  border-bottom: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-surface-soft) 70%, transparent);
+}
+
+.sceneEditorDescTextarea {
+  flex: 1 1 auto;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--portal-text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 3px 6px;
+  resize: none;
+  min-height: 32px;
+  max-height: 80px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.sceneEditorDescTextarea::placeholder {
+  color: var(--portal-text-dim);
+}
+.sceneEditorDescTextarea:hover {
+  border-color: var(--portal-border);
+}
+.sceneEditorDescTextarea:focus {
+  border-color: var(--portal-accent, #6e8ef7);
+  background: var(--portal-card-bg);
+}
+
+.sceneEditorDescSaveBtn {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  color: var(--portal-text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sceneEditorDescSaveBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* Toolbar */

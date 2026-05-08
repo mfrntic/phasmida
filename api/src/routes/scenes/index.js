@@ -233,6 +233,68 @@ async function sceneRoutes (fastify) {
     reply.code(204).send()
   })
 
+  fastify.get('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Get scene metadata',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+    return serializeScene(scene)
+  })
+
+  fastify.patch('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Update scene metadata (name, description)',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      },
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        minProperties: 1,
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 120 },
+          description: { type: ['string', 'null'], maxLength: 400 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    if (scene.scope === 'global' && request.authUser.role !== 'admin') {
+      return sendError(reply, 403, 'FORBIDDEN', 'Only admin can edit global scenes')
+    }
+
+    const updates = { updatedAt: new Date() }
+    if (request.body.name !== undefined) updates.name = request.body.name.trim()
+    if (request.body.description !== undefined) updates.description = request.body.description || null
+
+    await scenesCol().updateOne({ _id: scene._id }, { $set: updates })
+
+    return serializeScene({ ...scene, ...updates })
+  })
+
   fastify.post('/:id/versions', {
     preHandler: fastify.verifyUserJwt,
     schema: {
@@ -580,6 +642,8 @@ async function sceneRoutes (fastify) {
 
     return {
       sceneId: scene._id,
+      name: scene.name,
+      description: scene.description || null,
       activeVersion: scene.activeVersion || null,
       data: docs.map((doc) => ({
         version: doc.version,

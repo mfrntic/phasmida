@@ -79,6 +79,11 @@ export default function PortalAdminSceneManagePage() {
   const [runtime, setRuntime] = useState(null);
   const [outputCollapsed, setOutputCollapsed] = useState(false);
 
+  const [sceneMeta, setSceneMeta] = useState(null);
+  const [isMetaLoading, setIsMetaLoading] = useState(true);
+  const [descDraft, setDescDraft] = useState('');
+  const [isSavingDesc, setIsSavingDesc] = useState(false);
+
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isBuilding, setIsBuilding] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -165,6 +170,11 @@ export default function PortalAdminSceneManagePage() {
     }
     setVersions(Array.isArray(payload?.data) ? payload.data : []);
     setActiveVersion(payload?.activeVersion ?? null);
+    // Pick up scene metadata bundled with versions response
+    if (payload?.description !== undefined) {
+      setDescDraft(payload.description ?? '');
+      setSceneMeta((prev) => ({ ...prev, description: payload.description ?? null, name: payload.name ?? '' }));
+    }
     return payload;
   }, [authedFetch, coreApiBaseUrl, sceneId]);
 
@@ -179,6 +189,37 @@ export default function PortalAdminSceneManagePage() {
     setDevices(Array.isArray(payload) ? payload : []);
   }, [appendLog, authedFetch, coreApiBaseUrl]);
 
+  const loadSceneMeta = useCallback(async () => {
+    if (!coreApiBaseUrl) return;
+    setIsMetaLoading(true);
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}`);
+      const payload = await parseJsonSafe(response);
+      if (!response.ok) return;
+      setSceneMeta(payload);
+      setDescDraft(payload?.description ?? '');
+    } finally {
+      setIsMetaLoading(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, sceneId]);
+
+  const handleSaveDescription = useCallback(async () => {
+    if (!coreApiBaseUrl || isSavingDesc || isMetaLoading) return;
+    setIsSavingDesc(true);
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ description: descDraft.trim() || null }),
+      });
+      const payload = await parseJsonSafe(response);
+      if (response.ok) {
+        setSceneMeta((prev) => ({ ...prev, description: payload?.description ?? null }));
+      }
+    } finally {
+      setIsSavingDesc(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, descDraft, isMetaLoading, isSavingDesc, sceneId]);
+
   useEffect(() => {
     if (!isAdmin || !sceneId) return undefined;
 
@@ -188,7 +229,9 @@ export default function PortalAdminSceneManagePage() {
       setPageError('');
 
       const versionsPayload = await loadVersionsList();
-      await loadDevices();
+      // loadVersionsList already sets descDraft from bundled metadata; mark meta as loaded
+      setIsMetaLoading(false);
+      await Promise.all([loadDevices(), loadSceneMeta()]);
 
       if (cancelled) return;
 
@@ -221,7 +264,7 @@ export default function PortalAdminSceneManagePage() {
     })();
 
     return () => { cancelled = true; };
-  }, [appendLog, isAdmin, loadDevices, loadVersionsList, loadVersionYaml, sceneId]);
+  }, [appendLog, isAdmin, loadDevices, loadSceneMeta, loadVersionsList, loadVersionYaml, sceneId]);
 
   useEffect(() => {
     if (!sceneId) return;
@@ -490,7 +533,29 @@ export default function PortalAdminSceneManagePage() {
         </div>
         {pageError ? <p className={styles.message}>{pageError}</p> : null}
       </header>
- 
+
+      <div className={styles.sceneEditorDescRow}>
+        <textarea
+          className={styles.sceneEditorDescTextarea}
+          value={descDraft}
+          onChange={(e) => setDescDraft(e.target.value)}
+          onBlur={handleSaveDescription}
+          placeholder={sceneMeta ? 'Add a description for this scene…' : ''}
+          maxLength={400}
+          rows={2}
+          disabled={isSavingDesc || isMetaLoading}
+          aria-label="Scene description"
+        />
+        <button
+          type="button"
+          className={styles.sceneEditorDescSaveBtn}
+          onClick={handleSaveDescription}
+          disabled={isSavingDesc || isMetaLoading}
+        >
+          {isSavingDesc ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+
       <SceneEditorToolbar
         isDirty={isDirty}
         isBuilding={isBuilding}

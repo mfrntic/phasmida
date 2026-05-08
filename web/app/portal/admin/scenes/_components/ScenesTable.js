@@ -44,6 +44,9 @@ export default function ScenesTable({ scenes, isLoading, onDelete }) {
               <td>
                 <div>
                   <p className={styles.sceneSessionName}>{scene.name || 'Unnamed scene'}</p>
+                  {scene.description ? (
+                    <p className={styles.sceneSessionDesc}>{scene.description}</p>
+                  ) : null}
                   <p className={styles.sceneSessionMeta}>{scene.id}</p>
                 </div>
               </td>
