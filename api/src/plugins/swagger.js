@@ -87,11 +87,8 @@ module.exports = fp(
           {
             name: 'Telemetry',
             description: 'Sensor data ingestion endpoint authenticated with a device API key. Accepts the Universal Payload Standard v1 and stores readings as a MongoDB time-series document.'
-          },
-          {
-            name: 'Testing/Dev',
-            description: 'Development and diagnostics endpoints. **Not intended for production use.** Exposed only to aid local testing and integration verification.'
-          }
+          } 
+        
         ],
         components: {
           securitySchemes: {

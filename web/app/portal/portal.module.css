@@ -4683,3 +4683,424 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ============== Scene Editor (VS-style) ============== */
+
+.sceneEditorShell {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 140px);
+  min-height: 520px;
+  border: 1px solid var(--portal-border);
+  border-radius: 12px;
+  background: var(--portal-card-bg);
+  overflow: hidden;
+}
+
+.sceneEditorHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.sceneEditorHeaderLeft {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sceneEditorBackLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+.sceneEditorBackLink:hover {
+  color: var(--portal-text);
+  border-color: var(--portal-border);
+}
+
+.sceneEditorTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sceneEditorSceneId {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+}
+
+/* Toolbar */
+
+.sceneEditorToolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 70%, var(--portal-surface-soft));
+}
+
+.sceneEditorToolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.sceneEditorToolbarSpacer {
+  flex: 1 1 auto;
+}
+
+.sceneEditorIconBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  color: var(--portal-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.sceneEditorIconBtn:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 8%, var(--portal-surface-soft));
+}
+.sceneEditorIconBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sceneEditorIconBtnBuild {
+  color: #5aa9e6;
+  border-color: color-mix(in oklab, #5aa9e6 35%, var(--portal-border));
+  background: color-mix(in oklab, #5aa9e6 8%, var(--portal-surface-soft));
+}
+
+.sceneEditorIconBtnPlay {
+  color: #3ca674;
+  border-color: color-mix(in oklab, #3ca674 40%, var(--portal-border));
+  background: color-mix(in oklab, #3ca674 10%, var(--portal-surface-soft));
+}
+
+.sceneEditorDirtyDot {
+  color: #e6a35a;
+  margin-left: 2px;
+}
+
+.sceneEditorDeviceLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+}
+
+.sceneEditorDeviceSelect {
+  padding: 4px 8px;
+  border: 1px solid var(--portal-border);
+  border-radius: 6px;
+  background: var(--portal-card-bg);
+  color: var(--portal-text);
+  font-size: 12px;
+  min-width: 200px;
+}
+
+.sceneEditorVersionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  color: var(--portal-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sceneEditorVersionBadge:hover {
+  color: var(--portal-text);
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+}
+
+.sceneEditorVersionActiveDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #3ca674;
+  display: inline-block;
+}
+
+.sceneEditorVersionMenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 240px;
+  padding: 8px;
+  background: var(--portal-card-bg);
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.sceneEditorVersionMenuTitle {
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+}
+
+.sceneEditorVersionMenuEmpty {
+  margin: 6px 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.sceneEditorVersionMenuList {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+  display: grid;
+  gap: 2px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.sceneEditorVersionMenuItem {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--portal-text);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.sceneEditorVersionMenuItem:hover {
+  background: var(--portal-surface-soft);
+  border-color: var(--portal-border);
+}
+
+.sceneEditorVersionMenuItemActive {
+  background: color-mix(in oklab, var(--portal-accent) 10%, transparent);
+  border-color: color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
+}
+
+.sceneEditorVersionMenuItemLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sceneEditorVersionMenuItemActiveTag {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #3ca674;
+  border: 1px solid color-mix(in oklab, #3ca674 35%, transparent);
+  padding: 1px 5px;
+  border-radius: 999px;
+}
+
+.sceneEditorVersionMenuItemStatus {
+  font-size: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.sceneEditorVersionMenuItemOk { color: #3ca674; }
+.sceneEditorVersionMenuItemFail { color: #d66a6a; }
+
+.sceneEditorVersionMenuNew {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 8px;
+  border-top: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.sceneEditorVersionMenuNew:hover {
+  background: var(--portal-surface-soft);
+}
+
+/* Editor body */
+
+.sceneEditorBody {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  background: #1e1e1e;
+}
+
+.sceneCodeMirrorWrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.sceneCodeMirrorWrap > * {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sceneEditorLoading {
+  margin: auto;
+  color: var(--portal-text-dim);
+  font-size: 13px;
+}
+
+/* Output panel */
+
+.sceneOutputPanel {
+  border-top: 1px solid var(--portal-border);
+  background: #181818;
+  color: #e0e0e0;
+  display: flex;
+  flex-direction: column;
+  max-height: 280px;
+}
+
+.sceneOutputHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 10px;
+  border-bottom: 1px solid #2a2a2a;
+  background: #1f1f1f;
+}
+
+.sceneOutputTabs {
+  display: flex;
+  gap: 4px;
+}
+
+.sceneOutputTab {
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: #9aa0a6;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+.sceneOutputTab:hover { color: #e0e0e0; }
+
+.sceneOutputTabActive {
+  color: #ffffff;
+  border-bottom-color: var(--portal-accent);
+}
+
+.sceneOutputActions {
+  display: flex;
+  gap: 4px;
+}
+
+.sceneOutputIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #9aa0a6;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.sceneOutputIconBtn:hover {
+  background: #2a2a2a;
+  color: #ffffff;
+}
+
+.sceneOutputBody {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 6px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sceneOutputEmpty {
+  margin: 8px 0;
+  color: #6e7781;
+  font-style: italic;
+}
+
+.sceneOutputLine {
+  display: flex;
+  gap: 8px;
+  padding: 1px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sceneOutputLineTs {
+  color: #6e7781;
+  flex: 0 0 auto;
+}
+
+.sceneOutputLineText {
+  flex: 1 1 auto;
+}
+
+.sceneOutputLineError { color: #f48771; }
+.sceneOutputLineOk { color: #89d185; }
+.sceneOutputLineWarn { color: #e6c07b; }
+
+.sceneOutputRuntime {
+  padding: 4px 0;
+}
+
+.sceneOutputRuntimeTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.sceneOutputRuntimeTable th {
+  text-align: left;
+  padding: 4px 10px 4px 0;
+  color: #9aa0a6;
+  font-weight: 600;
+  width: 140px;
+  vertical-align: top;
+}
+.sceneOutputRuntimeTable td {
+  padding: 4px 0;
+  color: #e0e0e0;
+  vertical-align: top;
+}

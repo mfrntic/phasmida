@@ -221,6 +221,13 @@ async function deviceRoutes (fastify) {
       summary: 'List your claimed devices',
       description: 'Returns all devices currently owned by the authenticated user, ordered by claim date descending. The full API key is included so the user can configure their device firmware.',
       security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          rgb: { type: 'string', enum: ['enabled', 'pending_verification', 'unknown', 'disabled', 'error'], description: 'Filter devices by RGB capability status.' }
+        }
+      },
       response: {
         200: {
           description: 'List of claimed devices.',
@@ -232,7 +239,12 @@ async function deviceRoutes (fastify) {
   }, async (request, reply) => {
     const owner_id = request.authUser._id
 
-    const docs = await col().find({ owner_id }).sort({ claimed_at: -1 }).toArray()
+    const filter = { owner_id }
+    if (request.query.rgb) {
+      filter['capabilities.lighting.rgbStatus'] = request.query.rgb
+    }
+
+    const docs = await col().find(filter).sort({ claimed_at: -1 }).toArray()
 
     return docs.map(toListDeviceResponse)
   })
@@ -517,6 +529,54 @@ async function deviceRoutes (fastify) {
       sceneVersion: sceneVersionPolicy === 'pinned' ? sceneVersion : scene.activeVersion,
       enabled: enabled !== false,
       activatedAt: now
+    }
+  })
+
+  // GET /devices/:id/scene-runtime — runtime status of scene assignment for a device
+  fastify.get('/:id/scene-runtime', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get scene runtime status for device',
+      description: 'Returns the latest scene runtime evaluation for the device including desired/sent state and last error.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const runtime = await fastify.mongo.db.collection('scene_runtime').findOne({ deviceId: device._id })
+    if (!runtime) {
+      return {
+        deviceId: device._id,
+        sceneId: null,
+        sceneVersion: null,
+        effectiveDate: null,
+        lastTickAt: null,
+        lastCommandAt: null,
+        lastDesiredState: null,
+        lastSentState: null,
+        lastError: null
+      }
+    }
+
+    return {
+      deviceId: device._id,
+      sceneId: runtime.sceneId || null,
+      sceneVersion: runtime.sceneVersion || null,
+      effectiveDate: runtime.effectiveDate || null,
+      lastTickAt: runtime.lastTickAt || null,
+      lastCommandAt: runtime.lastCommandAt || null,
+      lastDesiredState: runtime.lastDesiredState || null,
+      lastSentState: runtime.lastSentState || null,
+      lastError: runtime.lastError || null
     }
   })
 

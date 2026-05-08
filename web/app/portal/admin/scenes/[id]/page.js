@@ -1,16 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { FiArrowLeft } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../../../components/Spinner';
 import { extractErrorMessage, parseJsonSafe } from '../../../utils/api';
-import SceneYamlEditor from '../_components/SceneYamlEditor';
-import SceneCompilePanel from '../_components/SceneCompilePanel';
-import SceneAssignPanel from '../_components/SceneAssignPanel';
+import SceneEditorToolbar from '../_components/SceneEditorToolbar';
+import SceneCodeEditor from '../_components/SceneCodeEditor';
+import SceneOutputPanel from '../_components/SceneOutputPanel';
 import styles from '../../../portal.module.css';
 
 const SAMPLE_FIXED_YAML = `version: 1
@@ -27,15 +28,11 @@ schedule:
     set: { color: "#000000", brightness: 0, fadeMs: 600000 }
 `;
 
-function todayIsoDate() {
-  return new Date().toISOString().slice(0, 10);
-}
+const RUNTIME_POLL_INTERVAL_MS = 5000;
+const RUNTIME_POLL_COUNT = 6;
 
-function toNumberOrNull(value) {
-  const trimmed = String(value || '').trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+function targetDeviceStorageKey(sceneId) {
+  return `scene-editor-target-device:${sceneId}`;
 }
 
 export default function PortalAdminSceneManagePage() {
@@ -48,223 +45,303 @@ export default function PortalAdminSceneManagePage() {
   const isAdmin = auth.user?.role === 'admin';
 
   const [yamlSource, setYamlSource] = useState(SAMPLE_FIXED_YAML);
-  const [compileDate, setCompileDate] = useState(todayIsoDate());
-  const [compileVersion, setCompileVersion] = useState('');
-  const [activateVersion, setActivateVersion] = useState('');
-  const [assignForm, setAssignForm] = useState({
-    deviceId: '',
-    sceneVersionPolicy: 'follow_active',
-    sceneVersion: '',
-  });
+  const [savedYamlSource, setSavedYamlSource] = useState('');
+  const [versions, setVersions] = useState([]);
+  const [activeVersion, setActiveVersion] = useState(null);
+  const [currentVersion, setCurrentVersion] = useState(null);
 
-  const [compiledPlan, setCompiledPlan] = useState(null);
-  const [lastVersionResult, setLastVersionResult] = useState(null);
-  const [activeVersionResult, setActiveVersionResult] = useState(null);
-  const [isSavingVersion, setIsSavingVersion] = useState(false);
-  const [isCompiling, setIsCompiling] = useState(false);
-  const [isLoadingCompiled, setIsLoadingCompiled] = useState(false);
-  const [isActivating, setIsActivating] = useState(false);
-  const [isAssigning, setIsAssigning] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [devices, setDevices] = useState([]);
+  const [targetDeviceId, setTargetDeviceId] = useState('');
 
-  const identityVersion = useMemo(() => {
-    if (activeVersionResult?.activeVersion) return activeVersionResult.activeVersion;
-    if (lastVersionResult?.version) return lastVersionResult.version;
-    return 'n/a';
-  }, [activeVersionResult, lastVersionResult]);
+  const [logs, setLogs] = useState([]);
+  const [runtime, setRuntime] = useState(null);
+  const [outputCollapsed, setOutputCollapsed] = useState(false);
 
-  async function handleSaveVersion(event) {
-    event.preventDefault();
-    if (!coreApiBaseUrl) return;
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isBuilding, setIsBuilding] = useState(false);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [pageError, setPageError] = useState('');
 
-    const source = yamlSource.trim();
-    if (!source) {
-      setError('YAML source is required');
-      return;
+  const runtimePollRef = useRef(null);
+
+  const isDirty = yamlSource !== savedYamlSource;
+
+  const appendLog = useCallback((level, text) => {
+    setLogs((prev) => [...prev, { ts: new Date(), level, text }].slice(-200));
+  }, []);
+
+  const stopRuntimePolling = useCallback(() => {
+    if (runtimePollRef.current) {
+      clearInterval(runtimePollRef.current);
+      runtimePollRef.current = null;
     }
+  }, []);
 
-    setIsSavingVersion(true);
-    setError('');
-    setNotice('');
-
+  const fetchRuntimeOnce = useCallback(async (deviceId) => {
+    if (!coreApiBaseUrl || !deviceId) return null;
     try {
-      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/versions`, {
-        method: 'POST',
-        body: JSON.stringify({ yamlSource: source }),
-      });
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/scene-runtime`);
       const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(payload, 'Failed to save scene version'));
-        return;
-      }
-
-      setLastVersionResult(payload);
-      if (payload?.compiledPlan) setCompiledPlan(payload.compiledPlan);
-      if (payload?.version) {
-        setActivateVersion(String(payload.version));
-        setCompileVersion(String(payload.version));
-      }
-      setNotice(`Saved version ${payload?.version || 'n/a'} (${payload?.compileStatus || 'unknown'})`);
+      if (!response.ok) return null;
+      return payload;
     } catch {
-      setError('Failed to save scene version');
-    } finally {
-      setIsSavingVersion(false);
+      return null;
     }
-  }
+  }, [authedFetch, coreApiBaseUrl]);
 
-  async function handleCompile() {
-    if (!coreApiBaseUrl) return;
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(compileDate)) {
-      setError('Date must be in YYYY-MM-DD format');
-      return;
-    }
-
-    setIsCompiling(true);
-    setError('');
-    setNotice('');
-
-    try {
-      const params = new URLSearchParams({ date: compileDate });
-      const version = toNumberOrNull(compileVersion);
-      if (version) params.set('version', String(version));
-
-      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/compile?${params.toString()}`, {
-        method: 'POST',
-      });
-      const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(payload, 'Compile failed'));
-        return;
+  const startRuntimePolling = useCallback((deviceId) => {
+    stopRuntimePolling();
+    let ticks = 0;
+    const tick = async () => {
+      ticks += 1;
+      const data = await fetchRuntimeOnce(deviceId);
+      if (data) {
+        setRuntime(data);
+        const desired = data.lastDesiredState;
+        if (desired) {
+          appendLog('info', `Runtime tick #${ticks}: desired color=${desired.color || '?'} brightness=${desired.brightness ?? '?'}${data.lastError ? ` (error: ${data.lastError})` : ''}`);
+        } else if (data.lastError) {
+          appendLog('warn', `Runtime tick #${ticks}: ${data.lastError}`);
+        }
       }
-
-      setCompiledPlan(payload?.compiledPlan || null);
-      setNotice('Compile successful');
-    } catch {
-      setError('Compile failed');
-    } finally {
-      setIsCompiling(false);
-    }
-  }
-
-  async function handleLoadCompiled() {
-    if (!coreApiBaseUrl) return;
-
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(compileDate)) {
-      setError('Date must be in YYYY-MM-DD format');
-      return;
-    }
-
-    setIsLoadingCompiled(true);
-    setError('');
-    setNotice('');
-
-    try {
-      const params = new URLSearchParams({ date: compileDate });
-      const version = toNumberOrNull(compileVersion);
-      if (version) params.set('version', String(version));
-
-      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/compiled?${params.toString()}`);
-      const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(payload, 'Failed to load compiled plan'));
-        return;
+      if (ticks >= RUNTIME_POLL_COUNT) {
+        stopRuntimePolling();
       }
-
-      setCompiledPlan(payload?.compiledPlan || null);
-      setNotice('Compiled plan loaded');
-    } catch {
-      setError('Failed to load compiled plan');
-    } finally {
-      setIsLoadingCompiled(false);
-    }
-  }
-
-  async function handleActivate() {
-    if (!coreApiBaseUrl) return;
-
-    const version = toNumberOrNull(activateVersion);
-    if (!version) {
-      setError('Version must be a positive integer');
-      return;
-    }
-
-    setIsActivating(true);
-    setError('');
-    setNotice('');
-
-    try {
-      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/activate-version/${version}`, {
-        method: 'POST',
-      });
-      const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(payload, 'Failed to activate scene version'));
-        return;
-      }
-
-      setActiveVersionResult(payload);
-      setNotice(`Active version set to ${payload?.activeVersion || version}`);
-    } catch {
-      setError('Failed to activate scene version');
-    } finally {
-      setIsActivating(false);
-    }
-  }
-
-  async function handleAssign(event) {
-    event.preventDefault();
-    if (!coreApiBaseUrl) return;
-
-    const trimmedDeviceId = assignForm.deviceId.trim();
-    if (!/^[a-f\d]{24}$/i.test(trimmedDeviceId)) {
-      setError('Device ID must be a valid ObjectId');
-      return;
-    }
-
-    const payload = {
-      sceneId,
-      enabled: true,
-      sceneVersionPolicy: assignForm.sceneVersionPolicy,
     };
+    void tick();
+    runtimePollRef.current = setInterval(tick, RUNTIME_POLL_INTERVAL_MS);
+  }, [appendLog, fetchRuntimeOnce, stopRuntimePolling]);
 
-    if (assignForm.sceneVersionPolicy === 'pinned') {
-      const version = toNumberOrNull(assignForm.sceneVersion);
-      if (!version) {
-        setError('sceneVersion is required when policy is pinned');
-        return;
+  useEffect(() => () => stopRuntimePolling(), [stopRuntimePolling]);
+
+  const loadVersionYaml = useCallback(async (versionNumber) => {
+    if (!coreApiBaseUrl || !versionNumber) return null;
+    const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/versions/${versionNumber}`);
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      appendLog('error', extractErrorMessage(payload, `Failed to load version ${versionNumber}`));
+      return null;
+    }
+    return payload;
+  }, [appendLog, authedFetch, coreApiBaseUrl, sceneId]);
+
+  const loadVersionsList = useCallback(async () => {
+    if (!coreApiBaseUrl) return null;
+    const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/versions`);
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      setPageError(extractErrorMessage(payload, 'Failed to load versions'));
+      return null;
+    }
+    setVersions(Array.isArray(payload?.data) ? payload.data : []);
+    setActiveVersion(payload?.activeVersion ?? null);
+    return payload;
+  }, [authedFetch, coreApiBaseUrl, sceneId]);
+
+  const loadDevices = useCallback(async () => {
+    if (!coreApiBaseUrl) return;
+    const response = await authedFetch(`${coreApiBaseUrl}/devices/?rgb=enabled`);
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      appendLog('warn', extractErrorMessage(payload, 'Failed to load RGB devices'));
+      return;
+    }
+    setDevices(Array.isArray(payload) ? payload : []);
+  }, [appendLog, authedFetch, coreApiBaseUrl]);
+
+  useEffect(() => {
+    if (!isAdmin || !sceneId) return undefined;
+
+    let cancelled = false;
+    (async () => {
+      setIsInitialLoading(true);
+      setPageError('');
+
+      const versionsPayload = await loadVersionsList();
+      await loadDevices();
+
+      if (cancelled) return;
+
+      const list = Array.isArray(versionsPayload?.data) ? versionsPayload.data : [];
+      const initialVersion = versionsPayload?.activeVersion || list[0]?.version || null;
+
+      if (initialVersion) {
+        const versionDoc = await loadVersionYaml(initialVersion);
+        if (cancelled) return;
+        if (versionDoc?.yamlSource) {
+          setYamlSource(versionDoc.yamlSource);
+          setSavedYamlSource(versionDoc.yamlSource);
+          setCurrentVersion(initialVersion);
+          appendLog('info', `Loaded scene v${initialVersion}${initialVersion === versionsPayload.activeVersion ? ' (active)' : ''}`);
+        }
+      } else {
+        setSavedYamlSource('');
+        setCurrentVersion(1);
+        appendLog('info', 'No versions yet — Build will create v1 from the editor.');
       }
-      payload.sceneVersion = version;
+
+      try {
+        const stored = window.localStorage.getItem(targetDeviceStorageKey(sceneId));
+        if (stored) setTargetDeviceId(stored);
+      } catch {
+        // ignore storage errors
+      }
+
+      setIsInitialLoading(false);
+    })();
+
+    return () => { cancelled = true; };
+  }, [appendLog, isAdmin, loadDevices, loadVersionsList, loadVersionYaml, sceneId]);
+
+  useEffect(() => {
+    if (!sceneId) return;
+    try {
+      if (targetDeviceId) {
+        window.localStorage.setItem(targetDeviceStorageKey(sceneId), targetDeviceId);
+      } else {
+        window.localStorage.removeItem(targetDeviceStorageKey(sceneId));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [sceneId, targetDeviceId]);
+
+  const buildCurrentVersion = useCallback(async () => {
+    if (!coreApiBaseUrl) return { ok: false };
+    const versionToWrite = currentVersion || 1;
+
+    const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/versions/${versionToWrite}`, {
+      method: 'PUT',
+      body: JSON.stringify({ yamlSource }),
+    });
+    const payload = await parseJsonSafe(response);
+
+    if (!response.ok) {
+      appendLog('error', extractErrorMessage(payload, `Build failed (v${versionToWrite})`));
+      return { ok: false };
     }
 
-    setIsAssigning(true);
-    setError('');
-    setNotice('');
+    if (payload?.compileStatus === 'ok') {
+      appendLog('ok', `Build ok — v${payload.version} compiled.`);
+    } else {
+      const firstError = payload?.compileErrors?.[0];
+      appendLog('error', `Compile failed v${payload?.version}: ${firstError?.message || 'unknown error'}`);
+    }
+
+    setSavedYamlSource(yamlSource);
+    if (payload?.version) setCurrentVersion(payload.version);
+    await loadVersionsList();
+
+    return { ok: payload?.compileStatus === 'ok', version: payload?.version };
+  }, [appendLog, authedFetch, coreApiBaseUrl, currentVersion, loadVersionsList, sceneId, yamlSource]);
+
+  const handleBuild = useCallback(async () => {
+    if (isBuilding || isPlaying) return;
+    setIsBuilding(true);
+    appendLog('info', `Build started (v${currentVersion ?? 1})…`);
+    try {
+      await buildCurrentVersion();
+    } finally {
+      setIsBuilding(false);
+    }
+  }, [appendLog, buildCurrentVersion, currentVersion, isBuilding, isPlaying]);
+
+  const handlePlay = useCallback(async () => {
+    if (isBuilding || isPlaying) return;
+    if (!targetDeviceId) {
+      appendLog('error', 'Select a target RGB device first.');
+      return;
+    }
+    setIsPlaying(true);
+    appendLog('info', `Play started → device ${targetDeviceId}…`);
 
     try {
-      const response = await authedFetch(`${coreApiBaseUrl}/devices/${trimmedDeviceId}/scene-assignment`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      const body = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(body, 'Failed to assign scene to device'));
+      const buildResult = await buildCurrentVersion();
+      if (!buildResult.ok) {
+        appendLog('error', 'Aborting Play: build failed.');
         return;
       }
 
-      setNotice(`Scene assigned to device ${trimmedDeviceId}`);
+      const versionToActivate = buildResult.version;
+      const activateRes = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/activate-version/${versionToActivate}`, {
+        method: 'POST',
+      });
+      const activatePayload = await parseJsonSafe(activateRes);
+      if (!activateRes.ok) {
+        appendLog('error', extractErrorMessage(activatePayload, 'Activate failed'));
+        return;
+      }
+      appendLog('ok', `Activated v${versionToActivate}.`);
+      setActiveVersion(versionToActivate);
+
+      const assignRes = await authedFetch(`${coreApiBaseUrl}/devices/${targetDeviceId}/scene-assignment`, {
+        method: 'POST',
+        body: JSON.stringify({ sceneId, sceneVersionPolicy: 'follow_active', enabled: true }),
+      });
+      const assignPayload = await parseJsonSafe(assignRes);
+      if (!assignRes.ok) {
+        appendLog('error', extractErrorMessage(assignPayload, 'Assign failed'));
+        return;
+      }
+      appendLog('ok', `Assigned to device ${targetDeviceId}. Polling runtime…`);
+
+      startRuntimePolling(targetDeviceId);
     } catch {
-      setError('Failed to assign scene to device');
+      appendLog('error', 'Play failed (network or unknown error).');
     } finally {
-      setIsAssigning(false);
+      setIsPlaying(false);
     }
-  }
+  }, [appendLog, authedFetch, buildCurrentVersion, coreApiBaseUrl, isBuilding, isPlaying, sceneId, startRuntimePolling, targetDeviceId]);
+
+  const handleVersionChange = useCallback(async (newVersion) => {
+    if (newVersion === currentVersion) return;
+    if (isDirty) {
+      const proceed = window.confirm('Unsaved changes will be discarded. Switch version anyway?');
+      if (!proceed) return;
+    }
+
+    appendLog('info', `Switching to v${newVersion}…`);
+    const versionDoc = await loadVersionYaml(newVersion);
+    if (!versionDoc?.yamlSource) return;
+
+    setYamlSource(versionDoc.yamlSource);
+    setSavedYamlSource(versionDoc.yamlSource);
+    setCurrentVersion(newVersion);
+
+    if (versionDoc.compileStatus === 'ok') {
+      const activateRes = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/activate-version/${newVersion}`, {
+        method: 'POST',
+      });
+      if (activateRes.ok) {
+        setActiveVersion(newVersion);
+        appendLog('ok', `Switched to v${newVersion} (active).`);
+      } else {
+        appendLog('warn', `Loaded v${newVersion} but activation failed.`);
+      }
+    } else {
+      appendLog('warn', `Loaded v${newVersion} (compile status: ${versionDoc.compileStatus}). Not activated.`);
+    }
+
+    await loadVersionsList();
+  }, [appendLog, authedFetch, coreApiBaseUrl, currentVersion, isDirty, loadVersionYaml, loadVersionsList, sceneId]);
+
+  const handleCreateVersion = useCallback(async () => {
+    if (!coreApiBaseUrl) return;
+    appendLog('info', 'Creating new version snapshot…');
+    const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ yamlSource }),
+    });
+    const payload = await parseJsonSafe(response);
+    if (!response.ok) {
+      appendLog('error', extractErrorMessage(payload, 'Failed to create version'));
+      return;
+    }
+    appendLog('ok', `Created v${payload.version} (compile: ${payload.compileStatus}).`);
+    setCurrentVersion(payload.version);
+    setSavedYamlSource(yamlSource);
+    await loadVersionsList();
+  }, [appendLog, authedFetch, coreApiBaseUrl, loadVersionsList, sceneId, yamlSource]);
 
   if (auth.isLoading) return <Spinner />;
 
@@ -273,91 +350,50 @@ export default function PortalAdminSceneManagePage() {
   }
 
   return (
-    <>
-      <h2 className={styles.heading}>Manage Scene</h2>
-      <p className={styles.subheading}>Scene ID: <span className={styles.sceneMono}>{sceneId || 'n/a'}</span></p>
-
-      <div className={styles.sceneIdentityBar}>
-        <p>Current known active version: <strong>{identityVersion}</strong></p>
-        <Link href="/portal/admin/scenes" className={styles.ghostButton}>Back to Scene Control</Link>
-      </div>
-
-      {error ? <p className={styles.message}>{error}</p> : null}
-      {notice ? <p className={styles.sceneNotice}>{notice}</p> : null}
-
-      {lastVersionResult ? (
-        <div className={styles.sceneStatusBar}>
-          <p>
-            Last upload version: <strong>{lastVersionResult.version}</strong>
-          </p>
-          <p>
-            Compile status: <span className={lastVersionResult.compileStatus === 'ok' ? styles.sceneStatusOk : styles.sceneStatusFail}>{lastVersionResult.compileStatus}</span>
-          </p>
-          {Array.isArray(lastVersionResult.compileErrors) && lastVersionResult.compileErrors.length > 0 ? (
-            <pre className={styles.sceneJsonViewer}>{JSON.stringify(lastVersionResult.compileErrors, null, 2)}</pre>
-          ) : null}
+    <div className={styles.sceneEditorShell}>
+      <header className={styles.sceneEditorHeader}>
+        <div className={styles.sceneEditorHeaderLeft}>
+          <Link href="/portal/admin/scenes" className={styles.sceneEditorBackLink}>
+            <FiArrowLeft size={14} aria-hidden="true" />
+            <span>Scenes</span>
+          </Link>
+          <h2 className={styles.sceneEditorTitle}>Scene editor</h2>
+          <span className={styles.sceneEditorSceneId}>{sceneId || 'n/a'}</span>
         </div>
-      ) : null}
+        {pageError ? <p className={styles.message}>{pageError}</p> : null}
+      </header>
 
-      <div className={styles.sceneAdminStack}>
-        <SceneYamlEditor
-          yamlSource={yamlSource}
-          isSubmitting={isSavingVersion}
-          onChange={setYamlSource}
-          onPrefillTemplate={() => setYamlSource(SAMPLE_FIXED_YAML)}
-          onSubmit={handleSaveVersion}
-        />
+      <SceneEditorToolbar
+        isDirty={isDirty}
+        isBuilding={isBuilding}
+        isPlaying={isPlaying}
+        onBuild={handleBuild}
+        onPlay={handlePlay}
+        devices={devices}
+        targetDeviceId={targetDeviceId}
+        onTargetDeviceChange={setTargetDeviceId}
+        versions={versions}
+        activeVersion={activeVersion}
+        currentVersion={currentVersion}
+        onVersionChange={handleVersionChange}
+        onCreateVersion={handleCreateVersion}
+      />
 
-        <section className={styles.bsForm}>
-          <div className={styles.bsFormHeader}>
-            <div className={styles.bsFormHeaderTitle}>
-              <p className={styles.bsFormHeaderEyebrow}>Activation</p>
-              <h3>Activate scene version</h3>
-            </div>
-          </div>
-
-          <div className={styles.bsBody}>
-            <div className={styles.bsField}>
-              <label className={styles.bsLabel} htmlFor="activate-version">Version</label>
-              <input
-                id="activate-version"
-                type="number"
-                min="1"
-                className={styles.bsInput}
-                value={activateVersion}
-                onChange={(event) => setActivateVersion(event.target.value)}
-                placeholder="1"
-                disabled={isActivating}
-              />
-            </div>
-          </div>
-
-          <div className={styles.bsFormActions}>
-            <button type="button" className={styles.bsPrimaryBtn} onClick={handleActivate} disabled={isActivating}>
-              {isActivating ? 'Activating...' : 'Activate Version'}
-            </button>
-          </div>
-        </section>
-
-        <SceneCompilePanel
-          date={compileDate}
-          version={compileVersion}
-          isCompiling={isCompiling}
-          isLoadingCompiled={isLoadingCompiled}
-          onDateChange={setCompileDate}
-          onVersionChange={setCompileVersion}
-          onCompile={handleCompile}
-          onLoadCompiled={handleLoadCompiled}
-          compiledPlan={compiledPlan}
-        />
-
-        <SceneAssignPanel
-          form={assignForm}
-          isSubmitting={isAssigning}
-          onFieldChange={(field, value) => setAssignForm((prev) => ({ ...prev, [field]: value }))}
-          onSubmit={handleAssign}
-        />
+      <div className={styles.sceneEditorBody}>
+        {isInitialLoading ? (
+          <div className={styles.sceneEditorLoading}>Loading editor…</div>
+        ) : (
+          <SceneCodeEditor value={yamlSource} onChange={setYamlSource} />
+        )}
       </div>
-    </>
+
+      <SceneOutputPanel
+        logs={logs}
+        runtime={runtime}
+        onClear={() => setLogs([])}
+        collapsed={outputCollapsed}
+        onToggleCollapsed={() => setOutputCollapsed((prev) => !prev)}
+      />
+    </div>
   );
 }
