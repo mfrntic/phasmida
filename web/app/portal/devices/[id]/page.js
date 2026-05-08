@@ -19,6 +19,7 @@ import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
+import RgbLightPanel from './components/RgbLightPanel';
 
 
 const RANGES = [
@@ -887,6 +888,14 @@ export default function PhysicalDeviceDetailPage() {
       />
 
       {error ? <p className={styles.message}>{error}</p> : null}
+
+      {rgbStatus === 'enabled' ? (
+        <RgbLightPanel
+          deviceId={deviceId}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+        />
+      ) : null}
 
       <DeviceTelemetrySection
         visibleLatestReadings={visibleLatestReadings}

@@ -432,6 +432,44 @@ async function deviceRoutes (fastify) {
     reply.code(204).send()
   })
 
+  // GET /devices/:id/scene-assignment — return current scene assignment for device
+  fastify.get('/:id/scene-assignment', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get scene assignment for device',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const assignment = await fastify.mongo.db.collection('scene_assignments').findOne(
+      { deviceId: device._id },
+      { projection: { sceneId: 1, enabled: 1, sceneVersionPolicy: 1, sceneVersion: 1, startsAt: 1 } }
+    )
+
+    if (!assignment) {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: 'No scene assignment found for this device' })
+    }
+
+    return {
+      deviceId: device._id,
+      sceneId: assignment.sceneId,
+      enabled: assignment.enabled ?? false,
+      sceneVersionPolicy: assignment.sceneVersionPolicy,
+      sceneVersion: assignment.sceneVersion,
+      startsAt: assignment.startsAt
+    }
+  })
+
   // POST /devices/:id/scene-assignment — assign active scene to device (MVP)
   fastify.post('/:id/scene-assignment', {
     preHandler: fastify.verifyUserJwt,

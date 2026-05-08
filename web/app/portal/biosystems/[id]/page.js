@@ -14,6 +14,7 @@ import MetricCard from '../../components/MetricCard';
 import TelemetryChart from '../../components/TelemetryChart';
 import { isOnline, relativeTime } from '../utils';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
+import RgbLightPanel from '../../devices/[id]/components/RgbLightPanel';
 import Spinner from '../../components/Spinner';
 
 const RANGES = [
@@ -528,6 +529,17 @@ export default function BiosystemDetailPage() {
         biosystem={biosystem}
         onSaved={(updated) => setBiosystem((prev) => ({ ...prev, ...updated }))}
       />
+
+      {attachedDevices
+        .filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled')
+        .map((d) => (
+          <RgbLightPanel
+            key={d.id}
+            deviceId={d.id}
+            authedFetch={authedFetch}
+            coreApiBaseUrl={coreApiBaseUrl}
+          />
+        ))}
 
       <section className={styles.attachedDevicesSection}>
         <h2 className={styles.attachedDevicesTitle}>Active Probe Metrics</h2>

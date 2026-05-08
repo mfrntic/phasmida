@@ -5147,3 +5147,256 @@
   color: var(--scene-console-text);
   vertical-align: top;
 }
+
+/* ── RGB scene bar (compact card above probe tabs) ────────── */
+.rgbBar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  box-sizing: border-box;
+}
+
+.rgbBarTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rgbBarBottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rgbBarIcon {
+  color: var(--portal-accent);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rgbBarLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  flex-shrink: 0;
+}
+
+.rgbBarSpinner {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rgbBarSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 1 1 0;
+  min-width: 0;
+  background-color: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a0aec0' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  border: 1px solid var(--portal-border);
+  border-radius: 7px;
+  padding: 5px 28px 5px 10px;
+  color: var(--portal-text);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.rgbBarSelect:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.rgbBarSelect:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.rgbBarEmpty {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.rgbBarControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* toggle switch */
+.rgbBarToggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: var(--portal-border);
+  cursor: pointer;
+  transition: background 200ms ease, box-shadow 200ms ease;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px;
+}
+
+.rgbBarToggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rgbBarToggleOn {
+  background: var(--portal-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--portal-accent) 22%, transparent);
+}
+
+.rgbBarToggleThumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 200ms ease;
+  display: block;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+}
+
+.rgbBarToggleOn .rgbBarToggleThumb {
+  transform: translateX(16px);
+}
+
+.rgbBarInfoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  padding: 0;
+  transition: color 130ms ease, background 130ms ease;
+}
+
+.rgbBarInfoBtn:hover {
+  color: var(--portal-text);
+  background: color-mix(in oklab, var(--portal-accent) 15%, transparent);
+}
+
+.rgbBarError {
+  font-size: 11px;
+  color: #d97171;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── RGB info modal ───────────────────────────────────────── */
+.rgbInfoModal {
+  width: min(100%, 480px);
+  display: grid;
+  border-radius: 18px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.rgbInfoModalHeader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.rgbInfoModalIconWrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--portal-accent);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 16%, transparent);
+}
+
+.rgbInfoModalTitleBlock {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rgbInfoModalKicker {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.rgbInfoModalTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--portal-text);
+  line-height: 1.25;
+}
+
+.rgbInfoModalBody {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--portal-text);
+}
+
+.rgbInfoModalBody p {
+  margin: 0;
+}
+
+.rgbInfoSection {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.rgbInfoSectionTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-accent);
+}
+
+.rgbInfoList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
