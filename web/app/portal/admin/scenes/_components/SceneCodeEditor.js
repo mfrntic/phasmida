@@ -4,7 +4,12 @@ import dynamic from 'next/dynamic';
 import { useMemo } from 'react';
 import { yaml } from '@codemirror/lang-yaml';
 import { lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
+import {
+  Decoration,
+  EditorView,
+  MatchDecorator,
+  ViewPlugin,
+} from '@codemirror/view';
 import { yamlIndentLinter } from './yamlIndentLinter';
 import { useTheme } from '@/lib/use-theme';
 import styles from '../../../portal.module.css';
@@ -24,10 +29,35 @@ const editorTheme = EditorView.theme({
   },
 });
 
+const HEX_COLOR_PATTERN = /#[0-9a-fA-F]{6}\b/g;
+
+const colorSwatchDecorator = new MatchDecorator({
+  regexp: HEX_COLOR_PATTERN,
+  decoration: (match) => Decoration.mark({
+    class: 'cm-sceneColorHex',
+    attributes: {
+      style: `--scene-color:${match[0].toUpperCase()}`,
+      title: match[0].toUpperCase(),
+    },
+  }),
+});
+
+const colorSwatchPlugin = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.decorations = colorSwatchDecorator.createDeco(view);
+  }
+
+  update(update) {
+    this.decorations = colorSwatchDecorator.updateDeco(update, this.decorations);
+  }
+}, {
+  decorations: (instance) => instance.decorations,
+});
+
 export default function SceneCodeEditor({ value, onChange, readOnly = false }) {
   const { isDark } = useTheme();
   const extensions = useMemo(
-    () => [yaml(), lintGutter(), yamlIndentLinter, editorTheme],
+    () => [yaml(), lintGutter(), yamlIndentLinter, colorSwatchPlugin, editorTheme],
     []
   );
 

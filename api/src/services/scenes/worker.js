@@ -252,6 +252,16 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       { upsert: true }
     )
 
+    const minuteInZone = getMinuteInTimezonePrecise(now, plan.timezone)
+    log.debug({
+      deviceId: String(deviceId),
+      color: desired.color,
+      brightness: desired.brightness,
+      minuteInZone: Math.round(minuteInZone * 10) / 10,
+      cmdId,
+      shouldRefresh: !shouldSend
+    }, 'scene worker dispatching interpolated state')
+
     try {
       mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
     } catch (err) {
@@ -387,24 +397,54 @@ function evaluateDesiredState (plan, now) {
   const day = getDayInTimezone(now, plan.timezone)
   if (!plan.days?.includes(day)) return null
 
-  const minute = getMinuteInTimezone(now, plan.timezone)
+  const minute = getMinuteInTimezonePrecise(now, plan.timezone)
 
   let active = null
-  for (const segment of plan.segments) {
+  let activeIndex = -1
+  for (let i = 0; i < plan.segments.length; i += 1) {
+    const segment = plan.segments[i]
     if (minute >= segment.startMinute && minute < segment.endMinute) {
       active = segment
+      activeIndex = i
       break
     }
   }
 
   if (!active) {
     active = plan.segments[plan.segments.length - 1]
+    activeIndex = plan.segments.length - 1
   }
 
+  const next = plan.segments[activeIndex + 1] || null
+
+  // Worker computes the exact interpolated state for the current moment in time.
+  // Firmware receives an absolute target with fadeMs=0 every tick — no cumulative drift.
+
+  if (!next) {
+    return {
+      color: active.state.color,
+      brightness: active.state.brightness,
+      fadeMs: 0
+    }
+  }
+
+  const spanMinutes = Math.max(0, active.endMinute - active.startMinute)
+  if (spanMinutes <= 0) {
+    return {
+      color: active.state.color,
+      brightness: active.state.brightness,
+      fadeMs: 0
+    }
+  }
+
+  const progress = clamp01((minute - active.startMinute) / spanMinutes)
+  const color = interpolateHexColor(active.state.color, next.state.color, progress)
+  const brightness = Math.round(lerp(active.state.brightness, next.state.brightness, progress))
+
   return {
-    color: active.state.color,
-    brightness: active.state.brightness,
-    fadeMs: active.fadeMs
+    color,
+    brightness,
+    fadeMs: 0
   }
 }
 
@@ -423,6 +463,14 @@ function getMinuteInTimezone (date, timezone) {
   return (Number.parseInt(parts.hour, 10) * 60) + Number.parseInt(parts.minute, 10)
 }
 
+function getMinuteInTimezonePrecise (date, timezone) {
+  const parts = datePartsInTimezone(date, timezone)
+  const hour = Number.parseInt(parts.hour, 10)
+  const minute = Number.parseInt(parts.minute, 10)
+  const second = Number.parseInt(parts.second || '0', 10)
+  return (hour * 60) + minute + (second / 60)
+}
+
 function datePartsInTimezone (date, timezone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
@@ -431,6 +479,7 @@ function datePartsInTimezone (date, timezone) {
     day: '2-digit',
     hour: '2-digit',
     minute: '2-digit',
+    second: '2-digit',
     hourCycle: 'h23'
   }).formatToParts(date)
 
@@ -446,7 +495,55 @@ function datePartsInTimezone (date, timezone) {
 
 function sameState (a, b) {
   if (!a || !b) return false
-  return a.color === b.color && a.brightness === b.brightness && a.fadeMs === b.fadeMs
+  // fadeMs is always 0 in interpolated mode — compare only color and brightness.
+  return a.color === b.color && a.brightness === b.brightness
+}
+
+function lerp (from, to, t) {
+  return from + ((to - from) * t)
+}
+
+function clamp01 (value) {
+  if (value < 0) return 0
+  if (value > 1) return 1
+  return value
+}
+
+function interpolateHexColor (fromHex, toHex, t) {
+  const from = parseHexColor(fromHex)
+  const to = parseHexColor(toHex)
+
+  if (!from || !to) {
+    return typeof toHex === 'string' ? toHex : fromHex
+  }
+
+  const r = Math.round(lerp(from.r, to.r, t))
+  const g = Math.round(lerp(from.g, to.g, t))
+  const b = Math.round(lerp(from.b, to.b, t))
+
+  return toHexColor(r, g, b)
+}
+
+function parseHexColor (value) {
+  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) return null
+  return {
+    r: Number.parseInt(value.slice(1, 3), 16),
+    g: Number.parseInt(value.slice(3, 5), 16),
+    b: Number.parseInt(value.slice(5, 7), 16)
+  }
+}
+
+function toHexColor (r, g, b) {
+  const rr = clampByte(r).toString(16).padStart(2, '0')
+  const gg = clampByte(g).toString(16).padStart(2, '0')
+  const bb = clampByte(b).toString(16).padStart(2, '0')
+  return `#${rr}${gg}${bb}`.toUpperCase()
+}
+
+function clampByte (value) {
+  if (value < 0) return 0
+  if (value > 255) return 255
+  return value
 }
 
 function normalizeMacToSlug (macAddress) {

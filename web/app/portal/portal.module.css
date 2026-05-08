@@ -4980,6 +4980,20 @@
   min-height: 0;
 }
 
+.sceneCodeMirrorWrap :global(.cm-sceneColorHex::before) {
+  content: '';
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.45em;
+  margin-left: 0.08em;
+  border-radius: 2px;
+  background: var(--scene-color);
+  border: 1px solid color-mix(in oklab, var(--portal-border) 70%, #000);
+  vertical-align: -0.08em;
+  box-shadow: 0 0 0 1px color-mix(in oklab, #fff 12%, transparent) inset;
+}
+
 .sceneEditorLoading {
   margin: auto;
   color: var(--portal-text-dim);

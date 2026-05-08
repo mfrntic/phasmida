@@ -125,7 +125,10 @@ export default function PortalAdminSceneManagePage() {
         setRuntime(data);
         const desired = data.lastDesiredState;
         if (desired) {
-          appendLog('info', `Runtime tick #${ticks}: desired color=${desired.color || '?'} brightness=${desired.brightness ?? '?'}${data.lastError ? ` (error: ${data.lastError})` : ''}`);
+          const sent = data.lastSentState;
+          const interpolating = sent && (sent.color !== desired.color || sent.brightness !== desired.brightness);
+          const tag = interpolating ? ' [interpolating]' : '';
+          appendLog('info', `Runtime tick #${ticks}: color=${desired.color || '?'} brightness=${desired.brightness ?? '?'}%${tag}${data.lastError ? ` — error: ${data.lastError}` : ''}`);
         } else if (data.lastError) {
           appendLog('warn', `Runtime tick #${ticks}: ${data.lastError}`);
         }
