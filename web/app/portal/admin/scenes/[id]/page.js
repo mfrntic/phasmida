@@ -15,16 +15,36 @@ import SceneOutputPanel from '../_components/SceneOutputPanel';
 import styles from '../../../portal.module.css';
 
 const SAMPLE_FIXED_YAML = `version: 1
-name: Simple Day
+name: Sunrise Sunset Demo
 timezone: Europe/Zagreb
 mode: fixed
 
 schedule:
+  - at: "06:30"
+    set: { color: "#120B18", brightness: 4, fadeMs: 0 }
+  - at: "06:40"
+    set: { color: "#2A1410", brightness: 18, fadeMs: 600000 }
+  - at: "06:50"
+    set: { color: "#5C2F18", brightness: 42, fadeMs: 600000 }
   - at: "07:00"
-    set: { color: "#2A1B10", brightness: 20, fadeMs: 900000 }
+    set: { color: "#A35A1F", brightness: 78, fadeMs: 600000 }
+  - at: "07:10"
+    set: { color: "#FFD7A8", brightness: 132, fadeMs: 600000 }
+  - at: "07:20"
+    set: { color: "#FFF3D6", brightness: 188, fadeMs: 600000 }
   - at: "09:00"
-    set: { color: "#FFF0C0", brightness: 220, fadeMs: 1800000 }
-  - at: "21:00"
+    set: { color: "#FFF8EC", brightness: 220, fadeMs: 600000 }
+  - at: "18:30"
+    set: { color: "#FFD39A", brightness: 170, fadeMs: 600000 }
+  - at: "18:40"
+    set: { color: "#FFB45C", brightness: 120, fadeMs: 600000 }
+  - at: "18:50"
+    set: { color: "#9B4D1E", brightness: 72, fadeMs: 600000 }
+  - at: "19:00"
+    set: { color: "#4D2A3A", brightness: 26, fadeMs: 600000 }
+  - at: "22:30"
+    set: { color: "#1B2A56", brightness: 8, fadeMs: 600000 }
+  - at: "23:30"
     set: { color: "#000000", brightness: 0, fadeMs: 600000 }
 `;
 
@@ -350,7 +370,7 @@ export default function PortalAdminSceneManagePage() {
   }
 
   return (
-    <div className={styles.sceneEditorShell}>
+    <div className={styles.sceneEditorShell} >
       <header className={styles.sceneEditorHeader}>
         <div className={styles.sceneEditorHeaderLeft}>
           <Link href="/portal/admin/scenes" className={styles.sceneEditorBackLink}>
@@ -362,7 +382,7 @@ export default function PortalAdminSceneManagePage() {
         </div>
         {pageError ? <p className={styles.message}>{pageError}</p> : null}
       </header>
-
+ 
       <SceneEditorToolbar
         isDirty={isDirty}
         isBuilding={isBuilding}

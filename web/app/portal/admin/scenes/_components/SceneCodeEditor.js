@@ -6,6 +6,7 @@ import { yaml } from '@codemirror/lang-yaml';
 import { lintGutter } from '@codemirror/lint';
 import { EditorView } from '@codemirror/view';
 import { yamlIndentLinter } from './yamlIndentLinter';
+import { useTheme } from '@/lib/use-theme';
 import styles from '../../../portal.module.css';
 
 const CodeMirror = dynamic(() => import('@uiw/react-codemirror'), {
@@ -24,6 +25,7 @@ const editorTheme = EditorView.theme({
 });
 
 export default function SceneCodeEditor({ value, onChange, readOnly = false }) {
+  const { isDark } = useTheme();
   const extensions = useMemo(
     () => [yaml(), lintGutter(), yamlIndentLinter, editorTheme],
     []
@@ -44,7 +46,7 @@ export default function SceneCodeEditor({ value, onChange, readOnly = false }) {
           bracketMatching: true,
           tabSize: 2,
         }}
-        theme="dark"
+        theme={isDark ? 'dark' : 'light'}
       />
     </div>
   );

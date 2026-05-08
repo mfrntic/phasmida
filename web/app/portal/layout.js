@@ -97,7 +97,7 @@ export default function PortalLayout({ children }) {
             {isAdmin ? (
               <Link href="/portal/admin/scenes" className={navClass(pathname, '/portal/admin/scenes')}>
                 <FiSliders aria-hidden="true" className={styles.navIcon} />
-                <span>Admin Scenes</span>
+                <span>Light Scenes</span>
               </Link>
             ) : null}
           </nav>

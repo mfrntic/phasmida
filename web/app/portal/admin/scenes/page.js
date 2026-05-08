@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiLayers } from 'react-icons/fi';
+import { FiAlertTriangle, FiLayers } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -37,6 +37,7 @@ export default function PortalAdminScenesPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [isLoading, setIsLoading] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [sceneToDelete, setSceneToDelete] = useState(null);
   const [createForm, setCreateForm] = useState({
     name: '',
     description: '',
@@ -44,6 +45,7 @@ export default function PortalAdminScenesPage() {
     scope: 'global',
   });
   const [isCreateMutating, setIsCreateMutating] = useState(false);
+  const [isDeleteMutating, setIsDeleteMutating] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [listNotice, setListNotice] = useState('');
@@ -148,6 +150,46 @@ export default function PortalAdminScenesPage() {
     }
   }
 
+  const handleOpenDeleteModal = useCallback((scene) => {
+    setError('');
+    setNotice('');
+    setSceneToDelete(scene);
+  }, []);
+
+  const handleCloseDeleteModal = useCallback(() => {
+    if (isDeleteMutating) return;
+    setSceneToDelete(null);
+  }, [isDeleteMutating]);
+
+  const handleDeleteScene = useCallback(async () => {
+    if (!coreApiBaseUrl || !sceneToDelete?.id) return;
+
+    setIsDeleteMutating(true);
+    setError('');
+    setNotice('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneToDelete.id}`, {
+        method: 'DELETE',
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setError(extractErrorMessage(payload, 'Failed to delete scene'));
+        return;
+      }
+
+      const deletedName = sceneToDelete.name || 'Unnamed scene';
+      setSceneToDelete(null);
+      setNotice(`Scene deleted: ${deletedName}`);
+      await loadScenes();
+    } catch {
+      setError('Failed to delete scene');
+    } finally {
+      setIsDeleteMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, loadScenes, sceneToDelete]);
+
   function handleFilterChange(setter, value) {
     setter(value);
   }
@@ -160,8 +202,8 @@ export default function PortalAdminScenesPage() {
 
   return (
     <>
-      <h2 className={styles.heading}>All Scenes</h2>
-      <p className={styles.subheading}>Registry pregled svih scena i brzi ulaz u uređivanje.</p>
+      <h2 className={styles.heading}>Light Scenes Builder</h2>
+      <p className={styles.subheading}>This is RGB Light Scenes Builder for managing and creating predefined light scenes for Phasmida RGB Lighting Unit.</p>
 
       <p className={styles.sceneAdminBadge}>Admin only</p>
 
@@ -185,7 +227,7 @@ export default function PortalAdminScenesPage() {
       {listNotice ? <p className={styles.message}>{listNotice}</p> : null}
       {notice ? <p className={styles.sceneNotice}>{notice}</p> : null}
 
-      <ScenesTable scenes={scenes} isLoading={isLoading} />
+      <ScenesTable scenes={scenes} isLoading={isLoading} onDelete={handleOpenDeleteModal} />
 
       <PortalModalShell
         isOpen={isCreateModalOpen}
@@ -264,6 +306,42 @@ export default function PortalAdminScenesPage() {
             </button>
           </div>
         </form>
+      </PortalModalShell>
+
+      <PortalModalShell
+        isOpen={Boolean(sceneToDelete)}
+        onClose={handleCloseDeleteModal}
+        closeDisabled={isDeleteMutating}
+        titleId="scene-delete-title"
+        kicker="Destructive action"
+        title="Delete scene"
+        icon={<FiAlertTriangle size={18} aria-hidden="true" />}
+        iconToneClassName="rgbVerifyIconError"
+        footer={(
+          <>
+            <button type="button" className={styles.ghostButton} onClick={handleCloseDeleteModal} disabled={isDeleteMutating}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+              onClick={handleDeleteScene}
+              disabled={isDeleteMutating}
+            >
+              {isDeleteMutating ? 'Deleting...' : 'Delete scene'}
+            </button>
+          </>
+        )}
+      >
+        <p className={styles.deviceConfirmModalText}>
+          This will permanently delete the scene, all of its versions, compiled plans, and active device assignments linked to it.
+        </p>
+        {sceneToDelete ? (
+          <div className={styles.deviceConfirmModalMeta}>
+            <span className={styles.deviceConfirmModalMetaLabel}>Scene</span>
+            <span className={styles.deviceConfirmModalMetaValue}>{sceneToDelete.name || sceneToDelete.id}</span>
+          </div>
+        ) : null}
       </PortalModalShell>
     </>
   );

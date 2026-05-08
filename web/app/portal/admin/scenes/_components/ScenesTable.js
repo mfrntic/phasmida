@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { FiTrash2 } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 function formatDateTime(value) {
@@ -10,7 +11,7 @@ function formatDateTime(value) {
   return date.toLocaleString('hr-HR');
 }
 
-export default function ScenesTable({ scenes, isLoading }) {
+export default function ScenesTable({ scenes, isLoading, onDelete }) {
   return (
     <div className={styles.tableWrap}>
       <table className={styles.table}>
@@ -56,9 +57,19 @@ export default function ScenesTable({ scenes, isLoading }) {
               <td>{scene.activeVersion || '—'}</td>
               <td>{formatDateTime(scene.updatedAt || scene.createdAt)}</td>
               <td className={styles.tableActionsCell}>
-                <Link href={`/portal/admin/scenes/${scene.id}`} className={styles.ghostButton}>
-                  Open Scene
-                </Link>
+                <div className={styles.rowActionsCompact}>
+                  <Link href={`/portal/admin/scenes/${scene.id}`} className={styles.ghostButton}>
+                    Open Scene
+                  </Link>
+                  <button
+                    type="button"
+                    className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+                    onClick={() => onDelete?.(scene)}
+                  >
+                    <FiTrash2 size={14} aria-hidden="true" />
+                    <span>Delete</span>
+                  </button>
+                </div>
               </td>
             </tr>
           ))}

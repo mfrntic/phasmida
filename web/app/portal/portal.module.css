@@ -4689,11 +4689,12 @@
 .sceneEditorShell {
   display: flex;
   flex-direction: column;
+  margin: calc(clamp(16px, 2vw, 26px) * -1);
   height: calc(100vh - 140px);
   min-height: 520px;
-  border: 1px solid var(--portal-border);
-  border-radius: 12px;
-  background: var(--portal-card-bg);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -4702,9 +4703,9 @@
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 10px clamp(12px, 2vw, 20px);
   border-bottom: 1px solid var(--portal-border);
-  background: var(--portal-surface-soft);
+  background: color-mix(in oklab, var(--portal-surface-soft) 70%, transparent);
 }
 
 .sceneEditorHeaderLeft {
@@ -4752,9 +4753,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 6px 10px;
+  padding: 6px clamp(10px, 2vw, 18px);
   border-bottom: 1px solid var(--portal-border);
-  background: color-mix(in oklab, var(--portal-card-bg) 70%, var(--portal-surface-soft));
+  background: color-mix(in oklab, var(--portal-card-bg) 62%, var(--portal-surface-soft));
 }
 
 .sceneEditorToolbarGroup {
@@ -4960,7 +4961,7 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  background: #1e1e1e;
+  background: color-mix(in oklab, var(--portal-card-bg) 74%, #000);
 }
 
 .sceneCodeMirrorWrap {
@@ -4982,12 +4983,34 @@
 /* Output panel */
 
 .sceneOutputPanel {
+  --scene-console-bg: var(--portal-card-bg);
+  --scene-console-header-bg: var(--portal-surface-soft);
+  --scene-console-divider: var(--portal-border);
+  --scene-console-hover-bg: var(--portal-nav-hover);
+  --scene-console-text: var(--portal-text);
+  --scene-console-text-dim: var(--portal-text-dim);
+  --scene-console-ok: #2f8f63;
+  --scene-console-warn: #9a6b17;
+  --scene-console-error: #c4554d;
   border-top: 1px solid var(--portal-border);
-  background: #181818;
-  color: #e0e0e0;
+  background: var(--scene-console-bg);
+  color: var(--scene-console-text);
   display: flex;
   flex-direction: column;
-  max-height: 280px;
+  min-height: 220px;
+  max-height: min(44vh, 420px);
+}
+
+:global(html.dark) .sceneOutputPanel {
+  --scene-console-bg: color-mix(in oklab, var(--portal-card-bg) 72%, #000);
+  --scene-console-header-bg: color-mix(in oklab, var(--portal-surface-soft) 42%, #000);
+  --scene-console-divider: color-mix(in oklab, var(--portal-border) 70%, #000);
+  --scene-console-hover-bg: color-mix(in oklab, var(--portal-surface-soft) 45%, #000);
+  --scene-console-text: color-mix(in oklab, var(--portal-text) 92%, #fff);
+  --scene-console-text-dim: color-mix(in oklab, var(--portal-text-dim) 90%, #d6ddd8);
+  --scene-console-ok: #89d185;
+  --scene-console-warn: #e6c07b;
+  --scene-console-error: #f48771;
 }
 
 .sceneOutputHeader {
@@ -4995,8 +5018,8 @@
   justify-content: space-between;
   align-items: center;
   padding: 4px 10px;
-  border-bottom: 1px solid #2a2a2a;
-  background: #1f1f1f;
+  border-bottom: 1px solid var(--scene-console-divider);
+  background: var(--scene-console-header-bg);
 }
 
 .sceneOutputTabs {
@@ -5008,7 +5031,7 @@
   padding: 4px 10px;
   border: none;
   background: transparent;
-  color: #9aa0a6;
+  color: var(--scene-console-text-dim);
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -5016,10 +5039,10 @@
   cursor: pointer;
   border-bottom: 2px solid transparent;
 }
-.sceneOutputTab:hover { color: #e0e0e0; }
+.sceneOutputTab:hover { color: var(--scene-console-text); }
 
 .sceneOutputTabActive {
-  color: #ffffff;
+  color: var(--scene-console-text);
   border-bottom-color: var(--portal-accent);
 }
 
@@ -5037,13 +5060,13 @@
   padding: 0;
   border: none;
   background: transparent;
-  color: #9aa0a6;
+  color: var(--scene-console-text-dim);
   border-radius: 4px;
   cursor: pointer;
 }
 .sceneOutputIconBtn:hover {
-  background: #2a2a2a;
-  color: #ffffff;
+  background: var(--scene-console-hover-bg);
+  color: var(--scene-console-text);
 }
 
 .sceneOutputBody {
@@ -5057,7 +5080,7 @@
 
 .sceneOutputEmpty {
   margin: 8px 0;
-  color: #6e7781;
+  color: var(--scene-console-text-dim);
   font-style: italic;
 }
 
@@ -5070,7 +5093,7 @@
 }
 
 .sceneOutputLineTs {
-  color: #6e7781;
+  color: var(--scene-console-text-dim);
   flex: 0 0 auto;
 }
 
@@ -5078,9 +5101,9 @@
   flex: 1 1 auto;
 }
 
-.sceneOutputLineError { color: #f48771; }
-.sceneOutputLineOk { color: #89d185; }
-.sceneOutputLineWarn { color: #e6c07b; }
+.sceneOutputLineError { color: var(--scene-console-error); }
+.sceneOutputLineOk { color: var(--scene-console-ok); }
+.sceneOutputLineWarn { color: var(--scene-console-warn); }
 
 .sceneOutputRuntime {
   padding: 4px 0;
@@ -5094,13 +5117,13 @@
 .sceneOutputRuntimeTable th {
   text-align: left;
   padding: 4px 10px 4px 0;
-  color: #9aa0a6;
+  color: var(--scene-console-text-dim);
   font-weight: 600;
   width: 140px;
   vertical-align: top;
 }
 .sceneOutputRuntimeTable td {
   padding: 4px 0;
-  color: #e0e0e0;
+  color: var(--scene-console-text);
   vertical-align: top;
 }

@@ -9,6 +9,8 @@ async function sceneRoutes (fastify) {
   const scenesCol = () => fastify.mongo.db.collection('scenes')
   const versionsCol = () => fastify.mongo.db.collection('scene_versions')
   const compiledCol = () => fastify.mongo.db.collection('scene_compiled_daily')
+  const assignmentsCol = () => fastify.mongo.db.collection('scene_assignments')
+  const runtimeCol = () => fastify.mongo.db.collection('scene_runtime')
 
   function buildSceneAccessQuery (authUser) {
     const ownerIdValue = String(authUser._id)
@@ -186,6 +188,49 @@ async function sceneRoutes (fastify) {
     const result = await scenesCol().insertOne(doc)
     reply.code(201)
     return { id: result.insertedId, ...doc }
+  })
+
+  fastify.delete('/:id', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Delete scene and related versions/runtime data',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      },
+      response: {
+        204: { description: 'Scene deleted.' }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const assignments = await assignmentsCol()
+      .find({ sceneId: scene._id }, { projection: { deviceId: 1 } })
+      .toArray()
+
+    const deviceIds = assignments
+      .map((assignment) => assignment.deviceId)
+      .filter(Boolean)
+
+    await versionsCol().deleteMany({ sceneId: scene._id })
+    await compiledCol().deleteMany({ sceneId: scene._id })
+    await assignmentsCol().deleteMany({ sceneId: scene._id })
+
+    if (deviceIds.length > 0) {
+      await runtimeCol().deleteMany({ deviceId: { $in: deviceIds } })
+    }
+
+    await scenesCol().deleteOne({ _id: scene._id })
+
+    reply.code(204).send()
   })
 
   fastify.post('/:id/versions', {
