@@ -574,7 +574,8 @@ async function deviceRoutes (fastify) {
             color: '#000000',
             brightness: 0,
             fadeMs: 0
-          }
+          },
+          lastError: null
         }
       },
       { upsert: true }
@@ -587,6 +588,20 @@ async function deviceRoutes (fastify) {
     const slug = normalizeMacToSlug(device.mac_address)
 
     if (!statusDoc?.online || !slug) {
+      await fastify.mongo.db.collection('scene_runtime').updateOne(
+        { deviceId: device._id },
+        {
+          $set: {
+            updatedAt: now,
+            // No immediate OFF command was sent, so clear sent markers to force next PLAY dispatch.
+            lastSentState: null,
+            lastCommandAt: null,
+            lastCmdId: null
+          }
+        },
+        { upsert: true }
+      )
+
       if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
         await fastify.sceneWorker.trigger()
       }
@@ -632,6 +647,21 @@ async function deviceRoutes (fastify) {
       fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
     } catch (err) {
       fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish scene stop command')
+
+      await fastify.mongo.db.collection('scene_runtime').updateOne(
+        { deviceId: device._id },
+        {
+          $set: {
+            updatedAt: now,
+            // OFF dispatch failed, force next PLAY dispatch.
+            lastSentState: null,
+            lastCommandAt: null,
+            lastCmdId: null
+          }
+        },
+        { upsert: true }
+      )
+
       if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
         await fastify.sceneWorker.trigger()
       }
@@ -643,6 +673,24 @@ async function deviceRoutes (fastify) {
         warning: 'Scene assignment disabled, but OFF command dispatch failed.'
       }
     }
+
+    await fastify.mongo.db.collection('scene_runtime').updateOne(
+      { deviceId: device._id },
+      {
+        $set: {
+          updatedAt: now,
+          lastSentState: {
+            color: '#000000',
+            brightness: 0,
+            fadeMs: 0
+          },
+          lastCommandAt: now,
+          lastCmdId: cmdId,
+          lastError: null
+        }
+      },
+      { upsert: true }
+    )
 
     if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
       await fastify.sceneWorker.trigger()

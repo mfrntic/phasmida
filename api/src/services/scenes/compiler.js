@@ -117,9 +117,7 @@ function normalizeResolvedEvents (schedule) {
       throw createCompileError('INVALID_COLOR', `schedule[${index}].set.color must be #RRGGBB`)
     }
 
-    if (!Number.isInteger(set.brightness) || set.brightness < 0 || set.brightness > 255) {
-      throw createCompileError('INVALID_BRIGHTNESS', `schedule[${index}].set.brightness must be integer 0..255`)
-    }
+    const brightness = normalizeBrightness(set, index)
 
     const fadeMs = set.fadeMs == null ? 0 : set.fadeMs
     if (!Number.isInteger(fadeMs) || fadeMs < 0 || fadeMs > 600000) {
@@ -138,7 +136,7 @@ function normalizeResolvedEvents (schedule) {
       },
       set: {
         color: set.color.toUpperCase(),
-        brightness: set.brightness,
+        brightness,
         fadeMs
       }
     })
@@ -170,6 +168,23 @@ function buildSegments (resolvedEvents) {
   }
 
   return segments
+}
+
+function normalizeBrightness (set, index) {
+  const hasBrightness = set.brightness != null
+
+  if (set.brightnessPct != null) {
+    throw createCompileError('INVALID_BRIGHTNESS', `schedule[${index}].set.brightnessPct is not supported; use brightness (0..100)`)
+  }
+
+  if (hasBrightness) {
+    if (!Number.isInteger(set.brightness) || set.brightness < 0 || set.brightness > 100) {
+      throw createCompileError('INVALID_BRIGHTNESS', `schedule[${index}].set.brightness must be integer 0..100`)
+    }
+    return Math.round((set.brightness * 255) / 100)
+  }
+
+  throw createCompileError('INVALID_BRIGHTNESS', `schedule[${index}].set must include brightness (0..100)`)
 }
 
 function normalizeSource (source) {

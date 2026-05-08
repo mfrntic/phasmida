@@ -22,29 +22,29 @@ mode: fixed
 
 schedule:
   - at: "06:30"
-    set: { color: "#120B18", brightness: 4, fadeMs: 0 }
+    set: { color: "#120B18", brightness: 2, fadeMs: 0 }
   - at: "06:40"
-    set: { color: "#2A1410", brightness: 18, fadeMs: 600000 }
+    set: { color: "#2A1410", brightness: 7, fadeMs: 600000 }
   - at: "06:50"
-    set: { color: "#5C2F18", brightness: 42, fadeMs: 600000 }
+    set: { color: "#5C2F18", brightness: 16, fadeMs: 600000 }
   - at: "07:00"
-    set: { color: "#A35A1F", brightness: 78, fadeMs: 600000 }
+    set: { color: "#A35A1F", brightness: 31, fadeMs: 600000 }
   - at: "07:10"
-    set: { color: "#FFD7A8", brightness: 132, fadeMs: 600000 }
+    set: { color: "#FFD7A8", brightness: 52, fadeMs: 600000 }
   - at: "07:20"
-    set: { color: "#FFF3D6", brightness: 188, fadeMs: 600000 }
+    set: { color: "#FFF3D6", brightness: 74, fadeMs: 600000 }
   - at: "09:00"
-    set: { color: "#FFF8EC", brightness: 220, fadeMs: 600000 }
+    set: { color: "#FFF8EC", brightness: 86, fadeMs: 600000 }
   - at: "18:30"
-    set: { color: "#FFD39A", brightness: 170, fadeMs: 600000 }
+    set: { color: "#FFD39A", brightness: 67, fadeMs: 600000 }
   - at: "18:40"
-    set: { color: "#FFB45C", brightness: 120, fadeMs: 600000 }
+    set: { color: "#FFB45C", brightness: 47, fadeMs: 600000 }
   - at: "18:50"
-    set: { color: "#9B4D1E", brightness: 72, fadeMs: 600000 }
+    set: { color: "#9B4D1E", brightness: 28, fadeMs: 600000 }
   - at: "19:00"
-    set: { color: "#4D2A3A", brightness: 26, fadeMs: 600000 }
+    set: { color: "#4D2A3A", brightness: 10, fadeMs: 600000 }
   - at: "22:30"
-    set: { color: "#1B2A56", brightness: 8, fadeMs: 600000 }
+    set: { color: "#1B2A56", brightness: 3, fadeMs: 600000 }
   - at: "23:30"
     set: { color: "#000000", brightness: 0, fadeMs: 600000 }
 `;
@@ -88,6 +88,7 @@ export default function PortalAdminSceneManagePage() {
   const [pageError, setPageError] = useState('');
 
   const runtimePollRef = useRef(null);
+  const playAfterStopHintRef = useRef(false);
 
   const isDirty = yamlSource !== savedYamlSource;
 
@@ -309,6 +310,10 @@ export default function PortalAdminSceneManagePage() {
         return;
       }
       appendLog('ok', `Assigned to device ${targetDeviceId}. Polling runtime…`);
+      if (playAfterStopHintRef.current) {
+        appendLog('info', 'Post-STOP PLAY: forced redispatch path is armed (runtime sent-state was reset).');
+        playAfterStopHintRef.current = false;
+      }
 
       startRuntimePolling(targetDeviceId);
     } catch {
@@ -344,6 +349,7 @@ export default function PortalAdminSceneManagePage() {
       } else {
         appendLog('ok', 'Scene stopped and OFF command dispatched.');
       }
+      playAfterStopHintRef.current = true;
 
       stopRuntimePolling();
       const data = await fetchRuntimeOnce(targetDeviceId);
