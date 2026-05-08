@@ -2,7 +2,8 @@
 title: 'Frontend v1.4 Admin Scenes UI (Create + Manage Predefined Scenes)'
 type: 'story'
 created: '2026-05-08'
-status: 'proposed'
+status: 'in-progress'
+baseline_commit: 'b47e0449224e2abc6ef95a2f8d7272ac788ef6af'
 language: 'hr'
 context:
   - '{project-root}/web/app/portal/admin'

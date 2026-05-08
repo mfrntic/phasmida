@@ -12,10 +12,30 @@ const { buildEmailVerificationService } = require('../../services/email-verifica
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
   const users = () => fastify.mongo.db.collection('users')
+  const scenes = () => fastify.mongo.db.collection('scenes')
   const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
   const authService = buildAuthService(fastify)
   const verificationService = buildEmailVerificationService(fastify, authService)
   const adminUserService = buildAdminUserService(fastify)
+
+  function escapeRegex (value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+
+  function serializeScene (scene) {
+    return {
+      id: String(scene._id),
+      name: scene.name,
+      description: scene.description || null,
+      scope: scene.scope,
+      status: scene.status || 'draft',
+      timezone: scene.timezone || 'UTC',
+      activeVersion: scene.activeVersion || null,
+      ownerId: scene.ownerId ? String(scene.ownerId) : null,
+      createdAt: scene.createdAt,
+      updatedAt: scene.updatedAt
+    }
+  }
 
   // POST /admin/devices — issue a new API key
   fastify.post('/devices', {
@@ -146,6 +166,85 @@ async function adminRoutes (fastify) {
       created_at: d.created_at,
       last_seen_at: d.last_seen_at
     }))
+  })
+
+  // GET /admin/scenes — list all scenes
+  fastify.get('/scenes', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'List all scenes',
+      description: 'Returns all scenes in registry for admins, with optional filtering.',
+      security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          q: { type: 'string', minLength: 1, maxLength: 120 },
+          scope: { type: 'string', enum: ['all', 'global', 'user'] },
+          status: { type: 'string', enum: ['all', 'draft', 'active'] }
+        }
+      },
+      response: {
+        200: {
+          description: 'Filtered scenes list for admin.',
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                  description: { type: 'string', nullable: true },
+                  scope: { type: 'string' },
+                  status: { type: 'string' },
+                  timezone: { type: 'string' },
+                  activeVersion: { type: 'integer', nullable: true },
+                  ownerId: { type: 'string', nullable: true },
+                  createdAt: { type: 'string', format: 'date-time' },
+                  updatedAt: { type: 'string', format: 'date-time' }
+                }
+              }
+            },
+            total: { type: 'integer', minimum: 0 }
+          }
+        }
+      }
+    }
+  }, async (request) => {
+    const queryText = String(request.query.q || '').trim()
+    const scope = request.query.scope
+    const status = request.query.status
+    const filter = {}
+
+    if (scope && scope !== 'all') {
+      filter.scope = scope
+    }
+
+    if (status && status !== 'all') {
+      filter.status = status
+    }
+
+    if (queryText) {
+      const regex = new RegExp(escapeRegex(queryText), 'i')
+      filter.$or = [
+        { name: regex },
+        { description: regex }
+      ]
+    }
+
+    const docs = await scenes()
+      .find(filter)
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .limit(500)
+      .toArray()
+
+    return {
+      data: docs.map(serializeScene),
+      total: docs.length
+    }
   })
 
   // GET /admin/devices/:id — single device

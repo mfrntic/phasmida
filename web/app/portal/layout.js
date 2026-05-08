@@ -3,14 +3,15 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
-import { FiFeather, FiGrid, FiMonitor, FiServer, FiUser, FiUsers } from 'react-icons/fi';
+import { FiFeather, FiGrid, FiMonitor, FiServer, FiSliders, FiUser, FiUsers } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import PortalUserMenu from './components/PortalUserMenu';
 import ThemeToggleIcon from './components/ThemeToggleIcon';
 import styles from './portal.module.css';
 
 function navClass(pathname, href) {
-  return pathname === href ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem;
+  const isActive = pathname === href || pathname?.startsWith(`${href}/`);
+  return isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem;
 }
 
 export default function PortalLayout({ children }) {
@@ -91,6 +92,12 @@ export default function PortalLayout({ children }) {
               <Link href="/portal/admin/devices" className={navClass(pathname, '/portal/admin/devices')}>
                 <FiServer aria-hidden="true" className={styles.navIcon} />
                 <span>All Devices</span>
+              </Link>
+            ) : null}
+            {isAdmin ? (
+              <Link href="/portal/admin/scenes" className={navClass(pathname, '/portal/admin/scenes')}>
+                <FiSliders aria-hidden="true" className={styles.navIcon} />
+                <span>Admin Scenes</span>
               </Link>
             ) : null}
           </nav>

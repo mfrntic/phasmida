@@ -10,6 +10,37 @@ async function sceneRoutes (fastify) {
   const versionsCol = () => fastify.mongo.db.collection('scene_versions')
   const compiledCol = () => fastify.mongo.db.collection('scene_compiled_daily')
 
+  function buildSceneAccessQuery (authUser) {
+    const ownerIdValue = String(authUser._id)
+
+    return {
+      $or: [
+        { scope: 'global' },
+        { ownerId: authUser._id },
+        { ownerId: ownerIdValue }
+      ]
+    }
+  }
+
+  function escapeRegex (value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  }
+
+  function serializeScene (scene) {
+    return {
+      id: String(scene._id),
+      name: scene.name,
+      description: scene.description || null,
+      scope: scene.scope,
+      status: scene.status || 'draft',
+      timezone: scene.timezone || 'UTC',
+      activeVersion: scene.activeVersion || null,
+      ownerId: scene.ownerId ? String(scene.ownerId) : null,
+      createdAt: scene.createdAt,
+      updatedAt: scene.updatedAt
+    }
+  }
+
   async function getAccessibleScene (sceneId, authUser) {
     if (!ObjectId.isValid(sceneId)) return null
 
@@ -22,6 +53,60 @@ async function sceneRoutes (fastify) {
 
     return null
   }
+
+  fastify.get('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'List scenes available to current user',
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          q: { type: 'string', minLength: 1, maxLength: 120 },
+          scope: { type: 'string', enum: ['all', 'global', 'user'] },
+          status: { type: 'string', enum: ['all', 'draft', 'active'] }
+        }
+      }
+    }
+  }, async (request) => {
+    const filterParts = [buildSceneAccessQuery(request.authUser)]
+    const queryText = String(request.query.q || '').trim()
+    const scope = request.query.scope
+    const status = request.query.status
+
+    if (scope && scope !== 'all') {
+      filterParts.push({ scope })
+    }
+
+    if (status && status !== 'all') {
+      filterParts.push({ status })
+    }
+
+    if (queryText) {
+      const regex = new RegExp(escapeRegex(queryText), 'i')
+      filterParts.push({
+        $or: [
+          { name: regex },
+          { description: regex }
+        ]
+      })
+    }
+
+    const filter = filterParts.length === 1 ? filterParts[0] : { $and: filterParts }
+
+    const scenes = await scenesCol()
+      .find(filter, {
+        sort: { updatedAt: -1, createdAt: -1 },
+        limit: 200
+      })
+      .toArray()
+
+    return {
+      data: scenes.map(serializeScene),
+      total: scenes.length
+    }
+  })
 
   fastify.post('/', {
     preHandler: fastify.verifyUserJwt,
