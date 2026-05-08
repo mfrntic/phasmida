@@ -137,6 +137,25 @@ async function ensureCollections (db, log) {
   await ensureCollection(db, log, 'care_log')
   await db.collection('care_log').createIndex({ biosystem_id: 1, occurred_at: -1 })
   await db.collection('care_log').createIndex({ owner_id: 1 })
+
+  await ensureCollection(db, log, 'scenes')
+  await db.collection('scenes').createIndex({ scope: 1, updatedAt: -1 })
+  await db.collection('scenes').createIndex({ ownerId: 1, updatedAt: -1 })
+
+  await ensureCollection(db, log, 'scene_versions')
+  await db.collection('scene_versions').createIndex({ sceneId: 1, version: 1 }, { unique: true })
+  await db.collection('scene_versions').createIndex({ sceneId: 1, createdAt: -1 })
+
+  await ensureCollection(db, log, 'scene_compiled_daily')
+  await db.collection('scene_compiled_daily').createIndex({ sceneId: 1, sceneVersion: 1, effectiveDate: 1 }, { unique: true })
+  await db.collection('scene_compiled_daily').createIndex({ effectiveDate: 1, compiledAt: -1 })
+
+  await ensureCollection(db, log, 'scene_assignments')
+  await db.collection('scene_assignments').createIndex({ deviceId: 1 }, { unique: true })
+  await db.collection('scene_assignments').createIndex({ sceneId: 1, enabled: 1 })
+
+  await ensureCollection(db, log, 'scene_runtime')
+  await db.collection('scene_runtime').createIndex({ deviceId: 1 }, { unique: true })
 }
 
 module.exports = fp(

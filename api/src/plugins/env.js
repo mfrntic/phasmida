@@ -101,6 +101,18 @@ const schema = {
     PROBE_INACTIVE_MINUTES: {
       type: 'integer',
       default: 10
+    },
+    SCENES_ENABLED: {
+      type: 'boolean',
+      default: false
+    },
+    SCENES_TICK_MS: {
+      type: 'integer',
+      default: 20000
+    },
+    SCENES_REFRESH_BEFORE_MS: {
+      type: 'integer',
+      default: 600000
     }
   }
 }

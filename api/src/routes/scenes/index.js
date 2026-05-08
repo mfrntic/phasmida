@@ -1,0 +1,393 @@
+'use strict'
+
+const { ObjectId } = require('mongodb')
+const { compileFixedScene } = require('../../services/scenes/compiler')
+const { getDateInTimezone } = require('../../services/scenes/worker')
+const { sendError } = require('../../utils/http-errors')
+
+async function sceneRoutes (fastify) {
+  const scenesCol = () => fastify.mongo.db.collection('scenes')
+  const versionsCol = () => fastify.mongo.db.collection('scene_versions')
+  const compiledCol = () => fastify.mongo.db.collection('scene_compiled_daily')
+
+  async function getAccessibleScene (sceneId, authUser) {
+    if (!ObjectId.isValid(sceneId)) return null
+
+    const scene = await scenesCol().findOne({ _id: new ObjectId(sceneId) })
+    if (!scene) return null
+
+    if (authUser.role === 'admin') return scene
+    if (scene.scope === 'global') return scene
+    if (scene.ownerId && String(scene.ownerId) === String(authUser._id)) return scene
+
+    return null
+  }
+
+  fastify.post('/', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Create a new scene (MVP fixed-only)',
+      body: {
+        type: 'object',
+        required: ['name'],
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 120 },
+          description: { type: 'string', maxLength: 400 },
+          scope: { type: 'string', enum: ['user', 'global'] },
+          timezone: { type: 'string', minLength: 1, default: 'UTC' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const now = new Date()
+    const scope = request.body.scope || 'user'
+
+    if (scope === 'global' && request.authUser.role !== 'admin') {
+      return sendError(reply, 403, 'FORBIDDEN', 'Only admin can create global scenes')
+    }
+
+    const doc = {
+      name: request.body.name.trim(),
+      scope,
+      ownerId: scope === 'global' ? null : request.authUser._id,
+      status: 'draft',
+      description: request.body.description || null,
+      timezone: request.body.timezone || 'UTC',
+      activeVersion: null,
+      createdAt: now,
+      updatedAt: now
+    }
+
+    const result = await scenesCol().insertOne(doc)
+    reply.code(201)
+    return { id: result.insertedId, ...doc }
+  })
+
+  fastify.post('/:id/versions', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Upload scene YAML version and compile for today',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['yamlSource'],
+        additionalProperties: false,
+        properties: {
+          yamlSource: { type: 'string', minLength: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const latest = await versionsCol().find(
+      { sceneId: scene._id },
+      { sort: { version: -1 }, limit: 1 }
+    ).next()
+    const nextVersion = (latest?.version || 0) + 1
+
+    const now = new Date()
+    let compiledPlan = null
+    let compileStatus = 'ok'
+    let compileErrors = []
+
+    try {
+      const effectiveDate = getDateInTimezone(now, scene.timezone || 'UTC')
+      compiledPlan = compileFixedScene({
+        yamlSource: request.body.yamlSource,
+        sceneId: scene._id,
+        sceneVersion: nextVersion,
+        effectiveDate
+      })
+
+      await compiledCol().updateOne(
+        {
+          sceneId: scene._id,
+          sceneVersion: nextVersion,
+          effectiveDate
+        },
+        {
+          $set: {
+            sceneId: scene._id,
+            sceneVersion: nextVersion,
+            effectiveDate,
+            timezone: compiledPlan.timezone,
+            days: compiledPlan.days,
+            compiledPlan,
+            compileSourceHash: compiledPlan.sourceHash,
+            compiledAt: compiledPlan.compiledAt
+          }
+        },
+        { upsert: true }
+      )
+    } catch (err) {
+      compileStatus = 'failed'
+      compileErrors = [{ code: err.code || 'COMPILE_ERROR', message: err.message }]
+    }
+
+    const versionDoc = {
+      sceneId: scene._id,
+      version: nextVersion,
+      yamlSource: request.body.yamlSource,
+      sourceHash: compiledPlan?.sourceHash || null,
+      compileStatus,
+      compileErrors,
+      normalizedMeta: {
+        mode: 'fixed',
+        timezone: scene.timezone || 'UTC'
+      },
+      createdAt: now
+    }
+
+    const inserted = await versionsCol().insertOne(versionDoc)
+
+    await scenesCol().updateOne(
+      { _id: scene._id },
+      { $set: { updatedAt: now } }
+    )
+
+    reply.code(201)
+    return {
+      id: inserted.insertedId,
+      sceneId: scene._id,
+      version: nextVersion,
+      compileStatus,
+      compileErrors,
+      compiledPlan
+    }
+  })
+
+  fastify.post('/:id/activate-version/:version', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Activate scene version',
+      params: {
+        type: 'object',
+        required: ['id', 'version'],
+        properties: {
+          id: { type: 'string' },
+          version: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const versionDoc = await versionsCol().findOne({
+      sceneId: scene._id,
+      version: request.params.version
+    })
+
+    if (!versionDoc) {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'Scene version not found')
+    }
+
+    if (versionDoc.compileStatus !== 'ok') {
+      return sendError(reply, 409, 'SCENE_COMPILE_FAILED', 'Cannot activate a failed compile version')
+    }
+
+    await scenesCol().updateOne(
+      { _id: scene._id },
+      {
+        $set: {
+          activeVersion: versionDoc.version,
+          status: 'active',
+          updatedAt: new Date()
+        }
+      }
+    )
+
+    return {
+      sceneId: scene._id,
+      activeVersion: versionDoc.version,
+      status: 'active'
+    }
+  })
+
+  fastify.post('/:id/compile', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Compile scene version for selected date',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      },
+      querystring: {
+        type: 'object',
+        required: ['date'],
+        properties: {
+          date: { type: 'string' },
+          version: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const effectiveDate = request.query.date
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
+      return sendError(reply, 400, 'INVALID_DATE', 'date must be in YYYY-MM-DD format')
+    }
+
+    const sceneVersion = request.query.version || scene.activeVersion
+    if (!sceneVersion) {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'No active scene version found')
+    }
+
+    const versionDoc = await versionsCol().findOne({
+      sceneId: scene._id,
+      version: sceneVersion
+    })
+
+    if (!versionDoc) {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'Scene version not found')
+    }
+
+    let compiledPlan = null
+    let compileStatus = 'ok'
+    let compileErrors = []
+
+    try {
+      compiledPlan = compileFixedScene({
+        yamlSource: versionDoc.yamlSource,
+        sceneId: scene._id,
+        sceneVersion,
+        effectiveDate
+      })
+
+      await compiledCol().updateOne(
+        {
+          sceneId: scene._id,
+          sceneVersion,
+          effectiveDate
+        },
+        {
+          $set: {
+            sceneId: scene._id,
+            sceneVersion,
+            effectiveDate,
+            timezone: compiledPlan.timezone,
+            days: compiledPlan.days,
+            compiledPlan,
+            compileSourceHash: compiledPlan.sourceHash,
+            compiledAt: compiledPlan.compiledAt
+          }
+        },
+        { upsert: true }
+      )
+
+      await versionsCol().updateOne(
+        { _id: versionDoc._id },
+        {
+          $set: {
+            sourceHash: compiledPlan.sourceHash,
+            compileStatus: 'ok',
+            compileErrors: []
+          }
+        }
+      )
+    } catch (err) {
+      compileStatus = 'failed'
+      compileErrors = [{ code: err.code || 'COMPILE_ERROR', message: err.message }]
+
+      await versionsCol().updateOne(
+        { _id: versionDoc._id },
+        {
+          $set: {
+            compileStatus,
+            compileErrors
+          }
+        }
+      )
+    }
+
+    if (compileStatus !== 'ok') {
+      return sendError(reply, 409, 'SCENE_COMPILE_FAILED', compileErrors[0]?.message || 'Scene compile failed')
+    }
+
+    return {
+      sceneId: scene._id,
+      sceneVersion,
+      effectiveDate,
+      compileStatus,
+      compileErrors,
+      compiledPlan
+    }
+  })
+
+  fastify.get('/:id/compiled', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Scenes'],
+      summary: 'Get compiled plan for scene date',
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string' }
+        }
+      },
+      querystring: {
+        type: 'object',
+        properties: {
+          date: { type: 'string' },
+          version: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const scene = await getAccessibleScene(request.params.id, request.authUser)
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const version = request.query.version || scene.activeVersion
+    if (!version) {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'No active scene version found')
+    }
+
+    const effectiveDate = request.query.date || getDateInTimezone(new Date(), scene.timezone || 'UTC')
+
+    const compiled = await compiledCol().findOne({
+      sceneId: scene._id,
+      sceneVersion: version,
+      effectiveDate
+    })
+
+    if (!compiled) {
+      return sendError(reply, 404, 'COMPILED_PLAN_NOT_FOUND', 'Compiled plan not found for selected date/version')
+    }
+
+    return {
+      sceneId: scene._id,
+      sceneVersion: version,
+      effectiveDate,
+      compiledPlan: compiled.compiledPlan
+    }
+  })
+}
+
+module.exports = sceneRoutes

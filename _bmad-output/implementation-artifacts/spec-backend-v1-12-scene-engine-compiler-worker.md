@@ -1,6 +1,6 @@
 # Spec Backend v1.12 — Scene Engine, YAML Compiler i 24/7 Worker
 
-Status: Draft for implementation  
+Status: Faza A (Phase 1) implemented  
 Owner: Backend + Frontend Portal  
 Date: 2026-05-08
 
@@ -14,7 +14,7 @@ Ovaj dokument definira kako u Phasmida projektu implementirati scene sustav za R
 - dovoljno moćan za napredne slučajeve (sunrise/sunset, daily recompilation),
 - operativno stabilan za 24/7 izvršavanje.
 
-Cilj je izbjegnuti "magiju" i nepredvidivo ponašanje: scene se pišu u YAML-u, kompajliraju u deterministički dnevni plan i izvršavaju kroz dedicated worker proces u `api` domenu.
+Cilj je izbjegnuti "magiju" i nepredvidivo ponašanje: scene se pišu u YAML-u, kompajliraju u deterministički dnevni plan i izvršavaju kroz kontinuirani worker loop u `api` domeni.
 
 ---
 
@@ -35,9 +35,10 @@ Zaključak: ne gradimo od nule, nego dodajemo scene sloj iznad postojećeg comma
 
 ### In-scope
 
-- YAML scene authoring model (fixed + solar + mixed)
+- YAML scene authoring model roadmap (fixed + solar + mixed)
+- MVP implementacija (Faza A): fixed mode only
 - Scene compiler: `YAML -> Compiled Daily Plan`
-- Dedicated 24/7 scene worker u API repou
+- 24/7 scene worker loop u API servisu
 - Recompile triggeri (scene update, daily rollover, lokacija/timezone change)
 - Device assignment model (`device -> active scene`)
 - Runtime izvršavanje i watchdog-aware refresh
@@ -68,19 +69,39 @@ Zaključak: ne gradimo od nule, nego dodajemo scene sloj iznad postojećeg comma
 3. Scene Runtime Service
 - Učitava compiled plan i računa `desired state` po timestampu.
 
-4. Scene Worker (dedicated process)
+4. Scene Worker (kontinuirani loop)
 - 24/7 loop za izvršavanje.
 - Slanje `set-light` komandi preko postojećeg MQTT command toka.
 - Watchdog refresh i online/offline handling.
 
-## 4.2 Deployment princip
+## 4.2 Deployment princip (pojednostavljeno za Fazu 1)
 
-Worker je zaseban proces unutar `api` projekta (npr. `npm run worker:scenes`), a ne dio web aplikacije.
+Za Fazu 1 worker loop radi unutar API servisa (isti deploy unit), bez zasebnog servisa i bez CRON scheduler-a.
+
+Praktično:
+- API proces na startupu pokreće scene loop.
+- Loop radi periodički tick (npr. svakih 20s).
+- Daily rollover i refresh se rješavaju u istom loopu.
 
 Razlog:
-- web nije 24/7 runtime,
-- API infra i MQTT kontekst su već na backendu,
-- worker je lakše skalirati i nadzirati kao odvojeni proces.
+- najmanje operativne kompleksnosti za MVP,
+- nema dupliranja deployment konfiguracije,
+- API već ima MQTT i DB kontekst koji loop treba.
+
+Terminologija (kratko):
+- "API replika" = jedna pokrenuta instanca API procesa.
+- Za MVP koristiti 1 repliku (jedan API proces) da se izbjegnu dupli scene sendovi bez leader locka.
+
+## 4.3 Zašto CRON nije potreban u v1.12
+
+Ako loop kontinuirano radi, CRON ne donosi dodatnu vrijednost za core runtime.
+
+U ovom modelu:
+- promjena segmenta se hvata na regularnom ticku,
+- watchdog refresh se odlučuje na regularnom ticku,
+- daily rollover se detektira i obrađuje na regularnom ticku.
+
+CRON može biti opcionalan kasnije za housekeeping poslove, ali nije dio obavezne scene runtime petlje.
 
 ---
 
@@ -199,6 +220,42 @@ Polja:
 - `color`: obavezno, `#RRGGBB`
 - `brightness`: obavezno, integer `0..255`
 - `fadeMs`: opcionalno, integer `0..600000`, default `0`
+
+### 5.3.7.1 Semantika fade-a (bitno)
+
+`fadeMs` ne definira samo trajanje, nego tranziciju iz **prethodnog aktivnog scene statea** u **novi target state** iz trenutnog eventa.
+
+To znači:
+
+- `from` stanje je uvijek posljednji aktivni `desired state` (boja + brightness) neposredno prije novog eventa
+- `to` stanje je `set.color` + `set.brightness` novog eventa
+- worker ne navodi eksplicitno `from` u YAML-u; `from` je implicitno određeno sekvencom eventa
+
+Praktično:
+
+- `fadeMs: 0` -> instant switch na novi state
+- `fadeMs > 0` -> firmware radi linearnu tranziciju od prethodnog statea prema novom
+
+### 5.3.7.2 Dawn / Dusk primjer
+
+Ako scena počinje noću s crnim stateom (`#000000`, `brightness: 0`):
+
+- događaj u 07:00 s `set: { color: "#2A1B10", brightness: 20, fadeMs: 900000 }`
+  -> fade ide od noćnog mraka prema ranom jutarnjem svjetlu
+
+- događaj u 09:00 s `set: { color: "#FFF0C0", brightness: 220, fadeMs: 1800000 }`
+  -> fade ide od ranog jutarnjeg tona prema jačem dnevnom svjetlu
+
+Za suton:
+
+- događaj u 19:30 s `set: { color: "#4A1E24", brightness: 70, fadeMs: 1800000 }`
+  -> prelazak prema toplijem/crvenkastom tonu i nižoj svjetlini
+
+- događaj u 21:00 s `set: { color: "#000814", brightness: 8, fadeMs: 1800000 }`
+  -> prelazak prema tamnijem plavom noćnom tonu
+
+- događaj u 23:00 s `set: { color: "#000000", brightness: 0, fadeMs: 900000 }`
+  -> fade prema potpunom mraku
 
 `holdMs` se namjerno ne uvodi u scene DSL v1. Worker iz scene izračunava desired state kontinuirano kroz dan, a firmware watchdog se pokriva refresh mehanizmom. Time se izbjegava konflikt između scene runtimea i firmware-side auto-off logike.
 
@@ -413,6 +470,11 @@ Worker za bilo koji `now` mora moći iz compiled plana dobiti:
 - desired state (`color`, `brightness`)
 - fade trajanje koje treba poslati u sljedećoj `set-light` komandi kod promjene segmenta
 
+Dodatno pravilo za slanje komande pri promjeni segmenta:
+
+- `to` = state novog segmenta
+- `from` = posljednji uspješno poslani state (`lastSentState`) ili, ako ga nema, bootstrap noćni state (`#000000`, `brightness: 0`)
+
 Worker ne interpolira boju samostalno frame-by-frame. Firmware i `set-light` fade semantics ostaju source of truth za tranziciju; worker samo odlučuje kada se šalje novi target state.
 
 ---
@@ -422,6 +484,7 @@ Worker ne interpolira boju samostalno frame-by-frame. Firmware i `set-light` fad
 ## 8.1 Tick model
 
 - worker tick interval: 15-30s
+- nema CRON ovisnosti za izvršavanje scene logike
 - za svaki aktivni device assignment:
   - učitaj runtime state + compiled plan za današnji datum
   - izračunaj `desiredState(now)`
@@ -445,6 +508,8 @@ Prag (primjer):
 Pravilo:
 - ako je `now - lastCommandAt >= refreshBeforeMs`, ponovi trenutni desired state.
 
+Odluka za MVP: refresh prag je fiksno 10 min.
+
 ## 8.4 Offline ponašanje
 
 Ako je device offline:
@@ -459,6 +524,8 @@ U 00:00 lokalnog timezonea scene:
 - atomically switch na novi compiled plan,
 - runtime nastavlja bez restarta workera.
 
+Napomena: rollover se detektira kroz redovni tick loop (usporedba `effectiveDate`), bez CRON triggera.
+
 ---
 
 ## 9. Triggeri recompilacije
@@ -470,6 +537,8 @@ Recompile se pokreće kad se dogodi bilo što od ovog:
 3. promjena lokacije scene
 4. promjena assignmenta scene na device
 5. daily rollover (`effectiveDate` promjena)
+
+Napomena: trigger #5 detektira sam worker loop pri promjeni datuma u timezoneu scene.
 
 ---
 
@@ -626,6 +695,7 @@ Ne treba compile rezultat spremati direktno na version dokument zato što:
 
 4. `POST /devices/:id/scene-assignment`
 - assign scene na device
+- aktivacija scene je odmah nakon uspješnog assignmenta (ne čeka ponoć)
 
 5. `POST /scenes/:id/compile?date=YYYY-MM-DD`
 - manual recompile za određeni datum
@@ -665,49 +735,51 @@ loop every 20s:
 
 ## 14. Operativne upute (izvan samog koda)
 
-1. Worker deployment
-- Run kao zaseban proces (PM2/systemd/docker compose).
+1. Runtime model u Fazi 1
+- Scene loop radi unutar API procesa (jedan deployment unit).
+- Preporuka je jedna API replika za start, da se izbjegnu dupli sendovi.
 
 2. Health
-- worker periodično updatea heartbeat kolekciju ili health endpoint.
+- API health endpoint treba uključiti status scene loopa (last tick, last error).
 
-3. Observability
-- metrički pratiti:
-  - broj aktivnih assignmenta,
-  - broj compile failova,
-  - broj sent komandi,
-  - broj refresh komandi,
-  - broj device offline skipova.
+3. Observability (minimalni set)
+- broj aktivnih assignmenta,
+- broj compile failova,
+- broj sent komandi,
+- broj refresh komandi,
+- broj offline skipova.
 
-4. Alerting
-- alert ako worker heartbeat kasni.
-- alert ako compile fail rate pređe prag.
+4. Recovery
+- nakon restarta API-a loop učitava `scene_runtime` i nastavlja bez ručnog resetiranja scena.
 
-5. Recovery
-- nakon restarta worker učitava scene_runtime i nastavlja bez ručnog resetiranja scena.
+5. Skaliranje kasnije
+- ako API ide na više replika, dodati distributed lock ili leader election za scene loop.
 
 ---
 
 ## 15. Faze implementacije
 
-## Faza A (MVP)
+## Faza A (Pragmatic MVP)
 
-- fixed mode only
-- basic compiler
+- jedan API servis + in-process scene loop (bez CRON-a)
+- fixed mode only (`HH:mm` eventi)
 - worker tick + send on change
-- one active scene per device
-
-## Faza B
-
-- solar tokens (`sunrise/sunset +/- offset`)
-- daily auto recompile
 - watchdog refresh
+- one active scene per device
+- aktivacija assignmenta: odmah
 
-## Faza C
+## Faza B (Hardening)
 
-- mixed mode fully polished
-- preview endpoint i UI timeline preview
-- kvalitetniji runtime diagnostics
+- solar mode (`sunrise/sunset +/- offset`) i daily compile za solar scenarije
+- mixed mode (fixed + solar)
+- napredniji diagnostics i metrike
+- resilient leader lock za multi-replica deploy
+- preview endpoint i UI timeline preview polishing
+
+## Faza C (Kasnije)
+
+- dodatni UX i operativni alati
+- opcionalna separacija u zaseban worker servis ako opterećenje to traži
 
 ---
 
@@ -715,9 +787,15 @@ loop every 20s:
 
 1. Gdje je canonical lokacija: biosystem ili scena?
 2. Treba li per-device location override?
-3. Treba li scene activation biti trenutna ili "od ponoći"?
-4. Koji je točan refresh prag prije watchdog timeouta (10 min, 12 min)?
-5. Treba li hard limit komandi po minuti po uređaju radi zaštite firmware-a?
+3. Treba li hard limit komandi po minuti po uređaju radi zaštite firmware-a?
+
+## 16.1 Zaključane odluke prije implementacije
+
+1. Scene activation: odmah nakon assignmenta.
+2. Refresh prag: 10 min.
+3. MVP scope: fixed mode only.
+4. Runtime topologija za MVP: 1 API replika (jedan proces).
+5. Compile fail fallback: zadržati zadnji validan compiled plan + alert/event.
 
 ---
 
@@ -725,10 +803,12 @@ loop every 20s:
 
 Za Phasmida v1.12 preporučeni put je:
 
-- YAML scene DSL s dual mode modelom (fixed + solar)
+- YAML scene DSL roadmap: fixed (MVP), zatim solar i mixed
 - Compile u deterministic daily plan
-- Dedicated API worker za 24/7 runtime
+- Kontinuirani scene loop u API servisu za 24/7 runtime
 - Watchdog-aware refresh
 - Stroga validacija i versioning
+
+Za Fazu 1: bez CRON-a i bez zasebnog worker deploya; jedan loop je dovoljan i funkcionalno pokriva planirani behavior.
 
 Taj pristup daje jednostavnost za korisnika ("u 07:00 svitanje") i dovoljno snage za realistične geografski ovisne scene bez uvođenja nesigurnog runtime kodnog jezika.

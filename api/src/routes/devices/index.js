@@ -420,6 +420,106 @@ async function deviceRoutes (fastify) {
     reply.code(204).send()
   })
 
+  // POST /devices/:id/scene-assignment — assign active scene to device (MVP)
+  fastify.post('/:id/scene-assignment', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Assign scene to device',
+      description: 'Assigns a scene to device and activates it immediately for worker loop execution.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['sceneId'],
+        additionalProperties: false,
+        properties: {
+          sceneId: { type: 'string' },
+          enabled: { type: 'boolean', default: true },
+          sceneVersionPolicy: { type: 'string', enum: ['follow_active', 'pinned'], default: 'follow_active' },
+          sceneVersion: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const { sceneId, enabled = true, sceneVersionPolicy = 'follow_active', sceneVersion } = request.body
+
+    if (!ObjectId.isValid(sceneId)) {
+      return sendError(reply, 400, 'INVALID_SCENE_ID', 'Invalid scene id')
+    }
+
+    if (sceneVersionPolicy === 'pinned' && !Number.isInteger(sceneVersion)) {
+      return sendError(reply, 400, 'INVALID_SCENE_VERSION', 'sceneVersion is required when sceneVersionPolicy is pinned')
+    }
+
+    const sceneObjectId = new ObjectId(sceneId)
+    const scene = await fastify.mongo.db.collection('scenes').findOne({ _id: sceneObjectId })
+    if (!scene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const isAdmin = request.authUser?.role === 'admin'
+    const ownsScene = scene.ownerId && String(scene.ownerId) === String(request.authUser?._id)
+    if (!isAdmin && scene.scope !== 'global' && !ownsScene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    if (sceneVersionPolicy === 'follow_active' && !scene.activeVersion) {
+      return sendError(reply, 409, 'SCENE_NO_ACTIVE_VERSION', 'Scene has no active version to follow')
+    }
+
+    if (sceneVersionPolicy === 'pinned') {
+      const versionDoc = await fastify.mongo.db.collection('scene_versions').findOne({
+        sceneId: sceneObjectId,
+        version: sceneVersion,
+        compileStatus: 'ok'
+      })
+      if (!versionDoc) {
+        return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'Pinned scene version not found or not compiled')
+      }
+    }
+
+    const now = new Date()
+    await fastify.mongo.db.collection('scene_assignments').updateOne(
+      { deviceId: device._id },
+      {
+        $set: {
+          deviceId: device._id,
+          sceneId: sceneObjectId,
+          sceneVersionPolicy,
+          sceneVersion: sceneVersionPolicy === 'pinned' ? sceneVersion : null,
+          enabled: enabled !== false,
+          startsAt: now,
+          endsAt: null,
+          updatedAt: now
+        }
+      },
+      { upsert: true }
+    )
+
+    if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
+      await fastify.sceneWorker.trigger()
+    }
+
+    return {
+      deviceId: device._id,
+      sceneId: sceneObjectId,
+      sceneVersionPolicy,
+      sceneVersion: sceneVersionPolicy === 'pinned' ? sceneVersion : scene.activeVersion,
+      enabled: enabled !== false,
+      activatedAt: now
+    }
+  })
+
   // DELETE /devices/:id/capabilities/rgb — remove RGB capability (reset to unknown)
   fastify.delete('/:id/capabilities/rgb', {
     preHandler: fastify.verifyUserJwt,
