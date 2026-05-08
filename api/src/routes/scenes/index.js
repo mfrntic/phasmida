@@ -642,8 +642,6 @@ async function sceneRoutes (fastify) {
 
     return {
       sceneId: scene._id,
-      name: scene.name,
-      description: scene.description || null,
       activeVersion: scene.activeVersion || null,
       data: docs.map((doc) => ({
         version: doc.version,
