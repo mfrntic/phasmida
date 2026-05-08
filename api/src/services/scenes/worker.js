@@ -221,6 +221,18 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       return
     }
 
+    // Re-read assignment to guard against scene-stop running concurrently during a long tick.
+    // Without this check, the worker could publish a set-light command AFTER scene-stop sent its
+    // OFF command, leaving the device on.
+    const freshAssignment = await db.collection('scene_assignments').findOne(
+      { _id: assignment._id },
+      { projection: { enabled: 1, endsAt: 1 } }
+    )
+    if (!freshAssignment?.enabled || (freshAssignment.endsAt && freshAssignment.endsAt <= now)) {
+      log.info({ deviceId: String(deviceId) }, 'scene worker: assignment disabled mid-tick, skipping dispatch')
+      return
+    }
+
     const cmdId = randomUUID()
     const command = {
       cmdId,

@@ -89,6 +89,7 @@ export default function PortalAdminSceneManagePage() {
 
   const runtimePollRef = useRef(null);
   const playAfterStopHintRef = useRef(false);
+  const isStoppingRef = useRef(false);
 
   const isDirty = yamlSource !== savedYamlSource;
 
@@ -327,19 +328,26 @@ export default function PortalAdminSceneManagePage() {
   }, [appendLog, authedFetch, buildCurrentVersion, coreApiBaseUrl, isBuilding, isPlaying, isStopping, sceneId, startRuntimePolling, targetDeviceId]);
 
   const handleStop = useCallback(async () => {
-    if (isBuilding || isPlaying || isStopping) return;
+    // Use ref for synchronous guard so rapid clicks before re-render can't race through.
+    if (isBuilding || isPlaying || isStoppingRef.current) return;
     if (!targetDeviceId) {
       appendLog('error', 'Select a target RGB device first.');
       return;
     }
 
+    isStoppingRef.current = true;
     setIsStopping(true);
     appendLog('info', `Stopping scene on device ${targetDeviceId}…`);
+
+    const controller = new AbortController();
+    const abortTimeout = setTimeout(() => controller.abort(), 8000);
 
     try {
       const response = await authedFetch(`${coreApiBaseUrl}/devices/${targetDeviceId}/scene-stop`, {
         method: 'POST',
+        signal: controller.signal,
       });
+      clearTimeout(abortTimeout);
       const payload = await parseJsonSafe(response);
 
       if (!response.ok) {
@@ -357,12 +365,18 @@ export default function PortalAdminSceneManagePage() {
       stopRuntimePolling();
       const data = await fetchRuntimeOnce(targetDeviceId);
       if (data) setRuntime(data);
-    } catch {
-      appendLog('error', 'Stop failed (network or unknown error).');
+    } catch (err) {
+      clearTimeout(abortTimeout);
+      if (err?.name === 'AbortError') {
+        appendLog('error', 'Stop timed out (8 s). Check network and try again.');
+      } else {
+        appendLog('error', 'Stop failed (network or unknown error).');
+      }
     } finally {
+      isStoppingRef.current = false;
       setIsStopping(false);
     }
-  }, [appendLog, authedFetch, coreApiBaseUrl, fetchRuntimeOnce, isBuilding, isPlaying, isStopping, stopRuntimePolling, targetDeviceId]);
+  }, [appendLog, authedFetch, coreApiBaseUrl, fetchRuntimeOnce, isBuilding, isPlaying, stopRuntimePolling, targetDeviceId]);
 
   const handleVersionChange = useCallback(async (newVersion) => {
     if (newVersion === currentVersion) return;
