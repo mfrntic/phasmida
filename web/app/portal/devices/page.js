@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -13,6 +13,7 @@ import DevicesToolbar from './DevicesToolbar';
 import DeviceTile from './DeviceTile';
 import DeviceTable from './DeviceTable';
 import ClaimDeviceModal from '../components/ClaimDeviceModal';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -33,16 +34,17 @@ export default function PortalDevicesPage() {
   const [devices, setDevices] = useState([]);
   const [biosystems, setBiosystems] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [error, setError] = useState('');
+  const inFlightRef = useRef(false);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
-
-    setIsLoading(true);
-    setError('');
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
     try {
       const [devResponse, bsResponse] = await Promise.all([
@@ -54,28 +56,41 @@ export default function PortalDevicesPage() {
       const bsPayload = await parseJsonSafe(bsResponse);
 
       if (!devResponse.ok) {
-        setDevices([]);
         setError(extractErrorMessage(devPayload, 'Failed to load devices'));
         return;
       }
 
       setDevices(Array.isArray(devPayload) ? devPayload : []);
       setBiosystems(bsResponse.ok && Array.isArray(bsPayload) ? bsPayload : []);
+      setError('');
     } catch {
-      setDevices([]);
-      setBiosystems([]);
       setError('Failed to load devices');
     } finally {
-      setIsLoading(false);
+      inFlightRef.current = false;
     }
   }, [auth.user, authedFetch, coreApiBaseUrl]);
 
   useEffect(() => {
     if (!auth.user) return;
     queueMicrotask(() => {
-      void loadData();
+      setIsLoading(true);
+      void loadData().finally(() => setIsLoading(false));
     });
   }, [auth.user, loadData]);
+
+  usePortalPolling({
+    enabled: !!auth.user && devices.length > 0,
+    intervalMs: 30000,
+    run: useCallback(async () => {
+      setIsRefreshing(true);
+      try {
+        await loadData();
+      } finally {
+        setIsRefreshing(false);
+      }
+    }, [loadData]),
+    refreshOnVisible: true,
+  });
 
   const handleClaim = useCallback(async (pairing_code) => {
     if (!coreApiBaseUrl) return;

@@ -10,7 +10,7 @@ import ThemeToggleIcon from './components/ThemeToggleIcon';
 import styles from './portal.module.css';
 
 function navClass(pathname, href) {
-  const isActive = pathname === href || pathname?.startsWith(`${href}/`);
+  const isActive = href === '/portal' ? pathname === href : pathname === href || pathname?.startsWith(`${href}/`);
   return isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem;
 }
 

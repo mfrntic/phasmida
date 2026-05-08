@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { FiArrowLeft, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
@@ -20,6 +20,7 @@ import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import RgbLightPanel from './components/RgbLightPanel';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 
 
 const RANGES = [
@@ -183,8 +184,12 @@ export default function PhysicalDeviceDetailPage() {
   const [probeIsActiveByKey, setProbeIsActiveByKey] = useState({});
   const [telemetryByProbe, setTelemetryByProbe] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
+  const inFlightRef = useRef(false);
+  // Stable probe list for chart — updated silently, avoids chart re-fetch on every poll
+  const probeListRef = useRef([]);
   const [activeProbeKey, setActiveProbeKey] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [hideInactiveUnits, setHideInactiveUnits] = useState(true);
@@ -212,9 +217,8 @@ export default function PhysicalDeviceDetailPage() {
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
-
-    setIsLoading(true);
-    setError('');
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
     try {
       const devResponse = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`);
@@ -253,6 +257,7 @@ export default function PhysicalDeviceDetailPage() {
       const latestPayload = await parseJsonSafe(latestResponse);
       const latest = latestResponse.ok && Array.isArray(latestPayload) ? latestPayload : [];
       setLatestReadings(latest);
+      probeListRef.current = latest;
 
       const probesPayload = await parseJsonSafe(probesResponse);
       const probeLastSeen = {};
@@ -275,10 +280,11 @@ export default function PhysicalDeviceDetailPage() {
 
       setProbeLastSeenByKey(probeLastSeen);
       setProbeIsActiveByKey(probeIsActive);
+      setError('');
     } catch {
       setError('Failed to load device');
     } finally {
-      setIsLoading(false);
+      inFlightRef.current = false;
     }
   }, [auth.user, authedFetch, coreApiBaseUrl, deviceId]);
 
@@ -366,9 +372,24 @@ export default function PhysicalDeviceDetailPage() {
   useEffect(() => {
     if (!auth.user) return;
     queueMicrotask(() => {
-      void loadData();
+      setIsLoading(true);
+      void loadData().finally(() => setIsLoading(false));
     });
   }, [auth.user, loadData]);
+
+  usePortalPolling({
+    enabled: !!auth.user && !!device,
+    intervalMs: 30000,
+    run: useCallback(async () => {
+      setIsRefreshing(true);
+      try {
+        await loadData();
+      } finally {
+        setIsRefreshing(false);
+      }
+    }, [loadData]),
+    refreshOnVisible: true,
+  });
 
   useEffect(() => {
     if (!showRgbModal) return;
@@ -632,9 +653,15 @@ export default function PhysicalDeviceDetailPage() {
     }
   }, [authedFetch, coreApiBaseUrl, device, deviceId]);
 
-  // Per-probe chart telemetry — refetched on range change
+  // Stable string representing the current set of probe keys — only changes when probes appear/disappear
+  const probeKeySet = useMemo(
+    () => latestReadings.map((r) => r.probe ?? '__legacy').sort().join(','),
+    [latestReadings]
+  );
+
+  // Per-probe chart telemetry — refetched on range change OR new probe set, never on polling alone
   useEffect(() => {
-    if (!coreApiBaseUrl || !deviceId || latestReadings.length === 0) return;
+    if (!coreApiBaseUrl || !deviceId || probeListRef.current.length === 0) return;
 
     let cancelled = false;
     const cfg = RANGES.find((r) => r.key === range) || RANGES[1];
@@ -644,7 +671,7 @@ export default function PhysicalDeviceDetailPage() {
       setIsLoadingChart(true);
       try {
         const entries = await Promise.all(
-          latestReadings.map(async (probeEntry) => {
+          probeListRef.current.map(async (probeEntry) => {
             const probeKey = probeEntry.probe ?? '__legacy';
             try {
               const probeParam = probeEntry.probe != null
@@ -668,7 +695,7 @@ export default function PhysicalDeviceDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [authedFetch, coreApiBaseUrl, deviceId, latestReadings, range]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, probeKeySet, range]);
 
   const visibleLatestReadings = useMemo(() => {
     if (!hideInactiveUnits) return latestReadings;

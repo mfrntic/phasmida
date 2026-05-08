@@ -5,7 +5,16 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { FiChevronDown, FiHome, FiLogOut, FiUser } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
+import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
+
+function resolveAvatarUrl(avatarUrl, coreApiBaseUrl) {
+  if (!avatarUrl) return '';
+  if (avatarUrl.startsWith('data:image/')) return avatarUrl;
+  if (/^https?:\/\//.test(avatarUrl)) return avatarUrl;
+  if (!coreApiBaseUrl) return avatarUrl;
+  return `${coreApiBaseUrl}${avatarUrl.startsWith('/') ? '' : '/'}${avatarUrl}`;
+}
 
 export default function PortalUserMenu() {
   const auth = useAuth();
@@ -47,6 +56,8 @@ export default function PortalUserMenu() {
   }
 
   const email = auth.user?.email || 'Account';
+  const coreApiBaseUrl = getCoreApiBaseUrl();
+  const avatarSrc = resolveAvatarUrl(auth.user?.avatar_url || '', coreApiBaseUrl);
 
   return (
     <div className={styles.userMenuWrap} data-portal-user-menu>
@@ -58,7 +69,12 @@ export default function PortalUserMenu() {
         aria-expanded={isOpen}
         aria-label="Open user menu"
       >
-        <FiUser aria-hidden="true" className={styles.userMenuAvatar} />
+        {avatarSrc ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarSrc} alt="" className={styles.userMenuAvatarImg} aria-hidden="true" />
+        ) : (
+          <FiUser aria-hidden="true" className={styles.userMenuAvatar} />
+        )}
         <span className={styles.userNameText}>{email}</span>
         <FiChevronDown
           aria-hidden="true"

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FiArrowRight,
   FiActivity,
@@ -20,6 +20,7 @@ import MetricCard from './components/MetricCard';
 import TerrariumSwitcher from './components/TerrariumSwitcher';
 import Spinner from './components/Spinner';
 import { isOnline, relativeTime } from './biosystems/utils';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -101,12 +102,14 @@ export default function PortalHomePage() {
   const [alerts, setAlerts] = useState([]);
   const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const inFlightRef = useRef(false);
 
   const loadOverview = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
-    setIsLoading(true);
-    setError('');
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const [bsRes, devRes, alertsRes] = await Promise.all([
         authedFetch(`${coreApiBaseUrl}/biosystem/`),
@@ -138,17 +141,35 @@ export default function PortalHomePage() {
       if (bsList.length > 0) {
         setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : bsList[0].id);
       }
+      setError('');
     } catch {
       setError('Failed to load dashboard');
     } finally {
-      setIsLoading(false);
+      inFlightRef.current = false;
     }
   }, [auth.user, authedFetch, coreApiBaseUrl]);
 
   useEffect(() => {
     if (!auth.user) return;
-    queueMicrotask(() => { void loadOverview(); });
+    queueMicrotask(() => {
+      setIsLoading(true);
+      void loadOverview().finally(() => setIsLoading(false));
+    });
   }, [auth.user, loadOverview]);
+
+  usePortalPolling({
+    enabled: !!auth.user && biosystems.length > 0,
+    intervalMs: 30000,
+    run: useCallback(async () => {
+      setIsRefreshing(true);
+      try {
+        await loadOverview();
+      } finally {
+        setIsRefreshing(false);
+      }
+    }, [loadOverview]),
+    refreshOnVisible: true,
+  });
 
   const dismissAlert = useCallback(async (alertId) => {
     if (!alertId || !coreApiBaseUrl) return;

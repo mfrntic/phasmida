@@ -1,12 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiClock, FiZap, FiDroplet, FiTrash2, FiHeart, FiFileText } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { relativeTime } from '../biosystems/utils';
 import AddCareEntryModal from './AddCareEntryModal';
 import styles from '../portal.module.css';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 
 const TAG_META = {
   feed: { label: 'Fed', icon: FiDroplet },
@@ -22,10 +23,12 @@ export default function CareLogPanel({ biosystemId }) {
   const [entries, setEntries] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const inFlightRef = useRef(false);
 
   const fetchEntries = useCallback(async () => {
     if (!biosystemId || !coreApiBaseUrl) return;
-    setIsLoading(true);
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     try {
       const res = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/care-log?limit=5`);
       if (res.ok) {
@@ -33,16 +36,28 @@ export default function CareLogPanel({ biosystemId }) {
         setEntries(body.entries ?? []);
       }
     } finally {
-      setIsLoading(false);
+      inFlightRef.current = false;
     }
   }, [biosystemId, authedFetch, coreApiBaseUrl]);
 
   useEffect(() => {
-    queueMicrotask(() => { void fetchEntries(); });
+    queueMicrotask(() => {
+      setIsLoading(true);
+      void fetchEntries().finally(() => setIsLoading(false));
+    });
   }, [fetchEntries]);
 
+  usePortalPolling({
+    enabled: !!biosystemId,
+    intervalMs: 30000,
+    run: fetchEntries,
+    refreshOnVisible: true,
+  });
+
   const handleSuccess = useCallback((newEntry) => {
-    setEntries((prev) => [newEntry, ...prev].slice(0, 5));
+    if (newEntry && newEntry.id) {
+      setEntries((prev) => [newEntry, ...prev].slice(0, 5));
+    }
     setShowModal(false);
   }, []);
 

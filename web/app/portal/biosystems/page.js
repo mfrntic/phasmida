@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiGrid, FiList, FiPlus, FiSearch } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -11,6 +11,7 @@ import { FILTERS } from './constants';
 import { isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
 import BiosystemTable from './BiosystemTable';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 
 function extractErrorMessage(payload, fallbackMessage) {
   if (!payload) return fallbackMessage;
@@ -57,13 +58,14 @@ export default function BiosystemsPage() {
   const [probesByBiosystem, setProbesByBiosystem] = useState({});
   const [availableSensorTypesByBiosystem, setAvailableSensorTypesByBiosystem] = useState({});
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const inFlightRef = useRef(false);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
-
-    setIsLoading(true);
-    setError('');
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
 
     try {
       const [bsResponse, devResponse] = await Promise.all([
@@ -75,8 +77,6 @@ export default function BiosystemsPage() {
       const devPayload = await parseJsonSafe(devResponse);
 
       if (!bsResponse.ok) {
-        setBiosystems([]);
-        setAvailableSensorTypesByBiosystem({});
         setError(extractErrorMessage(bsPayload, 'Failed to load biosystems'));
         return;
       }
@@ -177,23 +177,35 @@ export default function BiosystemsPage() {
           Object.entries(sensorTypesMap).map(([biosystemId, set]) => [biosystemId, [...set]])
         )
       );
+      setError('');
     } catch {
-      setBiosystems([]);
-      setDevices([]);
-      setAvailableSensorTypesByBiosystem({});
       setError('Failed to load biosystems');
     } finally {
-      setIsLoading(false);
+      inFlightRef.current = false;
     }
   }, [auth.user, authedFetch, coreApiBaseUrl]);
 
   useEffect(() => {
     if (!auth.user) return;
-
     queueMicrotask(() => {
-      void loadData();
+      setIsLoading(true);
+      void loadData().finally(() => setIsLoading(false));
     });
   }, [auth.user, loadData]);
+
+  usePortalPolling({
+    enabled: !!auth.user && biosystems.length > 0,
+    intervalMs: 30000,
+    run: useCallback(async () => {
+      setIsRefreshing(true);
+      try {
+        await loadData();
+      } finally {
+        setIsRefreshing(false);
+      }
+    }, [loadData]),
+    refreshOnVisible: true,
+  });
 
   const biosystemsWithStatus = useMemo(() => {
     const onlineMap = {};
