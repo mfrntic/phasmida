@@ -509,9 +509,15 @@ function evaluateDesiredState (plan, now) {
     }
   }
 
+  // Outside any segment (e.g. before the first event of the day, or after the scene ends):
+  // the scene is not active right now → return OFF. This avoids re-applying the last daytime
+  // color in the middle of the night when a scene only covers part of the day (e.g. 06:00–19:00).
   if (!active) {
-    active = plan.segments[plan.segments.length - 1]
-    activeIndex = plan.segments.length - 1
+    return {
+      color: '#000000',
+      brightness: 0,
+      fadeMs: 0
+    }
   }
 
   const next = plan.segments[activeIndex + 1] || null
