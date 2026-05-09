@@ -1,0 +1,315 @@
+import crypto from 'node:crypto';
+import { ObjectId } from 'mongodb';
+import { deleteBlobByPublicUrl, getContainerName, uploadBlobFromBuffer } from '@/lib/azure-blob';
+import { getDatabase } from '@/lib/mongo';
+import { createErrorResponse } from '@/lib/validation';
+
+const BLOG_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const BLOG_IMAGE_MIME_TO_EXT = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+function normalizeSlug(value) {
+  return String(value || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function extractBearerToken(request) {
+  const authHeader = request.headers.get('authorization') || '';
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  return match ? match[1] : null;
+}
+
+async function fetchCurrentUser(token) {
+  const coreApiBaseUrl = process.env.NEXT_PUBLIC_CORE_API_BASE_URL;
+  if (!coreApiBaseUrl) {
+    return { ok: false, status: 500, code: 'MISSING_CORE_API_CONFIG', message: 'Missing Core API base URL configuration' };
+  }
+
+  try {
+    const response = await fetch(`${coreApiBaseUrl}/users/me`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      cache: 'no-store',
+    });
+
+    if (!response.ok) {
+      return { ok: false, status: response.status, code: 'UNAUTHORIZED', message: 'Authentication failed' };
+    }
+
+    const payload = await response.json().catch(() => null);
+    const role = payload?.role;
+    const id = payload?.id;
+    const email = payload?.email;
+
+    if (!id || !role) {
+      return { ok: false, status: 401, code: 'UNAUTHORIZED', message: 'Authentication failed' };
+    }
+
+    return {
+      ok: true,
+      user: { id: String(id), email: String(email || ''), role: String(role) },
+    };
+  } catch {
+    return { ok: false, status: 503, code: 'AUTH_SERVICE_UNAVAILABLE', message: 'Authentication service is unavailable' };
+  }
+}
+
+export async function requireAdminUser(request) {
+  const token = extractBearerToken(request);
+  if (!token) {
+    return {
+      ok: false,
+      response: Response.json(createErrorResponse('Missing Authorization header', 'UNAUTHORIZED'), { status: 401 }),
+    };
+  }
+
+  const authResult = await fetchCurrentUser(token);
+  if (!authResult.ok) {
+    return {
+      ok: false,
+      response: Response.json(createErrorResponse(authResult.message, authResult.code), { status: authResult.status }),
+    };
+  }
+
+  if (authResult.user.role !== 'admin') {
+    return {
+      ok: false,
+      response: Response.json(createErrorResponse('Access denied for this role', 'INSUFFICIENT_ROLE'), { status: 403 }),
+    };
+  }
+
+  return { ok: true, user: authResult.user };
+}
+
+export function parseQueryParams(request) {
+  const { searchParams } = new URL(request.url);
+  const limit = Math.min(100, Math.max(1, Number(searchParams.get('limit') || 20)));
+  const offset = Math.max(0, Number(searchParams.get('offset') || 0));
+  const q = String(searchParams.get('q') || '').trim();
+  const category = String(searchParams.get('category') || '').trim();
+  const status = String(searchParams.get('status') || 'all');
+
+  return {
+    limit,
+    offset,
+    q,
+    category,
+    status: ['all', 'draft', 'published'].includes(status) ? status : 'all',
+  };
+}
+
+export function buildPostFilter({ q, category, status }) {
+  const filter = { locale: 'en' };
+
+  if (category && category !== 'all') {
+    filter.category = category;
+  }
+
+  if (status === 'published') {
+    filter.published = true;
+  }
+
+  if (status === 'draft') {
+    filter.published = { $ne: true };
+  }
+
+  if (q) {
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escaped, 'i');
+    filter.$or = [{ title: regex }, { slug: regex }, { excerpt: regex }];
+  }
+
+  return filter;
+}
+
+export function toPostDto(doc) {
+  return {
+    id: String(doc._id),
+    locale: doc.locale || 'en',
+    title: doc.title,
+    slug: doc.slug,
+    category: doc.category,
+    excerpt: doc.excerpt,
+    body: doc.body,
+    author: doc.author,
+    image: doc.image || null,
+    imageName: doc.imageName || null,
+    status: doc.published ? 'published' : 'draft',
+    published: Boolean(doc.published),
+    publishedAt: doc.publishedAt || null,
+    createdAt: doc.createdAt || null,
+    updatedAt: doc.updatedAt || null,
+  };
+}
+
+export function parseObjectId(rawValue) {
+  if (!ObjectId.isValid(rawValue)) {
+    return null;
+  }
+  return new ObjectId(rawValue);
+}
+
+export async function getBlogCollections() {
+  const db = await getDatabase();
+  return {
+    posts: db.collection('web.blog_posts'),
+    categories: db.collection('web.blog_categories'),
+  };
+}
+
+export async function ensureSlugUnique(postsCollection, slug, excludeId = null) {
+  const query = { slug };
+  if (excludeId) {
+    query._id = { $ne: excludeId };
+  }
+
+  const existing = await postsCollection.findOne(query, { projection: { _id: 1 } });
+  return !existing;
+}
+
+export function buildPostPayload(input, user, existing = null) {
+  const now = new Date();
+  const isPublished = input.status === 'published';
+
+  const payload = {
+    title: String(input.title || existing?.title || '').trim(),
+    slug: normalizeSlug(input.slug || input.title || existing?.slug || ''),
+    excerpt: String(input.excerpt || existing?.excerpt || '').trim(),
+    body: String(input.body || existing?.body || ''),
+    category: String(input.category || existing?.category || '').trim(),
+    author: String(input.author || existing?.author || user?.email || 'Phasmida Team').trim(),
+    image: input.image ? String(input.image).trim() : null,
+    imageName: input.imageName ? String(input.imageName).trim() : null,
+    published: isPublished,
+    publishedAt: isPublished ? (existing?.publishedAt || now) : null,
+    updatedAt: now,
+    updatedBy: String(user.id),
+  };
+
+  if (!existing) {
+    payload.locale = 'en';
+    payload.createdAt = now;
+    payload.publishedBy = isPublished ? String(user.id) : null;
+  } else {
+    payload.publishedBy = isPublished ? String(user.id) : null;
+  }
+
+  return payload;
+}
+
+export function validatePostInput(input, { partial = false } = {}) {
+  const requiredFields = ['title', 'excerpt', 'body', 'category'];
+  const errors = [];
+
+  if (!partial) {
+    for (const field of requiredFields) {
+      if (!String(input[field] || '').trim()) {
+        errors.push(`${field} is required`);
+      }
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'title') && String(input.title || '').trim().length < 3) {
+    errors.push('title must be at least 3 characters');
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'excerpt') && String(input.excerpt || '').trim().length < 10) {
+    errors.push('excerpt must be at least 10 characters');
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'body') && String(input.body || '').trim().length < 10) {
+    errors.push('body must be at least 10 characters');
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'status')) {
+    const status = String(input.status || '');
+    if (!['draft', 'published'].includes(status)) {
+      errors.push('status must be draft or published');
+    }
+  }
+
+  return errors;
+}
+
+export async function decodeImageDataUrl(dataUrl) {
+  const raw = String(dataUrl || '').trim();
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,([a-zA-Z0-9+/=\r\n]+)$/.exec(raw);
+  if (!match) {
+    return { ok: false, message: 'Image must be a valid base64 image data URL' };
+  }
+
+  const base64 = match[2].replace(/\s+/g, '');
+  let buffer;
+  try {
+    buffer = Buffer.from(base64, 'base64');
+  } catch {
+    return { ok: false, message: 'Image encoding is invalid' };
+  }
+
+  if (!buffer || buffer.length === 0) {
+    return { ok: false, message: 'Image is empty' };
+  }
+
+  if (buffer.length > BLOG_IMAGE_MAX_BYTES) {
+    return { ok: false, message: 'Image is too large (max 5MB)' };
+  }
+
+  return { ok: true, mimeType: match[1].toLowerCase(), buffer };
+}
+
+export async function storeBlogImage(buffer, mimeType) {
+  const extension = BLOG_IMAGE_MIME_TO_EXT[mimeType];
+  if (!extension) {
+    return { ok: false, message: 'Image type is not supported' };
+  }
+
+  const fileName = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
+  const blobName = `blog/${fileName}`;
+  const upload = await uploadBlobFromBuffer({
+    blobName,
+    buffer,
+    contentType: mimeType,
+  });
+
+  return {
+    ok: true,
+    imageUrl: upload.url,
+    imageName: fileName,
+    mimeType,
+    sizeBytes: upload.sizeBytes,
+  };
+}
+
+export function isLocalBlogImageUrl(url) {
+  if (!url) return false;
+
+  try {
+    const parsed = new URL(String(url));
+    const pathname = parsed.pathname.replace(/^\/+/, '');
+    const firstSlash = pathname.indexOf('/');
+    if (firstSlash < 0) return false;
+
+    const containerName = pathname.slice(0, firstSlash);
+    const blobName = decodeURIComponent(pathname.slice(firstSlash + 1));
+
+    return containerName === getContainerName() && blobName.startsWith('blog/');
+  } catch {
+    return false;
+  }
+}
+
+export async function deleteLocalBlogImage(url) {
+  await deleteBlobByPublicUrl(url, { requiredPrefix: 'blog/' });
+}

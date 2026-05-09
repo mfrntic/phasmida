@@ -100,6 +100,41 @@ function buildAdminUserService (fastify) {
     return result ? toUserView(result) : null
   }
 
+  async function updateUser ({ id, email, role, status, email_verified }) {
+    const now = new Date()
+    const set = { updated_at: now }
+
+    if (typeof email === 'string') {
+      set.email = normalizeEmail(email)
+    }
+
+    if (typeof role === 'string') {
+      set.role = role
+    }
+
+    if (typeof status === 'string') {
+      set.active = status === 'active'
+    }
+
+    if (typeof email_verified === 'boolean') {
+      set.email_verified = email_verified
+      set.email_verified_at = email_verified ? now : null
+    }
+
+    const result = await users().findOneAndUpdate(
+      { _id: id },
+      { $set: set },
+      { returnDocument: 'after' }
+    )
+
+    return result ? toUserView(result) : null
+  }
+
+  async function deleteUser ({ id }) {
+    const result = await users().findOneAndDelete({ _id: id })
+    return Boolean(result)
+  }
+
   async function getRawUserById (id) {
     return users().findOne({ _id: id })
   }
@@ -109,7 +144,9 @@ function buildAdminUserService (fastify) {
     getUserById,
     getRawUserById,
     updateRole,
-    updateStatus
+    updateStatus,
+    updateUser,
+    deleteUser
   }
 }
 

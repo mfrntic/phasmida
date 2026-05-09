@@ -106,6 +106,90 @@ test('GET /admin/users supports filters and pagination', async () => {
   assert.equal(body.data[0].email_verified, false)
 })
 
+test('POST /admin/users creates account with requested flags', async () => {
+  await createUser({ email: 'admin-users-create-admin@example.com', role: 'admin' })
+  const adminToken = await loginAs('admin-users-create-admin@example.com')
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/admin/users',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: {
+      email: 'admin-users-create-target@example.com',
+      password: 'AnotherPass!2',
+      role: 'admin',
+      status: 'inactive',
+      email_verified: true
+    }
+  })
+
+  assert.equal(created.statusCode, 201)
+  const body = created.json()
+  assert.equal(body.email, 'admin-users-create-target@example.com')
+  assert.equal(body.role, 'admin')
+  assert.equal(body.status, 'inactive')
+  assert.equal(body.email_verified, true)
+})
+
+test('PATCH /admin/users/:id updates editable account fields', async () => {
+  await createUser({ email: 'admin-users-update-admin@example.com', role: 'admin' })
+  const targetId = await createUser({
+    email: 'admin-users-update-target@example.com',
+    role: 'user',
+    emailVerified: false,
+    active: true
+  })
+
+  const adminToken = await loginAs('admin-users-update-admin@example.com')
+
+  const updated = await app.inject({
+    method: 'PATCH',
+    url: `/admin/users/${targetId}`,
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: {
+      email: 'admin-users-update-target-renamed@example.com',
+      role: 'admin',
+      status: 'inactive',
+      email_verified: true
+    }
+  })
+
+  assert.equal(updated.statusCode, 200)
+  const body = updated.json()
+  assert.equal(body.email, 'admin-users-update-target-renamed@example.com')
+  assert.equal(body.role, 'admin')
+  assert.equal(body.status, 'inactive')
+  assert.equal(body.email_verified, true)
+})
+
+test('DELETE /admin/users/:id removes target user and blocks self-delete', async () => {
+  const adminId = await createUser({ email: 'admin-users-delete-admin@example.com', role: 'admin' })
+  const targetId = await createUser({ email: 'admin-users-delete-target@example.com', role: 'user' })
+
+  const adminToken = await loginAs('admin-users-delete-admin@example.com')
+
+  const deleted = await app.inject({
+    method: 'DELETE',
+    url: `/admin/users/${targetId}`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(deleted.statusCode, 200)
+  assert.equal(deleted.json().success, true)
+
+  const removed = await app.mongo.db.collection('users').findOne({ _id: targetId })
+  assert.equal(removed, null)
+
+  const selfDelete = await app.inject({
+    method: 'DELETE',
+    url: `/admin/users/${adminId}`,
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+
+  assert.equal(selfDelete.statusCode, 400)
+  assert.equal(selfDelete.json().error.code, 'CANNOT_DELETE_SELF')
+})
+
 test('PATCH /admin/users/:id/role updates target role and blocks self role change', async () => {
   await createUser({ email: 'admin-users-role-admin@example.com', role: 'admin' })
   const targetId = await createUser({ email: 'admin-users-role-target@example.com', role: 'user' })

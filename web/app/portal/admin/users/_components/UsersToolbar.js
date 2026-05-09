@@ -1,6 +1,6 @@
 'use client';
 
-import { FiSearch } from 'react-icons/fi';
+import { FiPlus, FiSearch } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 function FilterChipGroup({ label, value, options, onChange }) {
@@ -34,6 +34,7 @@ export default function UsersToolbar({
   verifyFilter,
   verifyOptions,
   onVerifyChange,
+  onCreateUser,
 }) {
   return (
     <div className={styles.devicesToolbar}>
@@ -66,6 +67,15 @@ export default function UsersToolbar({
         options={verifyOptions}
         onChange={onVerifyChange}
       />
+
+      <button
+        type="button"
+        className={styles.bsPrimaryBtn}
+        onClick={onCreateUser}
+      >
+        <FiPlus aria-hidden="true" />
+        Add user
+      </button>
     </div>
   );
 }

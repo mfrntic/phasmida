@@ -17,7 +17,7 @@ function hashVerificationToken (token) {
 function buildAuthService (fastify) {
   const users = () => fastify.mongo.db.collection('users')
 
-  async function createUser ({ email, password, role = 'user' }) {
+  async function createUser ({ email, password, role = 'user', active = true, emailVerified = false }) {
     const now = new Date()
     const normalizedEmail = normalizeEmail(email)
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS)
@@ -26,15 +26,15 @@ function buildAuthService (fastify) {
       email: normalizedEmail,
       password_hash: passwordHash,
       role,
-      active: true,
+      active,
       display_name: null,
       locale: 'en',
       timezone: 'Europe/Zagreb',
       phone: null,
       avatar_url: null,
       subscriptionTier: 'free',
-      email_verified: false,
-      email_verified_at: null,
+      email_verified: emailVerified,
+      email_verified_at: emailVerified ? now : null,
       created_at: now,
       updated_at: now
     }
@@ -45,8 +45,8 @@ function buildAuthService (fastify) {
       _id: result.insertedId,
       email: normalizedEmail,
       role,
-      active: true,
-      email_verified: false
+      active,
+      email_verified: emailVerified
     }
   }
 

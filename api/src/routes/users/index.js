@@ -1,17 +1,20 @@
 'use strict'
 
 const crypto = require('node:crypto')
-const fs = require('node:fs/promises')
-const path = require('node:path')
 const bcrypt = require('bcryptjs')
 const { selfUserView } = require('../../schemas/user')
 const { sendError } = require('../../utils/http-errors')
+const {
+  deleteBlobIfExists,
+  getBlobUrl,
+  getContainerName,
+  uploadBlobBuffer
+} = require('../../utils/azure-blob')
 
 const SALT_ROUNDS = 12
 const CHANGE_PASSWORD_RATE_LIMIT_MAX = 5
 const CHANGE_PASSWORD_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024
-const AVATAR_STORAGE_DIR = path.resolve(__dirname, '../../../storage/avatars')
 const AVATAR_PATH_PREFIX = '/users/public/avatars/'
 const AVATAR_FILE_NAME_RE = /^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp|gif)$/
 
@@ -21,14 +24,6 @@ const AVATAR_MIME_TO_EXT = {
   'image/jpg': 'jpg',
   'image/webp': 'webp',
   'image/gif': 'gif'
-}
-
-const AVATAR_EXT_TO_MIME = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif'
 }
 
 function toSelfUserView (user) {
@@ -84,13 +79,26 @@ function parseImageDataUrl (value) {
   return { ok: true, mimeType: match[1].toLowerCase(), buffer }
 }
 
-function resolveStoredAvatarPathFromUrl (avatarUrl) {
+function resolveStoredAvatarBlobNameFromUrl (avatarUrl, containerName) {
   if (!avatarUrl) return null
 
   let pathname = String(avatarUrl)
   if (/^https?:\/\//.test(pathname)) {
     try {
-      pathname = new URL(pathname).pathname
+      const parsed = new URL(pathname)
+      const cleanPath = parsed.pathname.replace(/^\/+/, '')
+      const firstSlash = cleanPath.indexOf('/')
+      if (firstSlash < 0) return null
+      const urlContainer = cleanPath.slice(0, firstSlash)
+      if (urlContainer !== containerName) return null
+
+      const blobName = decodeURIComponent(cleanPath.slice(firstSlash + 1))
+      if (!blobName.startsWith('avatars/')) return null
+
+      const fileName = blobName.slice('avatars/'.length)
+      if (!AVATAR_FILE_NAME_RE.test(fileName)) return null
+
+      return blobName
     } catch {
       return null
     }
@@ -105,7 +113,7 @@ function resolveStoredAvatarPathFromUrl (avatarUrl) {
     return null
   }
 
-  return path.join(AVATAR_STORAGE_DIR, fileName)
+  return `avatars/${fileName}`
 }
 
 async function userRoutes (fastify) {
@@ -130,24 +138,12 @@ async function userRoutes (fastify) {
       return sendError(reply, 400, 'INVALID_AVATAR_FILE', 'Avatar file name is invalid')
     }
 
-    const extension = fileName.split('.').pop().toLowerCase()
-    const mimeType = AVATAR_EXT_TO_MIME[extension]
-    if (!mimeType) {
-      return sendError(reply, 400, 'INVALID_AVATAR_FILE', 'Avatar file extension is invalid')
-    }
+    const avatarUrl = getBlobUrl({
+      config: fastify.config,
+      blobName: `avatars/${fileName}`
+    })
 
-    const filePath = path.join(AVATAR_STORAGE_DIR, fileName)
-
-    try {
-      const content = await fs.readFile(filePath)
-      reply.type(mimeType)
-      return reply.send(content)
-    } catch (err) {
-      if (err && err.code === 'ENOENT') {
-        return sendError(reply, 404, 'AVATAR_NOT_FOUND', 'Avatar image not found')
-      }
-      throw err
-    }
+    return reply.redirect(302, avatarUrl)
   })
 
   fastify.get('/me', {
@@ -339,7 +335,7 @@ async function userRoutes (fastify) {
     schema: {
       tags: ['Users'],
       summary: 'Upload avatar image',
-      description: 'Uploads avatar from an image data URL and stores it on API local storage.',
+      description: 'Uploads avatar from an image data URL and stores it in Azure Blob Storage.',
       security: [{ bearerUserAuth: [] }],
       body: {
         type: 'object',
@@ -376,12 +372,15 @@ async function userRoutes (fastify) {
     }
 
     const fileName = `${request.authUser._id}-${Date.now()}-${crypto.randomUUID()}.${extension}`
-    const filePath = path.join(AVATAR_STORAGE_DIR, fileName)
+    const blobName = `avatars/${fileName}`
+    const upload = await uploadBlobBuffer({
+      config: fastify.config,
+      blobName,
+      buffer: parsed.buffer,
+      contentType: parsed.mimeType
+    })
 
-    await fs.mkdir(AVATAR_STORAGE_DIR, { recursive: true })
-    await fs.writeFile(filePath, parsed.buffer)
-
-    const avatarPath = `${AVATAR_PATH_PREFIX}${fileName}`
+    const avatarPath = upload.url
 
     const updated = await users().findOneAndUpdate(
       { _id: request.authUser._id },
@@ -395,13 +394,14 @@ async function userRoutes (fastify) {
     )
 
     if (!updated) {
-      await fs.unlink(filePath).catch(() => {})
+      await deleteBlobIfExists({ config: fastify.config, blobName })
       return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
     }
 
-    const previousAvatarPath = resolveStoredAvatarPathFromUrl(existingUser.avatar_url)
-    if (previousAvatarPath && previousAvatarPath !== filePath) {
-      await fs.unlink(previousAvatarPath).catch(() => {})
+    const containerName = getContainerName(fastify.config)
+    const previousAvatarBlobName = resolveStoredAvatarBlobNameFromUrl(existingUser.avatar_url, containerName)
+    if (previousAvatarBlobName && previousAvatarBlobName !== blobName) {
+      await deleteBlobIfExists({ config: fastify.config, blobName: previousAvatarBlobName })
     }
 
     return {

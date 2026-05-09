@@ -473,6 +473,61 @@ async function adminRoutes (fastify) {
   })
 
   // GET /admin/users — list users with filters and pagination
+  fastify.post('/users', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Create user',
+      description: 'Creates a new user account as admin.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['email', 'password'],
+        additionalProperties: false,
+        properties: {
+          email: { type: 'string', format: 'email' },
+          password: { type: 'string', minLength: 8 },
+          role: { type: 'string', enum: ['admin', 'user'], default: 'user' },
+          status: { type: 'string', enum: ['active', 'inactive'], default: 'active' },
+          email_verified: { type: 'boolean', default: false }
+        }
+      },
+      response: {
+        201: {
+          description: 'Created user view.',
+          ...adminUserDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const {
+      email,
+      password,
+      role = 'user',
+      status = 'active',
+      email_verified = false
+    } = request.body
+
+    try {
+      const created = await authService.createUser({
+        email,
+        password,
+        role,
+        active: status === 'active',
+        emailVerified: email_verified
+      })
+
+      const createdUser = await adminUserService.getUserById(created._id)
+      return reply.code(201).send(createdUser)
+    } catch (error) {
+      if (error?.code === 11000) {
+        return sendError(reply, 409, 'EMAIL_ALREADY_EXISTS', 'Email already registered')
+      }
+      throw error
+    }
+  })
+
+  // GET /admin/users — list users with filters and pagination
   fastify.get('/users', {
     preHandler: adminGuard,
     schema: {
@@ -581,6 +636,65 @@ async function adminRoutes (fastify) {
   })
 
   // PATCH /admin/users/:id/status
+  fastify.patch('/users/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Update user account',
+      description: 'Updates email, role, status and verification state for a user.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        minProperties: 1,
+        properties: {
+          email: { type: 'string', format: 'email' },
+          role: { type: 'string', enum: ['admin', 'user'] },
+          status: { type: 'string', enum: ['active', 'inactive'] },
+          email_verified: { type: 'boolean' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Updated user view.',
+          ...adminUserDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    const isSelf = String(request.authUser._id) === String(id)
+    if (isSelf && typeof request.body.role === 'string') {
+      return sendError(reply, 400, 'CANNOT_CHANGE_OWN_ROLE', 'Admin cannot change their own role')
+    }
+
+    if (isSelf && request.body.status === 'inactive') {
+      return sendError(reply, 400, 'CANNOT_DEACTIVATE_SELF', 'Admin cannot deactivate their own account')
+    }
+
+    try {
+      const updated = await adminUserService.updateUser({ id, ...request.body })
+      if (!updated) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+      return updated
+    } catch (error) {
+      if (error?.code === 11000) {
+        return sendError(reply, 409, 'EMAIL_ALREADY_EXISTS', 'Email already registered')
+      }
+      throw error
+    }
+  })
+
+  // PATCH /admin/users/:id/status
   fastify.patch('/users/:id/status', {
     preHandler: adminGuard,
     schema: {
@@ -623,6 +737,46 @@ async function adminRoutes (fastify) {
     if (!updated) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
 
     return updated
+  })
+
+  // POST /admin/users/:id/resend-verification
+  fastify.delete('/users/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Delete user account',
+      description: 'Permanently removes a user account.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the user.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Delete operation result.',
+          type: 'object',
+          properties: {
+            success: { type: 'boolean', example: true },
+            id: { type: 'string' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    if (String(request.authUser._id) === String(id)) {
+      return sendError(reply, 400, 'CANNOT_DELETE_SELF', 'Admin cannot delete their own account')
+    }
+
+    const deleted = await adminUserService.deleteUser({ id })
+    if (!deleted) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    return { success: true, id: String(id) }
   })
 
   // POST /admin/users/:id/resend-verification

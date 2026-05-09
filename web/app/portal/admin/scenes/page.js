@@ -202,7 +202,7 @@ export default function PortalAdminScenesPage() {
 
   return (
     <>
-      <h2 className={styles.heading}>Light Scenes Builder</h2>
+      <h2 className={styles.heading}>RGB Scene Builder</h2>
       <p className={styles.subheading}>This is RGB Light Scenes Builder for managing and creating predefined light scenes for Phasmida RGB Lighting Unit.</p>
 
       <p className={styles.sceneAdminBadge}>Admin only</p>

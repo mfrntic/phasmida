@@ -5,7 +5,7 @@ const fastifyEnv = require('@fastify/env')
 
 const schema = {
   type: 'object',
-  required: ['PORT', 'NODE_ENV', 'MONGO_URI', 'MONGO_DB', 'SERVICE_NAME', 'VERSION', 'JWT_SECRET', 'MQTT_BACKEND_PASSWORD'],
+  required: ['PORT', 'NODE_ENV', 'MONGO_URI', 'MONGO_DB', 'SERVICE_NAME', 'VERSION', 'JWT_SECRET', 'MQTT_BACKEND_PASSWORD', 'AZURE_STORAGE_CONNECTION_STRING'],
   properties: {
     PORT: {
       type: 'integer',
@@ -37,6 +37,14 @@ const schema = {
     MQTT_BACKEND_PASSWORD: {
       type: 'string',
       minLength: 8
+    },
+    AZURE_STORAGE_CONNECTION_STRING: {
+      type: 'string',
+      minLength: 20
+    },
+    AZURE_STORAGE_CONTAINER: {
+      type: 'string',
+      default: 'phasmida'
     },
     MQTT_BROKER_URL: {
       type: 'string',
