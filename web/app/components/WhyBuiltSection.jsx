@@ -19,11 +19,9 @@ export default function WhyBuiltSection() {
         </div>
         <div className={styles.visualCard}>
           <div className={styles.liveReadout}>
-            <span className={styles.liveDot} />
-            <span>26.4&deg;C</span>
-            <span className={styles.liveReadoutSep}>&middot;</span>
-            <span>78% RH</span>
-            <span className={styles.liveReadoutSep}>&middot;</span>
+            <span className={styles.liveDot} /> 
+            {/* <span>Environment Data</span>
+            <span className={styles.liveReadoutSep}>&middot;</span> */}
             <span>Live</span>
           </div>
         </div>

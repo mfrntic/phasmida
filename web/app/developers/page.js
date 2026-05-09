@@ -163,7 +163,7 @@ export default function DevelopersPage() {
         <PageHero
           eyebrow="FOR DEVELOPERS"
           title="Build your terrarium hardware. Plug it into Phasmida Cloud."
-          imageUrl="/assets/images/hero04.jpg"
+          imageUrl="/assets/images/hero03.jpg"
         />
 
         {/* Why this exists */}

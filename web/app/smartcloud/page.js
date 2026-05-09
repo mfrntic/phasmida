@@ -252,6 +252,7 @@ export default async function SmartCloudPage() {
       <PageHero 
         eyebrow="PHASMIDA SMART CLOUD" 
         title="Your terrarium. From anywhere." 
+        imageUrl="/assets/images/hero04.jpg"
       />
       {/* ── CORE MODULE — THE FOUNDATION ────────── */}
       <section className={`${styles.section} ${styles.sectionDark}`}>

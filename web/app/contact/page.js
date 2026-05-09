@@ -102,7 +102,7 @@ export default function ContactPage() {
         <PageHero
           eyebrow="CONTACT"
           title="Tell us what you are building."
-          imageUrl="/assets/images/hero02.jpg"
+          imageUrl="/assets/images/hero03.jpg"
         />
 
         <section className={page.section}>

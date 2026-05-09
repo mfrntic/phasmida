@@ -2,7 +2,7 @@
 title: 'Firmware v1.2 RGB Soft Hotplug Verification'
 type: 'firmware-feature-spec'
 created: '2026-05-07'
-status: 'proposed'
+status: 'done'
 language: 'hr'
 owners:
   - 'Firmware Team'

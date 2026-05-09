@@ -213,6 +213,206 @@ ENV PRO support additionally relies on the **Bosch BSEC2** library (`bsec2.h` / 
 
 ---
 
+## Timer Camera F — WebSocket JPEG Push (v1.0)
+
+A separate firmware project for **M5Stack Timer Camera F** (OV3660 sensor, USB-powered). This device is **independent** of CoreS3 and the MQTT layer. Instead, it establishes an **outbound WebSocket connection** to the backend and pushes JPEG frames continuously.
+
+> This is intentionally a separate project — it has its own PlatformIO configuration, build/flash steps, and development timeline independent of CoreS3 firmware.
+
+### Architecture
+
+```
+Timer Camera F (custom firmware, USB-powered)
+    ↓ Outbound WebSocket (TLS v1.2+)
+    ↓ wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}
+    ↓ Binary JPEG frames (one per WS message, ~6–7 fps)
+Backend frame buffer
+    ↓ Portal requests stream token (JWT auth)
+    ↓ Portal renders MJPEG via GET /api/cameras/stream/{token}
+```
+
+### Device Identity & Registration
+
+1. Admin registers camera via `POST /admin/cameras` on the backend, providing device name and MAC address.
+2. Backend returns camera `id`, `slug`, and **plaintext `apiKey`** (shown once).
+3. Firmware receives credentials via initial provisioning or hardcoding (for development).
+
+### WebSocket Contract
+
+#### Endpoint
+
+```
+wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}
+```
+
+- **Host:** `api.phasmida.eu`
+- **Port:** `443` (TLS standard)
+- **Path:** `/ws/camera/{slug}` where `{slug}` is the device slug (e.g., `cam-001`)
+- **Query parameter:** `apiKey={key}` — the plaintext camera apiKey issued at registration
+
+#### Authentication
+
+Backend validates the apiKey query parameter:
+1. Hash the incoming apiKey with `bcryptjs` (same library as backend auth).
+2. Compare to the stored hash in the `devices` collection.
+3. If invalid: close WebSocket with code `4401` (Unauthorized).
+4. If valid: accept connection, set device status to `online`.
+
+#### Connection Lifecycle
+
+| Event | Firmware Action | Backend Action |
+|-------|-----------------|----------------|
+| Connect | Open outbound WS to backend | Accept connection, set `devices.status = 'online'` |
+| Frame push | Send binary JPEG as WS frame | Buffer frame in memory, update timestamp |
+| Heartbeat | Send WS ping every 30s | Respond with pong |
+| Heartbeat timeout | If no pong for 60s, close and reconnect | Close if no pong after 60s |
+| Disconnect (any reason) | Immediately reconnect with exponential backoff (1s → 60s cap) | Set `devices.status = 'offline'` |
+
+#### Frame Format
+
+Each JPEG frame is sent as a **binary WebSocket frame** (opcode `0x2`):
+
+```
+[binary JPEG buffer]
+```
+
+Minimal JPEG validation:
+- Must start with `0xFFD8` (JPEG SOI marker)
+- Typical frame size: 20–50 KB per frame at VGA resolution
+
+#### Heartbeat
+
+Backend sends WS `ping` frame every 30s. Firmware must respond with `pong` within 30s, or connection is considered stale and closed by the backend.
+
+```
+Backend → Camera: PING frame
+Camera  → Backend: PONG frame (automatic in most WebSocket libraries)
+```
+
+### Camera Initialization
+
+1. **WiFi provisioning** — Same pattern as CoreS3:
+   - If no WiFi credentials in NVS: start AP `Phasmida-Cam-XXXX` with captive portal
+   - If credentials exist: connect to WiFi automatically
+   - Persist credentials to NVS
+
+2. **Camera sensor** — OV3660 (Timer Camera F):
+   - Initialize via `esp_camera_init()` with Timer Camera F pin mapping
+   - Resolution: 640×480 (VGA) recommended for balance of quality and upload cadence
+   - Disable brownout on USB startup: `WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0)`
+   - Frame rate: target 6–7 fps (150ms delay between captures)
+
+3. **WebSocket client** — Recommended library: `arduinoWebSockets` (Links2004 port for ESP32 Arduino):
+   - Single persistent connection
+   - Automatic reconnect with backoff
+   - Heartbeat loop: send ping, expect pong within 30s
+
+### Build & Flash
+
+#### Prerequisites
+
+- VS Code with [PlatformIO IDE](https://platformio.org/install/ide?install=vscode).
+- USB cable (USB-A to Micro-USB or USB-C, depending on Timer Camera F variant).
+- CH9102 USB driver for some camera variants (Windows: install from M5Stack docs).
+
+#### Project Structure (New)
+
+Create a separate PlatformIO project (not in the CoreS3 firmware folder):
+
+```
+firmware-camera/
+  include/
+    config.h              # WiFi SSID, MQTT defaults, API endpoint
+    WifiProvisioner.h
+    WebSocketClient.h
+    CameraCapture.h
+  src/
+    main.cpp              # Entry point
+    WifiProvisioner.cpp
+    WebSocketClient.cpp
+    CameraCapture.cpp
+  platformio.ini          # Environment: esp32-cam or similar
+```
+
+#### Build Commands
+
+```powershell
+# Build for Timer Camera F
+platformio run -e timer-camera-f
+
+# Flash
+platformio run -e timer-camera-f -t upload
+
+# Monitor serial output
+platformio device monitor
+```
+
+#### Provisioning
+
+On first boot or after factory reset:
+1. Device starts AP `Phasmida-Cam-XXXX` (password `phasmida123`).
+2. User joins AP and navigates to `192.168.4.1` (captive portal).
+3. User selects home WiFi and enters password.
+4. Device connects to WiFi, stores credentials in NVS, and reboots.
+5. Device connects to backend WebSocket.
+
+### Configuration
+
+| NVS Key | Type | Purpose |
+|---------|------|---------|
+| `wifi_ssid`, `wifi_pass` | string | WiFi credentials (written by provisioning) |
+| `camera_slug` | string | Device slug (optional, can be hardcoded) |
+| `ws_endpoint` | string | Backend endpoint (optional, default: `api.phasmida.eu:443`) |
+| `provision_done` | bool | Flag to skip provisioning on subsequent boots |
+
+### Logging & Diagnostics
+
+Log to serial console at 115200 baud:
+- WiFi provisioning events
+- Camera init failures (I²C addr not found, buffer allocation fails)
+- WebSocket connect/disconnect
+- Authentication failures (apiKey invalid)
+- Heartbeat liveness (optional, log only failures to reduce noise)
+
+Keep logs compact — avoid per-frame spam.
+
+### Example Pinout (Timer Camera F)
+
+| Pin | Signal |
+|-----|--------|
+| GPIO 0 | Camera RESET (active low) |
+| GPIO 1 | I2C SDA (for optional future sensors) |
+| GPIO 3 | I2C SCL |
+| GPIO 4 | D7 |
+| GPIO 5 | D6 |
+| GPIO 12 | D11 (or SPI MOSI) |
+| GPIO 13 | D8 |
+| GPIO 14 | D9 |
+| GPIO 15 | D10 (or SPI CS) |
+| GPIO 16 | D0 |
+| GPIO 17 | D1 |
+| GPIO 18 | D2 (or SPI CLK) |
+| GPIO 19 | D3 |
+| GPIO 21 | SDA (I2C) |
+| GPIO 22 | SCL (I2C) |
+| GPIO 25 | D4 |
+| GPIO 26 | D5 |
+| GPIO 27 | HSYNC |
+| GPIO 32 | VSYNC |
+| GPIO 35 | PCLK |
+
+Refer to M5Stack Timer Camera F official schematic for definitive mapping.
+
+### Performance & Reliability Targets
+
+- **Boot-to-WebSocket:** < 30s from power-on
+- **WiFi reconnect:** < 10s after WiFi loss (with backoff)
+- **WebSocket reconnect:** exponential backoff, max 60s between attempts
+- **Frame push rate:** stable 6–7 fps (150ms inter-frame delay)
+- **Uptime:** 24/7 unattended operation (no manual resets expected)
+
+---
+
 ## License
 
 TBD.
