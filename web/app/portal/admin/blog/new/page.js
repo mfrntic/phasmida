@@ -59,7 +59,8 @@ export default function PortalAdminBlogCreatePage() {
         setError(extractErrorMessage(payload, 'Failed to load categories'));
         return;
       }
-      setCategories(Array.isArray(payload?.data?.categories) ? payload.data.categories : []);
+      const fetchedCategories = payload?.data?.categories;
+      setCategories(Array.isArray(fetchedCategories) ? fetchedCategories : []);
     } catch {
       setError('Failed to load categories');
     } finally {

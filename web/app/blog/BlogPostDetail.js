@@ -1,9 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import styles from './page.module.css';
 
 export default function BlogPostDetail({ post, prevPost, nextPost }) {
+  const coverImage = post.image || post.images?.find((entry) => entry?.isCover)?.url || post.images?.[0]?.url || null;
   const formattedDate = new Date(post.publishedAt).toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'long',
@@ -12,8 +15,8 @@ export default function BlogPostDetail({ post, prevPost, nextPost }) {
 
   return (
     <article className={styles.page}>
-      {post.image && (
-        <div className={styles.detailHero} style={{ backgroundImage: `url(${post.image})` }} />
+      {coverImage && (
+        <div className={styles.detailHero} style={{ backgroundImage: `url(${coverImage})` }} />
       )}
 
       <div className={styles.detailContainer}>
@@ -28,9 +31,9 @@ export default function BlogPostDetail({ post, prevPost, nextPost }) {
         </header>
 
         <div className={styles.detailContent}>
-          {post.body.split('\n\n').map((paragraph, idx) => (
-            <p key={idx}>{paragraph}</p>
-          ))}
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+            {post.body}
+          </ReactMarkdown>
         </div>
 
         {(prevPost || nextPost) && (

@@ -149,6 +149,58 @@
   margin-top: 4px;
 }
 
+.galleryGrid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.galleryCard {
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  background: var(--portal-card-bg);
+  overflow: hidden;
+}
+
+.galleryThumbWrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.galleryThumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.coverBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 18%, var(--portal-card-bg));
+  color: var(--portal-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.galleryMeta {
+  padding: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.galleryActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .dangerButton {
   color: #c65f5f;
   border-color: rgba(214, 106, 106, 0.35);
@@ -405,6 +457,90 @@
 .statusPublished {
   background: rgba(77, 189, 136, 0.15);
   color: #2f915f;
+}
+
+/* ---- Image insert modal ---- */
+
+.modalOverlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modalContent {
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  max-width: 500px;
+  width: 90%;
+  padding: 24px;
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modalTitle {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1c1c1a;
+  margin: 0 0 8px 0;
+}
+
+.modalHint {
+  font-size: 0.875rem;
+  color: #5a5a54;
+  margin: 0 0 16px 0;
+}
+
+.modalActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.modalImageList {
+  margin-top: 10px;
+  max-height: 180px;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+
+.modalImageButton {
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  background: var(--portal-card-bg);
+  color: var(--portal-text);
+  text-align: left;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.modalImageButton:hover {
+  border-color: color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 8%, var(--portal-card-bg));
+}
+
+.modalActions button {
+  flex: 1;
 }
 
 @media (max-width: 900px) {

@@ -5,6 +5,7 @@ import { getDatabase } from '@/lib/mongo';
 import { createErrorResponse } from '@/lib/validation';
 
 const BLOG_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const BLOG_POST_MAX_IMAGES = 10;
 const BLOG_IMAGE_MIME_TO_EXT = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -12,6 +13,104 @@ const BLOG_IMAGE_MIME_TO_EXT = {
   'image/webp': 'webp',
   'image/gif': 'gif',
 };
+
+function normalizeBlogImageEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+
+  const url = String(entry.url || '').trim();
+  if (!url) return null;
+
+  const normalized = {
+    url,
+    name: entry.name ? String(entry.name).trim() : null,
+    alt: entry.alt ? String(entry.alt).trim() : null,
+    isCover: Boolean(entry.isCover),
+  };
+
+  if (!normalized.name) {
+    try {
+      const parsed = new URL(url);
+      const segments = parsed.pathname.split('/').filter(Boolean);
+      normalized.name = segments.length > 0 ? segments[segments.length - 1] : null;
+    } catch {
+      normalized.name = null;
+    }
+  }
+
+  return normalized;
+}
+
+export function normalizeBlogImages(inputImages = [], fallbackImage = null, fallbackImageName = null) {
+  const source = Array.isArray(inputImages) ? inputImages : [];
+  const normalized = [];
+
+  for (const rawEntry of source) {
+    const entry = normalizeBlogImageEntry(rawEntry);
+    if (!entry) continue;
+    if (normalized.some((item) => item.url === entry.url)) continue;
+    normalized.push(entry);
+    if (normalized.length >= BLOG_POST_MAX_IMAGES) break;
+  }
+
+  if (normalized.length === 0 && fallbackImage) {
+    const fallback = normalizeBlogImageEntry({
+      url: fallbackImage,
+      name: fallbackImageName || null,
+      isCover: true,
+    });
+    if (fallback) normalized.push(fallback);
+  }
+
+  const explicitCoverIndex = normalized.findIndex((item) => item.isCover);
+  const coverIndex = explicitCoverIndex >= 0 ? explicitCoverIndex : normalized.length > 0 ? 0 : -1;
+
+  if (coverIndex >= 0) {
+    for (let index = 0; index < normalized.length; index += 1) {
+      normalized[index].isCover = index === coverIndex;
+    }
+  }
+
+  return normalized;
+}
+
+export function getBlogCoverImage(images = [], fallbackImage = null, fallbackImageName = null) {
+  const normalized = normalizeBlogImages(images, fallbackImage, fallbackImageName);
+  if (normalized.length === 0) {
+    return {
+      image: null,
+      imageName: null,
+      images: [],
+    };
+  }
+
+  const cover = normalized.find((item) => item.isCover) || normalized[0];
+  return {
+    image: cover.url,
+    imageName: cover.name || null,
+    images: normalized,
+  };
+}
+
+export function extractMarkdownImageUrls(markdown) {
+  const content = String(markdown || '');
+  const urls = new Set();
+  const imageRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
+  let match = imageRegex.exec(content);
+
+  while (match) {
+    const rawUrl = String(match[1] || '').trim();
+    if (rawUrl) {
+      const unwrapped = rawUrl.startsWith('<') && rawUrl.endsWith('>') ? rawUrl.slice(1, -1).trim() : rawUrl;
+      const firstToken = unwrapped.split(/\s+"/)[0]?.trim();
+      if (firstToken) {
+        urls.add(firstToken);
+      }
+    }
+    match = imageRegex.exec(content);
+  }
+
+  return urls;
+}
 
 function normalizeSlug(value) {
   return String(value || '')
@@ -135,6 +234,8 @@ export function buildPostFilter({ q, category, status }) {
 }
 
 export function toPostDto(doc) {
+  const { image, imageName, images } = getBlogCoverImage(doc.images, doc.image, doc.imageName);
+
   return {
     id: String(doc._id),
     locale: doc.locale || 'en',
@@ -144,8 +245,9 @@ export function toPostDto(doc) {
     excerpt: doc.excerpt,
     body: doc.body,
     author: doc.author,
-    image: doc.image || null,
-    imageName: doc.imageName || null,
+    image,
+    imageName,
+    images,
     status: doc.published ? 'published' : 'draft',
     published: Boolean(doc.published),
     publishedAt: doc.publishedAt || null,
@@ -182,6 +284,13 @@ export async function ensureSlugUnique(postsCollection, slug, excludeId = null) 
 export function buildPostPayload(input, user, existing = null) {
   const now = new Date();
   const isPublished = input.status === 'published';
+  const existingImage = existing?.image || null;
+  const existingImageName = existing?.imageName || null;
+  const requestedImages = Object.prototype.hasOwnProperty.call(input, 'images') ? input.images : existing?.images;
+  const fallbackImage = Object.prototype.hasOwnProperty.call(input, 'image') ? input.image : existingImage;
+  const fallbackImageName = Object.prototype.hasOwnProperty.call(input, 'imageName') ? input.imageName : existingImageName;
+  const normalizedImages = normalizeBlogImages(requestedImages, fallbackImage, fallbackImageName);
+  const cover = normalizedImages.find((item) => item.isCover) || normalizedImages[0] || null;
 
   const payload = {
     title: String(input.title || existing?.title || '').trim(),
@@ -190,8 +299,9 @@ export function buildPostPayload(input, user, existing = null) {
     body: String(input.body || existing?.body || ''),
     category: String(input.category || existing?.category || '').trim(),
     author: String(input.author || existing?.author || user?.email || 'Phasmida Team').trim(),
-    image: input.image ? String(input.image).trim() : null,
-    imageName: input.imageName ? String(input.imageName).trim() : null,
+    image: cover?.url || null,
+    imageName: cover?.name || null,
+    images: normalizedImages,
     published: isPublished,
     publishedAt: isPublished ? (existing?.publishedAt || now) : null,
     updatedAt: now,
@@ -237,6 +347,29 @@ export function validatePostInput(input, { partial = false } = {}) {
     const status = String(input.status || '');
     if (!['draft', 'published'].includes(status)) {
       errors.push('status must be draft or published');
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'images')) {
+    if (!Array.isArray(input.images)) {
+      errors.push('images must be an array');
+    } else {
+      if (input.images.length > BLOG_POST_MAX_IMAGES) {
+        errors.push('images must contain at most 10 items');
+      }
+
+      const normalizedImages = input.images
+        .map((entry) => normalizeBlogImageEntry(entry))
+        .filter(Boolean);
+
+      if (normalizedImages.length !== input.images.length) {
+        errors.push('each image must include a valid url');
+      }
+
+      const coverCount = normalizedImages.filter((entry) => entry.isCover).length;
+      if (coverCount > 1) {
+        errors.push('only one image can be marked as cover');
+      }
     }
   }
 

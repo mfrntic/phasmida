@@ -211,7 +211,11 @@ test('POST /api/v1/forms/waitlist creates a submission', async () => {
     '/api/v1/forms/waitlist',
     {
       email: `waitlist-user-${RUN_ID}@example.com`,
+      fullName: 'Waitlist User',
+      country: 'Croatia',
       locale: 'en',
+      interestKey: 'topic:smart-cloud',
+      interestLabel: 'Smart Cloud',
       source: 'homepage',
       consent: true,
     },
@@ -221,7 +225,106 @@ test('POST /api/v1/forms/waitlist creates a submission', async () => {
   assert.equal(response.status, 201);
   assert.equal(payload.status, 'success');
   assert.equal(typeof payload.data.id, 'string');
+  assert.equal(typeof payload.data.queuePosition, 'number');
+  assert.equal(payload.data.interestKey, 'topic:smart-cloud');
+  assert.equal(payload.data.tier, 'standard');
   assert.equal(response.headers.get('x-ratelimit-limit'), '10');
+});
+
+test('POST /api/v1/forms/waitlist accepts a founder tier reservation', async () => {
+  const { response, payload } = await postJson(
+    '/api/v1/forms/waitlist',
+    {
+      email: `founder-${RUN_ID}@example.com`,
+      fullName: 'Founder Backer',
+      country: 'Croatia',
+      locale: 'en',
+      interestKey: 'product:phsm-001',
+      interestLabel: 'Phasmida Camera',
+      productRef: 'PHSM-001',
+      tier: 'founder',
+      source: 'product-landing',
+      consent: true,
+    },
+    '10.0.1.21'
+  );
+
+  assert.equal(response.status, 201);
+  assert.equal(payload.status, 'success');
+  assert.equal(payload.data.tier, 'founder');
+});
+
+test('POST /api/v1/forms/waitlist allows same email for a different interest', async () => {
+  const email = `multi-interest-${RUN_ID}@example.com`;
+
+  const first = await postJson(
+    '/api/v1/forms/waitlist',
+    {
+      email,
+      fullName: 'Multi Interest',
+      country: 'Croatia',
+      locale: 'en',
+      interestKey: 'topic:smart-cloud',
+      interestLabel: 'Smart Cloud',
+      source: 'multi-interest-test',
+      consent: true,
+    },
+    '10.0.1.11'
+  );
+
+  assert.equal(first.response.status, 201);
+  assert.equal(first.payload.status, 'success');
+
+  const second = await postJson(
+    '/api/v1/forms/waitlist',
+    {
+      email,
+      fullName: 'Multi Interest',
+      country: 'Croatia',
+      locale: 'en',
+      interestKey: 'topic:pro-keeper',
+      interestLabel: 'Pro Keeper subscription',
+      source: 'multi-interest-test',
+      consent: true,
+    },
+    '10.0.1.12'
+  );
+
+  assert.equal(second.response.status, 201);
+  assert.equal(second.payload.status, 'success');
+  assert.equal(second.payload.data.interestKey, 'topic:pro-keeper');
+});
+
+test('GET /api/v1/forms/waitlist/status returns queue position for email + interest', async () => {
+  const email = `status-check-${RUN_ID}@example.com`;
+
+  const created = await postJson(
+    '/api/v1/forms/waitlist',
+    {
+      email,
+      fullName: 'Status Check',
+      country: 'Croatia',
+      locale: 'en',
+      interestKey: 'topic:general',
+      interestLabel: 'General Phasmida updates',
+      source: 'status-test',
+      consent: true,
+    },
+    '10.0.1.13'
+  );
+
+  assert.equal(created.response.status, 201);
+
+  const response = await fetch(
+    `${baseUrl}/api/v1/forms/waitlist/status?email=${encodeURIComponent(email)}&interestKey=topic:general`
+  );
+  assert.equal(response.status, 200);
+
+  const payload = await response.json();
+  assert.equal(payload.status, 'success');
+  assert.equal(payload.data.email, email);
+  assert.equal(payload.data.interestKey, 'topic:general');
+  assert.equal(typeof payload.data.queuePosition, 'number');
 });
 
 test('POST /api/v1/forms/contact rejects invalid payload with field errors', async () => {
@@ -281,8 +384,12 @@ test('POST /api/v1/forms/waitlist enforces per-IP rate limit at 10/min', async (
     const { response } = await postJson(
       '/api/v1/forms/waitlist',
       {
-        email: `rate-limit-${i}@example.com`,
+        email: `rate-limit-${RUN_ID}-${i}@example.com`,
+        fullName: `Rate Limit ${i}`,
+        country: 'Croatia',
         locale: 'en',
+        interestKey: `topic:rate-test-${i}`,
+        interestLabel: `Rate Test ${i}`,
         source: 'rate-test',
         consent: true,
       },
@@ -294,8 +401,12 @@ test('POST /api/v1/forms/waitlist enforces per-IP rate limit at 10/min', async (
   const limited = await postJson(
     '/api/v1/forms/waitlist',
     {
-      email: 'rate-limit-over@example.com',
+      email: `rate-limit-${RUN_ID}-over@example.com`,
+      fullName: 'Rate Limit Over',
+      country: 'Croatia',
       locale: 'en',
+      interestKey: 'topic:rate-test-over',
+      interestLabel: 'Rate Test Over',
       source: 'rate-test',
       consent: true,
     },

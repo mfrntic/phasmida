@@ -9,6 +9,7 @@ export const navigationConfig = [
   { label: 'Developers', href: '/developers' },
   { label: 'Blog', href: '/blog' },
   { label: 'Shop', href: '/shop' },
+  { label: 'Waitlist', href: '/waitlist' },
   { label: 'About', href: '/about' },
 ];
 
@@ -16,6 +17,7 @@ export const footerNavigation = {
   explore: [
     { label: 'Home', href: '/' },
     { label: 'Smart Cloud', href: '/smartcloud' },
+    { label: 'Waitlist', href: '/waitlist' },
     { label: 'Blog', href: '/blog' },
   ],
   company: [

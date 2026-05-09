@@ -83,7 +83,7 @@ export const plans = [
       'For serious breeders and collections',
       '10 API keys for integrations included (additional keys on request)',
     ],
-    cta: { label: 'Join the waitlist', href: '/register', variant: 'ghostDark' },
+    cta: { label: 'Join the waitlist', href: '/waitlist?interest=topic:pro-keeper&label=Pro%20Keeper&source=smartcloud-plan', variant: 'ghostDark' },
   },
 ];
 

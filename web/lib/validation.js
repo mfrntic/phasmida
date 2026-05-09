@@ -18,6 +18,13 @@ const BlogCategorySchema = z.object({
 /**
  * Blog Post Schema
  */
+const BlogImageSchema = z.object({
+  url: z.string().min(1),
+  name: z.string().optional().nullable(),
+  alt: z.string().optional().nullable(),
+  isCover: z.boolean().optional(),
+});
+
 const BlogPostSchema = z.object({
   _id: z.any().optional(),
   locale: z.enum(['hr', 'en']),
@@ -27,6 +34,9 @@ const BlogPostSchema = z.object({
   excerpt: z.string(),
   body: z.string(),
   author: z.string(),
+  image: z.string().optional().nullable(),
+  imageName: z.string().optional().nullable(),
+  images: z.array(BlogImageSchema).max(10).default([]),
   publishedAt: z.string().datetime().optional(),
   createdAt: z.any().optional(),
   updatedAt: z.any().optional(),
@@ -73,9 +83,21 @@ const ProductFiltersSchema = z.object({
  */
 const WaitlistSubmissionSchema = z.object({
   email: z.string().email(),
+  fullName: z.string().min(2).max(100),
+  country: z.string().min(2).max(80),
   locale: z.enum(['hr', 'en']).default('en'),
+  interestKey: z.string().min(3).max(120).regex(/^[a-z0-9:-]+$/),
+  interestLabel: z.string().min(2).max(120),
+  productRef: z.string().min(1).max(80).optional(),
   source: z.string().max(100).optional(),
+  tier: z.enum(['founder', 'early-bird', 'standard']).default('standard'),
+  pledgeAmount: z.number().nonnegative().max(100000).optional(),
   consent: z.literal(true),
+});
+
+const WaitlistStatusQuerySchema = z.object({
+  email: z.string().email(),
+  interestKey: z.string().min(3).max(120).regex(/^[a-z0-9:-]+$/),
 });
 
 const ContactSubmissionSchema = z.object({
@@ -124,6 +146,7 @@ export {
   BlogPostFiltersSchema,
   ProductFiltersSchema,
   WaitlistSubmissionSchema,
+  WaitlistStatusQuerySchema,
   ContactSubmissionSchema,
   NewsletterSubmissionSchema,
   createSuccessResponse,

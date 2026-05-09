@@ -76,7 +76,8 @@ export default function PortalAdminBlogEditPage({ params }) {
       }
 
       setPost(postPayload?.data || null);
-      setCategories(Array.isArray(listPayload?.data?.categories) ? listPayload.data.categories : []);
+      const fetchedCategories = listPayload?.data?.categories;
+      setCategories(Array.isArray(fetchedCategories) ? fetchedCategories : []);
     } catch {
       setError('Failed to load post');
     } finally {

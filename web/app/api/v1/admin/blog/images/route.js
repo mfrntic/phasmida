@@ -25,6 +25,7 @@ export async function POST(request) {
 
     return Response.json(
       createSuccessResponse({
+        image_id: stored.imageName,
         image_url: stored.imageUrl,
         image_name: stored.imageName,
         mime_type: stored.mimeType,

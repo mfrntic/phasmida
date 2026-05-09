@@ -6,6 +6,7 @@ import {
   createSuccessResponse,
   createErrorResponse,
 } from '@/lib/validation';
+import { getInterestType, normalizeInterestKey } from '@/lib/waitlist';
 
 export async function POST(request) {
   try {
@@ -27,22 +28,79 @@ export async function POST(request) {
     const payload = WaitlistSubmissionSchema.parse(sanitizedBody);
 
     const db = await getDatabase();
+    const collection = db.collection('web.waitlist_entries');
 
-    const result = await db.collection('web.waitlist_entries').insertOne({
-      ...payload,
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const normalizedInterestKey = normalizeInterestKey(payload.interestKey);
+    const now = new Date();
+    const baseRecord = {
+      email: normalizedEmail,
+      fullName: payload.fullName.trim(),
+      country: payload.country.trim(),
+      locale: payload.locale,
+      consent: payload.consent,
+      interestKey: normalizedInterestKey,
+      interestLabel: payload.interestLabel.trim(),
+      interestType: getInterestType(normalizedInterestKey),
+      source: payload.source || 'waitlist-page',
+      productRef: payload.productRef || null,
+      tier: payload.tier,
+      pledgeAmount: typeof payload.pledgeAmount === 'number' ? payload.pledgeAmount : null,
       ip,
       userAgent: request.headers.get('user-agent') || null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      updatedAt: now,
+    };
+
+    const upsertResult = await collection.updateOne(
+      {
+        email: normalizedEmail,
+        interestKey: normalizedInterestKey,
+      },
+      {
+        $set: baseRecord,
+        $setOnInsert: {
+          createdAt: now,
+          joinedAt: now,
+        },
+      },
+      { upsert: true }
+    );
+
+    const entry = await collection.findOne({
+      email: normalizedEmail,
+      interestKey: normalizedInterestKey,
     });
+
+    if (!entry) {
+      throw new Error('Waitlist entry not found after upsert');
+    }
+
+    const queuePosition = await collection.countDocuments({
+      interestKey: normalizedInterestKey,
+      $or: [
+        { joinedAt: { $lt: entry.joinedAt } },
+        {
+          joinedAt: entry.joinedAt,
+          _id: { $lte: entry._id },
+        },
+      ],
+    });
+
+    const created = Boolean(upsertResult.upsertedId);
 
     return Response.json(
       createSuccessResponse({
-        id: result.insertedId,
-        message: 'Successfully joined the waitlist.',
+        id: entry._id,
+        queuePosition,
+        interestKey: normalizedInterestKey,
+        tier: entry.tier,
+        pledgeAmount: entry.pledgeAmount,
+        message: created
+          ? 'Successfully joined the waitlist.'
+          : 'You are already on this waitlist.',
       }),
       {
-        status: 201,
+        status: created ? 201 : 200,
         headers: createRateLimitHeaders(rateLimit),
       }
     );

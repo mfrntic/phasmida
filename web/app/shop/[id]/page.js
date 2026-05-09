@@ -2,13 +2,68 @@ import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Link from 'next/link';
 import Button from '@/app/components/Button';
+import ProductImageGallery from '@/app/shop/ProductImageGallery';
 import GadgetRailSlider from '@/app/smartcloud/GadgetRailSlider';
 import { FaCircleArrowLeft } from 'react-icons/fa6';
 import { getDatabase } from '@/lib/mongo';
+import { buildWaitlistHref } from '@/lib/waitlist';
 import { ObjectId } from 'mongodb';
 import { notFound } from 'next/navigation';
 
 export const dynamic = 'force-dynamic';
+
+function extractImageUrl(value) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  if (typeof value.url === 'string') {
+    return value.url;
+  }
+
+  if (typeof value.src === 'string') {
+    return value.src;
+  }
+
+  if (typeof value.image === 'string') {
+    return value.image;
+  }
+
+  return null;
+}
+
+function getProductImages(product) {
+  const images = [];
+
+  const primaryImage = extractImageUrl(product?.image) || extractImageUrl(product?.img);
+  if (primaryImage) {
+    images.push(primaryImage);
+  }
+
+  if (Array.isArray(product?.images)) {
+    product.images.forEach((value) => {
+      const imageUrl = extractImageUrl(value);
+      if (imageUrl) {
+        images.push(imageUrl);
+      }
+    });
+  }
+
+  if (Array.isArray(product?.imgs)) {
+    product.imgs.forEach((value) => {
+      const imageUrl = extractImageUrl(value);
+      if (imageUrl) {
+        images.push(imageUrl);
+      }
+    });
+  }
+
+  return Array.from(new Set(images));
+}
 
 function formatPrice(product) {
   if (typeof product.price === 'number') {
@@ -26,7 +81,12 @@ function getShopPrimaryCta(product) {
   if (product.waitlistOnly) {
     return {
       label: 'Join waitlist',
-      href: '/shop',
+      href: buildWaitlistHref({
+        interestKey: `product:${String(product.sku || '').toLowerCase()}`,
+        interestLabel: product.name,
+        productRef: product.sku,
+        source: 'shop-product-page',
+      }),
     };
   }
 
@@ -48,6 +108,12 @@ function getProductCtaLabel(product) {
     return {
       label: 'Join waitlist',
       variant: 'ghostDark',
+      href: buildWaitlistHref({
+        interestKey: `product:${String(product.sku || '').toLowerCase()}`,
+        interestLabel: product.name,
+        productRef: product.sku,
+        source: 'shop-suggested',
+      }),
     };
   }
 
@@ -55,12 +121,14 @@ function getProductCtaLabel(product) {
     return {
       label: 'View product',
       variant: 'primary',
+      href: `/shop/${encodeURIComponent(product.sku)}`,
     };
   }
 
   return {
     label: 'View details',
     variant: 'ghostDark',
+    href: `/shop/${encodeURIComponent(product.sku)}`,
   };
 }
 
@@ -120,6 +188,7 @@ export default async function ShopProductPage({ params }) {
   const suggestedProducts = await loadSuggestedProducts(product);
   const bullets = Array.isArray(product.bullets) ? product.bullets : [];
   const specs = Array.isArray(product.specs) ? product.specs : [];
+  const productImages = getProductImages(product);
   const primaryCta = getShopPrimaryCta(product);
 
   return (
@@ -146,11 +215,7 @@ export default async function ShopProductPage({ params }) {
           </div>
 
           <section style={{ display: 'grid', gridTemplateColumns: 'minmax(320px, 1fr) minmax(320px, 1fr)', gap: '32px', alignItems: 'start' }}>
-            <div style={{ borderRadius: '18px', overflow: 'hidden', background: '#fff', border: '1px solid rgba(31,31,26,0.08)' }}>
-              <div
-                style={{ aspectRatio: '1 / 1', backgroundImage: `url(${product.image})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-              />
-            </div>
+            <ProductImageGallery images={productImages} productName={product.name} />
 
             <div>
               <p style={{ margin: '0 0 10px', fontSize: '12px', letterSpacing: '0.12em', textTransform: 'uppercase', color: 'rgba(31,31,26,0.5)', fontWeight: 700 }}>{product.sku}</p>
@@ -210,7 +275,10 @@ export default async function ShopProductPage({ params }) {
               </h2>
 
               <GadgetRailSlider tone="light">
-                {suggestedProducts.map((suggested) => (
+                {suggestedProducts.map((suggested) => {
+                  const suggestedCta = getProductCtaLabel(suggested);
+
+                  return (
                   <article
                     key={suggested.sku}
                     style={{
@@ -252,16 +320,17 @@ export default async function ShopProductPage({ params }) {
 
                       <div style={{ marginTop: '4px' }}>
                         <Button 
-                          href={`/shop/${encodeURIComponent(suggested.sku)}`} 
-                          variant={getProductCtaLabel(suggested).variant} 
+                          href={suggestedCta.href}
+                          variant={suggestedCta.variant}
                           size="sm"
                         >
-                          {getProductCtaLabel(suggested).label}
+                          {suggestedCta.label}
                         </Button>
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </GadgetRailSlider>
             </section>
           )}

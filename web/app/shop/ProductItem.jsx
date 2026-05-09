@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Button from '@/app/components/Button';
+import { buildWaitlistHref } from '@/lib/waitlist';
 import styles from './page.module.css';
 
 function extractImageUrl(value) {
@@ -61,6 +62,12 @@ function getProductCta(product) {
         return {
             label: 'Join waitlist',
             variant: 'ghostDark',
+            href: buildWaitlistHref({
+                interestKey: `product:${String(product.sku || '').toLowerCase()}`,
+                interestLabel: product.name,
+                productRef: product.sku,
+                source: 'shop-card',
+            }),
         };
     }
 
@@ -68,12 +75,14 @@ function getProductCta(product) {
         return {
             label: 'View product',
             variant: 'primary',
+            href: `/shop/${encodeURIComponent(product.sku)}`,
         };
     }
 
     return {
         label: 'View details',
         variant: 'ghostDark',
+        href: `/shop/${encodeURIComponent(product.sku)}`,
     };
 }
 
@@ -119,7 +128,7 @@ export default function ProductItem({ product }) {
                 <p className={styles.cardDescription}>{product.longDescription || product.description}</p>
                 <div className={styles.cardFooter}>
                     <span className={styles.price}>{formatPrice(product)}</span>
-                    <Button href={`/shop/${encodeURIComponent(product.sku)}`} variant={cta.variant} size="sm">
+                    <Button href={cta.href} variant={cta.variant} size="sm">
                         {cta.label}
                     </Button>
                 </div>

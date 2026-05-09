@@ -27,6 +27,24 @@ async function createIndexSafely(collection, keys, options = {}) {
   }
 }
 
+async function ensureWaitlistIndexes(db) {
+  const waitlist = db.collection('web.waitlist_entries');
+  const indexes = await waitlist.indexes();
+
+  const legacyEmailIndex = indexes.find((index) => {
+    const keys = Object.keys(index.key || {});
+    return keys.length === 1 && keys[0] === 'email' && index.unique;
+  });
+
+  if (legacyEmailIndex) {
+    await waitlist.dropIndex(legacyEmailIndex.name);
+  }
+
+  await createIndexSafely(waitlist, { email: 1, interestKey: 1 }, { unique: true });
+  await createIndexSafely(waitlist, { interestKey: 1, joinedAt: 1, _id: 1 });
+  await createIndexSafely(waitlist, { email: 1, createdAt: -1 });
+}
+
 async function ensureCollections(db) {
   const collections = await db.listCollections().toArray();
   const existing = new Set(collections.map((c) => c.name));
@@ -50,6 +68,7 @@ async function ensureCollections(db) {
   await createIndexSafely(db.collection('web.blog_posts'), { slug: 1 }, { unique: true });
   await createIndexSafely(db.collection('web.blog_posts'), { published: 1, publishedAt: -1 });
   await createIndexSafely(db.collection('web.blog_posts'), { category: 1, published: 1 });
+  await createIndexSafely(db.collection('web.blog_posts'), { 'images.isCover': 1 });
   await createIndexSafely(
     db.collection('web.blog_posts'),
     { title: 'text', excerpt: 'text', body: 'text' }
@@ -61,7 +80,7 @@ async function ensureCollections(db) {
     db.collection('web.products'),
     { productLine: 1, productGroup: 1, locale: 1, available: 1, sortOrder: 1 }
   );
-  await createIndexSafely(db.collection('web.waitlist_entries'), { email: 1 }, { unique: true });
+  await ensureWaitlistIndexes(db);
   await createIndexSafely(db.collection('web.newsletter_subscriptions'), { email: 1 }, { unique: true });
 }
 

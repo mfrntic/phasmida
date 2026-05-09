@@ -2,6 +2,7 @@ import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
 import { getDatabase } from '@/lib/mongo';
+import { buildWaitlistHref } from '@/lib/waitlist';
 import {
   dashboardFeatures,
   plans,
@@ -128,6 +129,13 @@ function formatPriceLabel(product) {
 }
 
 function mapCoreHub(product) {
+  const waitlistHref = buildWaitlistHref({
+    interestKey: `product:${String(product.sku || '').toLowerCase()}`,
+    interestLabel: product.name,
+    productRef: product.sku,
+    source: 'smartcloud-featured',
+  });
+
   return {
     sku: product.sku,
     name: product.name,
@@ -140,13 +148,20 @@ function mapCoreHub(product) {
     images: Array.isArray(product.images) ? product.images : [],
     imgs: Array.isArray(product.imgs) ? product.imgs : [],
     badge: product.badge,
-    href: `/shop/${encodeURIComponent(product.sku)}`,
+    href: product.waitlistOnly ? waitlistHref : `/shop/${encodeURIComponent(product.sku)}`,
     available: Boolean(product.available),
     waitlistOnly: Boolean(product.waitlistOnly),
   };
 }
 
 function mapGadget(product) {
+  const waitlistHref = buildWaitlistHref({
+    interestKey: `product:${String(product.sku || '').toLowerCase()}`,
+    interestLabel: product.name,
+    productRef: product.sku,
+    source: 'smartcloud-rail',
+  });
+
   return {
     sku: product.sku,
     name: product.name,
@@ -157,7 +172,7 @@ function mapGadget(product) {
     img: product.image,
     images: Array.isArray(product.images) ? product.images : [],
     imgs: Array.isArray(product.imgs) ? product.imgs : [],
-    href: `/shop/${encodeURIComponent(product.sku)}`,
+    href: product.waitlistOnly ? waitlistHref : `/shop/${encodeURIComponent(product.sku)}`,
     available: Boolean(product.available),
     waitlistOnly: Boolean(product.waitlistOnly),
   };

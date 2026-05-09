@@ -1,14 +1,28 @@
 import { createErrorResponse, createSuccessResponse } from '@/lib/validation';
 import {
   buildPostPayload,
+  extractMarkdownImageUrls,
   deleteLocalBlogImage,
   ensureSlugUnique,
   getBlogCollections,
+  getBlogCoverImage,
+  isLocalBlogImageUrl,
+  normalizeBlogImages,
   parseObjectId,
   requireAdminUser,
   toPostDto,
   validatePostInput,
 } from '../../_lib';
+
+function uniqueImageUrls(images = []) {
+  return Array.from(
+    new Set(
+      (Array.isArray(images) ? images : [])
+        .map((item) => String(item?.url || '').trim())
+        .filter(Boolean)
+    )
+  );
+}
 
 async function getId(paramsPromise) {
   const params = await paramsPromise;
@@ -65,6 +79,27 @@ export async function PATCH(request, { params }) {
       return Response.json(createErrorResponse('Blog post not found', 'NOT_FOUND'), { status: 404 });
     }
 
+    const nextBody = Object.prototype.hasOwnProperty.call(body, 'body') ? body.body : existing.body;
+    const incomingImages = Object.prototype.hasOwnProperty.call(body, 'images')
+      ? body.images
+      : Object.prototype.hasOwnProperty.call(body, 'image') || Object.prototype.hasOwnProperty.call(body, 'imageName')
+        ? undefined
+        : existing.images;
+    const normalizedNextImages = normalizeBlogImages(incomingImages, body.image ?? existing.image, body.imageName ?? existing.imageName);
+    const existingNormalized = normalizeBlogImages(existing.images, existing.image, existing.imageName);
+
+    const markdownUrls = extractMarkdownImageUrls(nextBody);
+    const nextUrls = new Set(uniqueImageUrls(normalizedNextImages));
+    const removedUrls = uniqueImageUrls(existingNormalized).filter((url) => !nextUrls.has(url));
+
+    const removedReferenced = removedUrls.find((url) => markdownUrls.has(url));
+    if (removedReferenced) {
+      return Response.json(
+        createErrorResponse('Cannot remove an image that is used in markdown content', 'IMAGE_IN_USE'),
+        { status: 400 }
+      );
+    }
+
     const payload = buildPostPayload({ ...existing, ...body }, admin.user, existing);
 
     if (!payload.slug) {
@@ -77,6 +112,13 @@ export async function PATCH(request, { params }) {
     }
 
     await posts.updateOne({ _id: id, locale: 'en' }, { $set: payload });
+
+    if (removedUrls.length > 0) {
+      await Promise.allSettled(
+        removedUrls.filter((url) => isLocalBlogImageUrl(url)).map((url) => deleteLocalBlogImage(url))
+      );
+    }
+
     const updated = await posts.findOne({ _id: id, locale: 'en' });
 
     return Response.json(createSuccessResponse(toPostDto(updated)), { status: 200 });
@@ -103,7 +145,15 @@ export async function DELETE(request, { params }) {
     }
 
     await posts.deleteOne({ _id: id, locale: 'en' });
-    await deleteLocalBlogImage(existing.image);
+    const { images, image } = getBlogCoverImage(existing.images, existing.image, existing.imageName);
+    const imageUrls = uniqueImageUrls(images);
+    if (image && !imageUrls.includes(image)) {
+      imageUrls.push(image);
+    }
+
+    await Promise.allSettled(
+      imageUrls.filter((url) => isLocalBlogImageUrl(url)).map((url) => deleteLocalBlogImage(url))
+    );
 
     return Response.json(createSuccessResponse({ success: true, id: String(id) }), { status: 200 });
   } catch {

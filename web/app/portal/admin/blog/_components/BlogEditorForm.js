@@ -1,6 +1,7 @@
 'use client';
 
 import { markdown } from '@codemirror/lang-markdown';
+import { EditorSelection } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import CodeMirror from '@uiw/react-codemirror';
 import Image from 'next/image';
@@ -24,6 +25,8 @@ import { useTheme } from '@/lib/use-theme';
 import styles from '../blog.module.css';
 import portalStyles from '../../../portal.module.css';
 
+const MAX_IMAGES = 10;
+
 function normalizeSlug(value) {
   return String(value || '')
     .toLowerCase()
@@ -34,31 +37,108 @@ function normalizeSlug(value) {
     .replace(/^-|-$/g, '');
 }
 
+function normalizeImageEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const url = String(entry.url || entry.image_url || '').trim();
+  if (!url) return null;
+
+  const name = String(entry.name || entry.image_name || '').trim();
+  const alt = String(entry.alt || '').trim();
+
+  return {
+    id: String(entry.id || entry.image_id || name || url),
+    url,
+    name: name || null,
+    alt: alt || null,
+    isCover: Boolean(entry.isCover),
+  };
+}
+
+function normalizeImages(images, fallbackImage, fallbackImageName) {
+  const normalized = [];
+  const source = Array.isArray(images) ? images : [];
+
+  for (const entry of source) {
+    const parsed = normalizeImageEntry(entry);
+    if (!parsed) continue;
+    if (normalized.some((item) => item.url === parsed.url)) continue;
+    normalized.push(parsed);
+    if (normalized.length >= MAX_IMAGES) break;
+  }
+
+  if (normalized.length === 0 && fallbackImage) {
+    normalized.push({
+      id: String(fallbackImageName || fallbackImage),
+      url: String(fallbackImage),
+      name: fallbackImageName || null,
+      alt: null,
+      isCover: true,
+    });
+  }
+
+  const coverIndex = normalized.findIndex((item) => item.isCover);
+  const selectedCover = coverIndex >= 0 ? coverIndex : normalized.length > 0 ? 0 : -1;
+
+  if (selectedCover >= 0) {
+    for (let index = 0; index < normalized.length; index += 1) {
+      normalized[index].isCover = index === selectedCover;
+    }
+  }
+
+  return normalized;
+}
+
+function extractMarkdownImageUrls(markdownBody) {
+  const body = String(markdownBody || '');
+  const urls = new Set();
+  const imageRegex = /!\[[^\]]*\]\(([^)]+)\)/g;
+  let match = imageRegex.exec(body);
+
+  while (match) {
+    const raw = String(match[1] || '').trim();
+    const firstToken = raw.split(/\s+"/)[0]?.trim();
+    const unwrapped = firstToken?.startsWith('<') && firstToken?.endsWith('>')
+      ? firstToken.slice(1, -1).trim()
+      : firstToken;
+
+    if (unwrapped) urls.add(unwrapped);
+    match = imageRegex.exec(body);
+  }
+
+  return urls;
+}
+
+function getCoverImage(images) {
+  const list = Array.isArray(images) ? images : [];
+  return list.find((entry) => entry.isCover) || list[0] || null;
+}
+
 function buildInitialValues(initialPost, categories) {
+  const validCategories = Array.isArray(categories) ? categories : [];
+  const fallbackCategory = validCategories?.[0]?.slug || '';
+
   if (!initialPost) {
     return {
       title: '',
       slug: '',
-      category: categories?.[0]?.slug || '',
+      category: fallbackCategory,
       author: 'Phasmida Team',
       excerpt: '',
       body: '',
       status: 'draft',
-      image: '',
-      imageName: '',
+      images: [],
     };
   }
 
   return {
     title: initialPost.title || '',
     slug: initialPost.slug || '',
-    category: initialPost.category || categories?.[0]?.slug || '',
+    category: initialPost.category || fallbackCategory,
     author: initialPost.author || 'Phasmida Team',
     excerpt: initialPost.excerpt || '',
     body: initialPost.body || '',
     status: initialPost.status || (initialPost.published ? 'published' : 'draft'),
-    image: initialPost.image || '',
-    imageName: initialPost.imageName || '',
+    images: normalizeImages(initialPost.images, initialPost.image, initialPost.imageName),
   };
 }
 
@@ -74,38 +154,56 @@ const editorTheme = EditorView.theme({
 function wrapSelection(view, before, after = before) {
   if (!view) return;
   const { state } = view;
-  const changes = state.changeByRange((range) => {
+  const result = state.changeByRange((range) => {
     const selected = state.sliceDoc(range.from, range.to);
     const insert = `${before}${selected}${after}`;
     return {
       changes: { from: range.from, to: range.to, insert },
       range: range.empty
-        ? { anchor: range.from + before.length }
-        : { anchor: range.from, head: range.from + insert.length },
+        ? EditorSelection.range(range.from + before.length)
+        : EditorSelection.range(range.from, range.from + insert.length),
     };
   });
-  view.dispatch(state.update(changes, { selection: changes.selection, scrollIntoView: true }));
+  if (!result) return;
+  view.dispatch(state.update({ ...result, scrollIntoView: true }));
   view.focus();
 }
 
 function prefixLines(view, prefix) {
   if (!view) return;
   const { state } = view;
-  const changes = state.changeByRange((range) => {
+  const result = state.changeByRange((range) => {
     const lineFrom = state.doc.lineAt(range.from);
     const lineTo = state.doc.lineAt(range.to);
     const insert = [];
     for (let n = lineFrom.number; n <= lineTo.number; n += 1) {
       const line = state.doc.line(n);
-      insert.push({ from: line.from, insert: prefix });
+      insert.push({ from: line.from, to: line.from, insert: prefix });
     }
     const offset = prefix.length * (lineTo.number - lineFrom.number + 1);
     return {
       changes: insert,
-      range: { anchor: range.from + prefix.length, head: range.to + offset },
+      range: EditorSelection.range(range.from + prefix.length, range.to + offset),
     };
   });
-  view.dispatch(state.update(changes, { selection: changes.selection, scrollIntoView: true }));
+  if (!result) return;
+  view.dispatch(state.update({ ...result, scrollIntoView: true }));
+  view.focus();
+}
+
+function insertImageAtCursor(view, url, alt) {
+  if (!view || !url) return;
+  const safeAlt = String(alt || 'Image').trim() || 'Image';
+  const markdownImage = `\n![${safeAlt}](${String(url).trim()})\n`;
+  const { state } = view;
+  const currentPos = state.selection.main.head;
+
+  view.dispatch({
+    changes: { from: currentPos, insert: markdownImage },
+    selection: { anchor: currentPos + markdownImage.length },
+    scrollIntoView: true,
+  });
+
   view.focus();
 }
 
@@ -129,20 +227,29 @@ export default function BlogEditorForm({
   const [excerpt, setExcerpt] = useState(initialValues.excerpt);
   const [body, setBody] = useState(initialValues.body);
   const [status, setStatus] = useState(initialValues.status);
-  const [image, setImage] = useState(initialValues.image);
-  const [imageName, setImageName] = useState(initialValues.imageName);
-  const [pendingImageFile, setPendingImageFile] = useState(null);
-  const [pendingPreview, setPendingPreview] = useState('');
+  const [images, setImages] = useState(initialValues.images);
   const [editorTab, setEditorTab] = useState('write');
   const [dragActive, setDragActive] = useState(false);
+  const [localError, setLocalError] = useState('');
+  const [showImageInsertModal, setShowImageInsertModal] = useState(false);
+  const [imageInsertUrl, setImageInsertUrl] = useState('');
+  const [imageAltText, setImageAltText] = useState('');
 
   const fileInputRef = useRef(null);
   const editorViewRef = useRef(null);
   const { isDark } = useTheme();
   const markdownExtensions = useMemo(() => [markdown(), editorTheme, EditorView.lineWrapping], []);
+  const safeCategories = useMemo(() => (Array.isArray(categories) ? categories : []), [categories]);
+  const markdownImageUrls = useMemo(() => extractMarkdownImageUrls(body), [body]);
+  const coverImage = useMemo(() => getCoverImage(images), [images]);
 
   async function handleSubmit(event) {
     event.preventDefault();
+    setLocalError('');
+
+    const normalizedImages = normalizeImages(images);
+    const cover = getCoverImage(normalizedImages);
+
     await onSave({
       title,
       slug,
@@ -151,64 +258,110 @@ export default function BlogEditorForm({
       excerpt,
       body,
       status,
-      image: image || null,
-      imageName: imageName || null,
+      images: normalizedImages.map((item) => ({
+        url: item.url,
+        name: item.name,
+        alt: item.alt,
+        isCover: item.isCover,
+      })),
+      image: cover?.url || null,
+      imageName: cover?.name || null,
     });
   }
 
-  const acceptFile = useCallback((file) => {
-    if (!file) return;
-    setPendingImageFile(file);
-    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
-    setPendingPreview(URL.createObjectURL(file));
-  }, [pendingPreview]);
+  const openFilePicker = useCallback(() => {
+    fileInputRef.current?.click();
+  }, []);
+
+  const uploadFiles = useCallback(async (fileList) => {
+    const files = Array.from(fileList || []).filter((file) => file?.type?.startsWith('image/'));
+    if (files.length === 0) return;
+
+    setLocalError('');
+    const availableSlots = MAX_IMAGES - images.length;
+    if (availableSlots <= 0) {
+      setLocalError(`Maximum ${MAX_IMAGES} images allowed.`);
+      return;
+    }
+
+    const accepted = files.slice(0, availableSlots);
+    const uploaded = [];
+
+    for (const file of accepted) {
+      const result = await onUploadImage(file);
+      if (!result?.image_url) continue;
+      uploaded.push(
+        normalizeImageEntry({
+          id: result.image_id || result.image_name || result.image_url,
+          url: result.image_url,
+          name: result.image_name || file.name,
+          alt: file.name,
+          isCover: false,
+        })
+      );
+    }
+
+    if (uploaded.length > 0) {
+      setImages((prev) => normalizeImages([...prev, ...uploaded]));
+    }
+
+    if (files.length > accepted.length) {
+      setLocalError(`Only ${MAX_IMAGES} images can be attached to a post.`);
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }, [images.length, onUploadImage]);
 
   function handleSelectImage(event) {
-    const file = event.target.files?.[0];
-    acceptFile(file);
-  }
-
-  async function handleUploadPendingImage() {
-    if (!pendingImageFile) return;
-    const result = await onUploadImage(pendingImageFile);
-    if (!result) return;
-    setImage(result.image_url || '');
-    setImageName(result.image_name || pendingImageFile.name);
-    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
-    setPendingPreview('');
-    setPendingImageFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }
-
-  function handleRemoveImage() {
-    if (pendingPreview) URL.revokeObjectURL(pendingPreview);
-    setImage('');
-    setImageName('');
-    setPendingImageFile(null);
-    setPendingPreview('');
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  }
-
-  function openFilePicker() {
-    fileInputRef.current?.click();
+    void uploadFiles(event.target.files);
   }
 
   function handleDrop(event) {
     event.preventDefault();
     setDragActive(false);
-    const file = event.dataTransfer?.files?.[0];
-    if (file && file.type.startsWith('image/')) acceptFile(file);
+    void uploadFiles(event.dataTransfer?.files || []);
   }
 
-  const previewSrc = pendingPreview || image;
-  const hasImage = Boolean(previewSrc);
+  function handleSetCover(url) {
+    setImages((prev) => prev.map((item) => ({ ...item, isCover: item.url === url })));
+  }
+
+  function handleRemoveImage(url) {
+    if (markdownImageUrls.has(url)) {
+      setLocalError('Cannot remove an image that is currently used in markdown content.');
+      return;
+    }
+    setLocalError('');
+    setImages((prev) => normalizeImages(prev.filter((item) => item.url !== url)));
+  }
+
+  function handleOpenInsertModal(prefillUrl = '') {
+    setImageInsertUrl(prefillUrl);
+    setImageAltText('');
+    setShowImageInsertModal(true);
+  }
+
+  function handleInsertFromModal() {
+    if (!imageInsertUrl.trim()) {
+      setLocalError('Image URL is required for markdown insert.');
+      return;
+    }
+
+    insertImageAtCursor(editorViewRef.current, imageInsertUrl.trim(), imageAltText.trim());
+    setShowImageInsertModal(false);
+    setImageInsertUrl('');
+    setImageAltText('');
+    setLocalError('');
+  }
+
+  const hasImages = images.length > 0;
 
   return (
     <form onSubmit={handleSubmit} className={portalStyles.bsBody}>
       {error ? <p className={portalStyles.message}>{error}</p> : null}
+      {localError ? <p className={portalStyles.message}>{localError}</p> : null}
       {notice ? <p className={styles.noticeBar}>{notice}</p> : null}
 
-      {/* Post details */}
       <section className={portalStyles.panel}>
         <h3 className={portalStyles.panelTitle}>
           <FiType aria-hidden="true" />
@@ -274,7 +427,7 @@ export default function BlogEditorForm({
               className={portalStyles.bsSelect}
               required
             >
-              {categories.map((entry) => (
+              {safeCategories.map((entry) => (
                 <option key={entry.slug} value={entry.slug}>
                   {entry.name}
                 </option>
@@ -312,93 +465,90 @@ export default function BlogEditorForm({
         </div>
       </section>
 
-      {/* Cover image */}
       <section className={portalStyles.panel}>
         <h3 className={portalStyles.panelTitle}>
           <FiImage aria-hidden="true" />
-          <span>Cover image</span>
+          <span>Image gallery ({images.length}/{MAX_IMAGES})</span>
         </h3>
 
         <input
           ref={fileInputRef}
           type="file"
+          multiple
           accept="image/png,image/jpeg,image/webp,image/gif"
           onChange={handleSelectImage}
           className={styles.hiddenFileInput}
         />
 
-        {hasImage ? (
-          <div className={styles.imageRow}>
-            <div className={styles.imageThumb}>
-              <Image
-                src={previewSrc}
-                alt="Cover preview"
-                width={520}
-                height={300}
-                unoptimized
-                className={styles.imageThumbImg}
-              />
-            </div>
-            <div className={styles.imageInfo}>
-              <p className={styles.imageNameText}>
-                {pendingImageFile ? pendingImageFile.name : imageName || 'Cover image'}
-              </p>
-              <p className={styles.imageHint}>
-                {pendingImageFile
-                  ? 'Pending upload — click Upload to save.'
-                  : 'Stored on Azure Blob Storage.'}
-              </p>
-              <div className={styles.imageActions}>
-                {pendingImageFile ? (
-                  <button
-                    type="button"
-                    className={portalStyles.bsPrimaryBtn}
-                    onClick={handleUploadPendingImage}
-                    disabled={uploadBusy || busy}
-                  >
-                    <FiUploadCloud aria-hidden="true" />
-                    <span>{uploadBusy ? 'Uploading…' : 'Upload'}</span>
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  className={portalStyles.bsSecondaryBtn}
-                  onClick={openFilePicker}
-                  disabled={uploadBusy || busy}
-                >
-                  <FiImage aria-hidden="true" />
-                  <span>Replace</span>
-                </button>
-                <button
-                  type="button"
-                  className={`${portalStyles.bsSecondaryBtn} ${styles.dangerButton}`}
-                  onClick={handleRemoveImage}
-                  disabled={uploadBusy || busy}
-                >
-                  <FiTrash2 aria-hidden="true" />
-                  <span>Remove</span>
-                </button>
-              </div>
-            </div>
+        <button
+          type="button"
+          className={`${styles.dropzone} ${dragActive ? styles.dropzoneActive : ''}`}
+          onClick={openFilePicker}
+          onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={handleDrop}
+          disabled={uploadBusy || busy || images.length >= MAX_IMAGES}
+        >
+          <FiUploadCloud className={styles.dropzoneIcon} aria-hidden="true" />
+          <span className={styles.dropzoneTitle}>Drop images here or click to browse</span>
+          <span className={styles.dropzoneHint}>PNG · JPG · WEBP · GIF · up to 5 MB each · max {MAX_IMAGES}</span>
+        </button>
+
+        {hasImages ? (
+          <div className={styles.galleryGrid}>
+            {images.map((item) => (
+              <article key={item.id || item.url} className={styles.galleryCard}>
+                <div className={styles.galleryThumbWrap}>
+                  <Image
+                    src={item.url}
+                    alt={item.alt || item.name || 'Blog image'}
+                    width={340}
+                    height={190}
+                    unoptimized
+                    className={styles.galleryThumb}
+                  />
+                  {item.isCover ? <span className={styles.coverBadge}>Cover</span> : null}
+                </div>
+                <div className={styles.galleryMeta}>
+                  <p className={styles.imageNameText}>{item.name || 'Image'}</p>
+                  <div className={styles.galleryActions}>
+                    <button
+                      type="button"
+                      className={portalStyles.bsSecondaryBtn}
+                      onClick={() => handleSetCover(item.url)}
+                      disabled={busy || uploadBusy || item.isCover}
+                    >
+                      Set as cover
+                    </button>
+                    <button
+                      type="button"
+                      className={portalStyles.bsSecondaryBtn}
+                      onClick={() => insertImageAtCursor(editorViewRef.current, item.url, item.alt || item.name || 'Image')}
+                      disabled={busy || uploadBusy}
+                    >
+                      Use in content
+                    </button>
+                    <button
+                      type="button"
+                      className={`${portalStyles.bsSecondaryBtn} ${styles.dangerButton}`}
+                      onClick={() => handleRemoveImage(item.url)}
+                      disabled={busy || uploadBusy}
+                    >
+                      <FiTrash2 aria-hidden="true" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
-        ) : (
-          <button
-            type="button"
-            className={`${styles.dropzone} ${dragActive ? styles.dropzoneActive : ''}`}
-            onClick={openFilePicker}
-            onDragOver={(event) => { event.preventDefault(); setDragActive(true); }}
-            onDragLeave={() => setDragActive(false)}
-            onDrop={handleDrop}
-            disabled={uploadBusy || busy}
-          >
-            <FiUploadCloud className={styles.dropzoneIcon} aria-hidden="true" />
-            <span className={styles.dropzoneTitle}>Drop image here or click to browse</span>
-            <span className={styles.dropzoneHint}>PNG · JPG · WEBP · GIF · up to 5 MB</span>
-          </button>
-        )}
+        ) : null}
+
+        {coverImage ? (
+          <p className={styles.imageHint}>Active cover: {coverImage.name || coverImage.url}</p>
+        ) : null}
       </section>
 
-      {/* Markdown content */}
       <section className={portalStyles.panel}>
         <div className={styles.editorHeader}>
           <h3 className={portalStyles.panelTitle} style={{ marginBottom: 0 }}>
@@ -450,6 +600,9 @@ export default function BlogEditorForm({
               <button type="button" className={styles.toolbarBtn} title="Bullet list" onClick={() => prefixLines(editorViewRef.current, '- ')}>
                 <FiList aria-hidden="true" />
               </button>
+              <button type="button" className={styles.toolbarBtn} title="Insert image by URL" onClick={() => handleOpenInsertModal(coverImage?.url || '')}>
+                <FiImage aria-hidden="true" />
+              </button>
               <span className={styles.toolbarSpacer} />
               <span className={styles.toolbarHint}>Markdown · GFM</span>
             </div>
@@ -500,6 +653,81 @@ export default function BlogEditorForm({
           </button>
         ) : null}
       </div>
+
+      {showImageInsertModal ? (
+        <div
+          className={styles.modalOverlay}
+          onClick={() => {
+            setShowImageInsertModal(false);
+            setImageInsertUrl('');
+            setImageAltText('');
+          }}
+        >
+          <div className={styles.modalContent} onClick={(event) => event.stopPropagation()}>
+            <h3 className={styles.modalTitle}>Insert Image</h3>
+            <p className={styles.modalHint}>Enter image URL or pick one from gallery below.</p>
+
+            <label className={portalStyles.bsField}>
+              <span className={portalStyles.bsLabel}>Image URL</span>
+              <input
+                type="text"
+                value={imageInsertUrl}
+                onChange={(event) => setImageInsertUrl(event.target.value)}
+                className={portalStyles.bsInput}
+                placeholder="https://example.com/image.jpg"
+                autoFocus
+              />
+            </label>
+
+            <label className={portalStyles.bsField}>
+              <span className={portalStyles.bsLabel}>Alt text (optional)</span>
+              <input
+                type="text"
+                value={imageAltText}
+                onChange={(event) => setImageAltText(event.target.value)}
+                className={portalStyles.bsInput}
+                placeholder="Description of image"
+              />
+            </label>
+
+            {images.length > 0 ? (
+              <div className={styles.modalImageList}>
+                {images.map((item) => (
+                  <button
+                    type="button"
+                    key={`pick-${item.id || item.url}`}
+                    className={styles.modalImageButton}
+                    onClick={() => {
+                      setImageInsertUrl(item.url);
+                      setImageAltText(item.alt || item.name || 'Image');
+                    }}
+                  >
+                    {item.isCover ? 'Cover: ' : ''}
+                    {item.name || item.url}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            <div className={styles.modalActions}>
+              <button type="button" className={portalStyles.bsPrimaryBtn} onClick={handleInsertFromModal}>
+                Insert Image
+              </button>
+              <button
+                type="button"
+                className={portalStyles.bsSecondaryBtn}
+                onClick={() => {
+                  setShowImageInsertModal(false);
+                  setImageInsertUrl('');
+                  setImageAltText('');
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </form>
   );
 }
