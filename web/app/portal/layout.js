@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
-import { FiFeather, FiFileText, FiGrid, FiMonitor, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiFeather, FiFileText, FiGrid, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import PortalUserMenu from './components/PortalUserMenu';
 import ThemeToggleIcon from './components/ThemeToggleIcon';
@@ -104,6 +104,12 @@ export default function PortalLayout({ children }) {
               <Link href="/portal/admin/blog" className={navClass(pathname, '/portal/admin/blog')}>
                 <FiFileText aria-hidden="true" className={styles.navIcon} />
                 <span>Blog CMS</span>
+              </Link>
+            ) : null}
+            {isAdmin ? (
+              <Link href="/portal/admin/products" className={navClass(pathname, '/portal/admin/products')}>
+                <FiPackage aria-hidden="true" className={styles.navIcon} />
+                <span>Products CMS</span>
               </Link>
             ) : null}
           </nav>
