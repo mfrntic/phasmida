@@ -5484,3 +5484,447 @@
   display: grid;
   gap: 6px;
 }
+
+/* ── Scene Schedule section ───────────────────────────────── */
+.scheduleSection {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.rgbPanelBlock {
+  padding: 10px 12px;
+}
+
+.rgbPanelSubheader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rgbPanelSubLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  flex-shrink: 0;
+}
+
+.rgbPanelSubHint {
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  flex: 1;
+  min-width: 0;
+}
+
+.rgbPanelDivider {
+  border-top: 1px solid var(--portal-border);
+}
+
+.scheduleSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.scheduleSectionIcon {
+  color: var(--portal-accent);
+  flex-shrink: 0;
+}
+
+.scheduleSectionLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  flex: 1;
+}
+
+.scheduleAddBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease;
+}
+
+.scheduleAddBtn:hover {
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+}
+
+.scheduleAddBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scheduleEmpty {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduleError {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #d97171;
+}
+
+.scheduleSlotList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.scheduleSlot {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--portal-border);
+  transition: background 120ms ease;
+}
+
+.scheduleSlot:last-child {
+  border-bottom: none;
+}
+
+.scheduleSlot:hover {
+  background: color-mix(in oklab, var(--portal-accent) 5%, transparent);
+}
+
+.scheduleSlotDisabled {
+  opacity: 0.5;
+}
+
+.scheduleSlotMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.scheduleSlotTime {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--portal-text);
+  flex-shrink: 0;
+  min-width: 85px;
+}
+
+.scheduleSlotName {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--portal-text);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheduleSlotScene {
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  flex-shrink: 0;
+}
+
+.scheduleSlotActiveBadge {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: color-mix(in oklab, var(--portal-accent) 20%, transparent);
+  color: var(--portal-accent);
+  flex-shrink: 0;
+}
+
+.scheduleSlotDays {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  flex-wrap: wrap;
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.scheduleSlotDay {
+  font-size: 9px;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--portal-border) 80%, transparent);
+  color: var(--portal-text-dim);
+  letter-spacing: 0.04em;
+}
+
+.scheduleSlotDayOn {
+  background: color-mix(in oklab, var(--portal-accent) 18%, transparent);
+  color: var(--portal-accent);
+}
+
+.scheduleSlotActions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+}
+
+.scheduleSlotEditBtn {
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.scheduleSlotEditBtn:hover {
+  color: var(--portal-text);
+  border-color: var(--portal-border-strong, var(--portal-border));
+}
+
+.scheduleSlotDeleteBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  transition: color 120ms ease, background 120ms ease;
+  padding: 0;
+}
+
+.scheduleSlotDeleteBtn:hover {
+  color: #d97171;
+  background: color-mix(in oklab, #d97171 12%, transparent);
+  border-color: color-mix(in oklab, #d97171 30%, transparent);
+}
+
+/* ── Slot modal ───────────────────────────────────────────── */
+.slotModal {
+  width: min(100%, 420px);
+  display: grid;
+  border-radius: 18px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.slotModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.slotModalTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--portal-text);
+}
+
+.slotModalBody {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+}
+
+.slotModalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 18px 16px;
+  border-top: 1px solid var(--portal-border);
+}
+
+.slotFieldLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  margin-bottom: 4px;
+}
+
+.slotFieldInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
+  color: var(--portal-text);
+  font-size: 13px;
+  font-family: inherit;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.slotFieldInput:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.slotFieldSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 28px 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--portal-border);
+  background-color: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a0aec0' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  color: var(--portal-text);
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.slotFieldSelect:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.slotTimeRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.slotTimeField {
+  display: grid;
+}
+
+.slotDayRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.slotDayChip {
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.slotDayChipOn {
+  background: color-mix(in oklab, var(--portal-accent) 18%, transparent);
+  color: var(--portal-accent);
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+}
+
+.slotEnabledRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.slotError {
+  margin: 0;
+  font-size: 11px;
+  color: #d97171;
+}
+
+.slotCancelBtn {
+  padding: 7px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 130ms ease;
+}
+
+.slotCancelBtn:hover {
+  background: color-mix(in oklab, var(--portal-border) 40%, transparent);
+}
+
+.slotCancelBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.slotSaveBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border-radius: 8px;
+  border: none;
+  background: var(--portal-accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: opacity 130ms ease;
+}
+
+.slotSaveBtn:hover {
+  opacity: 0.88;
+}
+
+.slotSaveBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

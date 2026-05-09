@@ -1000,6 +1000,264 @@ async function deviceRoutes (fastify) {
     reply.code(204).send()
   })
 
+  // ── Scene schedule routes ─────────────────────────────────────────────────
+
+  const SCHEDULE_MAX_SLOTS = 24
+  const HH_MM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
+  const VALID_DAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+
+  function validateSlotBody (body, reply) {
+    const { sceneId, startTime, endTime, days, sceneVersionPolicy, sceneVersion } = body
+    if (!ObjectId.isValid(sceneId)) {
+      sendError(reply, 400, 'INVALID_SCENE_ID', 'Invalid sceneId')
+      return false
+    }
+    if (!HH_MM_RE.test(startTime)) {
+      sendError(reply, 400, 'INVALID_START_TIME', 'startTime must be HH:mm')
+      return false
+    }
+    if (!HH_MM_RE.test(endTime)) {
+      sendError(reply, 400, 'INVALID_END_TIME', 'endTime must be HH:mm')
+      return false
+    }
+    if (startTime === endTime) {
+      sendError(reply, 400, 'INVALID_TIME_RANGE', 'startTime and endTime must differ')
+      return false
+    }
+    if (!Array.isArray(days) || days.length === 0 || !days.every(d => VALID_DAYS.has(d))) {
+      sendError(reply, 400, 'INVALID_DAYS', 'days must be a non-empty array of valid day codes')
+      return false
+    }
+    if (sceneVersionPolicy && !['follow_active', 'pinned'].includes(sceneVersionPolicy)) {
+      sendError(reply, 400, 'INVALID_VERSION_POLICY', 'sceneVersionPolicy must be follow_active or pinned')
+      return false
+    }
+    if (sceneVersionPolicy === 'pinned' && !Number.isInteger(sceneVersion)) {
+      sendError(reply, 400, 'INVALID_SCENE_VERSION', 'sceneVersion required for pinned policy')
+      return false
+    }
+    return true
+  }
+
+  // GET /devices/:id/scene-schedule
+  fastify.get('/:id/scene-schedule', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get scene schedule for device',
+      security: [{ bearerUserAuth: [] }],
+      params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const doc = await fastify.mongo.db.collection('device_scene_schedules').findOne(
+      { deviceId: device._id },
+      { projection: { slots: 1, updatedAt: 1 } }
+    )
+
+    return {
+      deviceId: device._id,
+      slots: doc?.slots ?? [],
+      updatedAt: doc?.updatedAt ?? null
+    }
+  })
+
+  // POST /devices/:id/scene-schedule/slots — add a slot
+  fastify.post('/:id/scene-schedule/slots', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Add scene schedule slot',
+      security: [{ bearerUserAuth: [] }],
+      params: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+      body: {
+        type: 'object',
+        required: ['sceneId', 'startTime', 'endTime', 'days'],
+        additionalProperties: false,
+        properties: {
+          sceneId: { type: 'string' },
+          startTime: { type: 'string' },
+          endTime: { type: 'string' },
+          days: { type: 'array', items: { type: 'string' } },
+          enabled: { type: 'boolean', default: true },
+          sceneVersionPolicy: { type: 'string', enum: ['follow_active', 'pinned'], default: 'follow_active' },
+          sceneVersion: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (!validateSlotBody(request.body, reply)) return
+
+    const { sceneId, startTime, endTime, days, enabled = true, sceneVersionPolicy = 'follow_active', sceneVersion } = request.body
+
+    const sceneObjectId = new ObjectId(sceneId)
+    const scene = await fastify.mongo.db.collection('scenes').findOne({ _id: sceneObjectId })
+    if (!scene) return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+
+    const isAdmin = request.authUser?.role === 'admin'
+    const ownsScene = scene.ownerId && String(scene.ownerId) === String(request.authUser?._id)
+    if (!isAdmin && scene.scope !== 'global' && !ownsScene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const existing = await fastify.mongo.db.collection('device_scene_schedules').findOne(
+      { deviceId: device._id },
+      { projection: { 'slots': 1 } }
+    )
+
+    if (existing?.slots && existing.slots.length >= SCHEDULE_MAX_SLOTS) {
+      return sendError(reply, 409, 'SCHEDULE_SLOT_LIMIT', `Maximum ${SCHEDULE_MAX_SLOTS} slots per device`)
+    }
+
+    const slotId = randomUUID()
+    const now = new Date()
+    const sceneName = typeof scene.name === 'string' && scene.name.trim().length > 0
+      ? scene.name.trim().slice(0, 80)
+      : 'Scene'
+    const newSlot = {
+      slotId,
+      label: sceneName,
+      sceneId: sceneObjectId,
+      sceneVersionPolicy,
+      sceneVersion: sceneVersionPolicy === 'pinned' ? sceneVersion : null,
+      startTime,
+      endTime,
+      days,
+      enabled: enabled !== false
+    }
+
+    await fastify.mongo.db.collection('device_scene_schedules').updateOne(
+      { deviceId: device._id },
+      {
+        $push: { slots: newSlot },
+        $set: { deviceId: device._id, updatedAt: now }
+      },
+      { upsert: true }
+    )
+
+    if (fastify.sceneWorker?.trigger) await fastify.sceneWorker.trigger()
+
+    return reply.code(201).send({ slotId, ...newSlot, sceneId: String(sceneObjectId) })
+  })
+
+  // PUT /devices/:id/scene-schedule/slots/:slotId — update a slot
+  fastify.put('/:id/scene-schedule/slots/:slotId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Update scene schedule slot',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id', 'slotId'],
+        properties: { id: { type: 'string' }, slotId: { type: 'string' } }
+      },
+      body: {
+        type: 'object',
+        required: ['sceneId', 'startTime', 'endTime', 'days'],
+        additionalProperties: false,
+        properties: {
+          sceneId: { type: 'string' },
+          startTime: { type: 'string' },
+          endTime: { type: 'string' },
+          days: { type: 'array', items: { type: 'string' } },
+          enabled: { type: 'boolean' },
+          sceneVersionPolicy: { type: 'string', enum: ['follow_active', 'pinned'] },
+          sceneVersion: { type: 'integer', minimum: 1 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (!validateSlotBody(request.body, reply)) return
+
+    const { slotId } = request.params
+    const { sceneId, startTime, endTime, days, enabled, sceneVersionPolicy = 'follow_active', sceneVersion } = request.body
+
+    const sceneObjectId = new ObjectId(sceneId)
+    const scene = await fastify.mongo.db.collection('scenes').findOne({ _id: sceneObjectId })
+    if (!scene) return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+
+    const isAdmin = request.authUser?.role === 'admin'
+    const ownsScene = scene.ownerId && String(scene.ownerId) === String(request.authUser?._id)
+    if (!isAdmin && scene.scope !== 'global' && !ownsScene) {
+      return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    const now = new Date()
+    const sceneName = typeof scene.name === 'string' && scene.name.trim().length > 0
+      ? scene.name.trim().slice(0, 80)
+      : 'Scene'
+    const result = await fastify.mongo.db.collection('device_scene_schedules').updateOne(
+      { deviceId: device._id, 'slots.slotId': slotId },
+      {
+        $set: {
+          'slots.$.label': sceneName,
+          'slots.$.sceneId': sceneObjectId,
+          'slots.$.sceneVersionPolicy': sceneVersionPolicy,
+          'slots.$.sceneVersion': sceneVersionPolicy === 'pinned' ? sceneVersion : null,
+          'slots.$.startTime': startTime,
+          'slots.$.endTime': endTime,
+          'slots.$.days': days,
+          'slots.$.enabled': enabled !== false,
+          updatedAt: now
+        }
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return sendError(reply, 404, 'SLOT_NOT_FOUND', 'Schedule slot not found')
+    }
+
+    if (fastify.sceneWorker?.trigger) await fastify.sceneWorker.trigger()
+
+    return { slotId, updated: true }
+  })
+
+  // DELETE /devices/:id/scene-schedule/slots/:slotId — delete a slot
+  fastify.delete('/:id/scene-schedule/slots/:slotId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Delete scene schedule slot',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id', 'slotId'],
+        properties: { id: { type: 'string' }, slotId: { type: 'string' } }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const { slotId } = request.params
+    const now = new Date()
+
+    const result = await fastify.mongo.db.collection('device_scene_schedules').updateOne(
+      { deviceId: device._id },
+      {
+        $pull: { slots: { slotId } },
+        $set: { updatedAt: now }
+      }
+    )
+
+    if (result.matchedCount === 0) {
+      return sendError(reply, 404, 'SLOT_NOT_FOUND', 'Schedule slot not found')
+    }
+
+    if (fastify.sceneWorker?.trigger) await fastify.sceneWorker.trigger()
+
+    reply.code(204).send()
+  })
+
   // Register telemetry routes as sub-plugin under /:id/telemetry/*
   await fastify.register(require('./telemetry'), { prefix: '/:id/telemetry' })
 }

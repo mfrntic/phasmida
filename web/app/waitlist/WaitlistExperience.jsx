@@ -27,7 +27,7 @@ const FAQ_ITEMS = [
     },
     {
         q: 'How is this different from a normal pre-order?',
-        a: "We are bootstrapping production batch by batch. Founders and Early Birds directly fund tooling and certification — that is why their pricing is permanently better than the public launch price.",
+        a: "We are bootstrapping production batch by batch. Founders and Early Birds directly fund tooling and certification — that is why these tiers get better pricing than standard launch pricing.",
     },
     {
         q: 'When will it ship?',
@@ -316,7 +316,7 @@ export default function WaitlistExperience({
                                                     <strong>
                                                         {formatPriceDisplay(tierPricing.savings, product.currency)}
                                                     </strong>{' '}
-                                                    ({tierPricing.tier.discountPct}% off) — locked in for life.
+                                                    ({tierPricing.tier.discountPct}% off) — locked for your reservation.
                                                 </p>
                                             )}
                                             <p className={styles.priceFootnote}>
@@ -352,9 +352,9 @@ export default function WaitlistExperience({
                             )}
                         </aside>
 
-                        {/* RIGHT — tier picker + form */}
-                        <div className={styles.formColumn}>
-                            {isProductLanding && (
+                            {/* RIGHT — tier picker + form */}
+                            <div className={styles.formColumn}>
+                                {isProductLanding && (
                                 <div className={styles.tierGroup} role="radiogroup" aria-label="Pledge tier">
                                     <p className={styles.kicker}>1 · CHOOSE YOUR TIER</p>
                                     <div className={styles.tierGrid}>
@@ -575,8 +575,8 @@ export default function WaitlistExperience({
                             <span className={styles.whyNum}>02</span>
                             <h3 className={styles.whyTitle}>Founders pricing</h3>
                             <p className={styles.whyBody}>
-                                Tier pricing is locked to your account for life — including any future
-                                hardware refreshes in the same product line.
+                                Tier pricing is locked for your confirmed reservation and first shipment
+                                window, with no surprise repricing before payment confirmation.
                             </p>
                         </article>
                         <article className={styles.whyCard}>

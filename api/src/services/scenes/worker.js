@@ -57,6 +57,8 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     try {
       const now = new Date()
+
+      // Collect all device IDs that have an enabled scene_assignment
       const assignments = await db.collection('scene_assignments').find({
         enabled: true,
         $and: [
@@ -77,8 +79,52 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
         ]
       }).toArray()
 
-      for (const assignment of assignments) {
-        await processAssignment(assignment, now)
+      // Collect all device IDs that have any schedule doc (may not have an assignment)
+      const scheduleDocs = await db.collection('device_scene_schedules').find(
+        {},
+        { projection: { deviceId: 1, slots: 1 } }
+      ).toArray()
+
+      // Build a map: deviceId string -> schedule doc
+      const scheduleByDevice = new Map()
+      for (const doc of scheduleDocs) {
+        scheduleByDevice.set(String(doc.deviceId), doc)
+      }
+
+      // Build a map: deviceId string -> assignment
+      const assignmentByDevice = new Map()
+      for (const a of assignments) {
+        assignmentByDevice.set(String(a.deviceId), a)
+      }
+
+      // Union of all device IDs to process
+      const allDeviceIds = new Set([
+        ...assignmentByDevice.keys(),
+        ...scheduleByDevice.keys()
+      ])
+
+      for (const deviceIdStr of allDeviceIds) {
+        const assignment = assignmentByDevice.get(deviceIdStr) || null
+        const scheduleDoc = scheduleByDevice.get(deviceIdStr) || null
+
+        // Resolve active slot (user schedule has priority over assignment)
+        const activeSlot = scheduleDoc ? resolveActiveSlot(scheduleDoc, now) : null
+
+        if (activeSlot) {
+          // Use schedule slot — synthesize a virtual assignment-like object
+          const virtualAssignment = {
+            _id: null,
+            deviceId: scheduleDoc.deviceId,
+            sceneId: activeSlot.sceneId,
+            sceneVersionPolicy: activeSlot.sceneVersionPolicy || 'follow_active',
+            sceneVersion: activeSlot.sceneVersion || null,
+            enabled: true
+          }
+          await processAssignment(virtualAssignment, now, activeSlot.slotId)
+        } else if (assignment) {
+          await processAssignment(assignment, now, null)
+        }
+        // else: no assignment and no active slot → nothing to do
       }
 
       lastTickAt = now
@@ -91,7 +137,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     }
   }
 
-  async function processAssignment (assignment, now) {
+  async function processAssignment (assignment, now, activeSlotId = null) {
     const deviceId = assignment.deviceId
     const runtimeCol = db.collection('scene_runtime')
 
@@ -176,7 +222,9 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       return
     }
 
-    const shouldSend = !sameState(runtime?.lastSentState, desired)
+    // If active slot changed, force immediate re-send for the new scene
+    const slotChanged = activeSlotId !== (runtime?.activeSlotId ?? null)
+    const shouldSend = slotChanged || !sameState(runtime?.lastSentState, desired)
     const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
 
     if (!shouldSend && !shouldRefresh) {
@@ -224,13 +272,16 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     // Re-read assignment to guard against scene-stop running concurrently during a long tick.
     // Without this check, the worker could publish a set-light command AFTER scene-stop sent its
     // OFF command, leaving the device on.
-    const freshAssignment = await db.collection('scene_assignments').findOne(
-      { _id: assignment._id },
-      { projection: { enabled: 1, endsAt: 1 } }
-    )
-    if (!freshAssignment?.enabled || (freshAssignment.endsAt && freshAssignment.endsAt <= now)) {
-      log.info({ deviceId: String(deviceId) }, 'scene worker: assignment disabled mid-tick, skipping dispatch')
-      return
+    // Skip this guard for virtual (schedule-driven) assignments where _id is null.
+    if (assignment._id !== null) {
+      const freshAssignment = await db.collection('scene_assignments').findOne(
+        { _id: assignment._id },
+        { projection: { enabled: 1, endsAt: 1 } }
+      )
+      if (!freshAssignment?.enabled || (freshAssignment.endsAt && freshAssignment.endsAt <= now)) {
+        log.info({ deviceId: String(deviceId) }, 'scene worker: assignment disabled mid-tick, skipping dispatch')
+        return
+      }
     }
 
     const cmdId = randomUUID()
@@ -305,6 +356,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
           sceneId: scene._id,
           sceneVersion,
           effectiveDate,
+          activeSlotId,
           lastTickAt: now,
           lastDesiredState: desired,
           lastSentState: desired,
@@ -315,6 +367,41 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       },
       { upsert: true }
     )
+  }
+
+  /**
+   * Resolves which schedule slot is active right now.
+   * Overnight slots (startTime > endTime, e.g. "19:00"–"06:00") are supported.
+   * Returns the first enabled matching slot, or null.
+   */
+  function resolveActiveSlot (scheduleDoc, now) {
+    if (!scheduleDoc?.slots?.length) return null
+
+    // Get HH:mm string in the system timezone (UTC is fine — schedule is wall-clock device local)
+    const h = now.getUTCHours().toString().padStart(2, '0')
+    const m = now.getUTCMinutes().toString().padStart(2, '0')
+    const nowTime = `${h}:${m}`
+
+    const dayName = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getUTCDay()]
+
+    for (const slot of scheduleDoc.slots) {
+      if (!slot.enabled) continue
+      if (!slot.days?.includes(dayName)) continue
+
+      const { startTime, endTime } = slot
+      let active
+      if (startTime < endTime) {
+        // Normal slot: e.g. 06:00–19:00
+        active = nowTime >= startTime && nowTime < endTime
+      } else {
+        // Overnight slot: e.g. 19:00–06:00
+        active = nowTime >= startTime || nowTime < endTime
+      }
+
+      if (active) return slot
+    }
+
+    return null
   }
 
   function resolveSceneVersion (scene, assignment) {
