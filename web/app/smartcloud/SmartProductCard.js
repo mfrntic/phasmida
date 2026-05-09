@@ -18,26 +18,36 @@ function truncateText(text, maxLength = 100) {
   return `${text.slice(0, maxLength).trimEnd()}...`;
 }
 
-function getStatusBadges(product) {
-  const badges = [];
+function getAvailabilityState(product) {
+  if (product.waitlistOnly) {
+    return 'waitlist';
+  }
 
   if (product.available) {
-    badges.push({ label: 'Available', tone: 'success' });
-  } else {
-    badges.push({ label: 'Not available', tone: 'muted' });
+    return 'available';
   }
 
-  if (product.waitlistOnly) {
-    badges.push({ label: 'Waitlist only', tone: 'warn' });
-  } else {
-    badges.push({ label: 'Direct purchase', tone: 'info' });
+  return 'unavailable';
+}
+
+function getStatusBadges(product) {
+  const availabilityState = getAvailabilityState(product);
+
+  if (availabilityState === 'waitlist') {
+    return [{ label: 'Waitlist only', tone: 'warn' }];
   }
 
-  return badges;
+  if (availabilityState === 'available') {
+    return [{ label: 'Available', tone: 'success' }];
+  }
+
+  return [{ label: 'Unavailable', tone: 'muted' }];
 }
 
 function getDefaultCta(product, isFeatured) {
-  if (product.waitlistOnly && product.href) {
+  const availabilityState = getAvailabilityState(product);
+
+  if (availabilityState === 'waitlist' && product.href) {
     return {
       label: 'Join waitlist',
       href: product.href,
@@ -46,7 +56,7 @@ function getDefaultCta(product, isFeatured) {
     };
   }
 
-  if (product.available && product.href) {
+  if (availabilityState === 'available' && product.href) {
     return {
       label: 'View product',
       href: product.href,
@@ -67,6 +77,59 @@ function getDefaultCta(product, isFeatured) {
   return null;
 }
 
+function extractImageUrl(value) {
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+
+  if (typeof value.url === 'string') {
+    return value.url;
+  }
+
+  if (typeof value.src === 'string') {
+    return value.src;
+  }
+
+  if (typeof value.image === 'string') {
+    return value.image;
+  }
+
+  return null;
+}
+
+function resolveProductImages(product) {
+  const images = [];
+
+  const primaryImage = extractImageUrl(product?.img);
+  if (primaryImage) {
+    images.push(primaryImage);
+  }
+
+  if (Array.isArray(product?.images)) {
+    product.images.forEach((value) => {
+      const imageUrl = extractImageUrl(value);
+      if (imageUrl) {
+        images.push(imageUrl);
+      }
+    });
+  }
+
+  if (Array.isArray(product?.imgs)) {
+    product.imgs.forEach((value) => {
+      const imageUrl = extractImageUrl(value);
+      if (imageUrl) {
+        images.push(imageUrl);
+      }
+    });
+  }
+
+  return Array.from(new Set(images));
+}
+
 export default function SmartProductCard({
   product,
   variant = 'compact',
@@ -74,6 +137,7 @@ export default function SmartProductCard({
   defaultBadge,
 }) {
   const [activeTab, setActiveTab] = useState(TABS.DESCRIPTION);
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
   const isRail = variant === 'rail';
   const isFeatured = variant === 'featured';
 
@@ -81,6 +145,10 @@ export default function SmartProductCard({
   const hasSpecs = Array.isArray(product.specs) && product.specs.length > 0;
   const statusBadges = getStatusBadges(product);
   const resolvedCta = cta || getDefaultCta(product, isFeatured);
+  const productImages = useMemo(() => resolveProductImages(product), [product]);
+  const hasMultipleImages = productImages.length > 1;
+  const normalizedImageIndex = activeImageIndex >= productImages.length ? 0 : activeImageIndex;
+  const activeImage = productImages[normalizedImageIndex] || null;
 
   const availableTabs = useMemo(() => {
     const tabs = [{ id: TABS.DESCRIPTION, label: 'Product Description' }];
@@ -100,11 +168,39 @@ export default function SmartProductCard({
   const titleClass = isFeatured ? styles.coreCardName : styles.gadgetName;
   const skuClass = isFeatured ? styles.coreCardSku : styles.gadgetSku;
   const descClass = isFeatured ? styles.coreCardDesc : styles.gadgetDesc;
+  const thumbnailsContainerClass = `${styles.productImageThumbnailsContainer} ${isFeatured ? styles.productImageThumbnailsContainerFeatured : styles.productImageThumbnailsContainerCompact}`;
+  const thumbnailSizeClass = isFeatured ? styles.productImageThumbnailFeatured : styles.productImageThumbnailCompact;
+
+  const renderProductImage = () => {
+    if (!activeImage) {
+      return null;
+    }
+
+    return (
+      <div className={imageClass} style={{ backgroundImage: `url(${activeImage})` }}>
+        {hasMultipleImages ? (
+          <div className={thumbnailsContainerClass}>
+            {productImages.map((imgUrl, index) => (
+              <button
+                key={`thumb-${index}`}
+                type="button"
+                className={`${styles.productImageThumbnail} ${thumbnailSizeClass} ${index === normalizedImageIndex ? styles.productImageThumbnailActive : ''}`}
+                onClick={() => setActiveImageIndex(index)}
+                aria-label={`View image ${index + 1} of ${productImages.length}`}
+                aria-current={index === normalizedImageIndex}
+                style={{ backgroundImage: `url(${imgUrl})` }}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
   if (isRail) {
     return (
       <article className={`${styles.gadgetCard} ${styles.railProductCard}`}>
-        <div className={styles.gadgetImage} style={{ backgroundImage: `url(${product.img})` }} />
+        {renderProductImage()}
         <div className={styles.gadgetBody}>
           <p className={styles.gadgetSku}>{product.sku}</p>
           <h3 className={styles.gadgetName}>{product.name}</h3>
@@ -137,7 +233,7 @@ export default function SmartProductCard({
 
   return (
     <article className={articleClass}>
-      <div className={imageClass} style={{ backgroundImage: `url(${product.img})` }} />
+      {renderProductImage()}
       <div className={bodyClass}>
         {isFeatured ? (
           <div className={styles.coreCardHeader}>

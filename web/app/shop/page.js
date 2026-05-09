@@ -1,8 +1,8 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
-import Button from '@/app/components/Button';
 import PageHero from '@/app/components/PageHero';
 import { getDatabase } from '@/lib/mongo';
+import ProductItem from './ProductItem';
 import styles from './page.module.css';
 
 export const metadata = {
@@ -12,6 +12,10 @@ export const metadata = {
 
 export const dynamic = 'force-dynamic';
 
+function toClientSafe(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
 async function loadProductsByCategory(category) {
   const db = await getDatabase();
   const products = await db
@@ -19,33 +23,7 @@ async function loadProductsByCategory(category) {
     .find({ category, locale: 'en' })
     .sort({ sortOrder: 1, createdAt: -1 })
     .toArray();
-  return products;
-}
-
-function formatPrice(product) {
-  if (typeof product.price === 'number') {
-    return `${product.price.toFixed(2)} ${product.currency || 'EUR'}`;
-  }
-  return product.priceLabel || 'Price on request';
-}
-
-function getProductCta(product) {
-  if (product.waitlistOnly) {
-    return {
-      label: 'Join waitlist',
-      variant: 'ghostDark',
-    };
-  }
-  if (product.available) {
-    return {
-      label: 'View product',
-      variant: 'primary',
-    };
-  }
-  return {
-    label: 'View details',
-    variant: 'ghostDark',
-  };
+  return toClientSafe(products);
 }
 
 export default async function ShopPage() {
@@ -71,31 +49,7 @@ export default async function ShopPage() {
               </p>
               <div className={styles.grid}>
                 {smartComponents.map((product) => (
-                  <article key={String(product._id)} className={styles.card}>
-                    {product.image && (
-                      <div
-                        className={styles.cardImage}
-                        style={{ backgroundImage: `url(${product.image})` }}
-                      />
-                    )}
-                    <div className={styles.cardContent}>
-                      <p className={styles.cardSku}>{product.sku}</p>
-                      <h3 className={styles.cardTitle}>{product.name}</h3>
-                      <p className={styles.cardDescription}>
-                        {product.longDescription || product.description}
-                      </p>
-                      <div className={styles.cardFooter}>
-                        <span className={styles.price}>{formatPrice(product)}</span>
-                        <Button
-                          href={`/shop/${encodeURIComponent(product.sku)}`}
-                          variant={getProductCta(product).variant}
-                          size="sm"
-                        >
-                          {getProductCta(product).label}
-                        </Button>
-                      </div>
-                    </div>
-                  </article>
+                  <ProductItem key={String(product._id || product.sku)} product={product} />
                 ))}
               </div>
             </section>
@@ -109,31 +63,7 @@ export default async function ShopPage() {
               </p>
               <div className={styles.grid}>
                 {bioSupplies.map((product) => (
-                  <article key={String(product._id)} className={styles.card}>
-                    {product.image && (
-                      <div
-                        className={styles.cardImage}
-                        style={{ backgroundImage: `url(${product.image})` }}
-                      />
-                    )}
-                    <div className={styles.cardContent}>
-                      <p className={styles.cardSku}>{product.sku}</p>
-                      <h3 className={styles.cardTitle}>{product.name}</h3>
-                      <p className={styles.cardDescription}>
-                        {product.longDescription || product.description}
-                      </p>
-                      <div className={styles.cardFooter}>
-                        <span className={styles.price}>{formatPrice(product)}</span>
-                        <Button
-                          href={`/shop/${encodeURIComponent(product.sku)}`}
-                          variant={getProductCta(product).variant}
-                          size="sm"
-                        >
-                          {getProductCta(product).label}
-                        </Button>
-                      </div>
-                    </div>
-                  </article>
+                  <ProductItem key={String(product._id || product.sku)} product={product} />
                 ))}
               </div>
             </section>

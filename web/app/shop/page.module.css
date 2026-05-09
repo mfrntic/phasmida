@@ -83,11 +83,70 @@
 }
 
 .cardImage {
+  position: relative;
   width: 100%;
   aspect-ratio: 1;
   background-size: cover;
   background-position: center;
   background-color: rgba(31, 31, 26, 0.04);
+}
+
+.imageCarouselControls {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  overflow-x: auto;
+  max-width: calc(100% - 24px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.imageThumbnailsContainer {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0;
+  overflow-x: auto;
+  max-width: calc(100% - 24px);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.imageThumbnail {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 8px;
+  background-size: cover;
+  background-position: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, transform 180ms ease;
+  box-shadow: none;
+}
+
+.imageThumbnail:hover {
+  border-color: rgba(255, 255, 255, 0.56);
+  transform: translateY(-1px);
+  box-shadow: none;
+}
+
+.imageThumbnailActive {
+  border-color: rgba(255, 255, 255, 0.88);
+  box-shadow: none;
 }
 
 .cardContent {

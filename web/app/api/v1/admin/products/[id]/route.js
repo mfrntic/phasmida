@@ -3,6 +3,7 @@ import {
   buildProductPayload,
   deleteLocalProductImage,
   ensureSkuUnique,
+  getProductImageUrls,
   getProductCollection,
   parseObjectId,
   requireAdminUser,
@@ -66,6 +67,9 @@ export async function PATCH(request, { params }) {
     }
 
     const payload = buildProductPayload({ ...existing, ...body }, admin.user, existing);
+    const previousImageUrls = new Set(getProductImageUrls(existing));
+    const nextImageUrls = new Set(getProductImageUrls(payload));
+    const removedImageUrls = Array.from(previousImageUrls).filter((url) => !nextImageUrls.has(url));
 
     if (!payload.sku) {
       return Response.json(createErrorResponse('SKU is invalid', 'INVALID_SKU'), { status: 400 });
@@ -77,6 +81,12 @@ export async function PATCH(request, { params }) {
     }
 
     await products.updateOne({ _id: id, locale: 'en' }, { $set: payload });
+    const cleanupResults = await Promise.allSettled(removedImageUrls.map((url) => deleteLocalProductImage(url)));
+    for (const result of cleanupResults) {
+      if (result.status === 'rejected') {
+        console.error('[ADMIN_PRODUCTS_PATCH_IMAGE_DELETE_ERROR]', result.reason);
+      }
+    }
     const updated = await products.findOne({ _id: id, locale: 'en' });
 
     return Response.json(createSuccessResponse(toProductDto(updated)), { status: 200 });
@@ -103,7 +113,13 @@ export async function DELETE(request, { params }) {
     }
 
     await products.deleteOne({ _id: id, locale: 'en' });
-    await deleteLocalProductImage(existing.image);
+    const imageUrls = getProductImageUrls(existing);
+    const deleteResults = await Promise.allSettled(imageUrls.map((url) => deleteLocalProductImage(url)));
+    for (const result of deleteResults) {
+      if (result.status === 'rejected') {
+        console.error('[ADMIN_PRODUCTS_DELETE_IMAGE_ERROR]', result.reason);
+      }
+    }
 
     return Response.json(createSuccessResponse({ success: true, id: String(id) }), { status: 200 });
   } catch {

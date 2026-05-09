@@ -27,6 +27,52 @@
   grid-column: 1 / -1;
 }
 
+.tagInputWrap {
+  min-height: 42px;
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  background: var(--portal-card-bg);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  flex-wrap: wrap;
+}
+
+.tagChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  color: var(--portal-text);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1;
+  padding: 6px 8px;
+}
+
+.tagChipRemove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+}
+
+.tagInputField {
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--portal-text);
+  min-width: 180px;
+  flex: 1 1 180px;
+  font: inherit;
+  font-size: 13px;
+}
+
 .slugRow {
   display: flex;
   gap: 8px;
@@ -112,7 +158,7 @@
   border-radius: 10px;
   overflow: hidden;
   background: var(--portal-card-bg);
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1 / 1;
 }
 
 .imageThumbImg {
@@ -149,6 +195,98 @@
   margin-top: 4px;
 }
 
+.imageDropBox {
+  border: 1.5px dashed var(--portal-border);
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--portal-text-dim) 5%, transparent);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.imageDropBoxActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 55%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
+}
+
+.imageDropHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.imageDropTitle {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.imageDropHint {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.imageCount {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  white-space: nowrap;
+}
+
+.imageTileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(184px, 1fr));
+  gap: 8px;
+}
+
+.imageTile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--portal-card-bg);
+}
+
+.imageTileImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.imageTileDelete {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+}
+
+.imageTileDelete:hover:not(:disabled) {
+  background: rgba(198, 95, 95, 0.9);
+  border-color: rgba(255, 255, 255, 0.9);
+  transform: translateY(-1px);
+}
+
+.imageTileDelete:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
 .dangerButton {
   color: #c65f5f;
   border-color: rgba(214, 106, 106, 0.35);
@@ -177,6 +315,21 @@
   border-radius: 8px;
   overflow: hidden;
   background: var(--portal-card-bg);
+}
+
+.contentTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--portal-card-bg);
+  margin-bottom: 12px;
+}
+
+.contentField {
+  margin-top: 2px;
 }
 
 .editorTab {

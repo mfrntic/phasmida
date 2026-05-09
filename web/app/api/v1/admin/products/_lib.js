@@ -5,6 +5,7 @@ import { getDatabase } from '@/lib/mongo';
 import { createErrorResponse } from '@/lib/validation';
 
 const PRODUCT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+const PRODUCT_IMAGES_MAX = 10;
 const PRODUCT_IMAGE_MIME_TO_EXT = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
@@ -65,6 +66,37 @@ function parseSpecsArray(value, fallback = []) {
       value: String(entry?.value || '').trim(),
     }))
     .filter((entry) => entry.label && entry.value);
+}
+
+function normalizeProductImages(value, legacyImage = null, legacyImageName = null) {
+  const parsed = Array.isArray(value)
+    ? value
+      .map((entry) => ({
+        url: String(entry?.url || entry?.image || '').trim(),
+        name: String(entry?.name || entry?.imageName || '').trim(),
+      }))
+      .filter((entry) => entry.url)
+    : [];
+
+  if (parsed.length > 0) {
+    return parsed.slice(0, PRODUCT_IMAGES_MAX);
+  }
+
+  const fallbackUrl = String(legacyImage || '').trim();
+  if (!fallbackUrl) return [];
+  return [{ url: fallbackUrl, name: String(legacyImageName || '').trim() }];
+}
+
+function getPrimaryImage(images) {
+  if (!Array.isArray(images) || images.length === 0) {
+    return { url: null, name: null };
+  }
+
+  const first = images[0] || {};
+  return {
+    url: String(first.url || '').trim() || null,
+    name: String(first.name || '').trim() || null,
+  };
 }
 
 function normalizeSku(value) {
@@ -183,6 +215,9 @@ export function buildProductFilter({ q, category, productLine }) {
 }
 
 export function toProductDto(doc) {
+  const images = normalizeProductImages(doc.images, doc.image, doc.imageName);
+  const primaryImage = getPrimaryImage(images);
+
   return {
     id: String(doc._id),
     locale: doc.locale || 'en',
@@ -191,7 +226,6 @@ export function toProductDto(doc) {
     category: doc.category,
     productLine: doc.productLine || '',
     productGroup: doc.productGroup || '',
-    productSubgroup: doc.productSubgroup || '',
     sortOrder: Number(doc.sortOrder || 0),
     price: Number(doc.price || 0),
     currency: doc.currency || 'EUR',
@@ -200,8 +234,9 @@ export function toProductDto(doc) {
     longDescription: doc.longDescription || '',
     bullets: Array.isArray(doc.bullets) ? doc.bullets : [],
     specs: Array.isArray(doc.specs) ? doc.specs : [],
-    image: doc.image || null,
-    imageName: doc.imageName || null,
+    images,
+    image: primaryImage.url,
+    imageName: primaryImage.name,
     available: Boolean(doc.available),
     smartComponent: Boolean(doc.smartComponent),
     waitlistOnly: Boolean(doc.waitlistOnly),
@@ -242,9 +277,16 @@ export function buildProductPayload(input, user, existing = null) {
     ...existing,
     ...input,
   };
+  const hasImagesInput = Object.prototype.hasOwnProperty.call(input || {}, 'images');
+  const normalizedImages = normalizeProductImages(
+    hasImagesInput ? input.images : existing?.images,
+    hasImagesInput ? null : merged.image,
+    hasImagesInput ? null : merged.imageName
+  );
+  const primaryImage = getPrimaryImage(normalizedImages);
 
   const price = parseNumber(merged.price, Number(existing?.price || 0));
-  const currency = String(merged.currency || existing?.currency || 'EUR').toUpperCase();
+  const currency = 'EUR';
 
   const payload = {
     locale: 'en',
@@ -253,7 +295,6 @@ export function buildProductPayload(input, user, existing = null) {
     category: String(merged.category || existing?.category || '').trim(),
     productLine: String(merged.productLine || existing?.productLine || '').trim(),
     productGroup: String(merged.productGroup || existing?.productGroup || '').trim(),
-    productSubgroup: String(merged.productSubgroup || existing?.productSubgroup || '').trim(),
     sortOrder: parseNumber(merged.sortOrder, Number(existing?.sortOrder || 0)),
     price,
     currency,
@@ -262,8 +303,9 @@ export function buildProductPayload(input, user, existing = null) {
     longDescription: String(merged.longDescription || existing?.longDescription || '').trim(),
     bullets: parseStringArray(merged.bullets, Array.isArray(existing?.bullets) ? existing.bullets : []),
     specs: parseSpecsArray(merged.specs, Array.isArray(existing?.specs) ? existing.specs : []),
-    image: merged.image ? String(merged.image).trim() : null,
-    imageName: merged.imageName ? String(merged.imageName).trim() : null,
+    images: normalizedImages,
+    image: primaryImage.url,
+    imageName: primaryImage.name,
     available: parseBoolean(merged.available, Boolean(existing?.available)),
     smartComponent: parseBoolean(merged.smartComponent, Boolean(existing?.smartComponent)),
     waitlistOnly: parseBoolean(merged.waitlistOnly, Boolean(existing?.waitlistOnly)),
@@ -327,6 +369,14 @@ export function validateProductInput(input, { partial = false } = {}) {
     const productLine = String(input.productLine || '').trim();
     if (productLine && !DEFAULT_PRODUCT_LINE_OPTIONS.includes(productLine)) {
       errors.push('productLine is invalid');
+    }
+  }
+
+  if (Object.prototype.hasOwnProperty.call(input, 'images')) {
+    if (!Array.isArray(input.images)) {
+      errors.push('images must be an array');
+    } else if (input.images.length > PRODUCT_IMAGES_MAX) {
+      errors.push(`images can contain at most ${PRODUCT_IMAGES_MAX} entries`);
     }
   }
 
@@ -402,6 +452,13 @@ export function isLocalProductImageUrl(url) {
 
 export async function deleteLocalProductImage(url) {
   await deleteBlobByPublicUrl(url, { requiredPrefix: 'products/' });
+}
+
+export function getProductImageUrls(doc) {
+  const images = normalizeProductImages(doc?.images, doc?.image, doc?.imageName);
+  return images
+    .map((entry) => String(entry.url || '').trim())
+    .filter(Boolean);
 }
 
 export const PRODUCT_CATEGORY_OPTIONS = DEFAULT_CATEGORY_OPTIONS;

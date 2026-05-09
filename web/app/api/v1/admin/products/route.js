@@ -21,7 +21,7 @@ export async function GET(request) {
     const query = parseQueryParams(request);
     const filter = buildProductFilter(query);
 
-    const [items, total, categories, productLines] = await Promise.all([
+    const [items, total, categories, productLines, compatibleSkuDocs] = await Promise.all([
       products
         .find(filter)
         .sort({ updatedAt: -1, createdAt: -1 })
@@ -31,6 +31,12 @@ export async function GET(request) {
       products.countDocuments(filter),
       products.distinct('category', { locale: 'en' }),
       products.distinct('productLine', { locale: 'en' }),
+      products
+        .find(
+          { locale: 'en', category: 'smart-components' },
+          { projection: { _id: 0, sku: 1, name: 1 } }
+        )
+        .toArray(),
     ]);
 
     const categorySet = new Set(PRODUCT_CATEGORY_OPTIONS);
@@ -44,12 +50,33 @@ export async function GET(request) {
       if (entry) productLineSet.add(String(entry));
     }
 
+    const compatibleSkuOptionMap = new Map();
+    for (const doc of compatibleSkuDocs) {
+      const optionSku = String(doc?.sku || '').trim().toUpperCase();
+      if (!optionSku) continue;
+      const optionName = String(doc?.name || '').trim();
+      compatibleSkuOptionMap.set(optionSku, {
+        sku: optionSku,
+        name: optionName,
+      });
+    }
+
+    const compatibleSkuOptions = Array.from(compatibleSkuOptionMap.values()).sort((a, b) => {
+      const nameA = a.name || a.sku;
+      const nameB = b.name || b.sku;
+      const compareByName = nameA.localeCompare(nameB);
+      if (compareByName !== 0) return compareByName;
+      return a.sku.localeCompare(b.sku);
+    });
+
     return Response.json(
       createSuccessResponse(
         {
           items: items.map(toProductDto),
           categories: Array.from(categorySet).sort((a, b) => a.localeCompare(b)),
           productLines: Array.from(productLineSet).sort((a, b) => a.localeCompare(b)),
+          compatibleSkuOptions,
+          skus: compatibleSkuOptions.map((entry) => entry.sku),
         },
         {
           total,

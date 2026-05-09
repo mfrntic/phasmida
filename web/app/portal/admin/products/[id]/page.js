@@ -42,6 +42,7 @@ export default function PortalAdminProductEditPage({ params }) {
   const [product, setProduct] = useState(null);
   const [categories, setCategories] = useState([]);
   const [productLines, setProductLines] = useState([]);
+  const [skuOptions, setSkuOptions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -79,6 +80,11 @@ export default function PortalAdminProductEditPage({ params }) {
       setProduct(productPayload?.data || null);
       setCategories(Array.isArray(listPayload?.data?.categories) ? listPayload.data.categories : []);
       setProductLines(Array.isArray(listPayload?.data?.productLines) ? listPayload.data.productLines : []);
+      setSkuOptions(
+        Array.isArray(listPayload?.data?.compatibleSkuOptions)
+          ? listPayload.data.compatibleSkuOptions
+          : (Array.isArray(listPayload?.data?.skus) ? listPayload.data.skus : [])
+      );
     } catch {
       setError('Failed to load product');
     } finally {
@@ -122,7 +128,7 @@ export default function PortalAdminProductEditPage({ params }) {
   }, [authedFetch]);
 
   const handleSave = useCallback(async (data) => {
-    if (!productId) return;
+    if (!productId) return false;
 
     setIsSaving(true);
     setError('');
@@ -137,13 +143,15 @@ export default function PortalAdminProductEditPage({ params }) {
 
       if (!response.ok) {
         setError(extractErrorMessage(payload, 'Failed to save changes'));
-        return;
+        return false;
       }
 
       setProduct(payload?.data || null);
       setNotice('Product updated');
+      return true;
     } catch {
       setError('Failed to save changes');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -204,6 +212,7 @@ export default function PortalAdminProductEditPage({ params }) {
         initialProduct={product}
         categories={categories}
         productLines={productLines}
+        skuOptions={skuOptions}
         busy={isSaving}
         uploadBusy={isUploading}
         notice={notice}

@@ -26,6 +26,21 @@ function formatPrice(value, currency) {
   }
 }
 
+function getProductStatus(product) {
+  const isAvailable = Boolean(product?.available);
+  const isWaitlist = Boolean(product?.waitlistOnly);
+
+  if (!isAvailable && !isWaitlist) {
+    return { label: 'unavailable', badgeClass: portalStyles.offline };
+  }
+
+  if (isWaitlist) {
+    return { label: 'waiting list', badgeClass: portalStyles.waitlist };
+  }
+
+  return { label: 'available', badgeClass: portalStyles.online };
+}
+
 export default function ProductsTable({ products, isLoading, actionProductId, onDelete }) {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
@@ -140,9 +155,10 @@ export default function ProductsTable({ products, isLoading, actionProductId, on
                   <td>{product.category}</td>
                   <td>{formatPrice(product.price, product.currency)}</td>
                   <td>
-                    <span className={`${portalStyles.badge} ${product.available ? portalStyles.online : portalStyles.offline}`}>
-                      {product.available ? 'available' : 'unavailable'}
-                    </span>
+                    {(() => {
+                      const status = getProductStatus(product);
+                      return <span className={`${portalStyles.badge} ${status.badgeClass}`}>{status.label}</span>;
+                    })()}
                   </td>
                   <td>{formatDateTime(product.updatedAt)}</td>
                   <td className={portalStyles.tableActionsCell}>

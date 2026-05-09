@@ -358,6 +358,11 @@
   color: #d66a6a;
 }
 
+.waitlist {
+  background: rgba(141, 153, 174, 0.18);
+  color: #5f6c80;
+}
+
 .deviceHeader {
   display: flex;
   justify-content: space-between;

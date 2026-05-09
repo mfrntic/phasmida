@@ -39,6 +39,7 @@ export default function PortalAdminProductCreatePage() {
 
   const [categories, setCategories] = useState([]);
   const [productLines, setProductLines] = useState([]);
+  const [skuOptions, setSkuOptions] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
@@ -62,6 +63,11 @@ export default function PortalAdminProductCreatePage() {
       }
       setCategories(Array.isArray(payload?.data?.categories) ? payload.data.categories : []);
       setProductLines(Array.isArray(payload?.data?.productLines) ? payload.data.productLines : []);
+      setSkuOptions(
+        Array.isArray(payload?.data?.compatibleSkuOptions)
+          ? payload.data.compatibleSkuOptions
+          : (Array.isArray(payload?.data?.skus) ? payload.data.skus : [])
+      );
     } catch {
       setError('Failed to load product metadata');
     } finally {
@@ -118,18 +124,20 @@ export default function PortalAdminProductCreatePage() {
 
       if (!response.ok) {
         setError(extractErrorMessage(payload, 'Failed to create product'));
-        return;
+        return false;
       }
 
       const createdId = payload?.data?.id;
       if (createdId) {
         router.push(`/portal/admin/products/${createdId}`);
-        return;
+        return true;
       }
 
       setNotice('Product created');
+      return true;
     } catch {
       setError('Failed to create product');
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -154,6 +162,7 @@ export default function PortalAdminProductCreatePage() {
         mode="create"
         categories={categories}
         productLines={productLines}
+        skuOptions={skuOptions}
         busy={isSaving}
         uploadBusy={isUploading}
         notice={notice}
