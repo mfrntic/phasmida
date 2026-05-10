@@ -556,6 +556,18 @@ async function deviceRoutes (fastify) {
       { upsert: true }
     )
 
+    // Manual assignment should override scheduler-driven control.
+    // Disable all schedule slots so scene worker uses assignment mode until user re-enables schedule.
+    await fastify.mongo.db.collection('device_scene_schedules').updateOne(
+      { deviceId: device._id, 'slots.0': { $exists: true } },
+      {
+        $set: {
+          'slots.$[].enabled': false,
+          updatedAt: now
+        }
+      }
+    )
+
     if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
       await fastify.sceneWorker.trigger()
     }

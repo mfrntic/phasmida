@@ -360,24 +360,27 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
           setScheduleSlots(prev => prev.map(slot => ({ ...slot, enabled: true })));
         }
 
-        // Resume: assign to first slot's scene (or first available scene as fallback).
-        const sceneIdToAssign = normalizeSceneId(scheduleSlots[0]?.sceneId) || normalizeSceneId(scenes[0]?.id);
-        if (!sceneIdToAssign) {
-          setActionError('Add a scene row first');
-          return;
-        }
-        const response = await authedFetch(
-          `${coreApiBaseUrl}/devices/${deviceId}/scene-assignment`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ sceneId: sceneIdToAssign }),
+        // If schedule rows exist, enabling slots is enough (worker resolves active slot).
+        // Fall back to manual assignment only when there is no schedule configured.
+        if (scheduleSlots.length === 0) {
+          const sceneIdToAssign = normalizeSceneId(scenes[0]?.id);
+          if (!sceneIdToAssign) {
+            setActionError('Add a scene row first');
+            return;
           }
-        );
-        if (!response.ok) {
-          const payload = await response.json().catch(() => ({}));
-          setActionError(payload?.message || payload?.error || 'Failed to start scenes');
-          return;
+          const response = await authedFetch(
+            `${coreApiBaseUrl}/devices/${deviceId}/scene-assignment`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ sceneId: sceneIdToAssign }),
+            }
+          );
+          if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            setActionError(payload?.message || payload?.error || 'Failed to start scenes');
+            return;
+          }
         }
       } else {
         if (scheduleSlots.length > 0) {
