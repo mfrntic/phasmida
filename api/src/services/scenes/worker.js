@@ -500,11 +500,14 @@ function evaluateDesiredState (plan, now) {
 
   let active = null
   let activeIndex = -1
+  let activeMinute = minute
   for (let i = 0; i < plan.segments.length; i += 1) {
     const segment = plan.segments[i]
-    if (minute >= segment.startMinute && minute < segment.endMinute) {
+    const minuteForSegment = resolveMinuteForSegment(minute, segment)
+    if (minuteForSegment >= segment.startMinute && minuteForSegment < segment.endMinute) {
       active = segment
       activeIndex = i
+      activeMinute = minuteForSegment
       break
     }
   }
@@ -520,7 +523,9 @@ function evaluateDesiredState (plan, now) {
     }
   }
 
-  const next = plan.segments[activeIndex + 1] || null
+  const next = plan.segments.length > 1
+    ? plan.segments[(activeIndex + 1) % plan.segments.length]
+    : null
 
   // Worker computes the exact interpolated state for the current moment in time.
   // Firmware receives an absolute target with fadeMs=0 every tick — no cumulative drift.
@@ -542,7 +547,7 @@ function evaluateDesiredState (plan, now) {
     }
   }
 
-  const progress = clamp01((minute - active.startMinute) / spanMinutes)
+  const progress = clamp01((activeMinute - active.startMinute) / spanMinutes)
   const color = interpolateHexColor(active.state.color, next.state.color, progress)
   const brightness = Math.round(lerp(active.state.brightness, next.state.brightness, progress))
 
@@ -551,6 +556,18 @@ function evaluateDesiredState (plan, now) {
     brightness,
     fadeMs: 0
   }
+}
+
+function resolveMinuteForSegment (minute, segment) {
+  if (!segment || typeof segment.endMinute !== 'number') return minute
+  if (segment.endMinute <= 1440) return minute
+
+  const overflowEnd = segment.endMinute - 1440
+  if (minute < overflowEnd) {
+    return minute + 1440
+  }
+
+  return minute
 }
 
 function getDateInTimezone (date, timezone) {

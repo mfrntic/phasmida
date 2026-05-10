@@ -148,10 +148,15 @@ function normalizeResolvedEvents (schedule) {
 function buildSegments (resolvedEvents) {
   const segments = []
 
+  if (!Array.isArray(resolvedEvents) || resolvedEvents.length === 0) {
+    return segments
+  }
+
   for (let i = 0; i < resolvedEvents.length; i += 1) {
     const event = resolvedEvents[i]
-    const next = resolvedEvents[i + 1]
-    const endMinute = next ? next.resolvedMinute : 1440
+    const isLast = i === resolvedEvents.length - 1
+    const next = isLast ? resolvedEvents[0] : resolvedEvents[i + 1]
+    const endMinute = next.resolvedMinute + (isLast ? 1440 : 0)
 
     if (event.resolvedMinute >= endMinute) continue
 

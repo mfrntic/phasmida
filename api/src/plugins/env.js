@@ -112,11 +112,11 @@ const schema = {
     },
     SCENES_ENABLED: {
       type: 'boolean',
-      default: false
+      default: true
     },
     SCENES_TICK_MS: {
       type: 'integer',
-      default: 20000
+      default: 5000
     },
     SCENES_REFRESH_BEFORE_MS: {
       type: 'integer',
