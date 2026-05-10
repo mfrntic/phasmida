@@ -1,7 +1,7 @@
 import Button from '@/app/components/Button';
 import styles from './page.module.css';
 
-function PricingCard({ plan }) {
+export function PricingCard({ plan }) {
   const cardClass = plan.featured
     ? `${styles.pricingCard} ${styles.pricingCardFeatured}`
     : styles.pricingCard;

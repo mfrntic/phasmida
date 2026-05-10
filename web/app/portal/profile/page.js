@@ -1,11 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiImage, FiLock, FiSave, FiUploadCloud, FiUser } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { plans } from '@/app/smartcloud/content';
 import Spinner from '../components/Spinner';
+import ProfileAccountSection from './components/ProfileAccountSection';
+import ProfileHeaderCard from './components/ProfileHeaderCard';
+import ProfileSecuritySection from './components/ProfileSecuritySection';
+import ProfilePlanSection from './components/ProfilePlanSection';
+import ChangePasswordModal from './components/ChangePasswordModal';
+import {
+  getPlanMetaFromTier,
+  mapProfileToAuthUser,
+  resolveAvatarUrl,
+} from './profile-utils';
 import styles from '../portal.module.css';
 
 function parseJsonSafe(response) {
@@ -19,34 +29,13 @@ function extractErrorMessage(payload, fallback) {
   return fallback;
 }
 
-function resolveAvatarUrl(avatarUrl, coreApiBaseUrl) {
-  if (!avatarUrl) return '';
-  if (avatarUrl.startsWith('data:image/')) return avatarUrl;
-  if (/^https?:\/\//.test(avatarUrl)) return avatarUrl;
-  if (!coreApiBaseUrl) return avatarUrl;
-  return `${coreApiBaseUrl}${avatarUrl.startsWith('/') ? '' : '/'}${avatarUrl}`;
-}
-
-function mapProfileToAuthUser(profile, previousUser) {
-  return {
-    ...(previousUser || {}),
-    id: profile.id,
-    email: profile.email,
-    role: profile.role,
-    display_name: profile.display_name ?? null,
-    avatar_url: profile.avatar_url ?? null,
-    locale: profile.locale ?? 'en',
-    timezone: profile.timezone ?? 'Europe/Zagreb',
-    phone: profile.phone ?? null,
-    subscriptionTier: profile.subscriptionTier ?? 'free',
-  };
-}
-
 export default function PortalProfilePage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
   const authUserRef = useRef(auth.user);
+  const isAuthenticated = auth.isAuthenticated;
+  const updateUser = auth.updateUser;
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -75,13 +64,14 @@ export default function PortalProfilePage() {
   const [isSavingPassword, setIsSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordMessage, setPasswordMessage] = useState('');
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   useEffect(() => {
     authUserRef.current = auth.user;
   }, [auth.user]);
 
   const loadProfile = useCallback(async () => {
-    if (!coreApiBaseUrl || !auth.isAuthenticated) return;
+    if (!coreApiBaseUrl || !isAuthenticated) return;
 
     setIsLoading(true);
     setError('');
@@ -106,31 +96,42 @@ export default function PortalProfilePage() {
       const currentUser = authUserRef.current;
 
       if (JSON.stringify(currentUser) !== JSON.stringify(mappedUser)) {
-        auth.updateUser(mappedUser);
+        updateUser(mappedUser);
       }
     } catch {
       setError('Failed to load profile');
     } finally {
       setIsLoading(false);
     }
-  }, [auth.isAuthenticated, auth.updateUser, authedFetch, coreApiBaseUrl]);
+  }, [authedFetch, coreApiBaseUrl, isAuthenticated, updateUser]);
 
   useEffect(() => {
-    if (!auth.isAuthenticated) return;
+    if (!isAuthenticated) return;
     queueMicrotask(() => {
       void loadProfile();
     });
-  }, [auth.isAuthenticated, loadProfile]);
+  }, [isAuthenticated, loadProfile]);
 
   const storedAvatarUrl = resolveAvatarUrl(profile?.avatar_url || '', coreApiBaseUrl);
   const currentAvatarUrl = pendingAvatarDataUrl || storedAvatarUrl;
 
-  const currentPlan = useMemo(() => {
-    const tier = profile?.subscriptionTier ?? 'free';
-    if (tier === 'advanced') return 'Pro Keeper';
-    if (tier === 'keeper') return 'Hobby Keeper';
-    return 'Free';
-  }, [profile?.subscriptionTier]);
+  const currentPlan = useMemo(
+    () => getPlanMetaFromTier(profile?.subscriptionTier ?? 'free'),
+    [profile?.subscriptionTier]
+  );
+
+  function handleProfileFieldChange(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function handlePasswordFieldChange(field, value) {
+    setPasswordForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function handleAvatarSelectionReset() {
+    setPendingAvatarDataUrl('');
+    setAvatarError('');
+  }
 
   async function handleProfileSave(event) {
     event.preventDefault();
@@ -266,11 +267,28 @@ export default function PortalProfilePage() {
         confirm_password: '',
       });
       setPasswordMessage('Password changed successfully.');
+      setIsPasswordModalOpen(false);
     } catch {
       setPasswordError('Failed to change password');
     } finally {
       setIsSavingPassword(false);
     }
+  }
+
+  function openPasswordModal() {
+    setPasswordError('');
+    setPasswordMessage('');
+    setPasswordForm({
+      current_password: '',
+      new_password: '',
+      confirm_password: '',
+    });
+    setIsPasswordModalOpen(true);
+  }
+
+  function closePasswordModal() {
+    if (isSavingPassword) return;
+    setIsPasswordModalOpen(false);
   }
 
   if (auth.isLoading || isLoading) {
@@ -280,222 +298,54 @@ export default function PortalProfilePage() {
   return (
     <div>
       <h1 className={styles.heading}>My Profile</h1>
-      <p className={styles.subheading}>Manage your account details, password, avatar, and current plan status.</p>
+      <p className={styles.subheading}>Manage your account, security and plan.</p>
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      <div className={styles.profileGrid}>
-        <section className={styles.bsForm}>
-          <header className={styles.bsFormHeader}>
-            <div className={styles.bsFormHeaderTitle}>
-              <span className={styles.bsFormHeaderEyebrow}>Account</span>
-              <span className={styles.bsFormHeaderHint}>Edit your core profile information.</span>
-            </div>
-          </header>
+      <ProfileHeaderCard
+        profile={profile}
+        currentAvatarUrl={currentAvatarUrl}
+        pendingAvatarDataUrl={pendingAvatarDataUrl}
+        isSavingAvatar={isSavingAvatar}
+        avatarError={avatarError}
+        onFileChange={handleAvatarFileChange}
+        onUpload={() => {
+          void handleAvatarUpload();
+        }}
+        onResetSelection={handleAvatarSelectionReset}
+        currentPlanLabel={currentPlan.label}
+      />
 
-          <form className={styles.bsBody} onSubmit={handleProfileSave}>
-            <div className={styles.bsRow2}>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-email">Email</label>
-                <input id="profile-email" className={styles.bsInput} value={profile?.email || ''} disabled readOnly />
-              </div>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-role">Role</label>
-                <input id="profile-role" className={styles.bsInput} value={profile?.role || 'user'} disabled readOnly />
-              </div>
-            </div>
+      <div className={styles.profileMainGrid}>
+        <ProfileAccountSection
+          profile={profile}
+          form={form}
+          onFieldChange={handleProfileFieldChange}
+          onSubmit={handleProfileSave}
+          isSavingProfile={isSavingProfile}
+          saveProfileError={saveProfileError}
+          saveProfileMessage={saveProfileMessage}
+        />
 
-            <div className={styles.bsRow2}>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-display-name">Display name</label>
-                <input
-                  id="profile-display-name"
-                  className={styles.bsInput}
-                  value={form.display_name}
-                  onChange={(event) => setForm((prev) => ({ ...prev, display_name: event.target.value }))}
-                  maxLength={100}
-                />
-              </div>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-phone">Phone</label>
-                <input
-                  id="profile-phone"
-                  className={styles.bsInput}
-                  value={form.phone}
-                  onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}
-                  maxLength={32}
-                />
-              </div>
-            </div>
-
-            <div className={styles.bsRow2}>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-locale">Locale</label>
-                <input
-                  id="profile-locale"
-                  className={styles.bsInput}
-                  value={form.locale}
-                  onChange={(event) => setForm((prev) => ({ ...prev, locale: event.target.value }))}
-                  maxLength={20}
-                />
-              </div>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="profile-timezone">Timezone</label>
-                <input
-                  id="profile-timezone"
-                  className={styles.bsInput}
-                  value={form.timezone}
-                  onChange={(event) => setForm((prev) => ({ ...prev, timezone: event.target.value }))}
-                  maxLength={64}
-                />
-              </div>
-            </div>
-
-            {saveProfileError ? <p className={styles.message}>{saveProfileError}</p> : null}
-            {saveProfileMessage ? <p className={styles.message}>{saveProfileMessage}</p> : null}
-
-            <div className={styles.bsFormActions}>
-              <button type="submit" className={styles.bsPrimaryBtn} disabled={isSavingProfile}>
-                <FiSave aria-hidden="true" />
-                {isSavingProfile ? 'Saving…' : 'Save profile'}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <section className={styles.bsForm}>
-          <header className={styles.bsFormHeader}>
-            <div className={styles.bsFormHeaderTitle}>
-              <span className={styles.bsFormHeaderEyebrow}>Profile photo</span>
-              <span className={styles.bsFormHeaderHint}>Upload a profile image (max 2MB).</span>
-            </div>
-          </header>
-
-          <div className={styles.bsBody}>
-            <div className={styles.profileAvatarWrap}>
-              {currentAvatarUrl ? (
-                <img src={currentAvatarUrl} alt="Profile avatar" className={styles.profileAvatarImage} />
-              ) : (
-                <div className={styles.profileAvatarFallback}>
-                  <FiUser aria-hidden="true" />
-                </div>
-              )}
-            </div>
-
-            <div className={styles.bsField}>
-              <label className={styles.bsLabel} htmlFor="profile-avatar-file">Select image</label>
-              <input
-                id="profile-avatar-file"
-                type="file"
-                accept="image/*"
-                className={styles.bsInput}
-                onChange={handleAvatarFileChange}
-              />
-            </div>
-
-            {avatarError ? <p className={styles.message}>{avatarError}</p> : null}
-
-            <div className={styles.bsFormActions}>
-              <button
-                type="button"
-                className={styles.bsPrimaryBtn}
-                onClick={() => {
-                  void handleAvatarUpload();
-                }}
-                disabled={!pendingAvatarDataUrl || isSavingAvatar}
-              >
-                <FiUploadCloud aria-hidden="true" />
-                {isSavingAvatar ? 'Uploading…' : 'Upload avatar'}
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <section className={styles.bsForm}>
-          <header className={styles.bsFormHeader}>
-            <div className={styles.bsFormHeaderTitle}>
-              <span className={styles.bsFormHeaderEyebrow}>Security</span>
-              <span className={styles.bsFormHeaderHint}>Change your account password.</span>
-            </div>
-          </header>
-
-          <form className={styles.bsBody} onSubmit={handlePasswordChange}>
-            <div className={styles.bsField}>
-              <label className={styles.bsLabel} htmlFor="current-password">Current password</label>
-              <input
-                id="current-password"
-                type="password"
-                className={styles.bsInput}
-                value={passwordForm.current_password}
-                onChange={(event) => setPasswordForm((prev) => ({ ...prev, current_password: event.target.value }))}
-                autoComplete="current-password"
-                required
-              />
-            </div>
-
-            <div className={styles.bsRow2}>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="new-password">New password</label>
-                <input
-                  id="new-password"
-                  type="password"
-                  className={styles.bsInput}
-                  value={passwordForm.new_password}
-                  onChange={(event) => setPasswordForm((prev) => ({ ...prev, new_password: event.target.value }))}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-              </div>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="confirm-password">Confirm new password</label>
-                <input
-                  id="confirm-password"
-                  type="password"
-                  className={styles.bsInput}
-                  value={passwordForm.confirm_password}
-                  onChange={(event) => setPasswordForm((prev) => ({ ...prev, confirm_password: event.target.value }))}
-                  autoComplete="new-password"
-                  minLength={8}
-                  required
-                />
-              </div>
-            </div>
-
-            {passwordError ? <p className={styles.message}>{passwordError}</p> : null}
-            {passwordMessage ? <p className={styles.message}>{passwordMessage}</p> : null}
-
-            <div className={styles.bsFormActions}>
-              <button type="submit" className={styles.bsPrimaryBtn} disabled={isSavingPassword}>
-                <FiLock aria-hidden="true" />
-                {isSavingPassword ? 'Updating…' : 'Change password'}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        <section className={styles.bsForm}>
-          <header className={styles.bsFormHeader}>
-            <div className={styles.bsFormHeaderTitle}>
-              <span className={styles.bsFormHeaderEyebrow}>Plan</span>
-              <span className={styles.bsFormHeaderHint}>View current pricing plan and choose your next step.</span>
-            </div>
-          </header>
-
-          <div className={styles.bsBody}>
-            <div className={styles.profilePlanBadge}>
-              <FiImage aria-hidden="true" />
-              <span className={styles.profilePlanValue}>{currentPlan}</span>
-            </div>
-            <p className={styles.profileHint}>
-              Need more devices, longer history, or advanced automation features? Upgrade from your current tier.
-            </p>
-            <div className={styles.bsFormActions}>
-              <a href="/smartcloud" className={styles.bsPrimaryBtn}>View plans</a>
-            </div>
-          </div>
-        </section>
+        <ProfileSecuritySection onOpenChangePassword={openPasswordModal} />
       </div>
+
+      <ProfilePlanSection
+        plans={plans}
+        currentPlanKey={currentPlan.key}
+        currentPlanLabel={currentPlan.label}
+      />
+
+      <ChangePasswordModal
+        isOpen={isPasswordModalOpen}
+        onClose={closePasswordModal}
+        passwordForm={passwordForm}
+        onPasswordFieldChange={handlePasswordFieldChange}
+        onSubmit={handlePasswordChange}
+        isSavingPassword={isSavingPassword}
+        passwordError={passwordError}
+        passwordMessage={passwordMessage}
+      />
     </div>
   );
 }

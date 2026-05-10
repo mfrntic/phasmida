@@ -10,8 +10,7 @@
 .shell {
   width: 100%;
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
+  display: block;
 }
 
 .sidebar {
@@ -19,11 +18,31 @@
     linear-gradient(164deg, rgba(77, 189, 136, 0.12), transparent 34%),
     var(--portal-sidebar-bg);
   border-right: 1px solid var(--portal-border);
+  width: 320px;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 22px 18px 24px;
-  position: sticky;
+  position: fixed;
+  left: 0;
   top: 0;
   height: 100dvh;
+  z-index: 40;
   overflow-y: auto;
+  overflow-x: hidden;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 220ms linear, border-color 180ms ease;
+}
+
+.sidebarHidden {
+  transform: translate3d(calc(-100% - 18px), 0, 0);
+}
+
+.sidebarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .brandLockup {
@@ -31,6 +50,8 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 20px;
+  min-width: 0;
+  flex: 1;
 }
 
 .brandMark {
@@ -54,6 +75,7 @@
 
 .brandCopy {
   min-width: 0;
+  max-width: 180px;
 }
 
 .brand {
@@ -100,6 +122,14 @@
   width: 16px;
   height: 16px;
   opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.navText {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
 }
 
 .navItem:hover {
@@ -113,10 +143,19 @@
 }
 
 .main {
+  min-width: 0;
   padding: 18px 22px 22px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   gap: 14px;
+}
+
+.mainWithSidebar {
+  margin-left: 320px;
+}
+
+.mainWithoutSidebar {
+  margin-left: 0;
 }
 
 .topbar {
@@ -131,10 +170,31 @@
   padding: 12px 14px;
 }
 
+.topbarLead {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .topbarActions {
   display: inline-flex;
   align-items: center;
   gap: 10px;
+}
+
+.sidebarToggle {
+  flex-shrink: 0;
+  transition: transform 200ms ease, border-color 180ms ease, background 180ms ease;
+}
+
+.sidebarToggle:hover {
+  transform: translateY(-1px);
+}
+
+.topbarSidebarToggle {
+  width: 36px;
+  height: 36px;
 }
 
 .topbarBrand {
@@ -254,7 +314,6 @@
   height: 22px;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid var(--portal-border);
   flex-shrink: 0;
 }
 
@@ -2237,15 +2296,30 @@
 
 @media (max-width: 980px) {
   .shell {
-    grid-template-columns: 1fr;
+    display: block;
     min-height: auto;
   }
 
   .sidebar {
-    position: static;
-    height: auto;
+    width: 100%;
+    position: fixed;
+    height: 100dvh;
     border-right: 0;
-    border-bottom: 1px solid var(--portal-border);
+    border-bottom: 0;
+  }
+
+  .mainWithSidebar,
+  .mainWithoutSidebar {
+    margin-left: 0;
+  }
+
+  .sidebarCollapsed {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+    overflow: hidden;
+    border-bottom-color: transparent;
   }
 
   .stats {
@@ -2259,6 +2333,10 @@
   .topbar {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .topbarLead {
+    width: 100%;
   }
 
   .dashHero {
@@ -4722,31 +4800,53 @@
   border: 1px solid color-mix(in oklab, #e25555 35%, var(--portal-border));
 }
 
-.profileGrid {
-  display: grid;
+/* ─── PROFILE PAGE ────────────────────────────────────── */
+
+.profileHeaderCard {
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  grid-template-columns: repeat(2, minmax(280px, 1fr));
+  padding: 18px 20px;
+  border: 1px solid var(--portal-border);
+  border-radius: 14px;
+  background: var(--portal-surface);
+  margin-bottom: 16px;
 }
 
-.profileAvatarWrap {
-  width: 108px;
-  height: 108px;
+.profileHeaderMain {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 18px;
+}
+
+.profileHeaderAvatar {
+  position: relative;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
+  transition: border-color 160ms ease, transform 160ms ease;
 }
 
-.profileAvatarImage {
+.profileHeaderAvatar:hover {
+  border-color: var(--portal-accent);
+}
+
+.profileHeaderAvatarImg {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.profileAvatarFallback {
+.profileHeaderAvatarFallback {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4755,37 +4855,426 @@
   color: var(--portal-text-dim);
 }
 
-.profileAvatarFallback svg {
-  width: 30px;
-  height: 30px;
+.profileHeaderAvatarFallback svg {
+  width: 26px;
+  height: 26px;
 }
 
-.profilePlanBadge {
+.profileHeaderAvatarOverlay {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 22px;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  border-radius: 999px;
-  border: 1px solid var(--portal-border-strong);
-  padding: 8px 12px;
-  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 160ms ease;
 }
 
-.profilePlanValue {
+.profileHeaderAvatar:hover .profileHeaderAvatarOverlay {
+  opacity: 1;
+}
+
+.profileHeaderAvatarOverlay svg {
+  width: 12px;
+  height: 12px;
+}
+
+.profileHeaderIdentity {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.profileHeaderName {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--portal-text);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileHeaderEmail {
+  margin: 0;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.profileHint {
+.profileHeaderChips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.profileHeaderChip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  color: var(--portal-text-dim);
+}
+
+.profileHeaderChipPlan {
+  border-color: color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  color: var(--portal-text);
+}
+
+.profileHeaderActions {
+  display: inline-flex;
+}
+
+.profileHeaderLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--portal-text-dim);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.profileHeaderLinkBtn:hover {
+  color: var(--portal-text);
+  background: var(--portal-surface-soft);
+}
+
+.profileHeaderFileInput {
+  display: none;
+}
+
+.profileHeaderEditor {
+  border-top: 1px dashed var(--portal-border);
+  padding-top: 12px;
+  display: grid;
+  gap: 10px;
+}
+
+.profileHeaderEditorHint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--portal-text-dim);
+  line-height: 1.5;
+}
+
+.profileHeaderError {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e25555;
+}
+
+.profileHeaderEditorActions {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ─── PROFILE MAIN GRID (Account + Security) ─────────── */
+
+.profileMainGrid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.profileSecurityCard {
+  align-self: start;
+}
+
+.profileSecurityBody {
+  gap: 0;
+  padding-top: 6px;
+}
+
+.profileSecurityRow {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 0;
+}
+
+.profileSecurityRowIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: color-mix(in oklab, #e25555 12%, transparent);
+  border: 1px solid color-mix(in oklab, #e25555 30%, var(--portal-border));
+  color: #e25555;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profileSecurityRowText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profileSecurityRowTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.profileSecurityRowHint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--portal-text-dim);
+  line-height: 1.5;
+}
+
+.profileDangerBtn {
+  white-space: nowrap;
+}
+
+/* ─── CHANGE PASSWORD MODAL ──────────────────────────── */
+
+.changePasswordForm {
+  display: grid;
+  gap: 12px;
+}
+
+.changePasswordError {
+  margin: 0;
+  font-size: 12.5px;
+  color: #e25555;
+}
+
+.changePasswordMessage {
+  margin: 0;
+  font-size: 12.5px;
+  color: #3ca674;
+}
+
+.changePasswordHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  line-height: 1.5;
+}
+
+/* ─── PROFILE PLAN (UPSELL) ──────────────────────────── */
+
+.profilePlanCard {
+  margin-top: 16px;
+}
+
+.profilePlanHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profilePlanHeading {
+  display: block;
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--portal-text);
+  line-height: 1.3;
+}
+
+.profilePlanHeadingAccent {
+  color: var(--portal-accent);
+}
+
+.profilePlanCompareLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-text-dim);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: color 160ms ease, background 160ms ease;
+}
+
+.profilePlanCompareLink:hover {
+  color: var(--portal-text);
+  background: var(--portal-surface-soft);
+}
+
+.profilePlanBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.profilePlanCurrentTile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.profilePlanCurrentTileTop {
+  display: grid;
+  gap: 6px;
+}
+
+.profilePlanCurrentBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.profilePlanCurrentBadge svg {
+  width: 14px;
+  height: 14px;
+  color: var(--portal-accent);
+}
+
+.profilePlanCurrentName {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.profilePlanCurrentPrice {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--portal-text);
+  line-height: 1;
+}
+
+.profilePlanCurrentPer {
+  margin-left: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-text-dim);
+}
+
+.profilePlanCurrentList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.profilePlanCurrentList li {
+  position: relative;
+  padding-left: 18px;
   font-size: 13px;
   color: var(--portal-text-dim);
   line-height: 1.5;
 }
 
+.profilePlanCurrentList li::before {
+  content: '✓';
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--portal-accent);
+  font-weight: 700;
+}
+
+.profilePlanUpsell {
+  display: grid;
+  gap: 8px;
+}
+
+.profilePlanUpsellLabel {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.profilePlanManage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px dashed var(--portal-border);
+}
+
+.profilePlanManageTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.profilePlanManageHint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--portal-text-dim);
+  line-height: 1.5;
+}
+
+.profilePlanManageLink {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--portal-accent);
+  text-decoration: none;
+}
+
 @media (max-width: 1100px) {
-  .profileGrid {
+  .profileMainGrid {
     grid-template-columns: 1fr;
+  }
+
+  .profilePlanBody {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .profileHeaderMain {
+    grid-template-columns: auto 1fr;
+  }
+
+  .profileHeaderActions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
   }
 }
 

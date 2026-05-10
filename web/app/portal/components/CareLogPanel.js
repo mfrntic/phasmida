@@ -9,6 +9,13 @@ import AddCareEntryModal from './AddCareEntryModal';
 import styles from '../portal.module.css';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 
+const PANEL_LIMIT = 5;
+
+function sortEntriesNewestFirst(list) {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => new Date(b?.occurred_at || 0).getTime() - new Date(a?.occurred_at || 0).getTime());
+}
+
 const TAG_META = {
   feed: { label: 'Fed', icon: FiDroplet },
   clean: { label: 'Cleaned', icon: FiTrash2 },
@@ -30,10 +37,10 @@ export default function CareLogPanel({ biosystemId }) {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     try {
-      const res = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/care-log?limit=5`);
+      const res = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/care-log?limit=${PANEL_LIMIT}`);
       if (res.ok) {
         const body = await res.json();
-        setEntries(body.entries ?? []);
+        setEntries(sortEntriesNewestFirst(body.entries ?? []).slice(0, PANEL_LIMIT));
       }
     } finally {
       inFlightRef.current = false;
@@ -56,7 +63,7 @@ export default function CareLogPanel({ biosystemId }) {
 
   const handleSuccess = useCallback((newEntry) => {
     if (newEntry && newEntry.id) {
-      setEntries((prev) => [newEntry, ...prev].slice(0, 5));
+      setEntries((prev) => sortEntriesNewestFirst([newEntry, ...prev]).slice(0, PANEL_LIMIT));
     }
     setShowModal(false);
   }, []);

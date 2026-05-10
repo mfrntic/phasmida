@@ -3,22 +3,31 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useSyncExternalStore } from 'react';
-import { FiFeather, FiFileText, FiGrid, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
+import PortalSidebar from './components/PortalSidebar';
 import PortalUserMenu from './components/PortalUserMenu';
 import ThemeToggleIcon from './components/ThemeToggleIcon';
 import styles from './portal.module.css';
 
-function navClass(pathname, href) {
-  const isActive = href === '/portal' ? pathname === href : pathname === href || pathname?.startsWith(`${href}/`);
-  return isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem;
-}
+const SIDEBAR_OPEN_STORAGE_KEY = 'portal_sidebar_open';
 
 export default function PortalLayout({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const auth = useAuth();
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      const stored = window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
+      if (stored === '1') return true;
+      if (stored === '0') return false;
+    } catch {
+      // Ignore storage read errors (private mode / restricted environment).
+    }
+    return true;
+  });
   const isHydrated = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -30,6 +39,14 @@ export default function PortalLayout({ children }) {
       router.push(`/login?next=${encodeURIComponent(pathname || '/portal')}`);
     }
   }, [auth.isLoading, auth.isAuthenticated, pathname, router]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, isSidebarOpen ? '1' : '0');
+    } catch {
+      // Ignore storage write errors (private mode / restricted environment).
+    }
+  }, [isSidebarOpen]);
 
   if (!isHydrated || auth.isLoading) {
     return (
@@ -60,78 +77,27 @@ export default function PortalLayout({ children }) {
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
-        <aside className={styles.sidebar}>
-          <div className={styles.brandLockup}>
-            <div className={styles.brandMark}>
-              <Image
-                src="/phasmida_sticker_new.png"
-                alt="Phasmida logo"
-                width={42}
-                height={42}
-                className={styles.brandMarkImage}
-              />
-            </div>
-            <div className={styles.brandCopy}>
-              <p className={styles.brand}>Phasmida Cloud</p>
-              <h1 className={styles.title}>Portal</h1>
-            </div>
-          </div>
-          <nav className={styles.nav}>
-            <p className={styles.navSection}>My Space</p>
-            <Link href="/portal" className={navClass(pathname, '/portal')}>
-              <FiGrid aria-hidden="true" className={styles.navIcon} />
-              <span>Overview</span>
-            </Link>
-            <Link href="/portal/biosystems" className={navClass(pathname, '/portal/biosystems')}>
-              <FiFeather aria-hidden="true" className={styles.navIcon} />
-              <span>My Biosystems</span>
-            </Link>
-            <Link href="/portal/devices" className={navClass(pathname, '/portal/devices')}>
-              <FiMonitor aria-hidden="true" className={styles.navIcon} />
-              <span>My Devices</span>
-            </Link>
-            <Link href="/portal/profile" className={navClass(pathname, '/portal/profile')}>
-              <FiUser aria-hidden="true" className={styles.navIcon} />
-              <span>My Profile</span>
-            </Link>
+        <PortalSidebar
+          pathname={pathname}
+          isAdmin={isAdmin}
+          isOpen={isSidebarOpen}
+        />
 
-            {isAdmin ? <p className={styles.navSection}>Administration</p> : null}
-            {isAdmin ? (
-              <Link href="/portal/admin/users" className={navClass(pathname, '/portal/admin/users')}>
-                <FiUsers aria-hidden="true" className={styles.navIcon} />
-                <span>All Users</span>
-              </Link>
-            ) : null}
-            {isAdmin ? (
-              <Link href="/portal/admin/devices" className={navClass(pathname, '/portal/admin/devices')}>
-                <FiServer aria-hidden="true" className={styles.navIcon} />
-                <span>All Devices</span>
-              </Link>
-            ) : null}
-            {isAdmin ? (
-              <Link href="/portal/admin/scenes" className={navClass(pathname, '/portal/admin/scenes')}>
-                <FiTool aria-hidden="true" className={styles.navIcon} />
-                <span>RGB Scene Builder</span>
-              </Link>
-            ) : null}
-            {isAdmin ? (
-              <Link href="/portal/admin/blog" className={navClass(pathname, '/portal/admin/blog')}>
-                <FiFileText aria-hidden="true" className={styles.navIcon} />
-                <span>Blog CMS</span>
-              </Link>
-            ) : null}
-            {isAdmin ? (
-              <Link href="/portal/admin/products" className={navClass(pathname, '/portal/admin/products')}>
-                <FiPackage aria-hidden="true" className={styles.navIcon} />
-                <span>Products CMS</span>
-              </Link>
-            ) : null}
-          </nav>
-        </aside>
-
-        <div className={styles.main}>
+        <div className={`${styles.main} ${isSidebarOpen ? styles.mainWithSidebar : styles.mainWithoutSidebar}`}>
           <header className={styles.topbar}>
-            <div className={styles.topbarBrand}>
+            <div className={styles.topbarLead}>
+              <button
+                type="button"
+                className={`${styles.iconGhostButton} ${styles.sidebarToggle} ${styles.topbarSidebarToggle}`}
+                onClick={() => setIsSidebarOpen((value) => !value)}
+                aria-label={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+                title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
+                aria-pressed={isSidebarOpen}
+              >
+                {isSidebarOpen ? <FiChevronLeft size={16} aria-hidden="true" /> : <FiChevronRight size={16} aria-hidden="true" />}
+              </button>
+
+              <div className={styles.topbarBrand}>
               <div className={styles.topbarBrandMark}>
                 <Image
                   src="/phasmida_sticker_new.png"
@@ -139,12 +105,14 @@ export default function PortalLayout({ children }) {
                   width={24}
                   height={24}
                   className={styles.topbarBrandImage}
+                  aria-hidden="true"
                 />
               </div>
               <div className={styles.topbarBrandCopy}>
                 <span className={styles.topbarBrandTitle}>Phasmida Portal</span>
                 <span className={styles.topbarBrandMeta}>{isAdmin ? 'Admin workspace' : 'Live terrarium workspace'}</span>
               </div>
+            </div>
             </div>
             <div className={styles.topbarActions}>
               <ThemeToggleIcon />
