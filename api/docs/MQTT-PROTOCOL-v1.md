@@ -314,6 +314,7 @@ Polja:
 - `mode`: `off`, `solid`, `blink`.
 - `color`: slobodan string (firmware mapira što podržava).
 - `durationMs`: 0 = trajno dok ne stigne nova `set-led` komanda.
+- Cloud API endpoint za ovu komandu: `POST /devices/:id/commands/set-led` s payloadom `{ "active": boolean, "color": "#RRGGBB" }`.
 
 #### Reserved (nije implementirano u v1)
 - `firmware-update` — rezervirano, doći će s OTA infrastrukturom.

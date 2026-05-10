@@ -26,6 +26,7 @@ before(async () => {
   process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
   process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '200'
   process.env.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX = '200'
+  process.env.AZURE_STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true'
 
   const buildApp = require('../src/app')
   app = await buildApp({ logger: false })
@@ -594,6 +595,129 @@ test('POST /devices/:id/capabilities/rgb/cancel — clears active pending sessio
   const updated = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
   assert.equal(updated.capabilities?.lighting?.rgbStatus, 'unknown')
   assert.equal(updated.capabilities?.lighting?.lastSessionId, null)
+})
+
+test('POST /devices/:id/commands/set-led — sends command for online owned device', async () => {
+  await createVerifiedUser('admin-led-online@example.com', 'admin')
+  await createVerifiedUser('user-led-online@example.com', 'user')
+
+  const adminToken = await loginAs('admin-led-online@example.com')
+  const userToken = await loginAs('user-led-online@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:11:22', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, true)
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-led`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { active: true, color: '#00AAFF' }
+  })
+
+  assert.equal(response.statusCode, 202)
+  assert.equal(response.json().status, 'sent')
+  assert.equal(response.json().params.mode, 'solid')
+  assert.equal(response.json().params.color, '#00AAFF')
+  assert.ok(response.json().cmdId)
+
+  const commandLog = await app.mongo.db.collection('command_log').findOne({ cmdId: response.json().cmdId })
+  assert.equal(commandLog.command_type, 'set-led')
+})
+
+test('POST /devices/:id/commands/set-led — returns 503 when device is offline', async () => {
+  await createVerifiedUser('admin-led-offline@example.com', 'admin')
+  await createVerifiedUser('user-led-offline@example.com', 'user')
+
+  const adminToken = await loginAs('admin-led-offline@example.com')
+  const userToken = await loginAs('user-led-offline@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:33:44', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, false)
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-led`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { active: false, color: '#112233' }
+  })
+
+  assert.equal(response.statusCode, 503)
+  assert.equal(response.json().error.code, 'DEVICE_OFFLINE')
+})
+
+test('POST /devices/:id/commands/set-led — rejects invalid color payload', async () => {
+  await createVerifiedUser('admin-led-invalid@example.com', 'admin')
+  await createVerifiedUser('user-led-invalid@example.com', 'user')
+
+  const adminToken = await loginAs('admin-led-invalid@example.com')
+  const userToken = await loginAs('user-led-invalid@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-led`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { active: true, color: 'blue' }
+  })
+
+  assert.equal(response.statusCode, 400)
+})
+
+test('POST /devices/:id/commands/set-led — returns 404 for non-owner', async () => {
+  await createVerifiedUser('admin-led-owner@example.com', 'admin')
+  await createVerifiedUser('user-led-owner-a@example.com', 'user')
+  await createVerifiedUser('user-led-owner-b@example.com', 'user')
+
+  const adminToken = await loginAs('admin-led-owner@example.com')
+  const ownerToken = await loginAs('user-led-owner-a@example.com')
+  const otherToken = await loginAs('user-led-owner-b@example.com')
+  const device = await issueDevice(adminToken)
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${ownerToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-led`,
+    headers: { authorization: `Bearer ${otherToken}` },
+    payload: { active: true, color: '#123456' }
+  })
+
+  assert.equal(response.statusCode, 404)
+  assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
 })
 
 test('PATCH /devices/:id — owner can persist hide_inactive_units', async () => {

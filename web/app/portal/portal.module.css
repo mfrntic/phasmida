@@ -3025,6 +3025,146 @@
   flex-wrap: wrap;
 }
 
+.bottomStripControlGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.bottomStripBody {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px 12px;
+}
+
+.bottomStripCard {
+  margin-bottom: 8px;
+}
+
+.bottomStripSubtitle {
+  margin: 0;
+  color: var(--portal-text-dim);
+  font-size: 12px;
+}
+
+.bottomStripControlItem {
+  display: grid;
+  gap: 6px;
+}
+
+.bottomStripInlineRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bottomStripColorInput {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 220px;
+  flex: 1 1 260px;
+  border: 1px solid var(--portal-border);
+  border-radius: 9px;
+  padding: 6px 8px;
+  background: var(--portal-surface-soft);
+}
+
+.bottomStripColorPicker {
+  width: 42px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bottomStripColorText {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--portal-text);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+
+.bottomStripError {
+  margin: 0;
+  padding: 8px 12px 0;
+  color: #d97171;
+  font-size: 12px;
+}
+
+.bottomStripNotice {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: #35b77d;
+  font-size: 12px;
+}
+
+.bottomStripInlineRow .scheduleAddBtn {
+  margin-left: auto;
+}
+
+.lightingTabsCard {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.lightingTabsHeader {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 88%, transparent);
+}
+
+.lightingTabButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.lightingTabButton:hover {
+  color: var(--portal-text);
+  border-color: var(--portal-border-strong, var(--portal-border));
+}
+
+.lightingTabButtonActive {
+  color: var(--portal-accent);
+  border-color: color-mix(in oklab, var(--portal-accent) 46%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 10%, transparent);
+}
+
+.lightingTabsPanel {
+  padding: 0;
+}
+
+.lightingTabsPanel .scheduleSection,
+.lightingTabsPanel .bottomStripCard {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 0;
+}
+
 .rgbModuleBadgeEnabled {
   border-color: color-mix(in oklab, #35b77d 48%, var(--portal-border));
   color: #35b77d;

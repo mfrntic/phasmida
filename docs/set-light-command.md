@@ -13,6 +13,8 @@ The `set-light` command controls an SK6812 RGB Unit physically attached to the d
 
 The command is independent of `set-led`, which controls a separate WS2812 bottom strip. The two strips operate in parallel without interference.
 
+Direct cloud control for the bottom strip is available via `POST /devices/:id/commands/set-led` (on/off + color). This document remains focused on `set-light` behavior only.
+
 ---
 
 ## Initial state (on boot)

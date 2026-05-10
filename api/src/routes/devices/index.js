@@ -9,6 +9,7 @@ const RGB_COMMAND_TTL_MS = 30000
 const RGB_CONFIRM_WINDOW_MS = 60000
 const RGB_PATTERN_DURATION_MS = 5000
 const RGB_SESSION_GRACE_MS = RGB_COMMAND_TTL_MS + 60000
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
 function normalizeMacToSlug (macAddress) {
   if (typeof macAddress !== 'string') return null
@@ -430,6 +431,120 @@ async function deviceRoutes (fastify) {
     )
 
     reply.code(204).send()
+  })
+
+  // POST /devices/:id/commands/set-led — control bottom WS2812 strip (on/off + color)
+  fastify.post('/:id/commands/set-led', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Control bottom LED strip',
+      description: 'Dispatches a set-led command to an owned device for bottom strip on/off and color control.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['active', 'color'],
+        additionalProperties: false,
+        properties: {
+          active: { type: 'boolean', description: 'Whether bottom strip should be on (solid) or off.' },
+          color: {
+            type: 'string',
+            pattern: '^#[0-9a-fA-F]{6}$',
+            description: 'Target color in hex format (#RRGGBB).'
+          }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                mode: { type: 'string' },
+                color: { type: 'string' },
+                durationMs: { type: 'integer' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const { active, color } = request.body
+    if (!HEX_COLOR_RE.test(color)) {
+      return sendError(reply, 400, 'INVALID_COLOR', 'color must be in #RRGGBB format')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const cmdId = randomUUID()
+    const params = active
+      ? { mode: 'solid', color: color.toUpperCase(), durationMs: 0 }
+      : { mode: 'off', durationMs: 0 }
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'set-led',
+          status: 'sent',
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'set-led',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-led command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-led command')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent',
+      params
+    }
   })
 
   // GET /devices/:id/scene-assignment — return current scene assignment for device

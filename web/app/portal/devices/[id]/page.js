@@ -19,7 +19,7 @@ import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
-import RgbLightPanel from './components/RgbLightPanel';
+import LightingControlTabs from './components/LightingControlTabs';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 
 
@@ -209,6 +209,11 @@ export default function PhysicalDeviceDetailPage() {
   const [isRgbCancelling, setIsRgbCancelling] = useState(false);
   const [isRgbResetting, setIsRgbResetting] = useState(false);
   const [rgbError, setRgbError] = useState('');
+  const [bottomStripActive, setBottomStripActive] = useState(false);
+  const [bottomStripColor, setBottomStripColor] = useState('#1E90FF');
+  const [isBottomStripMutating, setIsBottomStripMutating] = useState(false);
+  const [bottomStripError, setBottomStripError] = useState('');
+  const [bottomStripNotice, setBottomStripNotice] = useState('');
   const [rgbSessionStartedAtMs, setRgbSessionStartedAtMs] = useState(null);
   const [rgbConfirmWindowMs, setRgbConfirmWindowMs] = useState(60000);
   const [rgbMaxWindowMs, setRgbMaxWindowMs] = useState(25000);
@@ -368,6 +373,43 @@ export default function PhysicalDeviceDetailPage() {
       setIsRgbResetting(false);
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, loadData]);
+
+  const handleBottomStripApply = useCallback(async ({ active, color }) => {
+    if (!coreApiBaseUrl || !deviceId) return;
+
+    const normalizedColor = typeof color === 'string' ? color.trim().toUpperCase() : '';
+    if (!/^#[0-9A-F]{6}$/.test(normalizedColor)) {
+      setBottomStripError('Color must be in #RRGGBB format.');
+      setBottomStripNotice('');
+      return;
+    }
+
+    setIsBottomStripMutating(true);
+    setBottomStripError('');
+    setBottomStripNotice('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/commands/set-led`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active: active === true, color: normalizedColor })
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setBottomStripError(extractErrorMessage(payload, 'Failed to send bottom strip command'));
+        return;
+      }
+
+      setBottomStripActive(active === true);
+      setBottomStripColor(normalizedColor);
+      setBottomStripNotice(active ? 'Bottom strip command sent (ON).' : 'Bottom strip command sent (OFF).');
+    } catch {
+      setBottomStripError('Failed to send bottom strip command');
+    } finally {
+      setIsBottomStripMutating(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId]);
 
   useEffect(() => {
     if (!auth.user) return;
@@ -917,10 +959,18 @@ export default function PhysicalDeviceDetailPage() {
       {error ? <p className={styles.message}>{error}</p> : null}
 
       {rgbStatus === 'enabled' ? (
-        <RgbLightPanel
+        <LightingControlTabs
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
+          bottomStripActive={bottomStripActive}
+          bottomStripColor={bottomStripColor}
+          isBottomStripMutating={isBottomStripMutating}
+          bottomStripError={bottomStripError}
+          bottomStripNotice={bottomStripNotice}
+          onBottomStripApply={(nextState) => {
+            void handleBottomStripApply(nextState);
+          }}
         />
       ) : null}
 
