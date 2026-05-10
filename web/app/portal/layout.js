@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useSyncExternalStore } from 'react';
@@ -60,8 +61,21 @@ export default function PortalLayout({ children }) {
     <main className={styles.page}>
       <div className={styles.shell}>
         <aside className={styles.sidebar}>
-          <p className={styles.brand}>Phasmida Cloud</p>
-          <h1 className={styles.title}>Portal</h1>
+          <div className={styles.brandLockup}>
+            <div className={styles.brandMark}>
+              <Image
+                src="/phasmida_sticker_new.png"
+                alt="Phasmida logo"
+                width={42}
+                height={42}
+                className={styles.brandMarkImage}
+              />
+            </div>
+            <div className={styles.brandCopy}>
+              <p className={styles.brand}>Phasmida Cloud</p>
+              <h1 className={styles.title}>Portal</h1>
+            </div>
+          </div>
           <nav className={styles.nav}>
             <p className={styles.navSection}>My Space</p>
             <Link href="/portal" className={navClass(pathname, '/portal')}>
@@ -117,7 +131,21 @@ export default function PortalLayout({ children }) {
 
         <div className={styles.main}>
           <header className={styles.topbar}>
-            <p className={styles.userMeta}>Live workspace: {auth.user?.email} ({auth.user?.role})</p>
+            <div className={styles.topbarBrand}>
+              <div className={styles.topbarBrandMark}>
+                <Image
+                  src="/phasmida_sticker_new.png"
+                  alt=""
+                  width={24}
+                  height={24}
+                  className={styles.topbarBrandImage}
+                />
+              </div>
+              <div className={styles.topbarBrandCopy}>
+                <span className={styles.topbarBrandTitle}>Phasmida Portal</span>
+                <span className={styles.topbarBrandMeta}>{isAdmin ? 'Admin workspace' : 'Live terrarium workspace'}</span>
+              </div>
+            </div>
             <div className={styles.topbarActions}>
               <ThemeToggleIcon />
               <PortalUserMenu />

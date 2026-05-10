@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { FiDroplet, FiTrash2, FiHeart, FiFileText, FiX } from 'react-icons/fi';
+import { FiDroplet, FiTrash2, FiHeart, FiFileText, FiFeather, FiLayers, FiX } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../portal.module.css';
@@ -9,6 +9,8 @@ import styles from '../portal.module.css';
 const TAGS = [
   { value: 'feed', label: 'Fed', icon: FiDroplet },
   { value: 'clean', label: 'Cleaned', icon: FiTrash2 },
+  { value: 'soil_change', label: 'Soil change', icon: FiLayers },
+  { value: 'planting', label: 'Planting', icon: FiFeather },
   { value: 'vet', label: 'Vet visit', icon: FiHeart },
   { value: 'note', label: 'Note', icon: FiFileText },
 ];
