@@ -12,7 +12,7 @@ function navClass(pathname, href) {
 
 export default function PortalSidebar({ pathname, isAdmin, isOpen }) {
   const navItems = [
-    { href: '/portal', label: 'Overview', icon: FiGrid },
+    { href: '/portal', label: 'Dashboard', icon: FiGrid },
     { href: '/portal/biosystems', label: 'My Biosystems', icon: FiFeather },
     { href: '/portal/devices', label: 'My Devices', icon: FiMonitor },
     { href: '/portal/profile', label: 'My Profile', icon: FiUser },
