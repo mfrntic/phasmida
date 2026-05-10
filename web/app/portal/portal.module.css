@@ -3033,8 +3033,29 @@
 
 .bottomStripBody {
   display: grid;
-  gap: 10px;
-  padding: 10px 12px 12px;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.bottomStripStatusRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bottomStripColorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bottomStripColorLabel {
+  color: var(--portal-text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .bottomStripCard {
@@ -3062,32 +3083,30 @@
 .bottomStripColorInput {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 220px;
-  flex: 1 1 260px;
+  gap: 6px;
   border: 1px solid var(--portal-border);
-  border-radius: 9px;
-  padding: 6px 8px;
+  border-radius: 7px;
+  padding: 3px 8px 3px 4px;
   background: var(--portal-surface-soft);
 }
 
 .bottomStripColorPicker {
-  width: 42px;
-  height: 36px;
+  width: 26px;
+  height: 26px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 0;
   background: transparent;
   cursor: pointer;
 }
 
 .bottomStripColorText {
-  width: 100%;
+  width: 68px;
   border: 0;
   background: transparent;
   color: var(--portal-text);
-  font-size: 13px;
-  font-family: inherit;
+  font-size: 12px;
+  font-family: monospace;
   outline: none;
 }
 
@@ -3109,60 +3128,39 @@
   margin-left: auto;
 }
 
-.lightingTabsCard {
+/* ── Lighting control tabs (matches probe tab style) ──────── */
+.lightingTabsRow {
+  display: flex;
+  align-items: flex-end;
   width: 100%;
-  border-radius: 10px;
-  border: 1px solid var(--portal-border);
-  background: var(--portal-surface-soft);
-  box-sizing: border-box;
-  overflow: hidden;
+  border-bottom: 2px solid var(--portal-border);
   margin-bottom: 8px;
 }
 
-.lightingTabsHeader {
+/* ── Probe tabs row wrapper (adds section label) ──────────── */
+.probeTabsRowWrap {
   display: flex;
-  gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--portal-border);
-  background: color-mix(in oklab, var(--portal-card-bg) 88%, transparent);
+  align-items: flex-end;
 }
 
-.lightingTabButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--portal-border);
-  background: transparent;
-  color: var(--portal-text-dim);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
-}
-
-.lightingTabButton:hover {
-  color: var(--portal-text);
-  border-color: var(--portal-border-strong, var(--portal-border));
-}
-
-.lightingTabButtonActive {
-  color: var(--portal-accent);
-  border-color: color-mix(in oklab, var(--portal-accent) 46%, var(--portal-border));
-  background: color-mix(in oklab, var(--portal-accent) 10%, transparent);
-}
-
-.lightingTabsPanel {
-  padding: 0;
-}
-
-.lightingTabsPanel .scheduleSection,
-.lightingTabsPanel .bottomStripCard {
+.probeTabsRowWrap .probeTabs {
+  flex: 1;
   margin-bottom: 0;
-  border: 0;
-  border-radius: 0;
+}
+
+/* ── Right-side section label inside tab row ──────────────── */
+.tabRowLabel {
+  margin-left: auto;
+  padding: 0 4px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  opacity: 0.55;
+  user-select: none;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .rgbModuleBadgeEnabled {

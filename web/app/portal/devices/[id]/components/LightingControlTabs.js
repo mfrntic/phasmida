@@ -21,53 +21,47 @@ export default function LightingControlTabs({
   const [activeTab, setActiveTab] = useState('rgb');
 
   return (
-    <section className={styles.lightingTabsCard}>
-      <div className={styles.scheduleSectionHeader}>
-        <MdOutlineLightbulb size={12} aria-hidden="true" className={styles.scheduleSectionIcon} />
-        <span className={styles.scheduleSectionLabel}>Lighting Controls</span>
-      </div>
-
-      <div className={styles.lightingTabsHeader} role="tablist" aria-label="Lighting control tabs">
+    <section>
+      <div className={styles.lightingTabsRow} role="tablist" aria-label="Lighting control tabs">
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'rgb'}
-          className={`${styles.lightingTabButton} ${activeTab === 'rgb' ? styles.lightingTabButtonActive : ''}`}
+          className={`${styles.probeTab} ${activeTab === 'rgb' ? styles.probeTabActive : ''}`}
           onClick={() => setActiveTab('rgb')}
         >
           <MdOutlineLightbulb size={14} aria-hidden="true" />
-          <span>RGB Scene</span>
+          <span>Light Scene</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'bottom'}
-          className={`${styles.lightingTabButton} ${activeTab === 'bottom' ? styles.lightingTabButtonActive : ''}`}
+          className={`${styles.probeTab} ${activeTab === 'bottom' ? styles.probeTabActive : ''}`}
           onClick={() => setActiveTab('bottom')}
         >
           <FiPower size={13} aria-hidden="true" />
-          <span>Bottom Strip</span>
+          <span>Bottom Strip LED</span>
         </button>
+        <span className={styles.tabRowLabel} aria-hidden="true">Lighting Controls</span>
       </div>
 
-      <div className={styles.lightingTabsPanel}>
-        {activeTab === 'rgb' ? (
-          <RgbLightPanel
-            deviceId={deviceId}
-            authedFetch={authedFetch}
-            coreApiBaseUrl={coreApiBaseUrl}
-          />
-        ) : (
-          <BottomStripCard
-            initialActive={bottomStripActive}
-            initialColor={bottomStripColor}
-            isMutating={isBottomStripMutating}
-            error={bottomStripError}
-            notice={bottomStripNotice}
-            onApply={onBottomStripApply}
-          />
-        )}
-      </div>
+      {activeTab === 'rgb' ? (
+        <RgbLightPanel
+          deviceId={deviceId}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+        />
+      ) : (
+        <BottomStripCard
+          initialActive={bottomStripActive}
+          initialColor={bottomStripColor}
+          isMutating={isBottomStripMutating}
+          error={bottomStripError}
+          notice={bottomStripNotice}
+          onApply={onBottomStripApply}
+        />
+      )}
     </section>
   );
 }

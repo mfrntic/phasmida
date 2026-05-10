@@ -450,38 +450,35 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
 
   return (
     <>
-      <div className={styles.scheduleSection}>
-        <div className={styles.scheduleSectionHeader}>
-          <MdOutlineLightbulb size={12} aria-hidden="true" className={styles.scheduleSectionIcon} />
-          <span className={styles.scheduleSectionLabel}>RGB Light Units</span>
+      <div className={styles.scheduleSectionHeader}>
+        {actionError ? (
+          <span className={styles.rgbBarError}>{actionError}</span>
+        ) : null}
 
-          {actionError ? (
-            <span className={styles.rgbBarError}>{actionError}</span>
-          ) : null}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isActive}
+          aria-label={isActive ? 'Stop scenes' : 'Start scenes'}
+          className={`${styles.rgbBarToggle} ${isActive ? styles.rgbBarToggleOn : ''}`}
+          onClick={() => { void handleToggle(!isActive); }}
+          disabled={isMutating || !canToggle}
+        >
+          {isMutating ? <Spinner size={10} /> : <span className={styles.rgbBarToggleThumb} />}
+        </button>
+        <span className={styles.scheduleSectionLabel}>{isActive ? 'Scene ON' : 'Scene OFF'}</span>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isActive}
-            aria-label={isActive ? 'Stop scenes' : 'Start scenes'}
-            className={`${styles.rgbBarToggle} ${isActive ? styles.rgbBarToggleOn : ''}`}
-            onClick={() => { void handleToggle(!isActive); }}
-            disabled={isMutating || !canToggle}
-          >
-            {isMutating ? <Spinner size={10} /> : <span className={styles.rgbBarToggleThumb} />}
-          </button>
+        <button
+          type="button"
+          className={styles.rgbBarInfoBtn}
+          aria-label="About RGB scenes"
+          onClick={() => setShowInfo(true)}
+        >
+          <FiInfo size={13} aria-hidden="true" />
+        </button>
+      </div>
 
-          <button
-            type="button"
-            className={styles.rgbBarInfoBtn}
-            aria-label="About RGB scenes"
-            onClick={() => setShowInfo(true)}
-          >
-            <FiInfo size={13} aria-hidden="true" />
-          </button>
-        </div>
-
-        {scheduleError ? <p className={styles.scheduleError}>{scheduleError}</p> : null}
+      {scheduleError ? <p className={styles.scheduleError}>{scheduleError}</p> : null}
 
         {isScheduleLoading || isScenesLoading ? (
           <div className={styles.scheduleEmpty}><Spinner size={14} /></div>
@@ -564,7 +561,6 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
             </button>
           </div>
         ) : null}
-      </div>
 
       {showInfo ? <RgbInfoModal onClose={() => setShowInfo(false)} /> : null}
     </>

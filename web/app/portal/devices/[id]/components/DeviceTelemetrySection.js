@@ -47,7 +47,10 @@ export default function DeviceTelemetrySection({
 
   return (
     <>
-      <ProbeTabs probes={probeTabItems} activeKey={activeProbeKey} onChange={onProbeChange} />
+      <div className={styles.probeTabsRowWrap}>
+        <ProbeTabs probes={probeTabItems} activeKey={activeProbeKey} onChange={onProbeChange} />
+        <span className={styles.tabRowLabel} aria-hidden="true">Available Probes</span>
+      </div>
       {activeProbeEntry ? (
         <ProbeTabPanel
           probeLabel={activeProbeEntry.probe || 'Sensor'}

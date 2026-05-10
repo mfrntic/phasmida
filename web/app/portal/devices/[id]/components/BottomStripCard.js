@@ -1,7 +1,6 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { FiPower } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 const DEFAULT_COLOR = '#1E90FF';
@@ -37,67 +36,59 @@ export default function BottomStripCard({
   };
 
   return (
-    <section className={`${styles.scheduleSection} ${styles.bottomStripCard}`}>
-      <div className={styles.scheduleSectionHeader}>
-        <FiPower size={12} aria-hidden="true" className={styles.scheduleSectionIcon} />
-        <span className={styles.scheduleSectionLabel}>Bottom Strip LED</span>
+    <div className={styles.bottomStripBody}>
+      {error ? <p className={styles.bottomStripError}>{error}</p> : null}
 
+      <div className={styles.bottomStripStatusRow}>
         <button
           type="button"
           role="switch"
           aria-checked={active}
           aria-label={active ? 'Turn bottom strip off' : 'Turn bottom strip on'}
           className={`${styles.rgbBarToggle} ${active ? styles.rgbBarToggleOn : ''}`}
-          onClick={() => {
-            void handleToggle(!active);
-          }}
+          onClick={() => { void handleToggle(!active); }}
           disabled={isMutating}
         >
           <span className={styles.rgbBarToggleThumb} />
         </button>
+        <span className={styles.scheduleSectionLabel}>{active ? 'Bottom Strip LED ON' : 'Bottom Strip LED OFF'}</span>
       </div>
 
-      {error ? <p className={styles.bottomStripError}>{error}</p> : null}
+      <div className={styles.bottomStripColorRow}>
+        <span className={styles.bottomStripColorLabel}>Change LED display color</span>
 
-      <div className={styles.bottomStripBody}>
-        <p className={styles.scheduleEmpty}>Base WS2812 strip control (no scheduler).</p>
-        <label className={styles.bottomStripControlItem}>
-          <div className={styles.bottomStripInlineRow}>
-            <div className={styles.bottomStripColorInput}>
-              <input
-                type="color"
-                value={color}
-                onChange={(event) => setDraftColor(event.target.value.toUpperCase())}
-                disabled={isMutating}
-                aria-label="Bottom strip color"
-                className={styles.bottomStripColorPicker}
-              />
-              <input
-                type="text"
-                className={styles.bottomStripColorText}
-                value={color}
-                onChange={(event) => setDraftColor(event.target.value.toUpperCase())}
-                disabled={isMutating}
-                maxLength={7}
-                placeholder="#1E90FF"
-                aria-label="Bottom strip color value"
-              />
-            </div>
-            <button
-              type="button"
-              className={styles.scheduleAddBtn}
-              onClick={() => {
-                void handleSubmit();
-              }}
-              disabled={isMutating}
-            >
-              <span>{isMutating ? 'Applying...' : 'Apply color'}</span>
-            </button>
-          </div>
-        </label>
+        <div className={styles.bottomStripColorInput}>
+          <input
+            type="color"
+            value={color}
+            onChange={(event) => setDraftColor(event.target.value.toUpperCase())}
+            disabled={isMutating}
+            aria-label="Bottom strip color"
+            className={styles.bottomStripColorPicker}
+          />
+          <input
+            type="text"
+            className={styles.bottomStripColorText}
+            value={color}
+            onChange={(event) => setDraftColor(event.target.value.toUpperCase())}
+            disabled={isMutating}
+            maxLength={7}
+            placeholder="#1E90FF"
+            aria-label="Bottom strip color value"
+          />
+        </div>
+
+        <button
+          type="button"
+          className={styles.scheduleAddBtn}
+          onClick={() => { void handleSubmit(); }}
+          disabled={isMutating}
+        >
+          <span>{isMutating ? 'Applying...' : 'Apply'}</span>
+        </button>
       </div>
 
       {notice ? <p className={styles.bottomStripNotice}>{notice}</p> : null}
-    </section>
+    </div>
   );
 }
