@@ -13,15 +13,36 @@ const ALL_DAY_END = '23:59';
 
 function isSlotActiveNow(slot) {
   if (!slot?.enabled) return false;
-  const now = new Date();
-  const h = now.getUTCHours().toString().padStart(2, '0');
-  const m = now.getUTCMinutes().toString().padStart(2, '0');
-  const nowTime = `${h}:${m}`;
-  const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getUTCDay()];
+  const { nowTime, day } = getSlotWallClock(new Date(), slot.timezone);
   if (!slot.days?.includes(day)) return false;
   const { startTime, endTime } = slot;
   if (startTime < endTime) return nowTime >= startTime && nowTime < endTime;
   return nowTime >= startTime || nowTime < endTime;
+}
+
+function getSlotWallClock(now, timezone) {
+  const requestedTimezone = typeof timezone === 'string' && timezone.trim().length > 0
+    ? timezone.trim()
+    : 'UTC';
+
+  const tryBuild = (tz) => {
+    const timeParts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const hour = timeParts.find(p => p.type === 'hour')?.value ?? '00';
+    const minute = timeParts.find(p => p.type === 'minute')?.value ?? '00';
+    const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(now).toLowerCase();
+    return { nowTime: `${hour}:${minute}`, day };
+  };
+
+  try {
+    return tryBuild(requestedTimezone);
+  } catch {
+    return tryBuild('UTC');
+  }
 }
 
 function normalizeSceneId(sceneId) {
@@ -172,10 +193,16 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
 
         if (scheduleResponse.ok) {
           const schedulePayload = await scheduleResponse.json();
+          const timezoneBySceneId = new Map(
+            list.map(scene => [String(scene.id), typeof scene.timezone === 'string' ? scene.timezone : null])
+          );
           let slots = Array.isArray(schedulePayload?.slots)
             ? schedulePayload.slots.map(slot => ({
               ...slot,
               sceneId: normalizeSceneId(slot.sceneId),
+              timezone: (typeof slot.timezone === 'string' && slot.timezone.trim().length > 0)
+                ? slot.timezone
+                : timezoneBySceneId.get(normalizeSceneId(slot.sceneId)) || 'UTC',
             }))
             : [];
 
@@ -266,7 +293,17 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
 
   const updateRow = useCallback((slotId, patch) => {
     setScheduleSlots(prev => {
-      const next = prev.map(s => s.slotId === slotId ? { ...s, ...patch } : s);
+      const next = prev.map((s) => {
+        if (s.slotId !== slotId) return s;
+        const candidate = { ...s, ...patch };
+        if (Object.prototype.hasOwnProperty.call(patch, 'sceneId')) {
+          const scene = scenes.find(item => String(item.id) === String(candidate.sceneId));
+          if (scene?.timezone) {
+            candidate.timezone = scene.timezone;
+          }
+        }
+        return candidate;
+      });
       const updated = next.find(s => s.slotId === slotId);
       if (updated) {
         // Validate before scheduling save
@@ -281,7 +318,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       }
       return next;
     });
-  }, [scheduleAutoSave]);
+  }, [scenes, scheduleAutoSave]);
 
   const handleAddRow = useCallback(async () => {
     if (scenes.length === 0) return;

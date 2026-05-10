@@ -1135,6 +1135,7 @@ async function deviceRoutes (fastify) {
       slotId,
       label: sceneName,
       sceneId: sceneObjectId,
+      timezone: (typeof scene.timezone === 'string' && scene.timezone.trim().length > 0) ? scene.timezone.trim() : 'UTC',
       sceneVersionPolicy,
       sceneVersion: sceneVersionPolicy === 'pinned' ? sceneVersion : null,
       startTime,
@@ -1213,6 +1214,7 @@ async function deviceRoutes (fastify) {
         $set: {
           'slots.$.label': sceneName,
           'slots.$.sceneId': sceneObjectId,
+          'slots.$.timezone': (typeof scene.timezone === 'string' && scene.timezone.trim().length > 0) ? scene.timezone.trim() : 'UTC',
           'slots.$.sceneVersionPolicy': sceneVersionPolicy,
           'slots.$.sceneVersion': sceneVersionPolicy === 'pinned' ? sceneVersion : null,
           'slots.$.startTime': startTime,

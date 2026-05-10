@@ -108,7 +108,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
         const scheduleDoc = scheduleByDevice.get(deviceIdStr) || null
 
         // Resolve active slot (user schedule has priority over assignment)
-        const activeSlot = scheduleDoc ? resolveActiveSlot(scheduleDoc, now) : null
+        const activeSlot = scheduleDoc ? await resolveActiveSlot(scheduleDoc, now) : null
 
         if (activeSlot) {
           // Use schedule slot — synthesize a virtual assignment-like object
@@ -374,18 +374,15 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
    * Overnight slots (startTime > endTime, e.g. "19:00"–"06:00") are supported.
    * Returns the first enabled matching slot, or null.
    */
-  function resolveActiveSlot (scheduleDoc, now) {
+  async function resolveActiveSlot (scheduleDoc, now) {
     if (!scheduleDoc?.slots?.length) return null
-
-    // Get HH:mm string in the system timezone (UTC is fine — schedule is wall-clock device local)
-    const h = now.getUTCHours().toString().padStart(2, '0')
-    const m = now.getUTCMinutes().toString().padStart(2, '0')
-    const nowTime = `${h}:${m}`
-
-    const dayName = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][now.getUTCDay()]
+    const timezoneBySceneId = new Map()
 
     for (const slot of scheduleDoc.slots) {
       if (!slot.enabled) continue
+
+      const timezone = await resolveScheduleTimezone(slot, timezoneBySceneId)
+      const { dayName, nowTime } = getSlotWallClock(now, timezone)
       if (!slot.days?.includes(dayName)) continue
 
       const { startTime, endTime } = slot
@@ -402,6 +399,62 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     }
 
     return null
+  }
+
+  async function resolveScheduleTimezone (slot, timezoneBySceneId) {
+    if (typeof slot?.timezone === 'string' && slot.timezone.trim().length > 0) {
+      return slot.timezone.trim()
+    }
+
+    const sceneId = normalizeSceneIdString(slot?.sceneId)
+    if (!sceneId) return 'UTC'
+
+    if (timezoneBySceneId.has(sceneId)) {
+      return timezoneBySceneId.get(sceneId)
+    }
+
+    let timezone = 'UTC'
+    if (ObjectId.isValid(sceneId)) {
+      const scene = await db.collection('scenes').findOne(
+        { _id: new ObjectId(sceneId) },
+        { projection: { timezone: 1 } }
+      )
+      if (typeof scene?.timezone === 'string' && scene.timezone.trim().length > 0) {
+        timezone = scene.timezone.trim()
+      }
+    }
+
+    timezoneBySceneId.set(sceneId, timezone)
+    return timezone
+  }
+
+  function getSlotWallClock (now, timezone) {
+    const requestedTimezone = typeof timezone === 'string' && timezone.trim().length > 0
+      ? timezone.trim()
+      : 'UTC'
+
+    try {
+      const parts = datePartsInTimezone(now, requestedTimezone)
+      return {
+        nowTime: `${parts.hour}:${parts.minute}`,
+        dayName: getDayInTimezone(now, requestedTimezone)
+      }
+    } catch {
+      const parts = datePartsInTimezone(now, 'UTC')
+      return {
+        nowTime: `${parts.hour}:${parts.minute}`,
+        dayName: getDayInTimezone(now, 'UTC')
+      }
+    }
+  }
+
+  function normalizeSceneIdString (sceneId) {
+    if (!sceneId) return ''
+    if (typeof sceneId === 'string') return sceneId
+    if (typeof sceneId === 'object' && sceneId !== null && typeof sceneId.toString === 'function') {
+      return sceneId.toString()
+    }
+    return String(sceneId)
   }
 
   function resolveSceneVersion (scene, assignment) {
