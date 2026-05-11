@@ -188,9 +188,6 @@ async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiK
         { _id: keyEntry._id },
         {
           $set: {
-            first_seen_at: keyEntry.first_seen_at || now,
-            bound_mac_address: keyEntry.bound_mac_address || macAddress,
-            last_bound_at: now,
             bound_device_id: result.insertedId
           }
         }

@@ -244,25 +244,21 @@ export default function PortalAdminApiKeysPage() {
             <thead>
               <tr>
                 <th>Label</th>
-                <th>Suffix</th>
                 <th>Owner</th>
                 <th>Status</th>
                 <th>Created</th>
-                <th>Last used</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {items.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys.</td></tr>
+                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys.</td></tr>
               ) : items.map((k) => (
                 <tr key={k.id}>
                   <td>{k.label || '—'}</td>
-                  <td><code>…{k.api_key_suffix}</code></td>
                   <td>{k.owner_email || (k.owner_user_id ? <code>{k.owner_user_id}</code> : <em>system</em>)}</td>
                   <td><span className={styles.badge} data-status={k.status}>{k.status}</span></td>
                   <td>{formatDate(k.created_at)}</td>
-                  <td>{formatDate(k.last_used_at)}</td>
                   <td style={{ textAlign: 'right' }}>
                     {k.status === 'active' ? (
                       <button type="button" className={styles.ghostButton} onClick={() => handleRevoke(k.id)}>Revoke</button>

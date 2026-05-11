@@ -10,29 +10,17 @@ function generateApiKey () {
   return crypto.randomBytes(API_KEY_BYTES).toString('hex')
 }
 
-function hashApiKey (apiKey) {
-  return crypto.createHash('sha256').update(String(apiKey)).digest('hex')
-}
-
-function suffixOf (apiKey) {
-  return String(apiKey).slice(-6)
-}
-
 function toUserView (doc) {
   if (!doc) return null
   return {
     id: String(doc._id),
     label: doc.label || null,
     status: doc.status,
-    api_key_suffix: doc.api_key_suffix || suffixOf(doc.api_key || ''),
     device_type: doc.device_type || null,
     notes: doc.notes || null,
     created_at: doc.created_at || null,
     revoked_at: doc.revoked_at || null,
-    bound_device_id: doc.bound_device_id ? String(doc.bound_device_id) : null,
-    bound_mac_address: doc.bound_mac_address || null,
-    last_bound_at: doc.last_bound_at || null,
-    first_seen_at: doc.first_seen_at || null
+    bound_device_id: doc.bound_device_id ? String(doc.bound_device_id) : null
   }
 }
 
@@ -144,8 +132,6 @@ function buildApiKeyService (fastify) {
     const apiKey = generateApiKey()
     const doc = {
       api_key: apiKey,
-      api_key_hash: hashApiKey(apiKey),
-      api_key_suffix: suffixOf(apiKey),
       status: 'active',
       label: label || null,
       device_type: deviceType,
@@ -153,10 +139,7 @@ function buildApiKeyService (fastify) {
       created_at: now,
       created_by: createdBy,
       owner_user_id: ownerUserId ? new ObjectId(ownerUserId) : null,
-      first_seen_at: null,
-      bound_mac_address: null,
       bound_device_id: null,
-      last_bound_at: null,
       revoked_at: null,
       revoked_by: null
     }
@@ -223,7 +206,6 @@ function buildApiKeyService (fastify) {
         const regex = new RegExp(safe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
         filter.$or = [
           { label: regex },
-          { api_key_suffix: regex },
           { notes: regex }
         ]
       }
@@ -273,15 +255,11 @@ function buildApiKeyService (fastify) {
     listForUserAdmin,
     toUserView,
     toAdminView,
-    hashApiKey,
-    generateApiKey,
-    suffixOf
+    generateApiKey
   }
 }
 
 module.exports = {
   buildApiKeyService,
-  generateApiKey,
-  hashApiKey,
-  suffixOf
+  generateApiKey
 }

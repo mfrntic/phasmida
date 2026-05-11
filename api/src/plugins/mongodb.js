@@ -75,7 +75,6 @@ async function ensureCollections (db, log) {
   await db.collection('device_api_keys').createIndex({ status: 1 })
   await db.collection('device_api_keys').createIndex({ bound_device_id: 1 })
   await db.collection('device_api_keys').createIndex({ owner_user_id: 1 })
-  await db.collection('device_api_keys').createIndex({ api_key_hash: 1 })
 
 
   await ensureCollection(db, log, 'api_key_audit_log')

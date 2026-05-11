@@ -5,19 +5,10 @@
 // paired devices before the per-user key issuance feature shipped.
 
 const path = require('path')
-const crypto = require('node:crypto')
 const { MongoClient, ObjectId } = require('mongodb')
 require('dotenv').config({ path: path.resolve(__dirname, '..', '.env') })
 
-async function main () {
-  if (!process.env.MONGO_URI || !process.env.MONGO_DB) {
-    console.error('MONGO_URI and MONGO_DB must be set in environment/.env')
-    process.exit(1)
-  }
-  const client = new MongoClient(process.env.MONGO_URI)
-  await client.connect()
-  const db = client.db(process.env.MONGO_DB)
-
+async function runMigration (db) {
   const ownedDevices = await db.collection('devices')
     .find({
       api_key: { $type: 'string' },
@@ -38,9 +29,7 @@ async function main () {
     .toArray()
 
   if (ownedDevices.length === 0) {
-    console.log('No claimed devices to migrate.')
-    await client.close()
-    return
+    return { scanned: 0, upsertedCount: 0 }
   }
 
   const ops = ownedDevices.map((d) => {
@@ -52,20 +41,14 @@ async function main () {
         update: {
           $setOnInsert: {
             api_key: apiKey,
-            api_key_hash: crypto.createHash('sha256').update(String(apiKey)).digest('hex'),
-            api_key_suffix: String(apiKey).slice(-6),
             status: isRevoked ? 'revoked' : 'active',
             label: d.label || d.device_type || 'Migrated device key',
             device_type: d.device_type || null,
             notes: d.notes || null,
             owner_user_id: d.owner_id,
             bound_device_id: d._id,
-            bound_mac_address: d.mac_address || null,
-            last_bound_at: d.bound_at || null,
-            first_seen_at: d.created_at || null,
             created_at: d.created_at || new Date(),
             created_by: 'migration',
-            source: 'migrated_from_device',
             revoked_at: isRevoked ? (d.updated_at || new Date()) : null,
             revoked_by: null
           }
@@ -75,7 +58,28 @@ async function main () {
     }
   })
   const res = await db.collection('device_api_keys').bulkWrite(ops, { ordered: false })
-  console.log(`Migrated ${res.upsertedCount || 0} device_api_keys from ${ownedDevices.length} claimed devices.`)
+  return {
+    scanned: ownedDevices.length,
+    upsertedCount: res.upsertedCount || 0
+  }
+}
+
+async function main () {
+  if (!process.env.MONGO_URI || !process.env.MONGO_DB) {
+    console.error('MONGO_URI and MONGO_DB must be set in environment/.env')
+    process.exit(1)
+  }
+  const client = new MongoClient(process.env.MONGO_URI)
+  await client.connect()
+  const db = client.db(process.env.MONGO_DB)
+
+  const result = await runMigration(db)
+  if (result.scanned === 0) {
+    console.log('No claimed devices to migrate.')
+    await client.close()
+    return
+  }
+  console.log(`Migrated ${result.upsertedCount} device_api_keys from ${result.scanned} claimed devices.`)
   await client.close()
 }
 
@@ -84,4 +88,8 @@ if (require.main === module) {
     console.error('Migration failed:', err)
     process.exit(1)
   })
+}
+
+module.exports = {
+  runMigration
 }

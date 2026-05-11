@@ -6,6 +6,7 @@ const crypto = require('node:crypto')
 const bcrypt = require('bcryptjs')
 const { MongoClient, ObjectId } = require('mongodb')
 const { MongoMemoryServer } = require('mongodb-memory-server')
+const { runMigration } = require('../scripts/migrate-device-api-keys')
 
 let mongod
 let app
@@ -46,7 +47,7 @@ before(async () => {
   preExistingApiKey = crypto.randomBytes(32).toString('hex')
   const dev1 = await db.collection('devices').insertOne({
     api_key: preExistingApiKey,
-    pairing_code: null,
+    pairing_code: 'LEGACY-A001',
     device_type: 'sensor',
     key_type: 'static',
     status: 'active',
@@ -68,7 +69,7 @@ before(async () => {
   revokedDeviceApiKey = crypto.randomBytes(32).toString('hex')
   const dev2 = await db.collection('devices').insertOne({
     api_key: revokedDeviceApiKey,
-    pairing_code: null,
+    pairing_code: 'LEGACY-A002',
     device_type: 'sensor',
     key_type: 'static',
     status: 'revoked',
@@ -99,6 +100,9 @@ before(async () => {
     biosystem_id: null,
     created_at: now
   })
+
+  // Run one-time migration explicitly (no longer happens at app boot).
+  await runMigration(db)
 
   process.env.PORT = '3014'
   process.env.NODE_ENV = 'test'
@@ -155,13 +159,15 @@ test('Migration: existing claimed devices appear under /users/me/api-keys', asyn
   const revoked = body.items.find((k) => k.status === 'revoked')
   assert.ok(active, 'should include migrated active key')
   assert.ok(revoked, 'should include migrated revoked key')
-  assert.equal(active.api_key_suffix, preExistingApiKey.slice(-6))
-  assert.equal(revoked.api_key_suffix, revokedDeviceApiKey.slice(-6))
   assert.equal(active.bound_device_id, String(preExistingDeviceId))
 })
 
-test('Migration is idempotent: no duplicate rows on subsequent boots', async () => {
-  // Re-run the same migration logic (simulated by checking unique key index).
+test('Migration is idempotent: no duplicate rows on rerun', async () => {
+  const db = preSeedClient.db(dbName)
+  const rerun = await runMigration(db)
+  assert.equal(rerun.upsertedCount, 0)
+
+  // Unique api_key index should guarantee no duplicate rows.
   const dak = preSeedClient.db(dbName).collection('device_api_keys')
   const dupes = await dak.aggregate([
     { $group: { _id: '$api_key', n: { $sum: 1 } } },

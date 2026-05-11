@@ -219,25 +219,21 @@ export default function PortalApiKeysPage() {
           <thead>
             <tr>
               <th>Label</th>
-              <th>Suffix</th>
               <th>Status</th>
               <th>Created</th>
-              <th>Last used</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
             </tr>
           </thead>
           <tbody>
             {data.items.length === 0 ? (
-              <tr><td colSpan={6} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys yet.</td></tr>
+              <tr><td colSpan={4} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys yet.</td></tr>
             ) : data.items.map((k) => (
               <tr key={k.id}>
                 <td>{k.label || '—'}</td>
-                <td><code>…{k.api_key_suffix}</code></td>
                 <td>
                   <span className={styles.badge} data-status={k.status}>{k.status}</span>
                 </td>
                 <td>{formatDate(k.created_at)}</td>
-                <td>{formatDate(k.last_used_at)}</td>
                 <td style={{ textAlign: 'right' }}>
                   {k.status === 'active' ? (
                     <button type="button" className={styles.ghostButton} onClick={() => setRevokeId(k.id)}>Revoke</button>

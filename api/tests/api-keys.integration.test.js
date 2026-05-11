@@ -99,7 +99,6 @@ test('POST /users/me/api-keys creates a key and returns plaintext once', async (
   assert.match(body.api_key, /^[0-9a-f]{64}$/)
   assert.equal(body.key.status, 'active')
   assert.equal(body.key.label, 'My Box')
-  assert.equal(body.key.api_key_suffix, body.api_key.slice(-6))
 
   const list = await app.inject({
     method: 'GET',

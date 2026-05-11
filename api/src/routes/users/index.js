@@ -422,15 +422,11 @@ async function userRoutes (fastify) {
       id: { type: 'string' },
       label: { type: ['string', 'null'] },
       status: { type: 'string' },
-      api_key_suffix: { type: 'string' },
       device_type: { type: ['string', 'null'] },
       notes: { type: ['string', 'null'] },
       created_at: { type: ['string', 'null'], format: 'date-time' },
       revoked_at: { type: ['string', 'null'], format: 'date-time' },
-      bound_device_id: { type: ['string', 'null'] },
-      bound_mac_address: { type: ['string', 'null'] },
-      last_bound_at: { type: ['string', 'null'], format: 'date-time' },
-      first_seen_at: { type: ['string', 'null'], format: 'date-time' }
+      bound_device_id: { type: ['string', 'null'] }
     }
   }
 
