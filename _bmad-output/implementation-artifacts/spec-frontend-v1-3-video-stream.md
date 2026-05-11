@@ -59,15 +59,15 @@ Timer Camera F (custom firmware, USB-powered, on any home WiFi)
 Backend — frame buffer registry: Map<cameraId, { frame: Buffer, ts: number }>
     ↓ camera status: 'online' (WS connected) | 'offline' (WS closed/absent)
     ↑ GET /api/devices/:id  →  includes { linkedCamera: { id, status } } in response
-    ↑ POST /api/cameras/:id/stream-token  (requires user JWT + device ownership)
+    ↑ POST /cameras/:id/stream-token  (requires user JWT + device ownership)
     ↑   →  returns { token, expiresAt }  (UUID, 5 min TTL, stored in memory)
-    ↑ GET /api/cameras/stream/:token   →  multipart/x-mixed-replace MJPEG relay
-    ↑ GET /api/cameras/snapshot/:token →  latest frame as image/jpeg
+    ↑ GET /cameras/stream/:token   →  multipart/x-mixed-replace MJPEG relay
+    ↑ GET /cameras/snapshot/:token →  latest frame as image/jpeg
 Portal — VideoStreamCard
     → fetch stream token on mount (via user's JWT)
-    → <img src="/api/cameras/stream/{token}" />  (browser decodes MJPEG natively)
+    → <img src="/cameras/stream/{token}" />  (browser decodes MJPEG natively)
     → refresh token 60s before expiry
-    → snapshot button: fetch /api/cameras/snapshot/{token} → trigger download
+    → snapshot button: fetch /cameras/snapshot/{token} → trigger download
 ```
 
 ### Linked device model
@@ -135,9 +135,9 @@ The `GET /api/devices/:id` response for a CoreS3 device is enriched server-side 
 - `VideoStreamCard`: hide if no `linkedCamera`; show offline state if camera is offline (Phase A)
 - Camera firmware: WiFi provisioning, WebSocket push loop, reconnect with backoff (Phase B)
 - Backend WebSocket ingest: `wss://.../ws/camera/:slug` with apiKey auth, frame buffer (Phase B)
-- Stream token endpoint: `POST /api/cameras/:id/stream-token` (Phase B)
-- MJPEG relay: `GET /api/cameras/stream/:token` (Phase B)
-- Snapshot: `GET /api/cameras/snapshot/:token` → `image/jpeg` (Phase B)
+- Stream token endpoint: `POST /cameras/:id/stream-token` (Phase B)
+- MJPEG relay: `GET /cameras/stream/:token` (Phase B)
+- Snapshot: `GET /cameras/snapshot/:token` → `image/jpeg` (Phase B)
 - `VideoStreamCard`: `<img>` MJPEG stream, token refresh, snapshot download (Phase C)
 
 **Out of scope:**
@@ -212,7 +212,7 @@ Registrirati kao Fastify plugin (`fastify.decorate('cameraRegistry', ...)`) — 
 
 ### ⚠️ MJPEG relay — multipart streaming
 
-`GET /api/cameras/stream/:token` ostaje otvoren dok kamera šalje frames. Svaki novi frame se pipea direktno u HTTP response — nema buffering, nema ffmpeg.
+`GET /cameras/stream/:token` ostaje otvoren dok kamera šalje frames. Svaki novi frame se pipea direktno u HTTP response — nema buffering, nema ffmpeg.
 
 ```js
 reply.raw.writeHead(200, {
@@ -247,14 +247,14 @@ Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL 
 **Backend:**
 - `api/src/plugins/cameraRegistry.js` — NEW: module-level frame buffer registry, Fastify plugin. Exports `registerCamera`, `pushFrame`, `getFrame`, `disconnectCamera`, `getCameraStatus`.
 - `api/src/routes/cameras/ws.js` — NEW: WebSocket upgrade handler na `/ws/camera/:slug`. Auth via `?apiKey`. Calls `cameraRegistry.registerCamera` on connect, `pushFrame` per message, `disconnectCamera` on close.
-- `api/src/routes/cameras/index.js` — NEW: REST endpoints pod `/api/cameras`. `POST /api/cameras/:id/stream-token` (zahtijeva user JWT + device ownership), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token`.
+- `api/src/routes/cameras/index.js` — NEW: REST endpoints pod `/cameras`. `POST /cameras/:id/stream-token` (zahtijeva user JWT + device ownership), `GET /cameras/stream/:token` (MJPEG relay), `GET /cameras/snapshot/:token`.
 - `api/src/routes/admin/cameras.js` — NEW: `POST /admin/cameras`, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id`, `DELETE /admin/cameras/:id`.
 - `api/src/routes/devices/index.js` — `GET /devices/:id`: enrich response sa `linkedCamera: { id, status }` ili `null`. Status čita iz `cameraRegistry`.
 - `api/src/app.js` — Register camera routes i WS handler.
 - `api/package.json` — Bez novih npm dep-ova. `ws` je već Fastify dependency; `bcryptjs` već postoji za apiKey validaciju.
 
 **Frontend:**
-- `web/app/portal/components/VideoStreamCard.js` — Rewrite: ako `device.linkedCamera === null` return `null`; ako `linkedCamera.status === 'offline'` prikaži offline state. Za online: `POST /api/cameras/:id/stream-token` → `<img src="/api/cameras/stream/{token}" />`; `setTimeout` za refresh tokena 60s prije isteka; snapshot button → `GET /api/cameras/snapshot/{token}` → download.
+- `web/app/portal/components/VideoStreamCard.js` — Rewrite: ako `device.linkedCamera === null` return `null`; ako `linkedCamera.status === 'offline'` prikaži offline state. Za online: `POST /cameras/:id/stream-token` → `<img src="/cameras/stream/{token}" />`; `setTimeout` za refresh tokena 60s prije isteka; snapshot button → `GET /cameras/snapshot/{token}` → download.
 - `web/app/portal/devices/[id]/page.js` — Nema promjena u fetch logici; `linkedCamera` dolazi u postojećem `GET /api/devices/:id` odgovoru.
 - `web/package.json` — **Nema novih ovisnosti.** `hls.js` nije potreban.
 - `web/app/portal/portal.module.css` — Dodati `.videoMjpegPlayer` (aspect-ratio 4/3, object-fit cover); update `.videoOffline` za novi offline state text.
@@ -269,7 +269,7 @@ Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL 
 **Phase B (WebSocket push + MJPEG relay):**
 - [ ] `api/src/plugins/cameraRegistry.js` — Implementirati frame buffer registry kao Fastify plugin — Centralni state za sve camera rute.
 - [ ] `api/src/routes/cameras/ws.js` — WebSocket ingest s apiKey auth, `pushFrame` per message, `disconnectCamera` on close — Backend prima stream od kamere.
-- [ ] `api/src/routes/cameras/index.js` — `POST /api/cameras/:id/stream-token` (JWT auth), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token` — Autenticirani stream dostupan portalu.
+- [ ] `api/src/routes/cameras/index.js` — `POST /cameras/:id/stream-token` (JWT auth), `GET /cameras/stream/:token` (MJPEG relay), `GET /cameras/snapshot/:token` — Autenticirani stream dostupan portalu.
 
 **Phase C (Portal live rendering):**
 - [ ] `web/app/portal/components/VideoStreamCard.js` — Token fetch, `<img>` MJPEG stream, token refresh timer, snapshot download, offline/error handling — Live stream prikazan u portalu.

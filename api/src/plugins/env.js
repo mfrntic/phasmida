@@ -121,6 +121,18 @@ const schema = {
     SCENES_REFRESH_BEFORE_MS: {
       type: 'integer',
       default: 600000
+    },
+    CAMERA_STREAM_TOKEN_TTL_MINUTES: {
+      type: 'integer',
+      default: 5
+    },
+    CAMERA_STREAM_TOKEN_CLEANUP_MS: {
+      type: 'integer',
+      default: 60000
+    },
+    CAMERA_STREAM_FRAME_POLL_MS: {
+      type: 'integer',
+      default: 150
     }
   }
 }

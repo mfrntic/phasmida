@@ -71,9 +71,9 @@ Implementirati:
 1. `api/src/plugins/cameraRegistry.js`
 2. `api/src/routes/cameras/ws.js`
 3. `api/src/routes/cameras/index.js`:
-   - `POST /api/cameras/:id/stream-token`
-   - `GET /api/cameras/stream/:token`
-   - `GET /api/cameras/snapshot/:token`
+   - `POST /cameras/:id/stream-token`
+   - `GET /cameras/stream/:token`
+   - `GET /cameras/snapshot/:token`
 4. mount u `api/src/app.js`
 
 Acceptance (must-pass):

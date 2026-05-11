@@ -228,7 +228,7 @@ Timer Camera F (custom firmware, USB-powered)
     ↓ Binary JPEG frames (one per WS message, ~6–7 fps)
 Backend frame buffer
     ↓ Portal requests stream token (JWT auth)
-    ↓ Portal renders MJPEG via GET /api/cameras/stream/{token}
+    ↓ Portal renders MJPEG via GET /cameras/stream/{token}
 ```
 
 ### Device Identity & Registration

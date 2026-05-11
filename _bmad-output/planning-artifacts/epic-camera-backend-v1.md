@@ -150,7 +150,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
     - Reconnect backoff handled by camera firmware, not backend
 
 **B3: Stream token generation**
-- Create `POST /api/cameras/:id/stream-token` endpoint
+- Create `POST /cameras/:id/stream-token` endpoint
   - Authentication: require user JWT
   - Authorization: user must own CoreS3 device linked to camera (via `linkedDeviceId`)
   - Token strategy:
@@ -171,7 +171,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
     - `403 UNAUTHORIZED` — user doesn't own linked CoreS3
 
 **B4: MJPEG relay endpoint**
-- Create `GET /api/cameras/stream/:token` endpoint
+- Create `GET /cameras/stream/:token` endpoint
   - No auth headers — token-based access
   - Validate token:
     - Check token exists in registry and not expired
@@ -202,7 +202,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
     - Token expired
 
 **B5: Snapshot endpoint**
-- Create `GET /api/cameras/snapshot/:token` endpoint
+- Create `GET /cameras/snapshot/:token` endpoint
   - Same token validation as B4
   - Return latest buffered frame as `image/jpeg`
   - Single response, no streaming
@@ -218,8 +218,8 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - Valid apiKey → connection accepted, status set to `online`
 - Invalid apiKey → connection rejected with code `4401`
 - Each JPEG frame pushes to buffer, visible in frame buffer registry
-- `POST /api/cameras/:id/stream-token` returns valid token for authorized users
-- `GET /api/cameras/stream/:token` streams MJPEG continuously while camera online
+- `POST /cameras/:id/stream-token` returns valid token for authorized users
+- `GET /cameras/stream/:token` streams MJPEG continuously while camera online
 - Token refresh works — new token can be requested before expiry
 - If camera goes offline: MJPEG stream closes, new token requests return `503`
 - Two simultaneous users watching same camera both receive frames without duplication
@@ -235,7 +235,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 
 **C1: Token-driven stream rendering**
 - Update `web/app/portal/components/VideoStreamCard.js` to fetch a stream token on mount
-- Use `POST /api/cameras/:id/stream-token` and render `<img src="/api/cameras/stream/{token}">`
+- Use `POST /cameras/:id/stream-token` and render `<img src="/cameras/stream/{token}">`
 - Refresh token 60s before expiry and swap the image source without interrupting playback
 
 **C2: Offline and error states**
@@ -244,7 +244,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - Distinguish no linked camera, offline camera, and transient token errors
 
 **C3: Snapshot action**
-- Add snapshot download action using `GET /api/cameras/snapshot/:token`
+- Add snapshot download action using `GET /cameras/snapshot/:token`
 - Keep the control optional if the backend snapshot route is delayed
 
 **C4: Responsive card styling**
@@ -295,17 +295,17 @@ All new camera admin endpoints are implemented under `api/src/routes/admin/camer
 
 ### User stream endpoints
 
-- `POST /api/cameras/:id/stream-token`
+- `POST /cameras/:id/stream-token`
   - Auth: user JWT required
   - Authorization: user must own linked sensor device
   - Errors: `401`, `403 UNAUTHORIZED`, `404 CAMERA_NOT_FOUND`, `503 CAMERA_OFFLINE`
 
-- `GET /api/cameras/stream/:token`
+- `GET /cameras/stream/:token`
   - Auth: token in URL path
   - Response: MJPEG multipart stream
   - Errors: `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `503 CAMERA_OFFLINE`
 
-- `GET /api/cameras/snapshot/:token`
+- `GET /cameras/snapshot/:token`
   - Auth: token in URL path
   - Response: `image/jpeg` from latest frame
   - Errors: `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `503 NO_FRAME`

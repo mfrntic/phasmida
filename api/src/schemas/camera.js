@@ -47,9 +47,18 @@ const cameraAdminListResponse = {
   }
 }
 
+const cameraStreamTokenResponse = {
+  type: 'object',
+  properties: {
+    token: { type: 'string', description: 'Short-lived stream token used in MJPEG and snapshot URLs.' },
+    expiresAt: { type: 'string', format: 'date-time', description: 'UTC expiry timestamp for the issued token.' }
+  }
+}
+
 module.exports = {
   cameraCreateResponse,
   cameraAdminListItem,
   cameraAdminDetailItem,
-  cameraAdminListResponse
+  cameraAdminListResponse,
+  cameraStreamTokenResponse
 }
