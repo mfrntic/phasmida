@@ -153,7 +153,7 @@ test('GET /admin/devices — includes owner_email for claimed devices', async ()
 
 test('POST /devices/claim — success flow', async () => {
   await createVerifiedUser('admin-claim@example.com', 'admin')
-  await createVerifiedUser('user-claim@example.com', 'user')
+  const userId = await createVerifiedUser('user-claim@example.com', 'user')
 
   const adminToken = await loginAs('admin-claim@example.com')
   const userToken = await loginAs('user-claim@example.com')
@@ -173,6 +173,11 @@ test('POST /devices/claim — success flow', async () => {
   assert.ok(body.claimed_at)
   assert.equal(body.device_type, 'GAD-CLIMATE-01')
   assert.equal(body.hide_inactive_units, true)
+
+  const keyDoc = await app.mongo.db.collection('device_api_keys').findOne({ api_key: device.api_key })
+  assert.ok(keyDoc, 'device_api_keys row should be created/synced on claim')
+  assert.equal(String(keyDoc.owner_user_id), String(userId))
+  assert.equal(String(keyDoc.bound_device_id), String(device.id))
 })
 
 test('POST /devices/claim — 409 when device already claimed', async () => {

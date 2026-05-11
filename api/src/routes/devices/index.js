@@ -109,7 +109,34 @@ function toDetailDeviceResponse (device) {
 
 async function deviceRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
+  const deviceApiKeys = () => fastify.mongo.db.collection('device_api_keys')
   const alertService = fastify.alertService
+
+  async function syncClaimedDeviceApiKey ({ device, ownerId, now }) {
+    if (!device || !device.api_key) return
+
+    await deviceApiKeys().updateOne(
+      { api_key: device.api_key },
+      {
+        $set: {
+          owner_user_id: ownerId,
+          bound_device_id: device._id
+        },
+        $setOnInsert: {
+          api_key: device.api_key,
+          status: device.status === 'revoked' ? 'revoked' : 'active',
+          label: device.label || null,
+          device_type: device.device_type || null,
+          notes: device.notes || null,
+          created_at: device.created_at || now,
+          created_by: 'system',
+          revoked_at: device.status === 'revoked' ? (device.updated_at || now) : null,
+          revoked_by: null
+        }
+      },
+      { upsert: true }
+    )
+  }
 
   async function getAccessibleDeviceOrReply (rawId, authUser, reply) {
     if (!ObjectId.isValid(rawId)) {
@@ -170,6 +197,7 @@ async function deviceRoutes (fastify) {
     )
 
     if (claimed) {
+      await syncClaimedDeviceApiKey({ device: claimed, ownerId: owner_id, now })
       return {
         id: claimed._id,
         device_type: claimed.device_type,
@@ -200,6 +228,8 @@ async function deviceRoutes (fastify) {
         )
         if (refreshed) owned = refreshed
       }
+
+      await syncClaimedDeviceApiKey({ device: owned, ownerId: owner_id, now })
 
       return {
         id: owned._id,
