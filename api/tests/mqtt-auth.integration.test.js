@@ -21,6 +21,7 @@ before(async () => {
   process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-789'
   process.env.MQTT_BROKER_URL = 'mqtt://127.0.0.1:11883'
   process.env.JWT_EXPIRES_IN = '1h'
+  process.env.AZURE_STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true'
 
   const buildApp = require('../src/app')
   app = await buildApp({ logger: false })
@@ -135,6 +136,104 @@ test('POST /internal/mqtt-auth/user denies invalid slug username', async () => {
   })
 
   assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/user denies unknown API key that is not in device or key registry', async () => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'abcdefabcdef',
+      password: 'f'.repeat(64),
+      clientid: 'phasmida-abcdefabcdef'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+})
+
+test('POST /internal/mqtt-auth/user auto-registers device when API key exists in key registry', async () => {
+  const registryApiKey = 'd'.repeat(64)
+  await app.mongo.db.collection('device_api_keys').insertOne({
+    api_key: registryApiKey,
+    status: 'active',
+    device_type: 'GAD-CLIMATE-01',
+    key_type: 'bundled',
+    label: 'Factory key device',
+    notes: 'Factory imported key',
+    created_at: new Date()
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: '123456abcdef',
+      password: registryApiKey,
+      clientid: 'phasmida-123456abcdef'
+    }
+  })
+
+  assert.equal(response.statusCode, 200)
+
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: registryApiKey })
+  assert.ok(persisted, 'device should be created from registry key')
+  assert.equal(persisted.mac_address, '12:34:56:AB:CD:EF')
+  assert.equal(persisted.label, 'Factory key device')
+
+  const keyEntry = await app.mongo.db.collection('device_api_keys').findOne({ api_key: registryApiKey })
+  assert.ok(keyEntry.bound_device_id, 'registry key should be linked to created device')
+})
+
+test('POST /internal/mqtt-auth/user denies registry key with revoked status', async () => {
+  const revokedRegistryKey = 'e'.repeat(64)
+  await app.mongo.db.collection('device_api_keys').insertOne({
+    api_key: revokedRegistryKey,
+    status: 'revoked',
+    device_type: 'GAD-CLIMATE-01',
+    key_type: 'bundled',
+    created_at: new Date()
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'aaaaaaaaaaab',
+      password: revokedRegistryKey,
+      clientid: 'phasmida-aaaaaaaaaaab'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: revokedRegistryKey })
+  assert.equal(persisted, null, 'no device should be created from revoked key')
+})
+
+test('POST /internal/mqtt-auth/user denies auto-register when MAC already bound to another device', async () => {
+  const collidingRegistryKey = 'f'.repeat(64)
+  await app.mongo.db.collection('device_api_keys').insertOne({
+    api_key: collidingRegistryKey,
+    status: 'active',
+    device_type: 'GAD-CLIMATE-01',
+    key_type: 'bundled',
+    created_at: new Date()
+  })
+
+  // MAC AA:BB:CC:DD:EE:FF is already taken by the seeded activeApiKey device.
+  const response = await app.inject({
+    method: 'POST',
+    url: '/internal/mqtt-auth/user',
+    payload: {
+      username: 'aabbccddeeff',
+      password: collidingRegistryKey,
+      clientid: 'phasmida-aabbccddeeff'
+    }
+  })
+
+  assert.equal(response.statusCode, 403)
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: collidingRegistryKey })
+  assert.equal(persisted, null, 'no device should be created when MAC is already bound')
 })
 
 test('POST /internal/mqtt-auth/user binds MAC on first connect when mac_address is null', async () => {

@@ -57,8 +57,30 @@ async function ensureCollections (db, log) {
   }
   await db.collection('devices').createIndex({ api_key: 1 }, { unique: true })
   await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
+  await db.collection('devices').createIndex(
+    { mac_address: 1 },
+    { unique: true, partialFilterExpression: { mac_address: { $type: 'string' } } }
+  )
   await db.collection('devices').createIndex({ owner_id: 1 })
   await db.collection('devices').createIndex({ owner_id: 1, biosystem_id: 1 })
+
+  const deviceApiKeysExists = await db.listCollections({ name: 'device_api_keys' }).toArray()
+  if (deviceApiKeysExists.length === 0) {
+    await db.createCollection('device_api_keys')
+    log.info('Created collection: device_api_keys')
+  } else {
+    log.debug('Collection device_api_keys already exists, skipping creation')
+  }
+  await db.collection('device_api_keys').createIndex({ api_key: 1 }, { unique: true })
+  await db.collection('device_api_keys').createIndex({ status: 1 })
+  await db.collection('device_api_keys').createIndex({ bound_device_id: 1 })
+  await db.collection('device_api_keys').createIndex({ owner_user_id: 1 })
+  await db.collection('device_api_keys').createIndex({ api_key_hash: 1 })
+
+
+  await ensureCollection(db, log, 'api_key_audit_log')
+  await db.collection('api_key_audit_log').createIndex({ api_key_id: 1, at: -1 })
+  await db.collection('api_key_audit_log').createIndex({ actor_user_id: 1, at: -1 })
 
   const camerasExists = await db.listCollections({ name: 'cameras' }).toArray()
   if (camerasExists.length === 0) {
@@ -68,8 +90,18 @@ async function ensureCollections (db, log) {
     log.debug('Collection cameras already exists, skipping creation')
   }
   await db.collection('cameras').createIndex({ apiKeyHash: 1 }, { unique: true })
-  await db.collection('cameras').createIndex({ slug: 1 }, { unique: true })
-  await db.collection('cameras').createIndex({ mac: 1 }, { unique: true })
+  await db.collection('cameras').createIndex(
+    { pairingCode: 1 },
+    { unique: true, partialFilterExpression: { pairingCode: { $type: 'string' } } }
+  )
+  await db.collection('cameras').createIndex(
+    { slug: 1 },
+    { unique: true, partialFilterExpression: { slug: { $type: 'string' } } }
+  )
+  await db.collection('cameras').createIndex(
+    { mac: 1 },
+    { unique: true, partialFilterExpression: { mac: { $type: 'string' } } }
+  )
   await db.collection('cameras').createIndex(
     { linkedDeviceId: 1 },
     { unique: true, partialFilterExpression: { linkedDeviceId: { $type: 'objectId' } } }
@@ -111,6 +143,43 @@ async function ensureCollections (db, log) {
     log.info('Created collection: users')
   }
   await db.collection('users').createIndex({ email: 1 }, { unique: true })
+
+  // Plan/subscription backfill: ensure every user has a normalized plan id
+  // ('free' | 'hobby' | 'pro') and the plan-related fields used by the
+  // API key issuance flow. Historical 'advanced' value maps to 'pro'.
+  const backfillPlanAdvanced = await db.collection('users').updateMany(
+    { subscriptionTier: 'advanced' },
+    { $set: { subscriptionTier: 'pro' } }
+  )
+  if (backfillPlanAdvanced.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillPlanAdvanced.modifiedCount }, "Backfilled users.subscriptionTier 'advanced' → 'pro'")
+  }
+  const backfillPlanDefault = await db.collection('users').updateMany(
+    {
+      $or: [
+        { subscriptionTier: { $exists: false } },
+        { subscriptionTier: null },
+        { subscriptionTier: '' },
+        { subscriptionTier: { $nin: ['free', 'hobby', 'pro'] } }
+      ]
+    },
+    { $set: { subscriptionTier: 'free' } }
+  )
+  if (backfillPlanDefault.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillPlanDefault.modifiedCount }, 'Backfilled users.subscriptionTier default to free')
+  }
+  await db.collection('users').updateMany(
+    { plan_updated_at: { $exists: false } },
+    { $set: { plan_updated_at: null } }
+  )
+  await db.collection('users').updateMany(
+    { plan_expires_at: { $exists: false } },
+    { $set: { plan_expires_at: null } }
+  )
+  await db.collection('users').updateMany(
+    { api_keys_quota_override: { $exists: false } },
+    { $set: { api_keys_quota_override: null } }
+  )
 
   const verificationTokensExists = await db.listCollections({ name: 'email_verification_tokens' }).toArray()
   if (verificationTokensExists.length === 0) {

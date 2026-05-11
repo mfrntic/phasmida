@@ -4,6 +4,8 @@ const crypto = require('node:crypto')
 const bcrypt = require('bcryptjs')
 const { selfUserView } = require('../../schemas/user')
 const { sendError } = require('../../utils/http-errors')
+const { buildApiKeyService } = require('../../services/api-key-service')
+const { getMaxApiKeys, normalizePlanId } = require('../../services/plan-catalog')
 const {
   deleteBlobIfExists,
   getBlobUrl,
@@ -118,6 +120,7 @@ function resolveStoredAvatarBlobNameFromUrl (avatarUrl, containerName) {
 
 async function userRoutes (fastify) {
   const users = () => fastify.mongo.db.collection('users')
+  const apiKeyService = buildApiKeyService(fastify)
 
   fastify.get('/public/avatars/:fileName', {
     schema: {
@@ -407,6 +410,137 @@ async function userRoutes (fastify) {
     return {
       avatar_url: updated.avatar_url ?? null
     }
+  })
+
+  // ---------------------------------------------------------------------------
+  // /users/me/api-keys — user-owned API key issuance & revocation
+  // ---------------------------------------------------------------------------
+
+  const apiKeyView = {
+    type: 'object',
+    properties: {
+      id: { type: 'string' },
+      label: { type: ['string', 'null'] },
+      status: { type: 'string' },
+      api_key_suffix: { type: 'string' },
+      device_type: { type: ['string', 'null'] },
+      notes: { type: ['string', 'null'] },
+      created_at: { type: ['string', 'null'], format: 'date-time' },
+      revoked_at: { type: ['string', 'null'], format: 'date-time' },
+      bound_device_id: { type: ['string', 'null'] },
+      bound_mac_address: { type: ['string', 'null'] },
+      last_bound_at: { type: ['string', 'null'], format: 'date-time' },
+      first_seen_at: { type: ['string', 'null'], format: 'date-time' }
+    }
+  }
+
+  fastify.get('/me/api-keys', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'List my API keys',
+      security: [{ bearerUserAuth: [] }],
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            plan: { type: 'string' },
+            limit: { type: 'integer' },
+            active_count: { type: 'integer' },
+            items: { type: 'array', items: apiKeyView }
+          }
+        }
+      }
+    }
+  }, async (request) => {
+    const user = await users().findOne({ _id: request.authUser._id })
+    const items = await apiKeyService.listForUser(user._id)
+    const active_count = items.filter((k) => k.status === 'active').length
+    return {
+      plan: normalizePlanId(user.subscriptionTier),
+      limit: getMaxApiKeys(user),
+      active_count,
+      items
+    }
+  })
+
+  fastify.post('/me/api-keys', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Create a new API key',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['label'],
+        additionalProperties: false,
+        properties: {
+          label: { type: 'string', minLength: 1, maxLength: 120 },
+          device_type: { type: ['string', 'null'], maxLength: 64 },
+          notes: { type: ['string', 'null'], maxLength: 500 }
+        }
+      },
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            api_key: { type: 'string', description: 'Plaintext key — shown only once' },
+            key: apiKeyView
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const user = await users().findOne({ _id: request.authUser._id })
+    try {
+      const { doc, plain_api_key } = await apiKeyService.createKey({
+        user,
+        label: request.body.label,
+        deviceType: request.body.device_type ?? null,
+        notes: request.body.notes ?? null,
+        createdBy: 'user'
+      })
+      reply.code(201)
+      return { api_key: plain_api_key, key: apiKeyService.toUserView(doc) }
+    } catch (err) {
+      if (err.code === 'PLAN_QUOTA_EXCEEDED') {
+        return reply.code(403).send({
+          error: {
+            code: 'PLAN_QUOTA_EXCEEDED',
+            message: 'API key quota for current plan reached',
+            details: err.details
+          }
+        })
+      }
+      throw err
+    }
+  })
+
+  fastify.post('/me/api-keys/:id/revoke', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Revoke one of my API keys',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', minLength: 1 } }
+      },
+      response: {
+        200: apiKeyView
+      }
+    }
+  }, async (request, reply) => {
+    const apiKeyDoc = await apiKeyService.getByIdForUser(request.params.id, request.authUser._id)
+    if (!apiKeyDoc) {
+      return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+    }
+    const updated = await apiKeyService.revokeKey({
+      apiKeyDoc,
+      actorUserId: request.authUser._id
+    })
+    return apiKeyService.toUserView(updated)
   })
 }
 

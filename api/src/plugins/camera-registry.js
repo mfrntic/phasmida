@@ -14,8 +14,7 @@ function cloneState (entry) {
     status: entry.status,
     frame: entry.frame,
     frameAt: entry.frameAt,
-    lastSeenAt: entry.lastSeenAt,
-    ws: entry.ws
+    lastSeenAt: entry.lastSeenAt
   }
 }
 

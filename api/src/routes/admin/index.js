@@ -10,6 +10,8 @@ const { adminUserDetail, adminUserListResponse } = require('../../schemas/user')
 const { buildAdminUserService, parseUserObjectId } = require('../../services/admin-user-service')
 const { buildAuthService } = require('../../services/auth-service')
 const { buildEmailVerificationService } = require('../../services/email-verification-service')
+const { buildApiKeyService } = require('../../services/api-key-service')
+const { PLAN_IDS, normalizePlanId } = require('../../services/plan-catalog')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
@@ -20,6 +22,7 @@ async function adminRoutes (fastify) {
   const authService = buildAuthService(fastify)
   const verificationService = buildEmailVerificationService(fastify, authService)
   const adminUserService = buildAdminUserService(fastify)
+  const apiKeyService = buildApiKeyService(fastify)
 
   function escapeRegex (value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -53,25 +56,16 @@ async function adminRoutes (fastify) {
       name: camera.name,
       mac: camera.mac,
       status: camera.status,
+      pairingCode: camera.pairingCode,
       linkedDeviceId: camera.linkedDeviceId ? String(camera.linkedDeviceId) : null,
       ownerId: camera.ownerId ? String(camera.ownerId) : null,
+      claimedAt: camera.claimedAt,
       createdAt: camera.createdAt,
       updatedAt: camera.updatedAt
     }
   }
 
-  function generateCameraSlug () {
-    return `cam-${crypto.randomBytes(3).toString('hex')}`
-  }
 
-  async function generateUniqueCameraSlug (maxAttempts = 20) {
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const slug = generateCameraSlug()
-      const existing = await cameras().findOne({ slug }, { projection: { _id: 1 } })
-      if (!existing) return slug
-    }
-    return null
-  }
 
   // POST /admin/devices — issue a new API key
   fastify.post('/devices', {
@@ -513,79 +507,57 @@ async function adminRoutes (fastify) {
     preHandler: adminGuard,
     schema: {
       tags: ['Admin'],
-      summary: 'Register a camera device',
-      description: 'Creates a camera record, assigns an admin owner, and returns the plaintext camera API key only once.',
+      summary: 'Provision a new camera device',
+      description: 'Creates a camera record, generates a cryptographically random 64-hex-character API key, and produces an 8-character pairing code for the end user to claim the camera.',
       security: [{ bearerUserAuth: [] }],
       body: {
         type: 'object',
-        required: ['name', 'mac'],
+        required: ['name'],
         additionalProperties: false,
         properties: {
           name: { type: 'string', minLength: 1, maxLength: 120 },
-          mac: { type: 'string', minLength: 1, maxLength: 32 }
+          notes: { type: 'string', nullable: true, description: 'Internal notes about the camera.' }
         }
       },
       response: {
         201: {
-          description: 'Camera created successfully.',
+          description: 'Camera provisioned. The `apiKey` and `pairingCode` are returned in plain text only at creation time.',
           ...cameraCreateResponse
         }
       }
     }
   }, async (request, reply) => {
-    const name = String(request.body.name || '').trim()
-    if (!name) {
+    const { name = null, notes = null } = request.body
+    const nameStr = String(name || '').trim()
+    if (!nameStr) {
       return sendError(reply, 422, 'INVALID_CAMERA_NAME', 'Camera name is required')
-    }
-
-    const mac = normalizeCameraMac(request.body.mac)
-    if (!mac) {
-      return sendError(reply, 422, 'INVALID_CAMERA_MAC', 'Invalid camera MAC address')
-    }
-
-    const existingMac = await cameras().findOne({ mac }, { projection: { _id: 1 } })
-    if (existingMac) {
-      return sendError(reply, 409, 'CAMERA_EXISTS', 'Camera with this MAC address already exists')
     }
 
     const apiKey = crypto.randomBytes(32).toString('hex')
     const apiKeyHash = await bcrypt.hash(apiKey, 12)
-    const createdAt = new Date()
-    const updatedAt = createdAt
-    const ownerId = request.authUser?._id ? new ObjectId(request.authUser._id) : null
+    const pairingCode = generatePairingCode()
+    const now = new Date()
+
+    const doc = {
+      name: nameStr,
+      apiKeyHash,
+      pairingCode,
+      mac: null,
+      slug: null,
+      status: 'unclaimed',
+      ownerId: null,
+      linkedDeviceId: null,
+      createdAt: now,
+      updatedAt: now,
+      notes
+    }
 
     let cameraDoc = null
-
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const slug = await generateUniqueCameraSlug()
-      if (!slug) {
-        return sendError(reply, 500, 'CAMERA_SLUG_GENERATION_FAILED', 'Unable to generate unique camera slug')
-      }
-
-      const doc = {
-        slug,
-        name,
-        mac,
-        apiKeyHash,
-        status: 'offline',
-        ownerId,
-        createdAt,
-        updatedAt
-      }
-
-      try {
-        const result = await cameras().insertOne(doc)
-        cameraDoc = { _id: result.insertedId, ...doc }
-        break
-      } catch (error) {
-        if (error?.code === 11000 && error?.keyPattern?.slug) {
-          continue
-        }
-        if (error?.code === 11000 && error?.keyPattern?.mac) {
-          return sendError(reply, 409, 'CAMERA_EXISTS', 'Camera with this MAC address already exists')
-        }
-        throw error
-      }
+    try {
+      const result = await cameras().insertOne(doc)
+      cameraDoc = { _id: result.insertedId, ...doc }
+    } catch (error) {
+      throw error
     }
 
     if (!cameraDoc) {
@@ -594,8 +566,12 @@ async function adminRoutes (fastify) {
 
     reply.code(201)
     return {
-      ...serializeCamera(cameraDoc),
-      apiKey
+      id: String(cameraDoc._id),
+      name: cameraDoc.name,
+      status: cameraDoc.status,
+      apiKey,
+      pairingCode,
+      createdAt: cameraDoc.createdAt
     }
   })
 
@@ -1177,6 +1153,274 @@ async function adminRoutes (fastify) {
     }
 
     return reply.code(200).send(response)
+  })
+
+  // ---------------------------------------------------------------------------
+  // /admin/api-keys — full registry: list, issue (for any user or system),
+  // revoke. Plus /admin/users/:id/plan and /admin/users/:id/api-keys.
+  // ---------------------------------------------------------------------------
+
+  const adminApiKeyView = {
+    type: 'object',
+    properties: {
+      id: { type: 'string' },
+      label: { type: ['string', 'null'] },
+      status: { type: 'string' },
+      api_key_suffix: { type: 'string' },
+      device_type: { type: ['string', 'null'] },
+      notes: { type: ['string', 'null'] },
+      created_at: { type: ['string', 'null'], format: 'date-time' },
+      revoked_at: { type: ['string', 'null'], format: 'date-time' },
+      bound_device_id: { type: ['string', 'null'] },
+      bound_mac_address: { type: ['string', 'null'] },
+      last_bound_at: { type: ['string', 'null'], format: 'date-time' },
+      first_seen_at: { type: ['string', 'null'], format: 'date-time' },
+      owner_user_id: { type: ['string', 'null'] },
+      owner_email: { type: ['string', 'null'] },
+      created_by: { type: 'string' },
+      revoked_by: { type: ['string', 'null'] }
+    }
+  }
+
+  fastify.get('/api-keys', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'List all API keys',
+      security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          q: { type: 'string', minLength: 1, maxLength: 120 },
+          status: { type: 'string', enum: ['active', 'revoked'] },
+          owner_user_id: { type: 'string' },
+          created_by: { type: 'string', enum: ['user', 'admin', 'system'] },
+          limit: { type: 'integer', minimum: 1, maximum: 200, default: 25 },
+          offset: { type: 'integer', minimum: 0, default: 0 }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            items: { type: 'array', items: adminApiKeyView },
+            total: { type: 'integer' },
+            limit: { type: 'integer' },
+            offset: { type: 'integer' }
+          }
+        }
+      }
+    }
+  }, async (request) => {
+    return apiKeyService.listAdmin({
+      q: request.query.q,
+      status: request.query.status,
+      ownerUserId: request.query.owner_user_id,
+      createdBy: request.query.created_by,
+      limit: request.query.limit ?? 25,
+      offset: request.query.offset ?? 0
+    })
+  })
+
+  fastify.post('/api-keys', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Issue a new API key (admin)',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['label'],
+        additionalProperties: false,
+        properties: {
+          label: { type: 'string', minLength: 1, maxLength: 120 },
+          owner_user_id: { type: ['string', 'null'] },
+          device_type: { type: ['string', 'null'], maxLength: 64 },
+          notes: { type: ['string', 'null'], maxLength: 500 },
+          bypass_quota: { type: 'boolean', default: false }
+        }
+      },
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            api_key: { type: 'string' },
+            key: adminApiKeyView
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const ownerUserId = request.body.owner_user_id
+      ? parseUserObjectId(request.body.owner_user_id)
+      : null
+    if (request.body.owner_user_id && !ownerUserId) {
+      return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid owner_user_id')
+    }
+
+    let ownerDoc = null
+    if (ownerUserId) {
+      ownerDoc = await users().findOne({ _id: ownerUserId })
+      if (!ownerDoc) {
+        return sendError(reply, 404, 'USER_NOT_FOUND', 'Owner user not found')
+      }
+    }
+
+    try {
+      const { doc, plain_api_key } = await apiKeyService.createKey({
+        user: ownerDoc,
+        label: request.body.label,
+        deviceType: request.body.device_type ?? null,
+        notes: request.body.notes ?? null,
+        createdBy: ownerUserId ? 'admin' : 'system',
+        ownerUserId,
+        actorUserId: request.authUser._id,
+        bypassQuota: Boolean(request.body.bypass_quota)
+      })
+      reply.code(201)
+      return {
+        api_key: plain_api_key,
+        key: apiKeyService.toAdminView(doc, ownerDoc)
+      }
+    } catch (err) {
+      if (err.code === 'PLAN_QUOTA_EXCEEDED') {
+        return reply.code(403).send({
+          error: {
+            code: 'PLAN_QUOTA_EXCEEDED',
+            message: "Owner's plan quota for active API keys reached",
+            details: err.details
+          }
+        })
+      }
+      throw err
+    }
+  })
+
+  fastify.post('/api-keys/:id/revoke', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Revoke any API key (admin)',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      response: { 200: adminApiKeyView }
+    }
+  }, async (request, reply) => {
+    const apiKeyDoc = await apiKeyService.getByIdAdmin(request.params.id)
+    if (!apiKeyDoc) {
+      return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+    }
+    const updated = await apiKeyService.revokeKey({
+      apiKeyDoc,
+      actorUserId: request.authUser._id
+    })
+    let owner = null
+    if (updated.owner_user_id) {
+      owner = await users().findOne({ _id: updated.owner_user_id }, { projection: { email: 1 } })
+    }
+    return apiKeyService.toAdminView(updated, owner)
+  })
+
+  fastify.get('/users/:id/api-keys', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'List API keys for a specific user',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            items: { type: 'array', items: adminApiKeyView }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+    const items = await apiKeyService.listForUserAdmin(id)
+    return { items }
+  })
+
+  fastify.patch('/users/:id/plan', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Change user subscription plan',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      body: {
+        type: 'object',
+        required: ['plan'],
+        additionalProperties: false,
+        properties: {
+          plan: { type: 'string', enum: PLAN_IDS },
+          plan_expires_at: { type: ['string', 'null'], format: 'date-time' },
+          api_keys_quota_override: { type: ['integer', 'null'], minimum: 0, maximum: 1000 }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            email: { type: 'string' },
+            plan: { type: 'string' },
+            plan_updated_at: { type: ['string', 'null'], format: 'date-time' },
+            plan_expires_at: { type: ['string', 'null'], format: 'date-time' },
+            api_keys_quota_override: { type: ['integer', 'null'] }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseUserObjectId(request.params.id)
+    if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
+
+    const now = new Date()
+    const set = {
+      subscriptionTier: normalizePlanId(request.body.plan),
+      plan_updated_at: now,
+      updated_at: now
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'plan_expires_at')) {
+      set.plan_expires_at = request.body.plan_expires_at ? new Date(request.body.plan_expires_at) : null
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'api_keys_quota_override')) {
+      set.api_keys_quota_override = request.body.api_keys_quota_override
+    }
+
+    const result = await users().findOneAndUpdate(
+      { _id: id },
+      { $set: set },
+      { returnDocument: 'after' }
+    )
+    const updated = (result && result.value) || result
+    if (!updated) return sendError(reply, 404, 'USER_NOT_FOUND', 'User not found')
+
+    return {
+      id: String(updated._id),
+      email: updated.email,
+      plan: normalizePlanId(updated.subscriptionTier),
+      plan_updated_at: updated.plan_updated_at,
+      plan_expires_at: updated.plan_expires_at ?? null,
+      api_keys_quota_override: updated.api_keys_quota_override ?? null
+    }
   })
 }
 

@@ -16,7 +16,7 @@ team: "Backend + Frontend"
 
 Enable camera device registration, linking to CoreS3 sensors, and live MJPEG stream relay via WebSocket push ingest. Implement in three phases: camera device model (Phase A, low-risk), backend ingest + relay (Phase B), and portal live rendering (Phase C).
 
-**Design principle:** Camera and CoreS3 are completely independent devices. Backend maintains only a logical link via `linkedDeviceId`. Each device connects directly and separately to the backend.
+**Design principle:** Camera and CoreS3 are completely independent devices. Camera ownership is established through a user claim flow (`pairingCode + MAC`), while portal stream authorization still uses the logical camera-to-sensor link via `linkedDeviceId`. Each device connects directly and separately to the backend.
 
 ---
 
@@ -35,35 +35,42 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 
 ## Implementation Phases
 
-### Phase A — Camera Device Model + Linked Device UX
+### Phase A — Camera Device Model + Claim + Linked Device UX
 
 **Duration:** ~1 week  
 **Risk:** Low — no streaming infrastructure required  
-**Deliverable:** Admin can register camera, link to CoreS3, portal shows camera status or hides the card when no camera is linked
+**Deliverable:** Admin can provision camera, user can claim it, admin can link it to CoreS3, portal shows camera status or hides the card when no camera is linked
 
 #### Tasks
 
 **A1: Device registration endpoints**
-- `POST /admin/cameras` — register new camera as `type: "camera"` document in `devices` collection
-  - Required fields: `name`, `mac`
-  - Auto-generated: `apiKey` (hashed), `status: "offline"`
+- `POST /admin/cameras` — provision new camera as `type: "camera"` document in `devices` collection
+  - Required fields: `name`
+  - Auto-generated: `apiKey` (hashed), `pairingCode`, `status: "unclaimed"`
+  - Initial persisted fields: `mac: null`, `slug: null`, `ownerId: null`, `linkedDeviceId: null`
   - Example payload:
     ```json
     {
-      "name": "Terrarium kamera",
-      "mac": "aabbccddeeff"
+      "name": "Terrarium kamera"
     }
     ```
-  - Response: returns full camera document with `id` and `apiKey` (plaintext, shown once)
+  - Response: returns full camera document with `id`, `apiKey` and `pairingCode` (plaintext, shown once)
 
-**A2: Link/unlink endpoints**
+**A2: Claim endpoint**
+- `POST /cameras/claim` — claim a camera using `pairingCode + MAC`
+  - Request: `{ pairingCode: string, mac: string }`
+  - Validation: MAC is normalized to lowercase hex without separators
+  - Claim result: sets `mac`, `slug`, `ownerId`, `status: "offline"`, `claimedAt`
+  - Claim is atomic for the unclaimed camera and idempotent for the same user
+
+**A3: Link/unlink endpoints**
 - `PATCH /admin/cameras/:id` — set or clear `linkedDeviceId`
   - Request: `{ linkedDeviceId: "<CoreS3 deviceId>" }` or `{ linkedDeviceId: null }`
   - Response: updated camera document
   - Validation: verify `linkedDeviceId` belongs to existing `type: "sensor"` device
   - Validation: enforce V1 one-to-one relation (a sensor can be linked to max one camera)
 
-**A3: Enrich device response**
+**A4: Enrich device response**
 - Modify `GET /api/devices/:id` to include `linkedCamera` field if CoreS3 is linked
   - Schema:
     ```json
@@ -79,23 +86,24 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
     ```
   - If no linked camera: `linkedCamera: null`
 
-**A4: Update portal video card**
+**A5: Update portal video card**
 - `web/app/portal/components/VideoStreamCard.js` returns `null` when `device.linkedCamera === null`
 - When `linkedCamera.status === 'offline'`, show offline state instead of the placeholder
 - Keep the Phase A UI minimal; no live stream yet
 
-**A5: Update portal styling**
+**A6: Update portal styling**
 - `web/app/portal/portal.module.css` adds card and offline-state styles for the camera slot
 - Preserve responsive layout and current device detail page structure
 
-**A6: Admin list/detail endpoints**
+**A7: Admin list/detail endpoints**
 - `GET /admin/cameras` — list all cameras with pagination
 - `GET /admin/cameras/:id` — detail view (no apiKey exposed)
 - `DELETE /admin/cameras/:id` — remove camera (unlink first if linked)
   - `DELETE` validation: return `409 CAMERA_LINKED` if `linkedDeviceId` is set
 
 **Acceptance Criteria:**
-- Admin can register camera via POST `/admin/cameras`
+- Admin can provision camera via POST `/admin/cameras`
+- User can claim camera via POST `/cameras/claim`
 - Admin can link camera to CoreS3 via PATCH `/admin/cameras/:id`
 - `GET /api/devices/:id` returns `linkedCamera` field with status
 - Portal no longer shows a misleading camera placeholder for unlinked devices

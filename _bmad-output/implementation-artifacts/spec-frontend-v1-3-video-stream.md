@@ -27,7 +27,7 @@ context:
 
 **Approach:** Three-phase implementation:
 
-**Phase A — Camera device model + linked device UX** (low risk, no streaming): Introduce `type: "camera"` as a new device type in the `devices` collection. Admin registers a Timer Camera F as a separate device and links it to a CoreS3 device via `linkedDeviceId`. The portal reads the linked camera from the CoreS3 device response and shows `VideoStreamCard` (with offline state) or hides it — eliminating the current misleading placeholder for devices without cameras. No streaming infrastructure required for Phase A.
+**Phase A — Camera device model + claim + linked device UX** (low risk, no streaming): Introduce `type: "camera"` as a new device type in the `devices` collection. Admin provisions a Timer Camera F, the user claims it via `pairingCode + MAC`, and then admin links it to a CoreS3 device via `linkedDeviceId`. The portal reads the linked camera from the CoreS3 device response and shows `VideoStreamCard` (with offline state) or hides it — eliminating the current misleading placeholder for devices without cameras. No streaming infrastructure required for Phase A.
 
 **Phase B — WebSocket push ingest + MJPEG relay** (custom firmware + backend infrastructure): The Timer Camera F runs custom firmware that opens a persistent outbound WebSocket connection to the backend, pushing binary JPEG frames. The backend holds the latest frame per camera in a module-level frame buffer and relays them as a `multipart/x-mixed-replace` MJPEG stream.
 
@@ -72,14 +72,15 @@ Portal — VideoStreamCard
 
 ### Linked device model
 
-Camera is a **first-class device** in the `devices` collection with `type: "camera"`. It is registered independently and linked to a CoreS3 device via `linkedDeviceId` (set by admin). Relationship is 1:1 for V1 — one camera per CoreS3.
+Camera is a **first-class device** in the `devices` collection with `type: "camera"`. It is provisioned independently, claimed by the user using `pairingCode + MAC`, and then linked to a CoreS3 device via `linkedDeviceId` (set by admin). Relationship is 1:1 for V1 — one camera per CoreS3.
 
 **The camera and CoreS3 are physically and firmware-wise completely independent.** The camera does not know CoreS3 exists. CoreS3 does not know the camera exists. Both connect directly and separately to the backend. The link between them exists solely as an admin-configured database field — the same pattern used for RGB units: an RGB unit is physically on the CoreS3 Grove port, but the system only "knows" it's there because admin registered and linked it. The camera is identical in concept, just wireless instead of wired.
 
 **Admin setup flow:**
 1. Register CoreS3 (`POST /admin/devices`) → gets `s3-001`
-2. Register camera (`POST /admin/cameras`) → gets `cam-001`
-3. Link them (`PATCH /admin/cameras/cam-001 { linkedDeviceId: "s3-001" }`)
+2. Register camera (`POST /admin/cameras`) → gets `cam-001` plus `pairingCode`
+3. User claims camera (`POST /cameras/claim`) using `pairingCode + MAC`
+4. Link them (`PATCH /admin/cameras/cam-001 { linkedDeviceId: "s3-001" }`)
 
 The link can be removed or moved to a different CoreS3 device at any time without any physical or firmware changes.
 
@@ -129,9 +130,10 @@ The `GET /api/devices/:id` response for a CoreS3 device is enriched server-side 
 ## Scope and Non-Goals
 
 **In scope:**
-- `type: "camera"` device registration and `linkedDeviceId` field (Phase A)
+- `type: "camera"` device provisioning, user claim flow and `linkedDeviceId` field (Phase A)
 - `GET /api/devices/:id` enriched with `linkedCamera: { id, status }` (Phase A)
-- Admin: `POST /admin/cameras` to register camera, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id` to link/unlink to CoreS3, `DELETE /admin/cameras/:id` (Phase A)
+- Admin: `POST /admin/cameras` to provision camera, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id` to link/unlink to CoreS3, `DELETE /admin/cameras/:id` (Phase A)
+- User: `POST /cameras/claim` to bind MAC and owner to a camera (Phase A)
 - `VideoStreamCard`: hide if no `linkedCamera`; show offline state if camera is offline (Phase A)
 - Camera firmware: WiFi provisioning, WebSocket push loop, reconnect with backoff (Phase B)
 - Backend WebSocket ingest: `wss://.../ws/camera/:slug` with apiKey auth, frame buffer (Phase B)
@@ -154,6 +156,7 @@ The `GET /api/devices/:id` response for a CoreS3 device is enriched server-side 
 | Scenario | State | Expected behaviour |
 |----------|-------|--------------------|
 | CoreS3 has no linked camera | `linkedCamera: null` | `VideoStreamCard` is not rendered |
+| Camera exists but is unclaimed | `status: 'unclaimed'` | Admin can still provision and later claim/link it; WS ingest rejects it before claim |
 | Camera linked, WS offline | `linkedCamera.status: 'offline'` | Stream card shown, offline state: "Kamera nije dostupna" |
 | Camera linked, WS online | `linkedCamera.status: 'online'` | Token fetched, `<img>` loads MJPEG stream |
 | Token request while camera offline | WS not connected | Backend returns `503 CAMERA_OFFLINE`; frontend shows offline state |

@@ -107,7 +107,7 @@ test('admin camera routes enforce auth and role', async () => {
   assert.equal(withAdminToken.statusCode, 200)
 })
 
-test('POST /admin/cameras creates camera and GET /admin/cameras hides api key', async () => {
+test('POST /admin/cameras creates unclaimed camera with pairing code', async () => {
   await createUser({ email: 'camera-admin-create@example.com', role: 'admin' })
   const adminToken = await loginAs('camera-admin-create@example.com')
 
@@ -116,8 +116,7 @@ test('POST /admin/cameras creates camera and GET /admin/cameras hides api key', 
     url: '/admin/cameras',
     headers: { authorization: `Bearer ${adminToken}` },
     payload: {
-      name: 'Terrarium kamera',
-      mac: 'aa:bb:cc:dd:ee:01'
+      name: 'Terrarium kamera'
     }
   })
 
@@ -125,10 +124,11 @@ test('POST /admin/cameras creates camera and GET /admin/cameras hides api key', 
   const camera = created.json()
   assert.ok(camera.id)
   assert.ok(camera.apiKey)
+  assert.ok(camera.pairingCode)
   assert.equal(camera.name, 'Terrarium kamera')
-  assert.equal(camera.mac, 'aabbccddee01')
-  assert.equal(camera.status, 'offline')
-  assert.equal(camera.linkedDeviceId, null)
+  assert.equal(camera.status, 'unclaimed')
+  assert.equal(camera.mac, undefined) // MAC not set until claimed
+  assert.equal(camera.slug, undefined) // Slug not set until claimed
 
   const listed = await app.inject({
     method: 'GET',
@@ -166,12 +166,24 @@ test('PATCH /admin/cameras/:id links camera and enriches device detail', async (
     url: '/admin/cameras',
     headers: { authorization: `Bearer ${adminToken}` },
     payload: {
-      name: 'Bio camera',
-      mac: 'aa:bb:cc:dd:ee:02'
+      name: 'Bio camera'
     }
   })
   assert.equal(cameraCreate.statusCode, 201)
-  const camera = cameraCreate.json()
+  const cameraUnclaimed = cameraCreate.json()
+
+  // User claims the camera
+  const cameraClaimed = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      pairingCode: cameraUnclaimed.pairingCode,
+      mac: 'aa:bb:cc:dd:ee:02'
+    }
+  })
+  assert.equal(cameraClaimed.statusCode, 200)
+  const camera = cameraClaimed.json()
 
   const linked = await app.inject({
     method: 'PATCH',
@@ -219,12 +231,24 @@ test('DELETE /admin/cameras/:id blocks linked camera and allows unlink then dele
     url: '/admin/cameras',
     headers: { authorization: `Bearer ${adminToken}` },
     payload: {
-      name: 'Delete camera',
-      mac: 'aa:bb:cc:dd:ee:03'
+      name: 'Delete camera'
     }
   })
   assert.equal(cameraCreate.statusCode, 201)
-  const camera = cameraCreate.json()
+  const cameraUnclaimed = cameraCreate.json()
+
+  // User claims the camera
+  const cameraClaimed = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      pairingCode: cameraUnclaimed.pairingCode,
+      mac: 'aa:bb:cc:dd:ee:03'
+    }
+  })
+  assert.equal(cameraClaimed.statusCode, 200)
+  const camera = cameraClaimed.json()
 
   const linked = await app.inject({
     method: 'PATCH',
@@ -262,3 +286,109 @@ test('DELETE /admin/cameras/:id blocks linked camera and allows unlink then dele
   const row = await app.mongo.db.collection('cameras').findOne({ _id: new ObjectId(camera.id) })
   assert.equal(row, null)
 })
+
+test('POST /cameras/claim claims camera with valid pairing code and MAC', async () => {
+  await createUser({ email: 'camera-claim-admin@example.com', role: 'admin' })
+  await createUser({ email: 'camera-claim-user@example.com', role: 'user' })
+
+  const adminToken = await loginAs('camera-claim-admin@example.com')
+  const userToken = await loginAs('camera-claim-user@example.com')
+
+  // Admin creates unclaimed camera
+  const created = await app.inject({
+    method: 'POST',
+    url: '/admin/cameras',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { name: 'Claim test camera' }
+  })
+  assert.equal(created.statusCode, 201)
+  const unclaimed = created.json()
+  assert.ok(unclaimed.pairingCode)
+  assert.equal(unclaimed.status, 'unclaimed')
+  assert.equal(unclaimed.mac, undefined)
+
+  // User claims with pairing code and MAC
+  const claimed = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      pairingCode: unclaimed.pairingCode,
+      mac: 'aa:bb:cc:dd:ee:f0'
+    }
+  })
+  assert.equal(claimed.statusCode, 200)
+  const claimedCamera = claimed.json()
+  assert.equal(claimedCamera.id, unclaimed.id)
+  assert.equal(claimedCamera.mac, 'aabbccddeef0')
+  assert.equal(claimedCamera.slug, 'aabbccddeef0')
+  assert.equal(claimedCamera.status, 'offline')
+  assert.ok(claimedCamera.claimedAt)
+})
+
+test('POST /cameras/claim fails with invalid pairing code', async () => {
+  await createUser({ email: 'camera-claim-invalid-code@example.com', role: 'user' })
+  const userToken = await loginAs('camera-claim-invalid-code@example.com')
+
+  const result = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      pairingCode: 'ZZZZZZZZ',
+      mac: 'aa:bb:cc:dd:ee:f1'
+    }
+  })
+
+  assert.equal(result.statusCode, 404)
+  assert.equal(result.json().error.code, 'PAIRING_CODE_NOT_FOUND')
+})
+
+test('POST /cameras/claim prevents duplicate MAC registration', async () => {
+  await createUser({ email: 'camera-claim-admin-dup@example.com', role: 'admin' })
+  await createUser({ email: 'camera-claim-user-1@example.com', role: 'user' })
+  await createUser({ email: 'camera-claim-user-2@example.com', role: 'user' })
+
+  const adminToken = await loginAs('camera-claim-admin-dup@example.com')
+  const user1Token = await loginAs('camera-claim-user-1@example.com')
+  const user2Token = await loginAs('camera-claim-user-2@example.com')
+
+  // Admin creates two unclaimed cameras
+  const camera1 = await app.inject({
+    method: 'POST',
+    url: '/admin/cameras',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { name: 'Claim dup camera 1' }
+  })
+  const camera2 = await app.inject({
+    method: 'POST',
+    url: '/admin/cameras',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { name: 'Claim dup camera 2' }
+  })
+  assert.equal(camera1.statusCode, 201)
+  assert.equal(camera2.statusCode, 201)
+
+  const cam1Data = camera1.json()
+  const cam2Data = camera2.json()
+
+  // User 1 claims with MAC
+  const claim1 = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${user1Token}` },
+    payload: { pairingCode: cam1Data.pairingCode, mac: 'aa:bb:cc:dd:ee:f2' }
+  })
+  assert.equal(claim1.statusCode, 200)
+
+  // User 2 attempts to claim different camera with same MAC - should fail
+  const claim2 = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${user2Token}` },
+    payload: { pairingCode: cam2Data.pairingCode, mac: 'aa:bb:cc:dd:ee:f2' }
+  })
+  assert.equal(claim2.statusCode, 409)
+  assert.equal(claim2.json().error.code, 'MAC_ALREADY_REGISTERED')
+})
+

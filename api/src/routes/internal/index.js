@@ -4,9 +4,11 @@ const crypto = require('node:crypto')
 
 const DEVICE_USERNAME_RE = /^[0-9a-f]{12}$/
 const BACKEND_USERNAME = 'phasmida'
+const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 async function internalRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
+  const deviceApiKeys = () => fastify.mongo.db.collection('device_api_keys')
 
   fastify.addHook('preHandler', async (request, reply) => {
     if (!isInternalAddress(request.socket.remoteAddress)) {
@@ -47,8 +49,15 @@ async function internalRoutes (fastify) {
     }
 
     // Lookup by api_key (the credential), per PRD §3.4 - MAC is the binding,
-    // not the lookup key. This allows first-time bind when mac_address is null.
-    const device = await devices().findOne({ api_key: password })
+    // not the lookup key. If the key is valid format but missing in DB,
+    // auto-register the device on first seen.
+    const device = await findOrAutoRegisterDevice({
+      devices,
+      deviceApiKeys,
+      fastify,
+      apiKey: password,
+      username
+    })
 
     if (!device) {
       fastify.log.debug({ username, result: 'denied', reason: 'api_key_not_found' }, 'MQTT user auth')
@@ -130,6 +139,84 @@ async function internalRoutes (fastify) {
     fastify.log.debug({ username, result: allowed ? 'ok' : 'denied', reason: allowed ? 'device_acl_allowed' : 'device_acl_denied' }, 'MQTT acl auth')
     return reply.code(allowed ? 200 : 403).send()
   })
+}
+
+async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiKey, username }) {
+  const existing = await devices().findOne({ api_key: apiKey })
+  if (existing) return existing
+
+  const keyEntry = await deviceApiKeys().findOne({ api_key: apiKey, status: 'active' })
+  if (!keyEntry) {
+    return null
+  }
+
+  const now = new Date()
+  const macAddress = slugToDisplayUpper(username)
+
+  // Anti-cloning: refuse to auto-register if this MAC is already bound to a different device.
+  const macOwner = await devices().findOne({ mac_address: macAddress })
+  if (macOwner) {
+    fastify.log.warn({
+      apiKeySuffix: apiKey.slice(-6),
+      username,
+      existingDeviceId: macOwner._id
+    }, 'Auto-register denied: MAC already bound to another device')
+    return null
+  }
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const pairingCode = generatePairingCode()
+    try {
+      const result = await devices().insertOne({
+        api_key: apiKey,
+        pairing_code: pairingCode,
+        status: 'active',
+        device_type: keyEntry.device_type || 'GAD-CLIMATE-01',
+        key_type: keyEntry.key_type || 'bundled',
+        mac_address: macAddress,
+        bound_at: now,
+        owner_id: null,
+        claimed_at: null,
+        label: keyEntry.label ?? null,
+        notes: keyEntry.notes ?? 'Auto-registered on first MQTT auth',
+        hide_inactive_units: true,
+        created_at: now,
+        last_seen_at: now
+      })
+
+      await deviceApiKeys().updateOne(
+        { _id: keyEntry._id },
+        {
+          $set: {
+            first_seen_at: keyEntry.first_seen_at || now,
+            bound_mac_address: keyEntry.bound_mac_address || macAddress,
+            last_bound_at: now,
+            bound_device_id: result.insertedId
+          }
+        }
+      )
+
+      fastify.log.info({ apiKeySuffix: apiKey.slice(-6), username, deviceId: result.insertedId }, 'Auto-registered device on first MQTT auth')
+      return await devices().findOne({ _id: result.insertedId })
+    } catch (error) {
+      if (error?.code !== 11000) throw error
+
+      // If another request created this API key in parallel, reuse it.
+      const raceWinner = await devices().findOne({ api_key: apiKey })
+      if (raceWinner) return raceWinner
+      // Otherwise retry pairing_code collision.
+    }
+  }
+
+  return null
+}
+
+function generatePairingCode () {
+  let value = ''
+  for (let i = 0; i < 8; i++) {
+    value += PAIRING_CODE_ALPHABET[crypto.randomInt(0, PAIRING_CODE_ALPHABET.length)]
+  }
+  return value
 }
 
 function slugToDisplayUpper (slug) {

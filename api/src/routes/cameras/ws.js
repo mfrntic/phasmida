@@ -10,12 +10,18 @@ async function cameraWebsocketRoutes (fastify) {
     const apiKey = typeof request.query?.apiKey === 'string' ? request.query.apiKey : ''
 
     const camera = slug
-      ? await cameras().findOne({ slug }, { projection: { _id: 1, slug: 1, apiKeyHash: 1 } })
+      ? await cameras().findOne({ slug }, { projection: { _id: 1, slug: 1, apiKeyHash: 1, status: 1 } })
       : null
 
     const isAuthorized = Boolean(camera && apiKey && await bcrypt.compare(apiKey, camera.apiKeyHash))
     if (!isAuthorized) {
       socket.close(4401, 'Unauthorized')
+      return
+    }
+
+    // Camera must be claimed before it can ingest
+    if (camera.status === 'unclaimed') {
+      socket.close(4403, 'Camera Not Claimed')
       return
     }
 

@@ -7,6 +7,7 @@ author: "Firmware Team"
 relates-to: 
   - "spec-frontend-v1-3-video-stream.md"
   - "epic-camera-backend-v1.md"
+  - "spec-firmware-v1-3-camera-streaming.md"
   - "api/docs/FIRMWARE_README.md"
 team: "Firmware"
 ---
@@ -18,6 +19,8 @@ team: "Firmware"
 Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to the backend, authenticate with the camera apiKey, and push JPEG frames continuously over WebSocket. This epic is intentionally separate from the backend/frontend epic so the firmware team can work largely independently once the contract is fixed.
 
 **Design principle:** Camera firmware owns capture, WiFi provisioning, WebSocket reconnect logic, and frame push cadence. It does not own stream relay, device UI, or device linking.
+
+**Normative implementation note:** Detailed, code-verified backend contract for firmware lives in `spec-firmware-v1-3-camera-streaming.md`. If this epic and that implementation spec differ, the implementation spec wins.
 
 ---
 
@@ -37,7 +40,7 @@ Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to 
 
 **Duration:** ~3–5 days  
 **Risk:** Medium — hardware initialization + WiFi provisioning  
-**Dependencies:** Backend WS endpoint contract and apiKey format are fixed
+**Dependencies:** Backend WS endpoint contract, camera claim flow, and apiKey format are fixed
 
 #### Tasks
 
@@ -51,22 +54,30 @@ Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to 
 - Persist credentials in NVS
 - Reuse the same provisioning pattern as CoreS3 where practical
 
+**A2.1: Claim-aware provisioning data**
+- Accept `apiKey` and `pairingCode` from admin provisioning output
+- Document that MAC-based slug becomes valid only after user claim (`POST /cameras/claim`)
+- Surface a clear local diagnostic if backend rejects WS with `4403`
+
 **A3: Camera initialization**
 - Initialize OV3660 via `esp_camera_init()` using the correct Timer Camera F pin mapping
 - Use a resolution suitable for MJPEG relay and stable upload cadence
 - Disable brownout if needed for stable USB power startup
 
 **A4: WebSocket client bring-up**
-- Connect to backend `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}`
+- Connect to backend `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}` after claim step has bound MAC -> slug
 - Authenticate using the issued camera apiKey
 - Handle connect, disconnect, and retry states cleanly
  - Handle unauthorized close code `4401` explicitly (log auth failure, continue retry policy only after credentials are updated)
+- Handle unclaimed close code `4403` explicitly (do not treat as transient network failure)
 
 **Acceptance Criteria:**
 - Device boots into WiFi provisioning when no credentials exist
+- Device remains out of streaming mode until claim step is completed
 - Device can initialize the camera sensor successfully
 - Device can connect to backend WebSocket with a valid apiKey
 - Invalid auth is rejected cleanly without crashing the device
+- Unclaimed camera is rejected cleanly without crashing the device
 
 ---
 
@@ -107,13 +118,18 @@ Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to 
 
 ## Backend Contract (Normative)
 
-- WS endpoint: `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}`
-- Auth validation on backend: `bcrypt.compare(incomingApiKey, storedHash)`
-- Invalid auth behavior: backend closes connection with code `4401`
-- Heartbeat contract: camera sends ping every 30s; if no pong in 60s camera reconnects
-- Payload contract: each WS binary message is one complete JPEG frame
-- Recommended JPEG validity guard before send: buffer starts with SOI bytes `0xFF 0xD8`
-- Reconnect contract: exponential backoff 1s to 60s
+Normativni backend contract za firmware definiran je u `spec-firmware-v1-3-camera-streaming.md`.
+
+Sažetak aktualnog v1 kontrakta:
+- WS path: `/ws/camera/{slug}?apiKey={key}`
+- slug nastaje tek nakon `POST /cameras/claim` s `pairingCode + mac`
+- backend auth: `bcrypt.compare(incomingApiKey, storedHash)`
+- invalid auth: WS close code `4401`
+- unclaimed camera: WS close code `4403`
+- payload: jedan kompletan JPEG po jednoj binary WS poruci
+- minimalna backend validacija framea: prva dva byte-a `0xFF 0xD8`
+- online/offline: `online` na accepted connect, `offline` na close/error
+- reconnect i heartbeat disciplina su firmware responsibility
 
 ---
 

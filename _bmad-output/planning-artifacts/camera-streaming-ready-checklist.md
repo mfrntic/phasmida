@@ -23,6 +23,7 @@ Ovaj dokument objedinjeno definira:
 - [ ] Potvrden canonical admin API path: `/admin/cameras`.
 - [ ] Potvrden endpoint scope za Phase A:
   - [ ] `POST /admin/cameras`
+  - [ ] `POST /cameras/claim`
   - [ ] `GET /admin/cameras`
   - [ ] `GET /admin/cameras/:id`
   - [ ] `PATCH /admin/cameras/:id`
@@ -31,7 +32,8 @@ Ovaj dokument objedinjeno definira:
   - [ ] backend koristi `bcrypt.compare(incomingApiKey, storedHash)`
   - [ ] invalid auth zatvara WS s `4401`
 - [ ] Potvrden source-of-truth za stream autorizaciju:
-  - [ ] ownership linked senzora (ne camera.ownerId)
+  - [ ] camera owner nakon claimanja
+  - [ ] linked sensor ownership za stream token autorizaciju
 - [ ] Potvrden token lifecycle:
   - [ ] TTL 5 min
   - [ ] cleanup interval 60s
@@ -43,11 +45,13 @@ Ovaj dokument objedinjeno definira:
 
 Implementirati prvo:
 1. `api/src/routes/admin/cameras.js`
-2. `api/src/routes/devices/index.js` enrich s `linkedCamera`
-3. mount ruta u `api/src/app.js`
+2. `api/src/routes/cameras/index.js` claim endpoint
+3. `api/src/routes/devices/index.js` enrich s `linkedCamera`
+4. mount ruta u `api/src/app.js`
 
 Acceptance (must-pass):
 - [ ] Admin moze napraviti register/list/detail/link/unlink/delete flow.
+- [ ] User moze claimati kameru putem pairing code + MAC.
 - [ ] `DELETE` na linked kameru vraca `409 CAMERA_LINKED`.
 - [ ] `GET /api/devices/:id` vraca `linkedCamera` ili `null`.
 
@@ -98,7 +102,7 @@ Acceptance (must-pass):
 
 ## 3) Integration Gate (prije release-a)
 
-- [ ] End-to-end scenarij: admin registrira kameru -> linka senzor -> firmware pusha frame -> portal prikazuje stream.
+- [ ] End-to-end scenarij: admin provisiona kameru -> user claima kameru -> admin linka senzor -> firmware pusha frame -> portal prikazuje stream.
 - [ ] Dva korisnika istovremeno gledaju isti stream bez duplikacije obrade frameova.
 - [ ] Mid-stream disconnect kamere dovodi UI u offline/retry bez ruznog fail statea.
 - [ ] Security check:

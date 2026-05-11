@@ -231,11 +231,20 @@ Backend frame buffer
     ↓ Portal renders MJPEG via GET /cameras/stream/{token}
 ```
 
-### Device Identity & Registration
+### Device Identity & Claiming
 
-1. Admin registers camera via `POST /admin/cameras` on the backend, providing device name and MAC address.
-2. Backend returns camera `id`, `slug`, and **plaintext `apiKey`** (shown once).
-3. Firmware receives credentials via initial provisioning or hardcoding (for development).
+Timer Camera F koristi **isti princip claimanja kao CoreS3**, ali s dodatnim MAC bind korakom:
+
+1. Admin provisiona kameru preko `POST /admin/cameras` bez MAC adrese
+  - Backend vraća `id`, **plaintext `apiKey`** i `pairingCode` (shown once)
+  - Kamera u backendu ostaje u statusu `unclaimed`
+2. Korisnik claima kameru preko `POST /cameras/claim` s `pairingCode` i stvarnom MAC adresom uređaja
+  - Backend tada sprema MAC, derivira `slug = normalized MAC`, postavlja `ownerId`, `claimedAt` i status `offline`
+3. Firmware lokalno normalizira isti MAC i koristi taj slug za WS konekciju
+4. **Firmware i backend se poklapaju na slugu tek nakon claim koraka**
+
+Primjer normalizacije:
+- MAC `AA:BB:CC:DD:EE:FF` → slug `aabbccddeeff`
 
 ### WebSocket Contract
 
@@ -245,28 +254,33 @@ Backend frame buffer
 wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}
 ```
 
+gdje je `{slug}` normalizirana MAC adresa nakon uspješnog claim koraka (npr. `aabbccddeeff` za MAC `AA:BB:CC:DD:EE:FF`).
+
 - **Host:** `api.phasmida.eu`
 - **Port:** `443` (TLS standard)
-- **Path:** `/ws/camera/{slug}` where `{slug}` is the device slug (e.g., `cam-001`)
-- **Query parameter:** `apiKey={key}` — the plaintext camera apiKey issued at registration
+- **Path:** `/ws/camera/{slug}` gdje je `{slug}` normalizirana MAC adresa uređaja
+- **Query parameter:** `apiKey={key}` — plaintext camera apiKey koji je backend vratio pri `POST /admin/cameras`
+
+Ako kamera pokuša otvoriti WS prije claim koraka, backend će odbiti konekciju close codeom `4403`.
 
 #### Authentication
 
-Backend validates the apiKey query parameter:
-1. Hash the incoming apiKey with `bcryptjs` (same library as backend auth).
-2. Compare to the stored hash in the `devices` collection.
-3. If invalid: close WebSocket with code `4401` (Unauthorized).
-4. If valid: accept connection, set device status to `online`.
+Backend validira `apiKey` query parameter:
+1. Traži kameru po `slug` (normalizirana MAC adresa) u kolekciji `cameras`
+2. Čita `apiKeyHash` iz pronađene kamere
+3. Validira `bcrypt.compare(incomingApiKey, storedHash)`
+4. Ako auth ne prođe: zatvara WebSocket s close code `4401` (Unauthorized)
+5. Ako auth prođe: prihvaća konekciju i označava kameru `online` u bazi (polje `status: 'online'`)
 
 #### Connection Lifecycle
 
 | Event | Firmware Action | Backend Action |
 |-------|-----------------|----------------|
-| Connect | Open outbound WS to backend | Accept connection, set `devices.status = 'online'` |
+| Connect | Open outbound WS to backend | Accept connection, set `cameras.status = 'online'` |
 | Frame push | Send binary JPEG as WS frame | Buffer frame in memory, update timestamp |
 | Heartbeat | Send WS ping every 30s | Respond with pong |
 | Heartbeat timeout | If no pong for 60s, close and reconnect | Close if no pong after 60s |
-| Disconnect (any reason) | Immediately reconnect with exponential backoff (1s → 60s cap) | Set `devices.status = 'offline'` |
+| Disconnect (any reason) | Immediately reconnect with exponential backoff (1s → 60s cap) | Set `cameras.status = 'offline'` |
 
 #### Frame Format
 

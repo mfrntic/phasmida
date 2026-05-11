@@ -88,16 +88,40 @@ async function issueDevice (adminToken) {
   return response.json()
 }
 
-async function createCamera (adminToken, { name, mac }) {
+async function createUnclaimedCamera (adminToken, { name }) {
   const response = await app.inject({
     method: 'POST',
     url: '/admin/cameras',
     headers: { authorization: `Bearer ${adminToken}` },
-    payload: { name, mac }
+    payload: { name }
   })
 
   assert.equal(response.statusCode, 201)
   return response.json()
+}
+
+async function claimCamera (userToken, { pairingCode, mac }) {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/cameras/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairingCode, mac }
+  })
+
+  assert.equal(response.statusCode, 200)
+  return response.json()
+}
+
+async function createClaimedCamera (adminToken, userToken, { name, mac }) {
+  const unclaimed = await createUnclaimedCamera(adminToken, { name })
+  const claimed = await claimCamera(userToken, { pairingCode: unclaimed.pairingCode, mac })
+
+  return {
+    ...unclaimed,
+    ...claimed,
+    apiKey: unclaimed.apiKey,
+    pairingCode: unclaimed.pairingCode
+  }
 }
 
 async function linkCamera (adminToken, cameraId, linkedDeviceId) {
@@ -163,6 +187,27 @@ function waitForClose (ws) {
   })
 }
 
+async function waitForCameraOnline (cameraId) {
+  const registryOnline = await waitFor(() => {
+    return app.cameraRegistry.getCameraStatus(cameraId) === 'online'
+  })
+  assert.equal(registryOnline, true)
+}
+
+async function waitForCameraOffline (cameraId) {
+  const registryOffline = await waitFor(() => {
+    return app.cameraRegistry.getCameraStatus(cameraId) === 'offline'
+  })
+  assert.equal(registryOffline, true)
+}
+
+async function waitForLatestFrame (cameraId) {
+  const hasFrame = await waitFor(() => {
+    return Boolean(app.cameraRegistry.getCameraState(cameraId)?.frame)
+  })
+  assert.equal(hasFrame, true)
+}
+
 test('POST /cameras/:id/stream-token requires auth and ownership', async () => {
   await createUser({ email: 'camera-stream-admin-auth@example.com', role: 'admin' })
   await createUser({ email: 'camera-stream-owner@example.com', role: 'user' })
@@ -181,7 +226,7 @@ test('POST /cameras/:id/stream-token requires auth and ownership', async () => {
   })
   assert.equal(claim.statusCode, 200)
 
-  const camera = await createCamera(adminToken, {
+  const camera = await createClaimedCamera(adminToken, ownerToken, {
     name: 'Stream token camera auth',
     mac: 'aa:bb:cc:dd:ef:11'
   })
@@ -214,7 +259,7 @@ test('camera websocket rejects invalid api key with close code 4401', async () =
   await createUser({ email: 'camera-stream-admin-unauth@example.com', role: 'admin' })
   const adminToken = await loginAs('camera-stream-admin-unauth@example.com')
 
-  const camera = await createCamera(adminToken, {
+  const camera = await createClaimedCamera(adminToken, adminToken, {
     name: 'Unauthorized ws camera',
     mac: 'aa:bb:cc:dd:ef:12'
   })
@@ -243,22 +288,19 @@ test('valid websocket ingest enables stream token and snapshot', async () => {
   })
   assert.equal(claim.statusCode, 200)
 
-  const camera = await createCamera(adminToken, {
+  const camera = await createClaimedCamera(adminToken, ownerToken, {
     name: 'Streaming happy path camera',
     mac: 'aa:bb:cc:dd:ef:13'
   })
   await linkCamera(adminToken, camera.id, device.id)
 
   const ws = await connectCameraWs({ slug: camera.slug, apiKey: camera.apiKey })
-  const registryOnline = await waitFor(() => {
-    return app.cameraRegistry.getCameraStatus(camera.id) === 'online'
-  })
-  assert.equal(registryOnline, true)
+  await waitForCameraOnline(camera.id)
 
   const frame = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
   ws.send(frame)
 
-  await waitMs(100)
+  await waitForLatestFrame(camera.id)
 
   const tokenRes = await app.inject({
     method: 'POST',
@@ -283,6 +325,108 @@ test('valid websocket ingest enables stream token and snapshot', async () => {
   await waitForClose(ws)
 })
 
+test('mjpeg stream endpoint returns multipart response with jpeg frame payload', async () => {
+  await createUser({ email: 'camera-stream-admin-mjpeg@example.com', role: 'admin' })
+  await createUser({ email: 'camera-stream-owner-mjpeg@example.com', role: 'user' })
+
+  const adminToken = await loginAs('camera-stream-admin-mjpeg@example.com')
+  const ownerToken = await loginAs('camera-stream-owner-mjpeg@example.com')
+
+  const device = await issueDevice(adminToken)
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${ownerToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(claim.statusCode, 200)
+
+  const camera = await createClaimedCamera(adminToken, ownerToken, {
+    name: 'Streaming mjpeg camera',
+    mac: 'aa:bb:cc:dd:ef:14'
+  })
+  await linkCamera(adminToken, camera.id, device.id)
+
+  const ws = await connectCameraWs({ slug: camera.slug, apiKey: camera.apiKey })
+  await waitForCameraOnline(camera.id)
+
+  const frame = Buffer.from([0xff, 0xd8, 0xff, 0xd9])
+  ws.send(frame)
+  await waitForLatestFrame(camera.id)
+
+  const tokenRes = await app.inject({
+    method: 'POST',
+    url: `/cameras/${camera.id}/stream-token`,
+    headers: { authorization: `Bearer ${ownerToken}` }
+  })
+  assert.equal(tokenRes.statusCode, 200)
+
+  const { token } = tokenRes.json()
+  const response = await fetch(`${baseHttpUrl}/cameras/stream/${token}`)
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('content-type') || '', /^multipart\/x-mixed-replace; boundary=phasmidaframe/)
+
+  const reader = response.body.getReader()
+  const firstChunk = await Promise.race([
+    reader.read(),
+    waitMs(2000).then(() => {
+      throw new Error('Timed out waiting for first MJPEG chunk')
+    })
+  ])
+
+  assert.equal(firstChunk.done, false)
+  const chunkBuffer = Buffer.from(firstChunk.value)
+  assert.match(chunkBuffer.toString('latin1'), /--phasmidaframe\r\nContent-Type: image\/jpeg\r\nContent-Length: 4\r\n\r\n/)
+  assert.equal(chunkBuffer.includes(frame), true)
+
+  await reader.cancel()
+  await waitForClose(ws)
+})
+
+test('camera disconnect flips stream token endpoint back to CAMERA_OFFLINE', async () => {
+  await createUser({ email: 'camera-stream-admin-offline@example.com', role: 'admin' })
+  await createUser({ email: 'camera-stream-owner-offline@example.com', role: 'user' })
+
+  const adminToken = await loginAs('camera-stream-admin-offline@example.com')
+  const ownerToken = await loginAs('camera-stream-owner-offline@example.com')
+
+  const device = await issueDevice(adminToken)
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${ownerToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(claim.statusCode, 200)
+
+  const camera = await createClaimedCamera(adminToken, ownerToken, {
+    name: 'Streaming offline transition camera',
+    mac: 'aa:bb:cc:dd:ef:15'
+  })
+  await linkCamera(adminToken, camera.id, device.id)
+
+  const ws = await connectCameraWs({ slug: camera.slug, apiKey: camera.apiKey })
+  await waitForCameraOnline(camera.id)
+
+  const tokenWhileOnline = await app.inject({
+    method: 'POST',
+    url: `/cameras/${camera.id}/stream-token`,
+    headers: { authorization: `Bearer ${ownerToken}` }
+  })
+  assert.equal(tokenWhileOnline.statusCode, 200)
+
+  await waitForClose(ws)
+  await waitForCameraOffline(camera.id)
+
+  const tokenWhileOffline = await app.inject({
+    method: 'POST',
+    url: `/cameras/${camera.id}/stream-token`,
+    headers: { authorization: `Bearer ${ownerToken}` }
+  })
+  assert.equal(tokenWhileOffline.statusCode, 503)
+  assert.equal(tokenWhileOffline.json().error.code, 'CAMERA_OFFLINE')
+})
+
 test('snapshot endpoint returns 401 for invalid token', async () => {
   const snapshot = await app.inject({
     method: 'GET',
@@ -291,4 +435,27 @@ test('snapshot endpoint returns 401 for invalid token', async () => {
 
   assert.equal(snapshot.statusCode, 401)
   assert.equal(snapshot.json().error.code, 'INVALID_TOKEN')
+})
+
+test('camera websocket rejects unclaimed camera with close code 4403', async () => {
+  await createUser({ email: 'camera-stream-admin-unclaimed@example.com', role: 'admin' })
+  const adminToken = await loginAs('camera-stream-admin-unclaimed@example.com')
+
+  const camera = await createUnclaimedCamera(adminToken, { name: 'Unclaimed WS test camera' })
+
+  // Manually set a test slug in database for testing (simulate legacy data)
+  // In real scenario, unclaimed cameras have no slug
+  const testSlug = 'test-unclaimed-' + Date.now()
+  await app.mongo.db.collection('cameras').updateOne(
+    { _id: new (require('mongodb').ObjectId)(camera.id) },
+    { $set: { slug: testSlug } }
+  )
+
+  // Attempt to connect websocket to unclaimed camera
+  const closeCode = await connectCameraWsExpectUnauthorized({
+    slug: testSlug,
+    apiKey: camera.apiKey
+  })
+
+  assert.equal(closeCode, 4403)
 })

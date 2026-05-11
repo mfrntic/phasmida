@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiFeather, FiFileText, FiGrid, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiFeather, FiFileText, FiGrid, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function navClass(pathname, href) {
@@ -16,10 +16,12 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen }) {
     { href: '/portal/biosystems', label: 'My Biosystems', icon: FiFeather },
     { href: '/portal/devices', label: 'My Devices', icon: FiMonitor },
     { href: '/portal/profile', label: 'My Profile', icon: FiUser },
+    { href: '/portal/api-keys', label: 'API Keys', icon: FiKey },
   ];
 
   const adminItems = [
     { href: '/portal/admin/users', label: 'All Users', icon: FiUsers },
+    { href: '/portal/admin/api-keys', label: 'All API Keys', icon: FiKey },
     { href: '/portal/admin/devices', label: 'All Devices', icon: FiServer },
     { href: '/portal/admin/scenes', label: 'RGB Scene Builder', icon: FiTool },
     { href: '/portal/admin/blog', label: 'Blog CMS', icon: FiFileText },
