@@ -60,6 +60,7 @@ Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to 
 - Connect to backend `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}`
 - Authenticate using the issued camera apiKey
 - Handle connect, disconnect, and retry states cleanly
+ - Handle unauthorized close code `4401` explicitly (log auth failure, continue retry policy only after credentials are updated)
 
 **Acceptance Criteria:**
 - Device boots into WiFi provisioning when no credentials exist
@@ -101,6 +102,18 @@ Deliver custom firmware for M5Stack Timer Camera F that can connect outbound to 
 - Disconnects recover automatically without manual intervention
 - Heartbeat detects stale connections and reconnects
 - Frame cadence is stable enough for MJPEG relay consumption
+
+---
+
+## Backend Contract (Normative)
+
+- WS endpoint: `wss://api.phasmida.eu/ws/camera/{slug}?apiKey={key}`
+- Auth validation on backend: `bcrypt.compare(incomingApiKey, storedHash)`
+- Invalid auth behavior: backend closes connection with code `4401`
+- Heartbeat contract: camera sends ping every 30s; if no pong in 60s camera reconnects
+- Payload contract: each WS binary message is one complete JPEG frame
+- Recommended JPEG validity guard before send: buffer starts with SOI bytes `0xFF 0xD8`
+- Reconnect contract: exponential backoff 1s to 60s
 
 ---
 

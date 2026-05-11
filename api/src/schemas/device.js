@@ -70,7 +70,18 @@ const deviceListItem = {
  */
 const deviceDetailItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: {
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at'),
+    linkedCamera: {
+      type: 'object',
+      nullable: true,
+      properties: {
+        id: { type: 'string', description: 'MongoDB ObjectId of the linked camera.' },
+        name: { type: 'string', description: 'Human-readable camera name.' },
+        status: { type: 'string', enum: ['offline', 'online'], description: 'Current camera connectivity status.' }
+      }
+    }
+  }
 }
 
 /**

@@ -277,7 +277,23 @@ async function deviceRoutes (fastify) {
     if (!device) return
 
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
-    return toDetailDeviceResponse(normalizedDevice)
+    const linkedCamera = normalizedDevice._id
+      ? await fastify.mongo.db.collection('cameras').findOne(
+        { linkedDeviceId: normalizedDevice._id },
+        { projection: { name: 1, status: 1 } }
+      )
+      : null
+
+    return {
+      ...toDetailDeviceResponse(normalizedDevice),
+      linkedCamera: linkedCamera
+        ? {
+            id: String(linkedCamera._id),
+            name: linkedCamera.name,
+            status: linkedCamera.status
+          }
+        : null
+    }
   })
 
   // POST /devices/:id/capabilities/rgb/verify — start soft hotplug verification

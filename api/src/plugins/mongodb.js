@@ -59,6 +59,24 @@ async function ensureCollections (db, log) {
   await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
   await db.collection('devices').createIndex({ owner_id: 1 })
   await db.collection('devices').createIndex({ owner_id: 1, biosystem_id: 1 })
+
+  const camerasExists = await db.listCollections({ name: 'cameras' }).toArray()
+  if (camerasExists.length === 0) {
+    await db.createCollection('cameras')
+    log.info('Created collection: cameras')
+  } else {
+    log.debug('Collection cameras already exists, skipping creation')
+  }
+  await db.collection('cameras').createIndex({ apiKeyHash: 1 }, { unique: true })
+  await db.collection('cameras').createIndex({ slug: 1 }, { unique: true })
+  await db.collection('cameras').createIndex({ mac: 1 }, { unique: true })
+  await db.collection('cameras').createIndex(
+    { linkedDeviceId: 1 },
+    { unique: true, partialFilterExpression: { linkedDeviceId: { $type: 'objectId' } } }
+  )
+  await db.collection('cameras').createIndex({ ownerId: 1 })
+  await db.collection('cameras').createIndex({ createdAt: -1 })
+
   const backfillDeviceSettings = await db.collection('devices').updateMany(
     { hide_inactive_units: { $exists: false } },
     { $set: { hide_inactive_units: true } }

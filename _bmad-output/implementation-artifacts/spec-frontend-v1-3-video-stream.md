@@ -25,13 +25,15 @@ context:
 
 **Problem:** `VideoStreamCard.js` renders a static placeholder ("Camera preview") for any online device. There is no actual video stream, no camera registered in the system, and no backend infrastructure for video ingest or relay. The portal UI promises live camera visibility but delivers nothing.
 
-**Approach:** Two-phase implementation:
+**Approach:** Three-phase implementation:
 
 **Phase A — Camera device model + linked device UX** (low risk, no streaming): Introduce `type: "camera"` as a new device type in the `devices` collection. Admin registers a Timer Camera F as a separate device and links it to a CoreS3 device via `linkedDeviceId`. The portal reads the linked camera from the CoreS3 device response and shows `VideoStreamCard` (with offline state) or hides it — eliminating the current misleading placeholder for devices without cameras. No streaming infrastructure required for Phase A.
 
-**Phase B — WebSocket push ingest + MJPEG relay** (custom firmware + backend infrastructure): The Timer Camera F runs custom firmware that opens a persistent outbound WebSocket connection to the backend, pushing binary JPEG frames. The backend holds the latest frame per camera in a module-level frame buffer and relays them as a `multipart/x-mixed-replace` MJPEG stream. The portal authenticates via a short-lived stream token and renders the stream using a plain `<img>` tag — no third-party video libraries needed.
+**Phase B — WebSocket push ingest + MJPEG relay** (custom firmware + backend infrastructure): The Timer Camera F runs custom firmware that opens a persistent outbound WebSocket connection to the backend, pushing binary JPEG frames. The backend holds the latest frame per camera in a module-level frame buffer and relays them as a `multipart/x-mixed-replace` MJPEG stream.
 
-This story covers both phases as a unit. Phase A is a safe prerequisite; Phase B is the full feature.
+**Phase C — Portal live stream rendering** (frontend integration): The portal authenticates via a short-lived stream token and renders the stream using a plain `<img>` tag — no third-party video libraries needed.
+
+This story covers all three phases as a unit. Phase A is a safe prerequisite; Phase B delivers backend streaming capability; Phase C delivers user-facing live playback UX.
 
 ## Architecture Decision
 
@@ -129,14 +131,14 @@ The `GET /api/devices/:id` response for a CoreS3 device is enriched server-side 
 **In scope:**
 - `type: "camera"` device registration and `linkedDeviceId` field (Phase A)
 - `GET /api/devices/:id` enriched with `linkedCamera: { id, status }` (Phase A)
-- Admin: `POST /admin/cameras` to register camera, `PATCH /admin/cameras/:id` to link/unlink to CoreS3 (Phase A)
+- Admin: `POST /admin/cameras` to register camera, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id` to link/unlink to CoreS3, `DELETE /admin/cameras/:id` (Phase A)
 - `VideoStreamCard`: hide if no `linkedCamera`; show offline state if camera is offline (Phase A)
 - Camera firmware: WiFi provisioning, WebSocket push loop, reconnect with backoff (Phase B)
 - Backend WebSocket ingest: `wss://.../ws/camera/:slug` with apiKey auth, frame buffer (Phase B)
 - Stream token endpoint: `POST /api/cameras/:id/stream-token` (Phase B)
 - MJPEG relay: `GET /api/cameras/stream/:token` (Phase B)
 - Snapshot: `GET /api/cameras/snapshot/:token` → `image/jpeg` (Phase B)
-- `VideoStreamCard`: `<img>` MJPEG stream, token refresh, snapshot download (Phase B)
+- `VideoStreamCard`: `<img>` MJPEG stream, token refresh, snapshot download (Phase C)
 
 **Out of scope:**
 - Recording / DVR / clip storage
@@ -246,7 +248,7 @@ Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL 
 - `api/src/plugins/cameraRegistry.js` — NEW: module-level frame buffer registry, Fastify plugin. Exports `registerCamera`, `pushFrame`, `getFrame`, `disconnectCamera`, `getCameraStatus`.
 - `api/src/routes/cameras/ws.js` — NEW: WebSocket upgrade handler na `/ws/camera/:slug`. Auth via `?apiKey`. Calls `cameraRegistry.registerCamera` on connect, `pushFrame` per message, `disconnectCamera` on close.
 - `api/src/routes/cameras/index.js` — NEW: REST endpoints pod `/api/cameras`. `POST /api/cameras/:id/stream-token` (zahtijeva user JWT + device ownership), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token`.
-- `api/src/routes/admin/index.js` — Dodati `POST /admin/cameras` (registracija kamere) i `PATCH /admin/cameras/:id` (link/unlink na CoreS3, deactivate). Kamera je `devices` dokument s `type: "camera"`.
+- `api/src/routes/admin/cameras.js` — NEW: `POST /admin/cameras`, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id`, `DELETE /admin/cameras/:id`.
 - `api/src/routes/devices/index.js` — `GET /devices/:id`: enrich response sa `linkedCamera: { id, status }` ili `null`. Status čita iz `cameraRegistry`.
 - `api/src/app.js` — Register camera routes i WS handler.
 - `api/package.json` — Bez novih npm dep-ova. `ws` je već Fastify dependency; `bcryptjs` već postoji za apiKey validaciju.
@@ -260,7 +262,7 @@ Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL 
 ## Tasks & Acceptance
 
 **Phase A (linked device model):**
-- [ ] `api/src/routes/admin/index.js` — `POST /admin/cameras` registrira `type: "camera"` dokument; `PATCH /admin/cameras/:id` prima `{ linkedDeviceId }` za link/unlink — Admin može registrirati kameru i vezati je na CoreS3.
+- [ ] `api/src/routes/admin/cameras.js` — `POST /admin/cameras`, `GET /admin/cameras`, `GET /admin/cameras/:id`, `PATCH /admin/cameras/:id`, `DELETE /admin/cameras/:id`.
 - [ ] `api/src/routes/devices/index.js` — `GET /devices/:id` enriches response with `linkedCamera: { id, status } | null` — Portal zna je li kamera prisutna i kakav je njen status.
 - [ ] `web/app/portal/components/VideoStreamCard.js` — Return `null` ako `device.linkedCamera === null`; prikaži offline state ako `linkedCamera.status === 'offline'` — Nema misleading placeholdera.
 
@@ -268,7 +270,17 @@ Camera WS konekcija se autentizira pri upgradu. Backend čita `?apiKey=` iz URL 
 - [ ] `api/src/plugins/cameraRegistry.js` — Implementirati frame buffer registry kao Fastify plugin — Centralni state za sve camera rute.
 - [ ] `api/src/routes/cameras/ws.js` — WebSocket ingest s apiKey auth, `pushFrame` per message, `disconnectCamera` on close — Backend prima stream od kamere.
 - [ ] `api/src/routes/cameras/index.js` — `POST /api/cameras/:id/stream-token` (JWT auth), `GET /api/cameras/stream/:token` (MJPEG relay), `GET /api/cameras/snapshot/:token` — Autenticirani stream dostupan portalu.
+
+**Phase C (Portal live rendering):**
 - [ ] `web/app/portal/components/VideoStreamCard.js` — Token fetch, `<img>` MJPEG stream, token refresh timer, snapshot download, offline/error handling — Live stream prikazan u portalu.
+
+## API/Security Alignment Notes
+
+- Camera admin API je normativno pod `/admin/cameras` i implementira se kroz `api/src/routes/admin/cameras.js`.
+- `DELETE /admin/cameras/:id` vraća `409 CAMERA_LINKED` ako je kamera još povezana na senzor.
+- WebSocket auth koristi `bcrypt.compare(incomingApiKey, storedHash)`; ne hashirati incoming ključ prije compare-a.
+- Stream autorizacija je vezana na ownership linked senzora (source-of-truth), ne na `camera.ownerId`.
+- Stream tokeni su process-local in-memory (TTL 5 min); nakon backend restarta svi tokeni su invalidni i frontend mora dohvatiti novi token.
 
 **Acceptance Criteria:**
 - Given a CoreS3 device has no linked camera, when a user views the device detail page, then no video section is rendered.

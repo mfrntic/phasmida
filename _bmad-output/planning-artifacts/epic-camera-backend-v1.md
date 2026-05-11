@@ -14,7 +14,7 @@ team: "Backend + Frontend"
 
 ## Vision
 
-Enable camera device registration, linking to CoreS3 sensors, and live MJPEG stream relay via WebSocket push ingest. Implement in two independent phases: camera device model (Phase A, low-risk), then WebSocket ingest + MJPEG streaming (Phase B, full feature).
+Enable camera device registration, linking to CoreS3 sensors, and live MJPEG stream relay via WebSocket push ingest. Implement in three phases: camera device model (Phase A, low-risk), backend ingest + relay (Phase B), and portal live rendering (Phase C).
 
 **Design principle:** Camera and CoreS3 are completely independent devices. Backend maintains only a logical link via `linkedDeviceId`. Each device connects directly and separately to the backend.
 
@@ -61,6 +61,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
   - Request: `{ linkedDeviceId: "<CoreS3 deviceId>" }` or `{ linkedDeviceId: null }`
   - Response: updated camera document
   - Validation: verify `linkedDeviceId` belongs to existing `type: "sensor"` device
+  - Validation: enforce V1 one-to-one relation (a sensor can be linked to max one camera)
 
 **A3: Enrich device response**
 - Modify `GET /api/devices/:id` to include `linkedCamera` field if CoreS3 is linked
@@ -91,6 +92,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - `GET /admin/cameras` — list all cameras with pagination
 - `GET /admin/cameras/:id` — detail view (no apiKey exposed)
 - `DELETE /admin/cameras/:id` — remove camera (unlink first if linked)
+  - `DELETE` validation: return `409 CAMERA_LINKED` if `linkedDeviceId` is set
 
 **Acceptance Criteria:**
 - Admin can register camera via POST `/admin/cameras`
@@ -98,7 +100,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - `GET /api/devices/:id` returns `linkedCamera` field with status
 - Portal no longer shows a misleading camera placeholder for unlinked devices
 - Camera registration requires admin role
-- All endpoints return appropriate error codes (401, 403, 404, 422)
+- All endpoints return appropriate error codes (401, 403, 404, 409, 422)
 
 ---
 
@@ -129,8 +131,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - Create `api/src/routes/cameras/ws.js`
   - Endpoint: `wss://api.phasmida.eu/ws/camera/:slug`
   - Auth: validate `?apiKey` query param against `devices` collection
-    - Hash incoming apiKey with `bcryptjs`
-    - Compare to stored hash
+    - Use `bcrypt.compare(incomingApiKey, storedHash)`
     - If invalid: close WS with code `4401` (Unauthorized)
   - Per connection:
     - `registerCamera(cameraId, ws)` on open
@@ -258,6 +259,73 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 
 ---
 
+## API Contract (Normative)
+
+All new camera admin endpoints are implemented under `api/src/routes/admin/cameras.js` and mounted under `/admin/cameras`.
+
+### Admin camera endpoints
+
+- `POST /admin/cameras`
+  - Auth: admin JWT required
+  - Request: `{ name, mac }`
+  - Response: camera document + plaintext `apiKey` (shown once)
+  - Errors: `401`, `403`, `409 CAMERA_EXISTS`, `422`
+
+- `GET /admin/cameras`
+  - Auth: admin JWT required
+  - Query: `page`, `limit`
+  - Response: paginated camera list (no plaintext apiKey)
+  - Errors: `401`, `403`, `422`
+
+- `GET /admin/cameras/:id`
+  - Auth: admin JWT required
+  - Response: camera detail (no plaintext apiKey)
+  - Errors: `401`, `403`, `404 CAMERA_NOT_FOUND`
+
+- `PATCH /admin/cameras/:id`
+  - Auth: admin JWT required
+  - Request: `{ linkedDeviceId }` where value is sensor id or `null`
+  - Rules: one camera per sensor in V1
+  - Errors: `401`, `403`, `404 CAMERA_NOT_FOUND`, `404 SENSOR_NOT_FOUND`, `409 SENSOR_ALREADY_LINKED`, `422`
+
+- `DELETE /admin/cameras/:id`
+  - Auth: admin JWT required
+  - Rule: linked camera cannot be deleted
+  - Errors: `401`, `403`, `404 CAMERA_NOT_FOUND`, `409 CAMERA_LINKED`
+
+### User stream endpoints
+
+- `POST /api/cameras/:id/stream-token`
+  - Auth: user JWT required
+  - Authorization: user must own linked sensor device
+  - Errors: `401`, `403 UNAUTHORIZED`, `404 CAMERA_NOT_FOUND`, `503 CAMERA_OFFLINE`
+
+- `GET /api/cameras/stream/:token`
+  - Auth: token in URL path
+  - Response: MJPEG multipart stream
+  - Errors: `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `503 CAMERA_OFFLINE`
+
+- `GET /api/cameras/snapshot/:token`
+  - Auth: token in URL path
+  - Response: `image/jpeg` from latest frame
+  - Errors: `401 INVALID_TOKEN`, `401 TOKEN_EXPIRED`, `503 NO_FRAME`
+
+---
+
+## Security & Ops Contract
+
+- Ownership source-of-truth for streaming authorization is the linked sensor owner, not camera document owner.
+- `camera.ownerId` may exist for admin lifecycle metadata but does not grant stream access by itself.
+- Stream token registry is in-memory, process-local, TTL 5 minutes.
+- Expired tokens are removed by periodic cleanup every 60 seconds.
+- Recommended limits for V1:
+  - max 5 active tokens per user per camera
+  - max 20 active tokens per camera total
+- On backend process restart, all tokens are invalidated and clients must request new tokens.
+- Multi-instance note: camera frame buffer and token map are local to each process; sticky routing is required in V1.
+
+---
+
 ## Code Map
 
 | File | Type | Status | Purpose |
@@ -265,7 +333,7 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 | `api/src/plugins/cameraRegistry.js` | NEW | Phase B | Frame buffer singleton, camera state |
 | `api/src/routes/cameras/index.js` | NEW | Phase B | REST: tokens, MJPEG relay, snapshot |
 | `api/src/routes/cameras/ws.js` | NEW | Phase B | WebSocket ingest handler |
-| `api/src/routes/admin/cameras.js` | NEW | Phase A | Admin: registration, link/unlink |
+| `api/src/routes/admin/cameras.js` | NEW | Phase A | Admin: register/list/detail/link/unlink/delete |
 | `api/src/routes/devices/index.js` | MODIFY | Phase A | Enrich response with `linkedCamera` |
 | `api/src/app.js` | MODIFY | Phases A, B | Register new routes |
 | `api/package.json` | VERIFY | Phases A, B | `ws`, `bcryptjs` already present |
@@ -279,6 +347,10 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 **Phase B blockers:**
 - ❓ Firmware team must have first WebSocket frames pushing by task B2 review
 - ❓ Frontend team must understand stream token model before building token refresh logic
+
+**Phase C blockers:**
+- ❓ Backend Phase B token + stream endpoints must be merged and deployed
+- ❓ Frontend team must align retry/backoff behavior with offline semantics (`CAMERA_OFFLINE`, stream close)
 
 ---
 
@@ -300,6 +372,14 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - [ ] Admin can link/unlink camera to CoreS3
 - [ ] `GET /api/devices/:id` returns `linkedCamera` with correct status
 
+**Phase B done when:**
+- [ ] Firmware device can push JPEG frames via WebSocket
+- [ ] Frame appears in relay stream within 1 second of push
+- [ ] Two simultaneous stream consumers both receive frames
+- [ ] Token refresh before expiry works seamlessly
+- [ ] Snapshot endpoint returns latest frame as JPEG
+- [ ] Offline camera closes relay stream gracefully
+
 **Phase C done when:**
 - [ ] Token fetched on mount, MJPEG stream visible
 - [ ] Token refresh happens silently 60s before expiry
@@ -308,11 +388,3 @@ Enable camera device registration, linking to CoreS3 sensors, and live MJPEG str
 - [ ] Stream handles network errors gracefully
 - [ ] Two simultaneous users can both stream independently
 - [ ] Mobile rendering looks good
-
-**Phase B done when:**
-- [ ] Firmware device can push JPEG frames via WebSocket
-- [ ] Frame appears in relay stream within 1 second of push
-- [ ] Two simultaneous stream consumers both receive frames
-- [ ] Token refresh before expiry works seamlessly
-- [ ] Snapshot endpoint returns latest frame as JPEG
-- [ ] Offline camera closes relay stream gracefully
