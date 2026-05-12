@@ -105,6 +105,7 @@ export default function PortalDevicesPage() {
   usePortalPolling({
     enabled: !!auth.user && devices.length > 0 && !wsConnected,
     intervalMs: 30000,
+    label: 'portal-devices',
     run: useCallback(async () => {
       try {
         await loadData();

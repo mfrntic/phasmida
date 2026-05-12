@@ -221,6 +221,7 @@ export default function BiosystemsPage() {
   usePortalPolling({
     enabled: !!auth.user && biosystems.length > 0 && !wsConnected,
     intervalMs: 30000,
+    label: 'portal-biosystems',
     run: useCallback(async () => {
       try {
         await loadData();

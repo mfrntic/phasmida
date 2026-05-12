@@ -69,6 +69,17 @@ async function portalWebsocketRoutes (fastify) {
       portalUpdates.subscribe(userId, socket)
       fastify.log.debug({ userId, connections: portalUpdates.getConnectionCount(userId) }, 'Portal WS client connected')
 
+      // Send initial readiness event so clients can verify WS message flow.
+      try {
+        socket.send(JSON.stringify({
+          type: 'ws_ready',
+          payload: { userId },
+          timestamp: Date.now()
+        }))
+      } catch (err) {
+        fastify.log.warn({ err, userId }, 'Failed to send ws_ready event')
+      }
+
       // Handle incoming messages (currently unused, but reserved for future ACKs or subscriptions)
       socket.on('message', (message) => {
         try {

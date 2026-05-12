@@ -51,10 +51,19 @@ export function usePortalWebSocket({
   };
 
   const connect = () => {
-    if (!enabled || !token) return;
+    if (!enabled || !token) {
+      console.log('[PortalWS] Skip connect (disabled or missing token)', { enabled, hasToken: Boolean(token) });
+      return;
+    }
 
     const wsUrl = getWsUrl();
-    if (!wsUrl) return;
+    if (!wsUrl) {
+      console.log('[PortalWS] Skip connect (wsUrl unavailable)');
+      return;
+    }
+
+    const safeUrl = wsUrl.split('?')[0];
+    console.log('[PortalWS] Connecting...', { url: safeUrl });
 
     try {
       socketRef.current = new WebSocket(wsUrl);
@@ -73,6 +82,10 @@ export function usePortalWebSocket({
       socketRef.current.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
+          console.log('[PortalWS] Message received', {
+            type: message?.type || null,
+            hasPayload: Boolean(message?.payload)
+          });
           onMessage?.(message);
         } catch (err) {
           console.warn('[PortalWS] Failed to parse message:', err);
@@ -81,7 +94,6 @@ export function usePortalWebSocket({
 
       socketRef.current.onerror = (event) => {
         const readyState = socketRef.current ? socketRef.current.readyState : null;
-        const safeUrl = wsUrl ? wsUrl.split('?')[0] : null;
         console.warn('[PortalWS] WebSocket error:', { event, readyState, url: safeUrl });
       };
 
@@ -109,6 +121,7 @@ export function usePortalWebSocket({
   };
 
   const disconnect = () => {
+    console.log('[PortalWS] Manual disconnect');
     isManualCloseRef.current = true;
     if (reconnectTimeoutRef.current) {
       clearTimeout(reconnectTimeoutRef.current);
@@ -132,6 +145,7 @@ export function usePortalWebSocket({
 
   useEffect(() => {
     if (!enabled) {
+      console.log('[PortalWS] Disabled, disconnecting');
       disconnect();
       return;
     }
@@ -139,6 +153,7 @@ export function usePortalWebSocket({
     connect();
 
     return () => {
+      console.log('[PortalWS] Cleanup, disconnecting');
       disconnect();
     };
   }, [enabled, token]);

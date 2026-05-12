@@ -478,6 +478,7 @@ export default function PhysicalDeviceDetailPage() {
   usePortalPolling({
     enabled: !!auth.user && !!device && !wsConnected,
     intervalMs: 30000,
+    label: 'portal-device-detail',
     run: useCallback(async () => {
       try {
         await loadData();

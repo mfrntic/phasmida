@@ -222,6 +222,7 @@ export default function PortalHomePage() {
   usePortalPolling({
     enabled: !!auth.user && biosystems.length > 0 && !wsConnected,
     intervalMs: 30000,
+    label: 'portal-home',
     run: useCallback(async () => {
       try {
         await loadOverview();
