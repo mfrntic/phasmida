@@ -6,6 +6,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
 import TargetRangesField from './TargetRangesField';
+import BiosystemHeroBanner from './BiosystemHeroBanner';
 
 const BIOSYSTEM_TYPES = [
   { value: '', label: '— None —' },
@@ -227,40 +228,10 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
   );
 
   return (
-    <form onSubmit={handleSubmit} className={styles.bsForm}>
-      <header className={styles.bsFormHeader}>
-        <div className={styles.bsFormHeaderTitle}>
-          <span className={styles.bsFormHeaderEyebrow}>Biosystem details</span>
-          <span className={styles.bsFormHeaderHint}>
-            Edit identification, environment targets and notes.
-          </span>
-        </div>
-        <div className={styles.bsFormActions}>
-          {savedFlash ? (
-            <span className={styles.bsSavedBadge}>
-              <FiCheck aria-hidden="true" /> Saved
-            </span>
-          ) : null}
-          <button
-            type="button"
-            className={styles.bsSecondaryBtn}
-            onClick={handleReset}
-            disabled={!isDirty || isSaving}
-            title="Discard changes"
-          >
-            <FiRotateCcw aria-hidden="true" /> Reset
-          </button>
-          <button
-            type="submit"
-            className={styles.bsPrimaryBtn}
-            disabled={!isDirty || isSaving}
-          >
-            <FiSave aria-hidden="true" /> {isSaving ? 'Saving…' : 'Save changes'}
-          </button>
-        </div>
-      </header>
-
+    <form onSubmit={handleSubmit} className={`${styles.bsForm} ${styles.bsFormFlushTop}`}>
       <div className={styles.bsBody}>
+        <BiosystemHeroBanner />
+
         <div className={styles.probeTabs} role="tablist" aria-label="Biosystem detail tabs">
           <button
             type="button"
@@ -370,6 +341,32 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
         )}
 
         {error ? <p className={styles.bsError}>{error}</p> : null}
+      </div>
+
+      <div className={styles.bsFormActionsFooter}>
+        <div className={styles.bsFormActions}>
+          {savedFlash ? (
+            <span className={styles.bsSavedBadge}>
+              <FiCheck aria-hidden="true" /> Saved
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className={styles.bsSecondaryBtn}
+            onClick={handleReset}
+            disabled={!isDirty || isSaving}
+            title="Discard changes"
+          >
+            <FiRotateCcw aria-hidden="true" /> Reset
+          </button>
+          <button
+            type="submit"
+            className={styles.bsPrimaryBtn}
+            disabled={!isDirty || isSaving}
+          >
+            <FiSave aria-hidden="true" /> {isSaving ? 'Saving…' : 'Save changes'}
+          </button>
+        </div>
       </div>
     </form>
   );

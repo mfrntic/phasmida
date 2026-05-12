@@ -1,0 +1,158 @@
+.banner {
+  position: relative;
+}
+
+.media {
+  position: relative;
+  min-height: 220px;
+  border-radius: 0;
+  overflow: hidden;
+  background: transparent;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 84%, transparent);
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mediaEmpty {
+  background: rgba(140, 148, 156, 0.08);
+}
+
+.emptyState {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #aab2ba;
+  opacity: 0.66;
+}
+
+.emptyIcon :global(svg) {
+  width: 42px;
+  height: 42px;
+}
+
+.controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.instruction {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: center;
+  color: color-mix(in oklab, var(--portal-text-dim) 88%, #b9c0c7);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.overlayButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 11px;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 58%, rgba(255, 255, 255, 0.14));
+  color: color-mix(in oklab, var(--portal-text) 82%, var(--portal-text-dim));
+  background: color-mix(in oklab, var(--portal-card-bg) 58%, rgba(8, 12, 18, 0.44));
+  backdrop-filter: blur(3px);
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.overlayButton:hover {
+  background: color-mix(in oklab, var(--portal-card-bg) 62%, rgba(10, 15, 22, 0.5));
+  border-color: color-mix(in oklab, var(--portal-border) 74%, rgba(255, 255, 255, 0.2));
+}
+
+.teaserButton {
+  opacity: 0.78;
+}
+
+.teaserButton:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.cropModal {
+  width: min(100%, 1120px);
+  max-height: calc(100dvh - 28px);
+}
+
+.cropBody {
+  display: grid;
+  gap: 0;
+  height: min(78dvh, calc(100dvh - 210px));
+}
+
+.cropCanvasWrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 84%, transparent);
+  background: rgba(140, 148, 156, 0.08);
+}
+
+.cropFooter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cropApplyButton {
+  border-color: color-mix(in oklab, var(--portal-accent) 44%, var(--portal-border));
+}
+
+@media (max-width: 900px) {
+  .media {
+    min-height: 178px;
+  }
+
+  .instruction {
+    font-size: 10px;
+    padding: 0;
+  }
+
+  .controls {
+    right: 8px;
+    bottom: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .cropFooter {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .cropBody {
+    height: min(72dvh, calc(100dvh - 220px));
+  }
+}

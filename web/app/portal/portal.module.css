@@ -764,9 +764,9 @@
 }
 
 .biosystemHeader {
-  padding-bottom: 12px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid color-mix(in oklab, var(--portal-border) 85%, transparent);
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
 }
 
 .detailsToggle {
@@ -4337,13 +4337,17 @@
 
 .bsForm {
   position: relative;
-  border: 1px solid var(--portal-border);
-  background: var(--portal-card-bg);
-  border-radius: 16px;
-  padding: 22px 24px;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  padding: 0;
   display: grid;
-  gap: 22px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02) inset;
+  gap: 14px;
+  box-shadow: none;
+}
+
+.bsFormFlushTop {
+  margin-top: 0;
 }
 
 .bsFormHeader {
@@ -4446,6 +4450,12 @@
 .bsBody {
   display: grid;
   gap: 18px;
+}
+
+.bsFormActionsFooter {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 8px;
 }
 
 .bsRow2 {
