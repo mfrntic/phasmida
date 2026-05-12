@@ -572,9 +572,8 @@
   overflow: hidden;
   background:
     linear-gradient(180deg, rgba(28, 28, 26, 0) 45%, rgba(28, 28, 26, 0.6) 100%),
-    url('/assets/images/hero02.jpg');
+    url('/assets/images/hero05.jpg');
   background-size: cover;
-  background-position: center;
 }
 
 .liveReadout {

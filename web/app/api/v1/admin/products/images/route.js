@@ -32,7 +32,11 @@ export async function POST(request) {
       }),
       { status: 201 }
     );
-  } catch {
-    return Response.json(createErrorResponse('Failed to upload image', 'IMAGE_UPLOAD_ERROR'), { status: 500 });
+  } catch (error) {
+    console.error('[Product Image Upload Error]', error);
+    return Response.json(
+      createErrorResponse(`Failed to upload image: ${error?.message || 'Unknown error'}`, 'IMAGE_UPLOAD_ERROR'),
+      { status: 500 }
+    );
   }
 }

@@ -135,25 +135,25 @@ const audiences = [
     tag: 'Keepers',
     name: 'Reliable monitoring',
     description: 'From a first terrarium to advanced multi-setup environments — clear data, no guesswork.',
-    image: '/assets/images/usecase-beginner.jpg',
+    image: '/assets/images/hero02.jpg',
   },
   {
     tag: 'Education',
     name: 'Living systems in class',
     description: 'Hands-on bioactive learning with real-time data, ready for science programs and workshops.',
-    image: '/assets/images/usecase-classroom.jpg',
+    image: '/assets/images/phasmida002_terrarium_diy.jpg',
   },
   {
     tag: 'Developers',
     name: 'Build on our platform',
     description: 'Open API and BYOH path — integrate, extend, or bring your own hardware into Smart Cloud.',
-    image: '/assets/images/coreS3SE.jpg',
+    image: '/assets/images/screen_bio_001.jpg',
   },
   {
     tag: 'Partners',
     name: 'Build with us',
     description: 'We are looking for breeders, makers, retailers, and researchers to grow the ecosystem together.',
-    image: '/assets/images/usecase-advanced.jpg',
+    image: '/assets/images/phasmida001_night.jpg',
   },
 ];
 

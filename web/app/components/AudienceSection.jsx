@@ -5,7 +5,7 @@ import s from './AudienceSection.module.css';
 const cards = [
   {
     tag: 'New to terraristics',
-    image: '/assets/images/usecase-beginner.jpg',
+    image: '/assets/images/phasmida001_night.jpg',
     title: 'Start confident. Stay informed.',
     description:
       "You don't need to be an expert to give your animal the right environment. Smart Cloud tells you what's actually happening \u2014 in plain language.",
@@ -13,7 +13,7 @@ const cards = [
   },
   {
     tag: 'Education & classroom',
-    image: '/assets/images/usecase-classroom.jpg',
+    image: '/assets/images/phasmida002_terrarium_diy.jpg',
     title: 'A living science lesson.',
     description:
       'Smart Cloud turns the terrarium into an active data source. Students observe cause and effect in real time \u2014 no extra sensors or lab equipment required.',
@@ -21,7 +21,7 @@ const cards = [
   },
   {
     tag: 'Multi-terrarium setups',
-    image: '/assets/images/usecase-advanced.jpg',
+    image: '/assets/images/screen_bio_001.jpg',
     title: 'Full visibility across every enclosure.',
     description:
       'Manage multiple terrariums from a single Smart Cloud workspace. Spot deviations before they become problems.',
@@ -45,9 +45,9 @@ export default function AudienceSection() {
               <div className={s.body}>
                 <h3 className={s.title}>{card.title}</h3>
                 <p className={s.description}>{card.description}</p>
-                <Link className={s.learnMore} href={card.href}>
+                {/* <Link className={s.learnMore} href={card.href}>
                   Learn more &rarr;
-                </Link>
+                </Link> */}
               </div>
             </article>
           ))}
