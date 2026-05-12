@@ -241,7 +241,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
             onClick={() => setActiveTab('general')}
           >
             <span className={styles.probeTabIcon}><FiSettings aria-hidden="true" /></span>
-            <span className={styles.probeTabLabel}>General</span>
+            <span className={styles.probeTabLabel}>General Biosystem Settings</span>
           </button>
           <button
             type="button"
@@ -251,7 +251,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
             onClick={() => setActiveTab('targets')}
           >
             <span className={styles.probeTabIcon}><FiSliders aria-hidden="true" /></span>
-            <span className={styles.probeTabLabel}>Target ranges</span>
+            <span className={styles.probeTabLabel}>Connected Probe Target Ranges</span>
           </button>
         </div>
 

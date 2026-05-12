@@ -3,6 +3,7 @@
 import { MdOutlineSensors } from 'react-icons/md';
 import styles from '../../portal.module.css';
 import MetricCard from '../../components/MetricCard';
+import SectionHeaderRow from '../../components/SectionHeaderRow';
 
 export default function ActiveProbeMetricsSection({
   activeProbeEntries,
@@ -13,7 +14,7 @@ export default function ActiveProbeMetricsSection({
 }) {
   return (
     <section className={styles.attachedDevicesSection}>
-      <h2 className={styles.attachedDevicesTitle}>Active Probe Metrics</h2>
+      <SectionHeaderRow title="Active Probe Metrics" />
       {activeProbeEntries.length === 0 ? (
         <div className={styles.noDataState}>
           <p className={styles.noDataStateTitle}>No active probes</p>

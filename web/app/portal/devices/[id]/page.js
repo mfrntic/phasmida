@@ -1092,6 +1092,22 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
+      {rgbStatus === 'enabled' ? (
+        <LightingControlTabs
+          deviceId={deviceId}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          bottomStripActive={bottomStripActive}
+          bottomStripColor={bottomStripColor}
+          isBottomStripMutating={isBottomStripMutating}
+          bottomStripError={bottomStripError}
+          bottomStripNotice={bottomStripNotice}
+          onBottomStripApply={(nextState) => {
+            void handleBottomStripApply(nextState);
+          }}
+        />
+      ) : null}
+
       <DeviceTelemetrySection
         visibleLatestReadings={visibleLatestReadings}
         probeTabItems={probeTabItems}
@@ -1110,22 +1126,6 @@ export default function PhysicalDeviceDetailPage() {
         latestReadingsCount={latestReadings.length}
         online={online}
       />
-
-      {rgbStatus === 'enabled' ? (
-        <LightingControlTabs
-          deviceId={deviceId}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-          bottomStripActive={bottomStripActive}
-          bottomStripColor={bottomStripColor}
-          isBottomStripMutating={isBottomStripMutating}
-          bottomStripError={bottomStripError}
-          bottomStripNotice={bottomStripNotice}
-          onBottomStripApply={(nextState) => {
-            void handleBottomStripApply(nextState);
-          }}
-        />
-      ) : null}
     </div>
   );
 }

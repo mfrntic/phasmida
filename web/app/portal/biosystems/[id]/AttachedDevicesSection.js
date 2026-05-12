@@ -3,6 +3,7 @@
 import { FiLink2 } from 'react-icons/fi';
 import styles from '../../portal.module.css';
 import DeviceTile from '../../devices/DeviceTile';
+import SectionHeaderRow from '../../components/SectionHeaderRow';
 
 export default function AttachedDevicesSection({
   attachedDevices,
@@ -13,19 +14,21 @@ export default function AttachedDevicesSection({
 }) {
   return (
     <section className={styles.attachedDevicesSection}>
-      <div className={styles.attachedDevicesHeader}>
-        <h2 className={styles.attachedDevicesTitle}>Attached Devices</h2>
-        <div className={styles.attachedDevicesActions}>
-          <button
-            type="button"
-            className={styles.bsPrimaryBtn}
-            onClick={onOpenAssignModal}
-          >
-            <FiLink2 size={14} aria-hidden="true" />
-            <span>Add Device</span>
-          </button>
-        </div>
-      </div>
+      <SectionHeaderRow
+        title="Attached Devices"
+        middleContent={(
+          <div className={styles.attachedDevicesActions}>
+            <button
+              type="button"
+              className={styles.bsPrimaryBtn}
+              onClick={onOpenAssignModal}
+            >
+              <FiLink2 size={14} aria-hidden="true" />
+              <span>Add Device</span>
+            </button>
+          </div>
+        )}
+      />
       {attachedDevices.length === 0 ? (
         <div className={styles.noDataState}>
           <p className={styles.noDataStateTitle}>No devices assigned</p>

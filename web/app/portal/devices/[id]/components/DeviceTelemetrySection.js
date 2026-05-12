@@ -3,7 +3,7 @@
 import { FiWifiOff } from 'react-icons/fi';
 import ProbeTabs from '../../../components/ProbeTabs';
 import ProbeTabPanel from '../../../components/ProbeTabPanel';
-import styles from '../../../portal.module.css';
+import SectionHeaderRow from '../../../components/SectionHeaderRow';
 
 export default function DeviceTelemetrySection({
   visibleLatestReadings,
@@ -47,10 +47,10 @@ export default function DeviceTelemetrySection({
 
   return (
     <>
-      <div className={styles.probeTabsRowWrap}>
-        <ProbeTabs probes={probeTabItems} activeKey={activeProbeKey} onChange={onProbeChange} />
-        <span className={styles.tabRowLabel} aria-hidden="true">Available Probes</span>
-      </div>
+      <SectionHeaderRow
+        label="Available Probes"
+        leftContent={<ProbeTabs probes={probeTabItems} activeKey={activeProbeKey} onChange={onProbeChange} />}
+      />
       {activeProbeEntry ? (
         <ProbeTabPanel
           probeLabel={activeProbeEntry.probe || 'Sensor'}

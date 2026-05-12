@@ -2,6 +2,7 @@
 
 import styles from '../../portal.module.css';
 import TelemetryChart from '../../components/TelemetryChart';
+import SectionHeaderRow from '../../components/SectionHeaderRow';
 
 export default function CombinedTelemetrySection({
   activeProbeEntries,
@@ -15,7 +16,7 @@ export default function CombinedTelemetrySection({
 }) {
   return (
     <section className={styles.attachedDevicesSection}>
-      <h2 className={styles.attachedDevicesTitle}>Temperature & Humidity Trend</h2>
+      <SectionHeaderRow title="Temperature & Humidity Trend" />
       <article className={styles.chartCard}>
         <header className={styles.chartHead}>
           <div>

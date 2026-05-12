@@ -3320,6 +3320,11 @@
   white-space: nowrap;
 }
 
+.metricsHeaderTitle {
+  margin: 0;
+  padding: 0 4px 12px;
+}
+
 .rgbModuleBadgeEnabled {
   border-color: color-mix(in oklab, #35b77d 48%, var(--portal-border));
   color: #35b77d;

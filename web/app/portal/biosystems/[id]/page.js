@@ -10,8 +10,9 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
 import { isOnline, relativeTime } from '../utils';
+import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
-import RgbLightPanel from '../../devices/[id]/components/RgbLightPanel';
+import LightingControlTabs from '../../devices/[id]/components/LightingControlTabs';
 import Spinner from '../../components/Spinner';
 import useBiosystemDetailData from './useBiosystemDetailData';
 import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
@@ -235,6 +236,7 @@ export default function BiosystemDetailPage() {
   }, [range]);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
+  const [bottomStripUiByDevice, setBottomStripUiByDevice] = useState({});
   const {
     biosystem,
     setBiosystem,
@@ -280,6 +282,87 @@ export default function BiosystemDetailPage() {
       }
     });
   }, [assignDeviceId, assignableDevices, showAssignModal]);
+
+  const updateBottomStripState = useCallback((deviceId, patch) => {
+    if (!deviceId) return;
+
+    setBottomStripUiByDevice((prev) => {
+      const current = prev[deviceId] || {};
+      return {
+        ...prev,
+        [deviceId]: {
+          active: current.active === true,
+          color: typeof current.color === 'string' ? current.color : '#1E90FF',
+          isMutating: current.isMutating === true,
+          error: typeof current.error === 'string' ? current.error : '',
+          notice: typeof current.notice === 'string' ? current.notice : '',
+          ...patch,
+        },
+      };
+    });
+  }, []);
+
+  const getBottomStripState = useCallback((deviceId) => {
+    const current = bottomStripUiByDevice[deviceId] || {};
+    return {
+      active: current.active === true,
+      color: typeof current.color === 'string' ? current.color : '#1E90FF',
+      isMutating: current.isMutating === true,
+      error: typeof current.error === 'string' ? current.error : '',
+      notice: typeof current.notice === 'string' ? current.notice : '',
+    };
+  }, [bottomStripUiByDevice]);
+
+  const handleBottomStripApply = useCallback(async (targetDeviceId, { active, color }) => {
+    if (!coreApiBaseUrl || !targetDeviceId) return;
+
+    const normalizedColor = typeof color === 'string' ? color.trim().toUpperCase() : '';
+    if (!/^#[0-9A-F]{6}$/.test(normalizedColor)) {
+      updateBottomStripState(targetDeviceId, {
+        error: 'Color must be in #RRGGBB format.',
+        notice: '',
+      });
+      return;
+    }
+
+    updateBottomStripState(targetDeviceId, {
+      isMutating: true,
+      error: '',
+      notice: '',
+    });
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${targetDeviceId}/commands/set-led`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ active: active === true, color: normalizedColor })
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        updateBottomStripState(targetDeviceId, {
+          isMutating: false,
+          error: extractErrorMessage(payload, 'Failed to send bottom strip command'),
+          notice: '',
+        });
+        return;
+      }
+
+      updateBottomStripState(targetDeviceId, {
+        active: active === true,
+        color: normalizedColor,
+        isMutating: false,
+        error: '',
+        notice: active ? 'Bottom strip command sent (ON).' : 'Bottom strip command sent (OFF).',
+      });
+    } catch {
+      updateBottomStripState(targetDeviceId, {
+        isMutating: false,
+        error: 'Failed to send bottom strip command',
+        notice: '',
+      });
+    }
+  }, [authedFetch, coreApiBaseUrl, updateBottomStripState]);
 
   async function handleAssignDevice() {
     if (!assignDeviceId) return;
@@ -511,11 +594,19 @@ export default function BiosystemDetailPage() {
       {attachedDevices
         .filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled')
         .map((d) => (
-          <RgbLightPanel
+          <LightingControlTabs
             key={d.id}
             deviceId={d.id}
             authedFetch={authedFetch}
             coreApiBaseUrl={coreApiBaseUrl}
+            bottomStripActive={getBottomStripState(d.id).active}
+            bottomStripColor={getBottomStripState(d.id).color}
+            isBottomStripMutating={getBottomStripState(d.id).isMutating}
+            bottomStripError={getBottomStripState(d.id).error}
+            bottomStripNotice={getBottomStripState(d.id).notice}
+            onBottomStripApply={(nextState) => {
+              void handleBottomStripApply(d.id, nextState);
+            }}
           />
         ))}
 
