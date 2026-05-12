@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getCoreApiBaseUrl } from './core-auth-api';
 
 /**
  * Portal WebSocket Hook
@@ -33,8 +34,8 @@ export function usePortalWebSocket({
     if (typeof window === 'undefined') return null;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
-    // Check for proxy or direct connection
-    const apiBase = process.env.NEXT_PUBLIC_API_URL || '';
+    // Use the same base URL source as other portal API calls.
+    const apiBase = getCoreApiBaseUrl();
     if (apiBase && apiBase.startsWith('http')) {
       const url = new URL(apiBase);
       return `${protocol}//${url.host}/ws/portal?token=${encodeURIComponent(token)}`;
@@ -78,7 +79,8 @@ export function usePortalWebSocket({
       };
 
       socketRef.current.onerror = (event) => {
-        console.warn('[PortalWS] WebSocket error:', event);
+        const readyState = socketRef.current ? socketRef.current.readyState : null;
+        console.warn('[PortalWS] WebSocket error:', { event, readyState, url: wsUrl });
       };
 
       socketRef.current.onclose = (event) => {
