@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiThermometer } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
@@ -13,7 +14,7 @@ import styles from '../portal.module.css';
  *   target  – { min, max } optional range
  *   format  – number of decimal places (default 1), or a function (value) => string
  */
-export default function MetricCard({
+function MetricCard({
   icon: Icon = FiThermometer,
   metricKey,
   label,
@@ -93,3 +94,19 @@ export default function MetricCard({
     </article>
   );
 }
+
+function areEqual(prev, next) {
+  return (
+    prev.icon === next.icon &&
+    prev.metricKey === next.metricKey &&
+    prev.label === next.label &&
+    prev.value === next.value &&
+    prev.unit === next.unit &&
+    prev.unitFactor === next.unitFactor &&
+    prev.format === next.format &&
+    (prev.target?.min ?? null) === (next.target?.min ?? null) &&
+    (prev.target?.max ?? null) === (next.target?.max ?? null)
+  );
+}
+
+export default memo(MetricCard, areEqual);

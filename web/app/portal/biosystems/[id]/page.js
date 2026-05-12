@@ -8,11 +8,14 @@ import { MdOutlineSensors, MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
+import { usePortalPolling } from '@/lib/use-portal-polling';
 import styles from '../../portal.module.css';
 import DeviceTile from '../../devices/DeviceTile';
 import MetricCard from '../../components/MetricCard';
 import TelemetryChart from '../../components/TelemetryChart';
 import { isOnline, relativeTime } from '../utils';
+import { mergeProbeReadings } from '../../utils/telemetry';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
 import RgbLightPanel from '../../devices/[id]/components/RgbLightPanel';
 import Spinner from '../../components/Spinner';
@@ -35,6 +38,8 @@ const METRIC_ICONS = {
   humidity: MdOutlineWaterDrop,
 };
 
+const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
+
 function getMetricIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
 }
@@ -50,6 +55,17 @@ function toMetricLabel(metric) {
 function normalizeMetricKey(metric) {
   if (typeof metric !== 'string') return '';
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
+}
+
+function compareMetricKeys(a, b) {
+  const na = normalizeMetricKey(a);
+  const nb = normalizeMetricKey(b);
+  const ia = METRIC_PRIORITY.indexOf(na);
+  const ib = METRIC_PRIORITY.indexOf(nb);
+  const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
+  const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
+  if (ra !== rb) return ra - rb;
+  return na.localeCompare(nb);
 }
 
 function isHiddenSoilAuxMetric(metric) {
@@ -218,6 +234,7 @@ export default function BiosystemDetailPage() {
   const [allDevices, setAllDevices] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
   const [combinedChartPoints, setCombinedChartPoints] = useState([]);
+  const [wsConnected, setWsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
@@ -279,6 +296,103 @@ export default function BiosystemDetailPage() {
       void loadBiosystemAndDevices();
     });
   }, [auth.user, loadBiosystemAndDevices]);
+
+  const handleWsMessage = useCallback((message) => {
+    if (!message || !message.type) return;
+
+    switch (message.type) {
+      case 'telemetry_update': {
+        const { deviceId, readings, reading } = message.payload || {};
+        const incoming = Array.isArray(readings)
+          ? readings
+          : (reading && typeof reading === 'object' ? [reading] : []);
+
+        if (!deviceId || incoming.length === 0) return;
+
+        const isAttached = attachedDevices.some((device) => device?.id === deviceId);
+        if (!isAttached) return;
+
+        setLatestByDevice((prev) => ({
+          ...prev,
+          [deviceId]: mergeProbeReadings(prev[deviceId], incoming),
+        }));
+        break;
+      }
+      case 'device_updated': {
+        const { deviceId, device } = message.payload || {};
+        if (!deviceId) return;
+
+        const patch = device && typeof device === 'object' ? device : {};
+
+        // High-frequency updates (last_seen, online) should only patch local device state.
+        const maybePartialUpdate =
+          Object.prototype.hasOwnProperty.call(patch, 'last_seen_at') ||
+          Object.prototype.hasOwnProperty.call(patch, 'online') ||
+          Object.keys(patch).length === 0;
+
+        if (maybePartialUpdate) {
+          setAllDevices((prev) => prev.map((entry) => (
+            entry?.id === deviceId
+              ? { ...entry, ...patch, id: entry.id }
+              : entry
+          )));
+
+          setAttachedDevices((prev) => prev.map((entry) => (
+            entry?.id === deviceId
+              ? { ...entry, ...patch, id: entry.id }
+              : entry
+          )));
+          break;
+        }
+
+        // Structural updates (assignment/capabilities changes) still require canonical reload.
+        void loadBiosystemAndDevices();
+        break;
+      }
+      case 'biosystem_updated': {
+        const { biosystemId: updatedBiosystemId, biosystem: updatedBiosystem } = message.payload || {};
+        if (updatedBiosystemId && updatedBiosystemId !== biosystemId) return;
+
+        if (updatedBiosystem && typeof updatedBiosystem === 'object') {
+          setBiosystem((prev) => ({ ...prev, ...updatedBiosystem }));
+          break;
+        }
+
+        void loadBiosystemAndDevices();
+        break;
+      }
+      default:
+        break;
+    }
+  }, [attachedDevices, biosystemId, loadBiosystemAndDevices]);
+
+  usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token && !!biosystem,
+    token: auth.token || '',
+    onMessage: handleWsMessage,
+    onConnect: () => {
+      setWsConnected(true);
+    },
+    onDisconnect: () => {
+      setWsConnected(false);
+    },
+    reconnectOnVisible: true,
+    maxReconnectAttempts: 10,
+  });
+
+  usePortalPolling({
+    enabled: !!auth.user && !!biosystem && !wsConnected,
+    intervalMs: 30000,
+    label: 'portal-biosystem-detail',
+    run: useCallback(async () => {
+      try {
+        await loadBiosystemAndDevices();
+      } finally {
+        // no-op
+      }
+    }, [loadBiosystemAndDevices]),
+    refreshOnVisible: true,
+  });
 
   const activeTargets = useMemo(() => buildTargets(biosystem), [biosystem]);
 
@@ -365,23 +479,23 @@ export default function BiosystemDetailPage() {
   const activeProbeEntries = useMemo(() => {
     return attachedDevices.flatMap((device) => {
       const readings = latestByDevice[device.id] || [];
-      const targetKeys = Object.keys(activeTargets);
+      const targetKeys = Object.keys(activeTargets).sort(compareMetricKeys);
 
       return readings
         .filter((reading) => isOnline(reading?.timestamp))
         .map((reading, index) => {
           const metrics = extractNumericMeasurements(reading?.measurements);
-          const measuredKeys = Object.keys(metrics);
-          const measuredKeysLower = measuredKeys.map((key) => key.toLowerCase());
+          const measuredKeys = Object.keys(metrics).sort(compareMetricKeys);
+          const measuredKeysLower = measuredKeys.map((key) => normalizeMetricKey(key));
           const orderedKeys = [
             ...targetKeys
-              .filter((key) => measuredKeysLower.includes(key))
-              .map((key) => measuredKeys[measuredKeysLower.indexOf(key)]),
-            ...measuredKeys.filter((key) => !targetKeys.includes(key.toLowerCase())),
+              .filter((key) => measuredKeysLower.includes(normalizeMetricKey(key)))
+              .map((key) => measuredKeys[measuredKeysLower.indexOf(normalizeMetricKey(key))]),
+            ...measuredKeys.filter((key) => !targetKeys.some((targetKey) => normalizeMetricKey(targetKey) === normalizeMetricKey(key))),
           ];
 
           return {
-            key: `${device.id}:${reading?.probe ?? '__legacy'}:${index}`,
+            key: `${device.id}:${reading?.probe ?? reading?.sensorType ?? '__legacy'}`,
             probeKey: reading?.probe ?? '__legacy',
             probeLabel: reading?.probe || reading?.sensorType || `Probe ${index + 1}`,
             timestamp: reading?.timestamp || null,

@@ -13,6 +13,8 @@ const METRIC_ICONS = {
   humidity: MdOutlineWaterDrop,
 };
 
+const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
+
 function getIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
 }
@@ -28,6 +30,17 @@ function toMetricLabel(metric) {
 function normalizeMetricKey(metric) {
   if (typeof metric !== 'string') return '';
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
+}
+
+function compareMetricKeys(a, b) {
+  const na = normalizeMetricKey(a);
+  const nb = normalizeMetricKey(b);
+  const ia = METRIC_PRIORITY.indexOf(na);
+  const ib = METRIC_PRIORITY.indexOf(nb);
+  const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
+  const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
+  if (ra !== rb) return ra - rb;
+  return na.localeCompare(nb);
 }
 
 function isHiddenSoilAuxMetric(metric) {
@@ -108,15 +121,17 @@ export default function ProbeTabPanel({
   const isStale = false;
 
   // Order: metrics that have a target entry first (in targets order), then remaining measurements
-  const targetKeys = targets ? Object.keys(targets) : [];
+  const targetKeys = targets ? Object.keys(targets).sort(compareMetricKeys) : [];
   const measuredMetrics = Object.entries(measurements).filter(
     ([metric, value]) => typeof value === 'number' && !isHiddenSoilAuxMetric(metric)
   );
-  const measuredKeys = measuredMetrics.map(([k]) => k);
-  const measuredKeysLower = measuredKeys.map((k) => k.toLowerCase());
+  const measuredKeys = measuredMetrics.map(([k]) => k).sort(compareMetricKeys);
+  const measuredKeysLower = measuredKeys.map((k) => normalizeMetricKey(k));
   const orderedKeys = [
-    ...targetKeys.filter((k) => measuredKeysLower.includes(k)).map((k) => measuredKeys[measuredKeysLower.indexOf(k)]),
-    ...measuredKeys.filter((k) => !targetKeys.includes(k.toLowerCase())),
+    ...targetKeys
+      .filter((k) => measuredKeysLower.includes(normalizeMetricKey(k)))
+      .map((k) => measuredKeys[measuredKeysLower.indexOf(normalizeMetricKey(k))]),
+    ...measuredKeys.filter((k) => !targetKeys.some((targetKey) => normalizeMetricKey(targetKey) === normalizeMetricKey(k))),
   ];
   const metricEntries = orderedKeys.map((k) => [k, measurements[k]]);
   const chartMetricSet = new Set(orderedKeys);
@@ -127,7 +142,7 @@ export default function ProbeTabPanel({
       }
     }
   }
-  const chartMetricKeys = Array.from(chartMetricSet);
+  const chartMetricKeys = Array.from(chartMetricSet).sort(compareMetricKeys);
 
   return (
     <div>
