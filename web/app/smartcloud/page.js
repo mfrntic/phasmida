@@ -11,6 +11,7 @@ import {
 import GadgetRailSlider from './GadgetRailSlider';
 import SmartProductCard from './SmartProductCard';
 import PricingSection from './PricingSection';
+import PairingStepsSection from './PairingStepsSection';
 import DashboardScreenshotLightbox from './DashboardScreenshotLightbox';
 import PageHero from '@/app/components/PageHero';
 import styles from './page.module.css';
@@ -48,7 +49,7 @@ const DEFAULT_PAIRING_STEPS = [
     ),
   },
   {
-    n: '2',
+    n: '3',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <path d="M18 106 L142 106 L148 116 L12 116 Z" fill="#b8a98a" stroke="#1c1c1a" strokeWidth="1.5" strokeLinejoin="round" />
@@ -68,7 +69,7 @@ const DEFAULT_PAIRING_STEPS = [
     ),
   },
   {
-    n: '3',
+    n: '2',
     illustration: (
       <svg viewBox="0 0 160 120" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%' }}>
         <rect x="46" y="6" width="52" height="96" rx="10" fill="#1c1c1a" />
@@ -348,29 +349,7 @@ export default async function SmartCloudPage() {
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ─────────────────────────── */}
-      <section className={styles.section}>
-        <div className={styles.container}>
-          <p className={styles.sectionLabel}>HOW IT WORKS</p>
-          <h2 className={styles.sectionTitle}>Plug in. Pair. Live in 60 seconds.</h2>
-          <p className={styles.sectionBody}>
-            No soldering. No configuration files. Every gadget ships pre-flashed — you just connect
-            it to your WiFi and it appears in your dashboard automatically.
-          </p>
-          <div className={styles.steps}>
-            {pairingSteps.map((s) => (
-              <div className={styles.stepPanel} key={s.n}>
-                <div className={styles.stepIllustration}>{s.illustration}</div>
-                <div className={styles.stepNumberBadge}>{s.n}</div>
-                <div className={styles.stepPanelBody}>
-                  <h3 className={styles.stepTitle}>{s.title}</h3>
-                  <p className={styles.stepText}>{s.text}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <PairingStepsSection pairingSteps={pairingSteps} />
 
       {/* ── ALERTS ───────────────────────────────── */}
       <section className={`${styles.section} ${styles.sectionAlt}`}>

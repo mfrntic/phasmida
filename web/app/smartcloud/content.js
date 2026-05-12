@@ -90,18 +90,18 @@ export const plans = [
 export const pairingSteps = [
   {
     n: '1',
-    title: 'Receive your Bundle',
-    text: 'Every kit ships with a pre-flashed Phasmida Core Module and the sensors you ordered. A unique pairing code is printed on the box insert.',
+    title: 'Power on your Core Module',
+    text: 'Plug the module into power. It boots immediately and starts setup mode for first-time connection.',
   },
   {
     n: '2',
-    title: 'Claim your Core Module',
-    text: 'Log into your account, click "Add Device" and enter the pairing code. The Core Module — and any sensors plugged into it — are claimed to your account instantly.',
+    title: 'Connect to your WiFi',
+    text: 'On first boot the module opens a setup hotspot. Connect your phone, enter your home WiFi credentials — done.',
   },
   {
     n: '3',
-    title: 'Connect to your WiFi',
-    text: 'On first boot the module opens a setup hotspot. Connect your phone, enter your home WiFi credentials — done.',
+    title: 'Claim your Core Module',
+    text: 'Log into Smart Cloud, click "Add Device" and enter the pairing code from the box insert to link it to your account.',
   },
   {
     n: '4',

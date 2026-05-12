@@ -81,12 +81,12 @@ const pillars = [
   {
     icon: <IconKey />,
     title: 'API key model with device protection',
-    body: 'Each key identifies one physical device and uses MAC binding to reduce key sharing and cloning risks.',
+    body: 'BYOH runs on API key per device: one credential for one active device identity, with strict ownership and access rules.',
   },
   {
     icon: <IconCode />,
     title: 'Developer-first beta',
-    body: 'The API is in beta and evolving fast. Reliable auth core now, telemetry and claim flows next.',
+    body: 'The platform is in beta and evolving fast, with device auth, telemetry ingestion, and claim flows already available.',
   },
 ];
 
@@ -98,18 +98,18 @@ const steps = [
   },
   {
     num: '02',
-    title: 'Flash your firmware',
-    body: 'Store the key in your device firmware and send it as a Bearer token on every HTTP request.',
+    title: 'Configure device credentials',
+    body: 'Use one API key per device. For MQTT integrations, use MAC slug as username and API key as password over TLS.',
   },
   {
     num: '03',
-    title: 'Bind on first request',
-    body: 'On the first valid call the backend binds your reported MAC address to that key. Subsequent calls from a different MAC are rejected with 403.',
+    title: 'Connect and claim',
+    body: 'After first successful device connection, claim the device in Smart Cloud with pairing code to attach ownership to your account.',
   },
   {
     num: '04',
     title: 'Build your integration',
-    body: 'Use the Smart Cloud dashboard for visibility and the API path for custom automations, tools, and workflows.',
+    body: 'Use Smart Cloud for visibility, then build custom automations with the live Swagger reference and protocol docs.',
   },
 ];
 
@@ -118,7 +118,7 @@ const keyTypes = [
     tag: 'Free (beta)',
     title: 'BYOH — Bring Your Own Hardware',
     body: 'For makers, tinkerers, and developers who build their own ESP32-based setup and want to connect it to Phasmida Cloud.',
-    details: ['1 device per key', 'Beta limitations apply', 'Manual key issuance', 'Full dashboard access', 'No telemetry endpoint yet (v1.2)'],
+    details: ['API key per device', 'Beta limitations apply', 'Manual key issuance', 'MQTT over TLS + telemetry ingest', 'Device claim via pairing code'],
     cta: { label: 'Get a Free key', href: '/register' },
     highlight: false,
   },
@@ -211,10 +211,10 @@ export default function DevelopersPage() {
             <p className={page.sectionLabel}>API KEY TYPES</p>
             <h2 className={page.sectionTitle}>Free beta key for BYOH. Bundled key for Phasmida hardware.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 780 }}>
-              One key, one active device. You request a key once, flash it into
-              your firmware, and every request is authenticated with it as a Bearer token.
-              Need to move the key to a different device? Unbind it from the Smart Cloud dashboard
-              — the key becomes re-bindable on the next request.
+              One key, one active device. You request a key once, set it as your device credential,
+              and authenticate each integration path with that device identity (MQTT over TLS or
+              device-authenticated HTTP endpoints). Need to move the key to a different device?
+              Unbind it from Smart Cloud and rebind it on the next valid connection.
             </p>
             <div className={s.keyGrid}>
               {keyTypes.map((k) => (
@@ -245,7 +245,7 @@ export default function DevelopersPage() {
           <div className={`${page.container} ${s.apiLayout}`}>
             <div>
               <p className={page.sectionLabel}>BETA API TODAY</p>
-              <h2 className={page.sectionTitle}>Device identity and security — live now.</h2>
+              <h2 className={page.sectionTitle}>Device identity, telemetry, and claim — live now.</h2>
               <p className={page.sectionBody}>
                 v1 backend is production-shaped but still beta: stable enough to build against,
                 intentionally narrow in scope, and expanding in documented iterations.
@@ -273,27 +273,65 @@ export default function DevelopersPage() {
                 </tbody>
               </table>
               <p className={s.betaNote}>
-                Telemetry endpoint and claim flow are next iterations. Start with the identity
-                layer now, then evolve with us.
+                Telemetry ingestion and claim flow are available. Start with API key per device,
+                then layer your own firmware and automation workflows on top.
               </p>
+
+              <div className={s.swaggerPanel}>
+                <p className={s.swaggerEyebrow}>API Reference</p>
+                <h3 className={s.swaggerTitle}>Use Swagger as your implementation source of truth.</h3>
+                <p className={s.swaggerBody}>
+                  The Swagger UI includes request and response schemas, auth requirements, and
+                  endpoint examples you can test interactively while building firmware and backend
+                  integrations.
+                </p>
+                <div className={s.swaggerActions}>
+                  <a
+                    className={s.swaggerPrimary}
+                    href="https://api.phasmida.eu/swagger"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open Swagger
+                  </a>
+                  <a
+                    className={s.swaggerSecondary}
+                    href="https://api.phasmida.eu/documentation/json"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open OpenAPI JSON
+                  </a>
+                </div>
+              </div>
             </div>
 
             <div className={s.codeWrap}>
-              <p className={s.codeLabel}>Request (beta)</p>
-              <pre>{`POST /health
+              <p className={s.codeLabel}>HTTP telemetry ingest (device-auth)</p>
+              <pre>{`POST /telemetry
 Authorization: Bearer <api_key>
 Content-Type: application/json
 
 {
+  "apiVersion": 1,
   "macaddress": "AA:BB:CC:DD:EE:FF",
-  "firmware_version": "1.0.0",
-  "ssid": "terrarium-lab"
+  "sensorType": "env-pro",
+  "timestampMs": 1760000000000,
+  "measurements": [
+    { "metric": "temperature", "value": 26.4, "unit": "C" },
+    { "metric": "humidity", "value": 78, "unit": "%" }
+  ]
 }`}</pre>
               <div className={s.codeDivider} />
-              <p className={s.codeLabel}>First call — MAC binding</p>
-              <pre>{`// mac_address is null → bound on first call
-// bound_at timestamp set
-// all future calls must match this MAC`}</pre>
+              <p className={s.codeLabel}>MQTT device auth (recommended for firmware)</p>
+              <pre>{`broker: mqtts://phasmida.eu:8883
+username: <mac_slug>
+password: <api_key>
+clientId: phasmida-<mac_slug>
+
+publish: phasmida/<mac_slug>/telemetry
+publish: phasmida/<mac_slug>/status
+publish: phasmida/<mac_slug>/events`}</pre>
               <p className={s.codeHint}>
                 Key exposed only once at issuance — store it immediately, it is not recoverable.
               </p>
