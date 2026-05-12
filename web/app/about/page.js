@@ -135,7 +135,7 @@ const audiences = [
     tag: 'Keepers',
     name: 'Reliable monitoring',
     description: 'From a first terrarium to advanced multi-setup environments — clear data, no guesswork.',
-    image: '/assets/images/hero02.jpg',
+    image: '/assets/images/hero05.jpg',
   },
   {
     tag: 'Education',

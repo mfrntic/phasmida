@@ -5,6 +5,7 @@ import { FiGrid, FiList, FiPlus, FiSearch } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../portal.module.css';
 import Spinner from '../components/Spinner';
 import { FILTERS } from './constants';
@@ -60,7 +61,9 @@ export default function BiosystemsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
+  const fallbackPollTimeoutRef = useRef(null);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -193,19 +196,64 @@ export default function BiosystemsPage() {
     });
   }, [auth.user, loadData]);
 
+  // WebSocket for real-time updates
+  const handleWsMessage = useCallback((message) => {
+    if (!message || !message.type) return;
+    // For biosystems page, refresh if biosystem/device changed
+    if (['biosystem_updated', 'device_updated'].includes(message.type)) {
+      void loadData();
+    }
+  }, [loadData]);
+
+  const { isConnected } = usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token && biosystems.length > 0,
+    token: auth.token || '',
+    onMessage: handleWsMessage,
+    onConnect: () => {
+      setWsConnected(true);
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+        fallbackPollTimeoutRef.current = null;
+      }
+    },
+    onDisconnect: () => {
+      setWsConnected(false);
+      if (auth.user && biosystems.length > 0) {
+        fallbackPollTimeoutRef.current = setTimeout(() => {
+          setIsRefreshing(true);
+          void loadData().finally(() => setIsRefreshing(false));
+          fallbackPollTimeoutRef.current = setInterval(() => {
+            void loadData();
+          }, 30000);
+        }, 5000);
+      }
+    },
+    reconnectOnVisible: true,
+    maxReconnectAttempts: 10,
+  });
+
+  // Fallback polling (disabled if WS is connected)
   usePortalPolling({
-    enabled: !!auth.user && biosystems.length > 0,
+    enabled: !!auth.user && biosystems.length > 0 && !wsConnected,
     intervalMs: 30000,
     run: useCallback(async () => {
-      setIsRefreshing(true);
       try {
         await loadData();
       } finally {
-        setIsRefreshing(false);
+        // no-op
       }
     }, [loadData]),
     refreshOnVisible: true,
   });
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const biosystemsWithStatus = useMemo(() => {
     const onlineMap = {};

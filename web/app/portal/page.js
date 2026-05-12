@@ -12,6 +12,7 @@ import { MdOutlineWaterDrop, MdOutlineSensors } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from './portal.module.css';
 import AlertsPanel from './components/AlertsPanel';
 import CareLogPanel from './components/CareLogPanel';
@@ -69,6 +70,34 @@ function extractNumericMeasurements(measurements) {
   return out;
 }
 
+function mergeProbeReadings(currentReadings, incomingReadings) {
+  const current = Array.isArray(currentReadings) ? currentReadings : [];
+  const incoming = Array.isArray(incomingReadings) ? incomingReadings : [];
+  if (incoming.length === 0) return current;
+
+  const map = new Map();
+  current.forEach((reading) => {
+    const key = reading?.probe ?? '__legacy';
+    map.set(key, reading);
+  });
+
+  incoming.forEach((reading) => {
+    if (!reading || typeof reading !== 'object') return;
+    const key = reading?.probe ?? '__legacy';
+    const prev = map.get(key) || {};
+    map.set(key, {
+      ...prev,
+      ...reading,
+      measurements: {
+        ...(prev.measurements || {}),
+        ...(reading.measurements || {}),
+      },
+    });
+  });
+
+  return Array.from(map.values());
+}
+
 function buildTargets(biosystem) {
   if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
     return DEFAULT_TARGETS;
@@ -104,7 +133,9 @@ export default function PortalHomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
+  const fallbackPollTimeoutRef = useRef(null);
 
   const loadOverview = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -157,19 +188,103 @@ export default function PortalHomePage() {
     });
   }, [auth.user, loadOverview]);
 
+  // WebSocket for real-time updates
+  const handleWsMessage = useCallback((message) => {
+    if (!message || !message.type) return;
+
+    switch (message.type) {
+      case 'alert_dismissed': {
+        const { alertId } = message.payload || {};
+        if (alertId) {
+          setAlerts((prev) => prev.filter((a) => a.id !== alertId && a._id !== alertId));
+        }
+        break;
+      }
+      case 'telemetry_update': {
+        const { deviceId, readings, reading } = message.payload || {};
+        const incoming = Array.isArray(readings)
+          ? readings
+          : (reading && typeof reading === 'object' ? [reading] : []);
+
+        if (deviceId && incoming.length > 0) {
+          setLatestByDevice((prev) => ({
+            ...prev,
+            [deviceId]: mergeProbeReadings(prev[deviceId], incoming),
+          }));
+        }
+        break;
+      }
+      case 'care_log_added': {
+        // Handled in CareLogPanel component
+        break;
+      }
+      case 'device_updated': {
+        // If device state changed significantly, refresh
+        void loadOverview();
+        break;
+      }
+      case 'biosystem_updated': {
+        // If biosystem changed, refresh
+        void loadOverview();
+        break;
+      }
+      default:
+        break;
+    }
+  }, [loadOverview]);
+
+  const { isConnected } = usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token && biosystems.length > 0,
+    token: auth.token || '',
+    onMessage: handleWsMessage,
+    onConnect: () => {
+      setWsConnected(true);
+      // Clear any pending fallback polling
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+        fallbackPollTimeoutRef.current = null;
+      }
+    },
+    onDisconnect: () => {
+      setWsConnected(false);
+      // Schedule fallback polling if WS is not working
+      if (auth.user && biosystems.length > 0) {
+        fallbackPollTimeoutRef.current = setTimeout(() => {
+          setIsRefreshing(true);
+          void loadOverview().finally(() => setIsRefreshing(false));
+          // Continue polling every 30s if WS is down
+          fallbackPollTimeoutRef.current = setInterval(() => {
+            void loadOverview();
+          }, 30000);
+        }, 5000); // Wait 5s before falling back to polling
+      }
+    },
+    reconnectOnVisible: true,
+    maxReconnectAttempts: 10,
+  });
+
+  // Fallback polling (disabled if WS is connected)
   usePortalPolling({
-    enabled: !!auth.user && biosystems.length > 0,
+    enabled: !!auth.user && biosystems.length > 0 && !wsConnected,
     intervalMs: 30000,
     run: useCallback(async () => {
-      setIsRefreshing(true);
       try {
         await loadOverview();
       } finally {
-        setIsRefreshing(false);
+        // no-op
       }
     }, [loadOverview]),
     refreshOnVisible: true,
   });
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const dismissAlert = useCallback(async (alertId) => {
     if (!alertId || !coreApiBaseUrl) return;

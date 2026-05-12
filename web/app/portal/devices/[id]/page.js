@@ -7,6 +7,7 @@ import { FiArrowLeft, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../../portal.module.css';
 import { formatAbsoluteTime, isOnline, relativeTime } from '../../biosystems/utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
@@ -64,6 +65,34 @@ function extractNumericMeasurements(measurements) {
   }
 
   return result;
+}
+
+function mergeProbeReadings(currentReadings, incomingReadings) {
+  const current = Array.isArray(currentReadings) ? currentReadings : [];
+  const incoming = Array.isArray(incomingReadings) ? incomingReadings : [];
+  if (incoming.length === 0) return current;
+
+  const map = new Map();
+  current.forEach((reading) => {
+    const key = reading?.probe ?? '__legacy';
+    map.set(key, reading);
+  });
+
+  incoming.forEach((reading) => {
+    if (!reading || typeof reading !== 'object') return;
+    const key = reading?.probe ?? '__legacy';
+    const prev = map.get(key) || {};
+    map.set(key, {
+      ...prev,
+      ...reading,
+      measurements: {
+        ...(prev.measurements || {}),
+        ...(reading.measurements || {}),
+      },
+    });
+  });
+
+  return Array.from(map.values());
 }
 
 function getRgbStatus(device) {
@@ -187,7 +216,9 @@ export default function PhysicalDeviceDetailPage() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
+  const fallbackPollTimeoutRef = useRef(null);
   // Stable probe list for chart — updated silently, avoids chart re-fetch on every poll
   const probeListRef = useRef([]);
   const [activeProbeKey, setActiveProbeKey] = useState(null);
@@ -419,19 +450,94 @@ export default function PhysicalDeviceDetailPage() {
     });
   }, [auth.user, loadData]);
 
+  // WebSocket for real-time updates
+  const handleWsMessage = useCallback((message) => {
+    if (!message || !message.type) return;
+    if (message.type === 'telemetry_update' && message.payload?.deviceId === deviceId) {
+      const { readings, reading } = message.payload || {};
+      const incoming = Array.isArray(readings)
+        ? readings
+        : (reading && typeof reading === 'object' ? [reading] : []);
+
+      if (incoming.length > 0) {
+        setLatestReadings((prev) => {
+          const merged = mergeProbeReadings(prev, incoming);
+          probeListRef.current = merged;
+          return merged;
+        });
+
+        setProbeLastSeenByKey((prev) => {
+          const next = { ...prev };
+          incoming.forEach((entry) => {
+            const key = entry?.probe ?? '__legacy';
+            next[key] = entry?.received_at || entry?.timestamp || next[key] || null;
+          });
+          return next;
+        });
+
+        setProbeIsActiveByKey((prev) => {
+          const next = { ...prev };
+          incoming.forEach((entry) => {
+            const key = entry?.probe ?? '__legacy';
+            next[key] = entry?.is_active !== false;
+          });
+          return next;
+        });
+      }
+    } else if (['device_updated', 'biosystem_updated'].includes(message.type)) {
+      void loadData();
+    }
+  }, [deviceId, loadData]);
+
+  const { isConnected } = usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token && !!device,
+    token: auth.token || '',
+    onMessage: handleWsMessage,
+    onConnect: () => {
+      setWsConnected(true);
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+        fallbackPollTimeoutRef.current = null;
+      }
+    },
+    onDisconnect: () => {
+      setWsConnected(false);
+      if (auth.user && device) {
+        fallbackPollTimeoutRef.current = setTimeout(() => {
+          setIsRefreshing(true);
+          void loadData().finally(() => setIsRefreshing(false));
+          fallbackPollTimeoutRef.current = setInterval(() => {
+            void loadData();
+          }, 30000);
+        }, 5000);
+      }
+    },
+    reconnectOnVisible: true,
+    maxReconnectAttempts: 10,
+  });
+
+  // Fallback polling (disabled if WS is connected)
   usePortalPolling({
-    enabled: !!auth.user && !!device,
+    enabled: !!auth.user && !!device && !wsConnected,
     intervalMs: 30000,
     run: useCallback(async () => {
-      setIsRefreshing(true);
       try {
         await loadData();
       } finally {
-        setIsRefreshing(false);
+        // no-op
       }
     }, [loadData]),
     refreshOnVisible: true,
   });
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!showRgbModal) return;

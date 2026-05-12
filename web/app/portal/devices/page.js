@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../portal.module.css';
 import { isOnline, relativeTime } from '../biosystems/utils';
 import { extractErrorMessage, parseJsonSafe } from '../utils/api';
@@ -39,7 +40,9 @@ export default function PortalDevicesPage() {
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [error, setError] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
+  const fallbackPollTimeoutRef = useRef(null);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -78,19 +81,63 @@ export default function PortalDevicesPage() {
     });
   }, [auth.user, loadData]);
 
+  // WebSocket for real-time updates
+  const handleWsMessage = useCallback((message) => {
+    if (!message || !message.type) return;
+    if (['device_updated', 'biosystem_updated'].includes(message.type)) {
+      void loadData();
+    }
+  }, [loadData]);
+
+  const { isConnected } = usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token && devices.length > 0,
+    token: auth.token || '',
+    onMessage: handleWsMessage,
+    onConnect: () => {
+      setWsConnected(true);
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+        fallbackPollTimeoutRef.current = null;
+      }
+    },
+    onDisconnect: () => {
+      setWsConnected(false);
+      if (auth.user && devices.length > 0) {
+        fallbackPollTimeoutRef.current = setTimeout(() => {
+          setIsRefreshing(true);
+          void loadData().finally(() => setIsRefreshing(false));
+          fallbackPollTimeoutRef.current = setInterval(() => {
+            void loadData();
+          }, 30000);
+        }, 5000);
+      }
+    },
+    reconnectOnVisible: true,
+    maxReconnectAttempts: 10,
+  });
+
+  // Fallback polling (disabled if WS is connected)
   usePortalPolling({
-    enabled: !!auth.user && devices.length > 0,
+    enabled: !!auth.user && devices.length > 0 && !wsConnected,
     intervalMs: 30000,
     run: useCallback(async () => {
-      setIsRefreshing(true);
       try {
         await loadData();
       } finally {
-        setIsRefreshing(false);
+        // no-op
       }
     }, [loadData]),
     refreshOnVisible: true,
   });
+
+  // Cleanup timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (fallbackPollTimeoutRef.current) {
+        clearTimeout(fallbackPollTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const handleClaim = useCallback(async (pairing_code) => {
     if (!coreApiBaseUrl) return;

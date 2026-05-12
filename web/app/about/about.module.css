@@ -105,7 +105,7 @@
 }
 
 .audienceImage {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1 / 1;
   background-size: cover;
   background-position: center;
   margin-bottom: 12px;

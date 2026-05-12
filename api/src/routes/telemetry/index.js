@@ -1,5 +1,7 @@
 'use strict'
 
+const portalUpdates = require('../../services/portal-updates')
+
 async function telemetryRoutes (fastify) {
   fastify.post(
     '/',
@@ -84,6 +86,29 @@ async function telemetryRoutes (fastify) {
 
       if (fastify.alertService && request.device.owner_id) {
         void fastify.alertService.evaluateTelemetry(request.device._id, request.device.owner_id, measurementValues)
+      }
+
+      // Broadcast telemetry update in real-time via WebSocket
+      if (request.device.owner_id) {
+        const nowIso = doc.timestamp.toISOString()
+        const wsReading = {
+          probe: null,
+          sensorType: sensorType,
+          timestamp: nowIso,
+          received_at: nowIso,
+          is_active: true,
+          measurements: measurementValues
+        }
+
+        portalUpdates.notifyTelemetryUpdate(
+          request.device.owner_id.toString(),
+          request.device._id.toString(),
+          {
+            reading: wsReading,
+            readings: [wsReading],
+            replace: false
+          }
+        )
       }
 
       reply.code(201)

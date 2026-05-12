@@ -3,6 +3,7 @@
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { normalizeMetric } = require('../../services/alert-service')
+const portalUpdates = require('../../services/portal-updates')
 
 const MAX_SNOOZE_MS = 72 * 60 * 60 * 1000 // 72h
 const DEFAULT_LIMIT = 50
@@ -321,6 +322,11 @@ async function alertRoutes (fastify) {
     if (!alert) return sendError(reply, 404, 'ALERT_NOT_FOUND', 'Alert not found')
 
     await alertsCol().deleteOne({ _id: alert._id })
+    
+    // Notify portal clients via WebSocket
+    const userId = request.authUser._id.toString()
+    portalUpdates.notifyAlertDismissed(userId, alert._id.toString())
+    
     reply.code(204).send()
   })
 }
