@@ -23,6 +23,7 @@ import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
+import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 
 
 const RANGES = [
@@ -101,6 +102,36 @@ function buildChartPoints(records) {
     }))
     .filter((point) => Object.keys(point).length > 1)
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+}
+
+function mergeChartPoints(existingPoints, incomingPoints, fromIso) {
+  const fromMs = new Date(fromIso).getTime();
+  const merged = new Map();
+
+  for (const point of existingPoints || []) {
+    const timestampMs = new Date(point.timestamp).getTime();
+    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
+    merged.set(point.timestamp, point);
+  }
+
+  for (const point of incomingPoints || []) {
+    const timestampMs = new Date(point.timestamp).getTime();
+    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
+    merged.set(point.timestamp, point);
+  }
+
+  return Array.from(merged.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+}
+
+function mergeTelemetryByProbe(existingTelemetry, incomingByProbe, fromIso) {
+  const previous = existingTelemetry && typeof existingTelemetry === 'object' ? existingTelemetry : {};
+  const next = { ...previous };
+
+  for (const [probeKey, incomingPoints] of Object.entries(incomingByProbe || {})) {
+    next[probeKey] = mergeChartPoints(previous[probeKey], incomingPoints, fromIso);
+  }
+
+  return next;
 }
 
 function buildTargets(biosystem) {
@@ -184,14 +215,10 @@ export default function PhysicalDeviceDetailPage() {
   const [latestReadings, setLatestReadings] = useState([]);
   const [probeLastSeenByKey, setProbeLastSeenByKey] = useState({});
   const [probeIsActiveByKey, setProbeIsActiveByKey] = useState({});
-  const [telemetryByProbe, setTelemetryByProbe] = useState({});
   const [isLoading, setIsLoading] = useState(false);
-  const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
-  // Stable probe list for chart — updated silently, avoids chart re-fetch on every poll
-  const probeListRef = useRef([]);
   const [activeProbeKey, setActiveProbeKey] = useState(null);
   const [showDetails, setShowDetails] = useState(false);
   const [hideInactiveUnits, setHideInactiveUnits] = useState(true);
@@ -264,7 +291,6 @@ export default function PhysicalDeviceDetailPage() {
       const latestPayload = await parseJsonSafe(latestResponse);
       const latest = latestResponse.ok && Array.isArray(latestPayload) ? latestPayload : [];
       setLatestReadings(latest);
-      probeListRef.current = latest;
 
       const probesPayload = await parseJsonSafe(probesResponse);
       const probeLastSeen = {};
@@ -433,7 +459,6 @@ export default function PhysicalDeviceDetailPage() {
       if (incoming.length > 0) {
         setLatestReadings((prev) => {
           const merged = mergeProbeReadings(prev, incoming);
-          probeListRef.current = merged;
           return merged;
         });
 
@@ -757,43 +782,96 @@ export default function PhysicalDeviceDetailPage() {
     [latestReadings]
   );
 
-  // Per-probe chart telemetry — refetched on range change OR new probe set, never on polling alone
-  useEffect(() => {
-    if (!coreApiBaseUrl || !deviceId || probeListRef.current.length === 0) return;
+  const chartRangeConfig = useMemo(
+    () => RANGES.find((entry) => entry.key === range) || RANGES[1],
+    [range]
+  );
 
-    let cancelled = false;
-    const cfg = RANGES.find((r) => r.key === range) || RANGES[1];
-    const from = new Date(Date.now() - cfg.hours * 60 * 60 * 1000).toISOString();
+  const getChartFromIso = useCallback(
+    () => new Date(Date.now() - chartRangeConfig.hours * 60 * 60 * 1000).toISOString(),
+    [chartRangeConfig.hours]
+  );
 
-    (async () => {
-      setIsLoadingChart(true);
-      try {
-        const entries = await Promise.all(
-          probeListRef.current.map(async (probeEntry) => {
-            const probeKey = probeEntry.probe ?? '__legacy';
-            try {
-              const probeParam = probeEntry.probe != null
-                ? `&probe=${encodeURIComponent(probeEntry.probe)}`
-                : '';
-              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=5000${probeParam}`;
-              const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
-              const data = buildChartPoints(records);
-              return [probeKey, data];
-            } catch {
-              return [probeKey, []];
-            }
-          })
-        );
-        if (!cancelled) setTelemetryByProbe(Object.fromEntries(entries));
-      } finally {
-        if (!cancelled) setIsLoadingChart(false);
-      }
-    })();
+  const chartProbeEntries = useMemo(
+    () => latestReadings.map((entry) => ({
+      key: entry?.probe ?? '__legacy',
+      probe: entry?.probe,
+    })),
+    [latestReadings]
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [authedFetch, coreApiBaseUrl, deviceId, probeKeySet, range]);
+  const chartFetchKey = useMemo(() => `${range}|${probeKeySet}`, [probeKeySet, range]);
+
+  const fullFetchProbeTelemetry = useCallback(async () => {
+    const fromIso = getChartFromIso();
+    const entries = await Promise.all(
+      chartProbeEntries.map(async (probeEntry) => {
+        const probeKey = probeEntry.key;
+
+        try {
+          const probeParam = probeEntry.probe != null
+            ? `&probe=${encodeURIComponent(probeEntry.probe)}`
+            : '';
+          const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000${probeParam}`;
+          const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+          const data = buildChartPoints(records);
+          return [probeKey, data];
+        } catch {
+          return [probeKey, []];
+        }
+      })
+    );
+
+    return Object.fromEntries(entries);
+  }, [authedFetch, chartProbeEntries, coreApiBaseUrl, deviceId, getChartFromIso]);
+
+  const incrementalProbeTelemetry = useMemo(() => {
+    if (latestReadings.length === 0) return null;
+
+    const incomingByProbe = {};
+    for (const reading of latestReadings) {
+      if (!reading?.timestamp) continue;
+
+      const point = {
+        timestamp: reading.timestamp,
+        ...extractNumericMeasurements(reading?.measurements),
+      };
+      if (Object.keys(point).length <= 1) continue;
+
+      const probeKey = reading?.probe ?? '__legacy';
+      if (!incomingByProbe[probeKey]) incomingByProbe[probeKey] = [];
+      incomingByProbe[probeKey].push(point);
+    }
+
+    return Object.keys(incomingByProbe).length > 0 ? incomingByProbe : null;
+  }, [latestReadings]);
+
+  const hasIncrementalProbeTelemetry = useCallback(
+    (incoming) => !!incoming && Object.keys(incoming).length > 0,
+    []
+  );
+
+  const mergeIncrementalProbeTelemetry = useCallback(
+    (previous, incoming) => {
+      const fromIso = new Date(Date.now() - chartRangeConfig.hours * 60 * 60 * 1000).toISOString();
+      return mergeTelemetryByProbe(previous, incoming, fromIso);
+    },
+    [chartRangeConfig.hours]
+  );
+
+  const {
+    data: telemetryByProbe,
+    isLoading: isLoadingChart,
+  } = useIncrementalChartData({
+    enabled: !!coreApiBaseUrl && !!deviceId && chartProbeEntries.length > 0,
+    fetchKey: chartFetchKey,
+    fullFetch: fullFetchProbeTelemetry,
+    incrementalData: incrementalProbeTelemetry,
+    hasIncrementalData: hasIncrementalProbeTelemetry,
+    mergeData: mergeIncrementalProbeTelemetry,
+    initialData: {},
+    showLoaderOnFirstLoad: true,
+  });
 
   const visibleLatestReadings = useMemo(() => {
     if (!hideInactiveUnits) return latestReadings;

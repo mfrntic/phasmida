@@ -459,19 +459,19 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
           type="button"
           role="switch"
           aria-checked={isActive}
-          aria-label={isActive ? 'Stop scenes' : 'Start scenes'}
+          aria-label={isActive ? 'Stop light scenes' : 'Start light scenes'}
           className={`${styles.rgbBarToggle} ${isActive ? styles.rgbBarToggleOn : ''}`}
           onClick={() => { void handleToggle(!isActive); }}
           disabled={isMutating || !canToggle}
         >
           {isMutating ? <Spinner size={10} /> : <span className={styles.rgbBarToggleThumb} />}
         </button>
-        <span className={styles.scheduleSectionLabel}>{isActive ? 'Scene ON' : 'Scene OFF'}</span>
+        <span className={styles.scheduleSectionLabel}>{isActive ? 'Light Scene ON' : 'LightScene OFF'}</span>
 
         <button
           type="button"
           className={styles.rgbBarInfoBtn}
-          aria-label="About RGB scenes"
+          aria-label="About RGB light scenes"
           onClick={() => setShowInfo(true)}
         >
           <FiInfo size={13} aria-hidden="true" />

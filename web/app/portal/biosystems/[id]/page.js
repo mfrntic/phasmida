@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { FiActivity, FiArrowLeft, FiThermometer } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
@@ -18,6 +18,7 @@ import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
 import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
+import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1 },
@@ -232,10 +233,6 @@ export default function BiosystemDetailPage() {
   useEffect(() => {
     localStorage.setItem('portal_chart_range', range);
   }, [range]);
-  const [combinedChartPoints, setCombinedChartPoints] = useState([]);
-  const [isLoadingChart, setIsLoadingChart] = useState(false);
-  const [hasLoadedChartOnce, setHasLoadedChartOnce] = useState(false);
-  const chartFetchKeyRef = useRef('');
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
   const {
@@ -333,8 +330,6 @@ export default function BiosystemDetailPage() {
     return new Date(Math.max(...timestamps)).toISOString();
   }, [activeProbeEntries]);
 
-  const visibleCombinedChartPoints = activeProbeEntries.length > 0 ? combinedChartPoints : [];
-
   const rangeConfig = useMemo(
     () => RANGES.find((entry) => entry.key === range) || RANGES[3],
     [range]
@@ -360,57 +355,30 @@ export default function BiosystemDetailPage() {
     return `${range}|${probesKey}`;
   }, [devicesWithActiveProbes, range]);
 
-  useEffect(() => {
-    if (!coreApiBaseUrl || attachedDevices.length === 0) return;
-    const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+  const getChartFromIso = useCallback(
+    () => new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString(),
+    [rangeConfig.hours]
+  );
 
-    if (devicesWithActiveProbes.length === 0) {
-      chartFetchKeyRef.current = chartFetchKey;
-      return;
-    }
-
-    if (chartFetchKeyRef.current === chartFetchKey) return;
-
-    chartFetchKeyRef.current = chartFetchKey;
-    let cancelled = false;
-    const shouldShowLoader = !hasLoadedChartOnce;
-
-    (async () => {
-      if (shouldShowLoader) {
-        setIsLoadingChart(true);
-      }
-      try {
-        const seriesList = await Promise.all(
-          devicesWithActiveProbes.map(async ({ deviceId, activeProbeKeys }) => {
-            try {
-              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000`;
-              const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
-              return buildChartPoints(records, new Set(activeProbeKeys));
-            } catch {
-              return [];
-            }
-          })
-        );
-
-        if (!cancelled) {
-          setCombinedChartPoints(buildCombinedChartPoints(seriesList));
-          setHasLoadedChartOnce(true);
+  const fullFetchCombinedTelemetry = useCallback(async () => {
+    const fromIso = getChartFromIso();
+    const seriesList = await Promise.all(
+      devicesWithActiveProbes.map(async ({ deviceId, activeProbeKeys }) => {
+        try {
+          const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000`;
+          const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+          return buildChartPoints(records, new Set(activeProbeKeys));
+        } catch {
+          return [];
         }
-      } finally {
-        if (!cancelled && shouldShowLoader) {
-          setIsLoadingChart(false);
-        }
-      }
-    })();
+      })
+    );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [attachedDevices.length, authedFetch, chartFetchKey, coreApiBaseUrl, devicesWithActiveProbes, hasLoadedChartOnce, rangeConfig.hours]);
+    return buildCombinedChartPoints(seriesList);
+  }, [authedFetch, coreApiBaseUrl, devicesWithActiveProbes, getChartFromIso]);
 
-  useEffect(() => {
-    if (devicesWithActiveProbes.length === 0) return;
-    const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+  const incrementalCombinedPoints = useMemo(() => {
+    if (devicesWithActiveProbes.length === 0) return null;
 
     const incrementalSeriesList = devicesWithActiveProbes.map(({ deviceId, activeProbeKeys }) => {
       const activeProbeSet = new Set(activeProbeKeys);
@@ -430,12 +398,37 @@ export default function BiosystemDetailPage() {
     });
 
     const incomingPoints = buildCombinedChartPoints(incrementalSeriesList);
-    if (incomingPoints.length === 0) return;
+    return incomingPoints.length > 0 ? incomingPoints : null;
+  }, [devicesWithActiveProbes, latestByDevice]);
 
-    queueMicrotask(() => {
-      setCombinedChartPoints((previous) => mergeCombinedChartPoints(previous, incomingPoints, fromIso));
-    });
-  }, [devicesWithActiveProbes, latestByDevice, rangeConfig.hours]);
+  const hasIncrementalCombinedPoints = useCallback(
+    (incoming) => Array.isArray(incoming) && incoming.length > 0,
+    []
+  );
+
+  const mergeIncrementalCombinedPoints = useCallback(
+    (previous, incoming) => {
+      const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+      return mergeCombinedChartPoints(previous, incoming, fromIso);
+    },
+    [rangeConfig.hours]
+  );
+
+  const {
+    data: combinedChartPoints,
+    isLoading: isLoadingChart,
+  } = useIncrementalChartData({
+    enabled: !!coreApiBaseUrl && attachedDevices.length > 0 && devicesWithActiveProbes.length > 0,
+    fetchKey: chartFetchKey,
+    fullFetch: fullFetchCombinedTelemetry,
+    incrementalData: incrementalCombinedPoints,
+    hasIncrementalData: hasIncrementalCombinedPoints,
+    mergeData: mergeIncrementalCombinedPoints,
+    initialData: [],
+    showLoaderOnFirstLoad: true,
+  });
+
+  const visibleCombinedChartPoints = activeProbeEntries.length > 0 ? combinedChartPoints : [];
 
   if (auth.isLoading || isLoading) {
     return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystem...</div>;
