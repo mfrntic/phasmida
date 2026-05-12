@@ -13,10 +13,11 @@ function normalizeRgbVerificationResult (rawResult) {
 }
 
 class MqttIngestionService {
-  constructor (db, log, alertService) {
+  constructor (db, log, alertService, portalUpdates) {
     this.db = db
     this.log = log
     this._alertService = alertService || null
+    this._portalUpdates = portalUpdates || null
     this._dedup = new Map()
     this._cleanupTimer = setInterval(() => this._cleanupDedup(), DEDUP_CLEANUP_INTERVAL_MS)
     this._cleanupTimer.unref()
@@ -132,6 +133,27 @@ class MqttIngestionService {
     await this.db.collection('telemetry').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt telemetry stored')
 
+    if (this._portalUpdates && deviceDoc.owner_id) {
+      const reading = {
+        probe: probe ?? null,
+        sensorType: sensorType ?? null,
+        timestamp: doc.timestamp.toISOString(),
+        received_at: meta.received_at.toISOString(),
+        is_active: true,
+        measurements: measurementValues
+      }
+
+      this._portalUpdates.notifyTelemetryUpdate(
+        String(deviceDoc.owner_id),
+        String(deviceDoc._id),
+        {
+          reading,
+          readings: [reading],
+          replace: false
+        }
+      )
+    }
+
     if (this._alertService && deviceDoc.owner_id) {
       void this._alertService.evaluateTelemetry(deviceDoc._id, deviceDoc.owner_id, measurementValues)
     }
@@ -141,6 +163,14 @@ class MqttIngestionService {
         { _id: deviceDoc._id },
         { $set: { last_seen_at: meta.received_at } }
       )
+
+      if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          { id: String(deviceDoc._id), last_seen_at: meta.received_at }
+        )
+      }
     } catch (err) {
       this.log.error({ err, device_id: deviceDoc._id }, 'Failed to update devices.last_seen_at after MQTT telemetry')
     }
@@ -207,6 +237,18 @@ class MqttIngestionService {
         { _id: deviceDoc._id },
         { $set: { last_seen_at: update.$set.last_seen_at } }
       )
+
+      if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          {
+            id: String(deviceDoc._id),
+            last_seen_at: update.$set.last_seen_at,
+            online
+          }
+        )
+      }
     } catch (err) {
       this.log.error({ err, device_id: deviceDoc._id }, 'Failed to update devices.last_seen_at after MQTT status')
     }
@@ -303,6 +345,19 @@ class MqttIngestionService {
 
       if (updated.matchedCount === 0) {
         this.log.debug({ device_id: deviceDoc._id, sessionId, result }, 'rgb verification event ignored due to stale/mismatched session')
+      } else if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          {
+            id: String(deviceDoc._id),
+            capabilities: {
+              lighting: {
+                rgbStatus: statusByResult[result]
+              }
+            }
+          }
+        )
       }
     }
 
