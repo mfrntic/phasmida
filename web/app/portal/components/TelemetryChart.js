@@ -165,8 +165,8 @@ export default function TelemetryChart({ points, targets, height = 320 }) {
             }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Line yAxisId="temp" type="monotone" dataKey="temperature" name={`Temp (${tempUnit})`} stroke="#4dbd88" strokeWidth={2.2} dot={false} />
-          <Line yAxisId="humidity" type="monotone" dataKey="humidity" name={`Humidity (${humidityUnit})`} stroke="#66a6ff" strokeWidth={2.2} dot={false} />
+          <Line yAxisId="temp" type="monotone" dataKey="temperature" name={`Temp (${tempUnit})`} stroke="#4dbd88" strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line yAxisId="humidity" type="monotone" dataKey="humidity" name={`Humidity (${humidityUnit})`} stroke="#66a6ff" strokeWidth={2.2} dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>
@@ -245,6 +245,7 @@ export function SingleMetricTelemetryChart({ points, targets, metricKey, height 
             stroke={color}
             strokeWidth={2.2}
             dot={false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>

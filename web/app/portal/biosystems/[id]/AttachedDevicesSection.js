@@ -1,0 +1,50 @@
+'use client';
+
+import { FiLink2 } from 'react-icons/fi';
+import styles from '../../portal.module.css';
+import DeviceTile from '../../devices/DeviceTile';
+
+export default function AttachedDevicesSection({
+  attachedDevices,
+  biosystem,
+  onOpenAssignModal,
+  isOnline,
+  relativeTime,
+}) {
+  return (
+    <section className={styles.attachedDevicesSection}>
+      <div className={styles.attachedDevicesHeader}>
+        <h2 className={styles.attachedDevicesTitle}>Attached Devices</h2>
+        <div className={styles.attachedDevicesActions}>
+          <button
+            type="button"
+            className={styles.bsPrimaryBtn}
+            onClick={onOpenAssignModal}
+          >
+            <FiLink2 size={14} aria-hidden="true" />
+            <span>Add Device</span>
+          </button>
+        </div>
+      </div>
+      {attachedDevices.length === 0 ? (
+        <div className={styles.noDataState}>
+          <p className={styles.noDataStateTitle}>No devices assigned</p>
+          <p className={styles.noDataStateSub}>Pair a device and assign it to this biosystem.</p>
+        </div>
+      ) : (
+        <div className={styles.deviceTiles}>
+          {attachedDevices.map((device) => (
+            <div key={device.id} className={styles.attachedDeviceCard}>
+              <DeviceTile
+                device={device}
+                biosystemMap={{ [biosystem.id]: biosystem }}
+                isOnline={isOnline}
+                relativeTime={relativeTime}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

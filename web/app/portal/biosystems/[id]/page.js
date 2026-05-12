@@ -1,24 +1,23 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiActivity, FiArrowLeft, FiLink2, FiSlash, FiThermometer, FiX } from 'react-icons/fi';
-import { MdOutlineSensors, MdOutlineWaterDrop } from 'react-icons/md';
+import { FiActivity, FiArrowLeft, FiThermometer } from 'react-icons/fi';
+import { MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
-import { usePortalWebSocket } from '@/lib/use-portal-websocket';
-import { usePortalPolling } from '@/lib/use-portal-polling';
 import styles from '../../portal.module.css';
-import DeviceTile from '../../devices/DeviceTile';
-import MetricCard from '../../components/MetricCard';
-import TelemetryChart from '../../components/TelemetryChart';
 import { isOnline, relativeTime } from '../utils';
-import { mergeProbeReadings } from '../../utils/telemetry';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
 import RgbLightPanel from '../../devices/[id]/components/RgbLightPanel';
 import Spinner from '../../components/Spinner';
+import useBiosystemDetailData from './useBiosystemDetailData';
+import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
+import CombinedTelemetrySection from './CombinedTelemetrySection';
+import AttachedDevicesSection from './AttachedDevicesSection';
+import AssignDeviceModal from './AssignDeviceModal';
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1 },
@@ -201,19 +200,23 @@ function buildCombinedChartPoints(seriesList) {
     .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
-function extractErrorMessage(payload, fallback) {
-  if (!payload) return fallback;
-  if (payload?.error?.message) return payload.error.message;
-  if (payload?.message) return payload.message;
-  return fallback;
-}
+function mergeCombinedChartPoints(existingPoints, incomingPoints, fromIso) {
+  const fromMs = new Date(fromIso).getTime();
+  const merged = new Map();
 
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch {
-    return null;
+  for (const point of existingPoints || []) {
+    const timestampMs = new Date(point.timestamp).getTime();
+    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
+    merged.set(point.timestamp, point);
   }
+
+  for (const point of incomingPoints || []) {
+    const timestampMs = new Date(point.timestamp).getTime();
+    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
+    merged.set(point.timestamp, point);
+  }
+
+  return Array.from(merged.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
 export default function BiosystemDetailPage() {
@@ -229,169 +232,29 @@ export default function BiosystemDetailPage() {
   useEffect(() => {
     localStorage.setItem('portal_chart_range', range);
   }, [range]);
-  const [biosystem, setBiosystem] = useState(null);
-  const [attachedDevices, setAttachedDevices] = useState([]);
-  const [allDevices, setAllDevices] = useState([]);
-  const [latestByDevice, setLatestByDevice] = useState({});
   const [combinedChartPoints, setCombinedChartPoints] = useState([]);
-  const [wsConnected, setWsConnected] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
-  const [error, setError] = useState('');
+  const [hasLoadedChartOnce, setHasLoadedChartOnce] = useState(false);
+  const chartFetchKeyRef = useRef('');
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
-  const [assignError, setAssignError] = useState('');
-  const [isAssignMutating, setIsAssignMutating] = useState(false);
-  const [unassigningDeviceId, setUnassigningDeviceId] = useState('');
-
-  const loadBiosystemAndDevices = useCallback(async () => {
-    if (!auth.user || !coreApiBaseUrl || !biosystemId) return;
-
-    setIsLoading(true);
-    setError('');
-
-    try {
-      const [bsResponse, devResponse] = await Promise.all([
-        authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}`),
-        authedFetch(`${coreApiBaseUrl}/devices/`),
-      ]);
-
-      const bsPayload = await parseJsonSafe(bsResponse);
-      const devPayload = await parseJsonSafe(devResponse);
-
-      if (!bsResponse.ok) {
-        setBiosystem(null);
-        setError(extractErrorMessage(bsPayload, 'Failed to load biosystem'));
-        return;
-      }
-
-      setBiosystem(bsPayload);
-      const allDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
-      setAllDevices(allDevices);
-      const nextAttachedDevices = allDevices.filter((d) => d.biosystem_id === biosystemId);
-      setAttachedDevices(nextAttachedDevices);
-
-      const latestEntries = await Promise.all(
-        nextAttachedDevices.map(async (device) => {
-          try {
-            const response = await authedFetch(`${coreApiBaseUrl}/devices/${device.id}/telemetry/latest`);
-            const payload = await parseJsonSafe(response);
-            return [device.id, response.ok && Array.isArray(payload) ? payload : []];
-          } catch {
-            return [device.id, []];
-          }
-        })
-      );
-      setLatestByDevice(Object.fromEntries(latestEntries));
-    } catch {
-      setError('Failed to load biosystem');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [auth.user, authedFetch, biosystemId, coreApiBaseUrl]);
-
-  useEffect(() => {
-    if (!auth.user) return;
-    queueMicrotask(() => {
-      void loadBiosystemAndDevices();
-    });
-  }, [auth.user, loadBiosystemAndDevices]);
-
-  const handleWsMessage = useCallback((message) => {
-    if (!message || !message.type) return;
-
-    switch (message.type) {
-      case 'telemetry_update': {
-        const { deviceId, readings, reading } = message.payload || {};
-        const incoming = Array.isArray(readings)
-          ? readings
-          : (reading && typeof reading === 'object' ? [reading] : []);
-
-        if (!deviceId || incoming.length === 0) return;
-
-        const isAttached = attachedDevices.some((device) => device?.id === deviceId);
-        if (!isAttached) return;
-
-        setLatestByDevice((prev) => ({
-          ...prev,
-          [deviceId]: mergeProbeReadings(prev[deviceId], incoming),
-        }));
-        break;
-      }
-      case 'device_updated': {
-        const { deviceId, device } = message.payload || {};
-        if (!deviceId) return;
-
-        const patch = device && typeof device === 'object' ? device : {};
-
-        // High-frequency updates (last_seen, online) should only patch local device state.
-        const maybePartialUpdate =
-          Object.prototype.hasOwnProperty.call(patch, 'last_seen_at') ||
-          Object.prototype.hasOwnProperty.call(patch, 'online') ||
-          Object.keys(patch).length === 0;
-
-        if (maybePartialUpdate) {
-          setAllDevices((prev) => prev.map((entry) => (
-            entry?.id === deviceId
-              ? { ...entry, ...patch, id: entry.id }
-              : entry
-          )));
-
-          setAttachedDevices((prev) => prev.map((entry) => (
-            entry?.id === deviceId
-              ? { ...entry, ...patch, id: entry.id }
-              : entry
-          )));
-          break;
-        }
-
-        // Structural updates (assignment/capabilities changes) still require canonical reload.
-        void loadBiosystemAndDevices();
-        break;
-      }
-      case 'biosystem_updated': {
-        const { biosystemId: updatedBiosystemId, biosystem: updatedBiosystem } = message.payload || {};
-        if (updatedBiosystemId && updatedBiosystemId !== biosystemId) return;
-
-        if (updatedBiosystem && typeof updatedBiosystem === 'object') {
-          setBiosystem((prev) => ({ ...prev, ...updatedBiosystem }));
-          break;
-        }
-
-        void loadBiosystemAndDevices();
-        break;
-      }
-      default:
-        break;
-    }
-  }, [attachedDevices, biosystemId, loadBiosystemAndDevices]);
-
-  usePortalWebSocket({
-    enabled: !!auth.user && !!auth.token && !!biosystem,
-    token: auth.token || '',
-    onMessage: handleWsMessage,
-    onConnect: () => {
-      setWsConnected(true);
-    },
-    onDisconnect: () => {
-      setWsConnected(false);
-    },
-    reconnectOnVisible: true,
-    maxReconnectAttempts: 10,
-  });
-
-  usePortalPolling({
-    enabled: !!auth.user && !!biosystem && !wsConnected,
-    intervalMs: 30000,
-    label: 'portal-biosystem-detail',
-    run: useCallback(async () => {
-      try {
-        await loadBiosystemAndDevices();
-      } finally {
-        // no-op
-      }
-    }, [loadBiosystemAndDevices]),
-    refreshOnVisible: true,
+  const {
+    biosystem,
+    setBiosystem,
+    attachedDevices,
+    allDevices,
+    latestByDevice,
+    isLoading,
+    error,
+    assignDeviceToBiosystem,
+    assignError,
+    clearAssignError,
+    isAssignMutating,
+  } = useBiosystemDetailData({
+    auth,
+    authedFetch,
+    coreApiBaseUrl,
+    biosystemId,
   });
 
   const activeTargets = useMemo(() => buildTargets(biosystem), [biosystem]);
@@ -421,60 +284,14 @@ export default function BiosystemDetailPage() {
     });
   }, [assignDeviceId, assignableDevices, showAssignModal]);
 
-  const handleAssignDevice = useCallback(async () => {
-    if (!auth.user || !coreApiBaseUrl || !biosystemId || !assignDeviceId) return;
+  async function handleAssignDevice() {
+    if (!assignDeviceId) return;
+    const success = await assignDeviceToBiosystem(assignDeviceId);
+    if (!success) return;
 
-    setIsAssignMutating(true);
-    setAssignError('');
-    setError('');
-
-    try {
-      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/devices`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ device_id: assignDeviceId }),
-      });
-      const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setAssignError(extractErrorMessage(payload, 'Failed to assign device to biosystem'));
-        return;
-      }
-
-      setShowAssignModal(false);
-      setAssignDeviceId('');
-      await loadBiosystemAndDevices();
-    } catch {
-      setAssignError('Failed to assign device to biosystem');
-    } finally {
-      setIsAssignMutating(false);
-    }
-  }, [assignDeviceId, auth.user, authedFetch, biosystemId, coreApiBaseUrl, loadBiosystemAndDevices]);
-
-  const handleUnassignDevice = useCallback(async (deviceId) => {
-    if (!auth.user || !coreApiBaseUrl || !biosystemId || !deviceId) return;
-
-    setUnassigningDeviceId(deviceId);
-    setError('');
-
-    try {
-      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/devices/${deviceId}`, {
-        method: 'DELETE',
-      });
-      const payload = await parseJsonSafe(response);
-
-      if (!response.ok) {
-        setError(extractErrorMessage(payload, 'Failed to unassign device from biosystem'));
-        return;
-      }
-
-      await loadBiosystemAndDevices();
-    } catch {
-      setError('Failed to unassign device from biosystem');
-    } finally {
-      setUnassigningDeviceId('');
-    }
-  }, [auth.user, authedFetch, biosystemId, coreApiBaseUrl, loadBiosystemAndDevices]);
+    setShowAssignModal(false);
+    setAssignDeviceId('');
+  }
 
   const activeProbeEntries = useMemo(() => {
     return attachedDevices.flatMap((device) => {
@@ -518,31 +335,55 @@ export default function BiosystemDetailPage() {
 
   const visibleCombinedChartPoints = activeProbeEntries.length > 0 ? combinedChartPoints : [];
 
-  useEffect(() => {
-    if (!coreApiBaseUrl || attachedDevices.length === 0) return;
+  const rangeConfig = useMemo(
+    () => RANGES.find((entry) => entry.key === range) || RANGES[3],
+    [range]
+  );
 
-    const devicesWithActiveProbes = attachedDevices
+  const devicesWithActiveProbes = useMemo(() => {
+    return attachedDevices
       .map((device) => ({
         deviceId: device.id,
         activeProbeKeys: (latestByDevice[device.id] || [])
           .filter((reading) => isOnline(reading?.timestamp))
-          .map((reading) => reading?.probe ?? '__legacy'),
+          .map((reading) => reading?.probe ?? '__legacy')
+          .sort(),
       }))
       .filter((entry) => entry.activeProbeKeys.length > 0);
+  }, [attachedDevices, latestByDevice]);
 
-    if (devicesWithActiveProbes.length === 0) return;
+  const chartFetchKey = useMemo(() => {
+    const probesKey = devicesWithActiveProbes
+      .map((entry) => `${entry.deviceId}:${entry.activeProbeKeys.join(',')}`)
+      .sort()
+      .join('|');
+    return `${range}|${probesKey}`;
+  }, [devicesWithActiveProbes, range]);
 
-    const rangeConfig = RANGES.find((entry) => entry.key === range) || RANGES[3];
-    const from = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+  useEffect(() => {
+    if (!coreApiBaseUrl || attachedDevices.length === 0) return;
+    const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+
+    if (devicesWithActiveProbes.length === 0) {
+      chartFetchKeyRef.current = chartFetchKey;
+      return;
+    }
+
+    if (chartFetchKeyRef.current === chartFetchKey) return;
+
+    chartFetchKeyRef.current = chartFetchKey;
     let cancelled = false;
+    const shouldShowLoader = !hasLoadedChartOnce;
 
     (async () => {
-      setIsLoadingChart(true);
+      if (shouldShowLoader) {
+        setIsLoadingChart(true);
+      }
       try {
         const seriesList = await Promise.all(
           devicesWithActiveProbes.map(async ({ deviceId, activeProbeKeys }) => {
             try {
-              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(from)}&limit=5000`;
+              const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000`;
               const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
               return buildChartPoints(records, new Set(activeProbeKeys));
             } catch {
@@ -553,9 +394,10 @@ export default function BiosystemDetailPage() {
 
         if (!cancelled) {
           setCombinedChartPoints(buildCombinedChartPoints(seriesList));
+          setHasLoadedChartOnce(true);
         }
       } finally {
-        if (!cancelled) {
+        if (!cancelled && shouldShowLoader) {
           setIsLoadingChart(false);
         }
       }
@@ -564,7 +406,36 @@ export default function BiosystemDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [attachedDevices, authedFetch, coreApiBaseUrl, latestByDevice, range]);
+  }, [attachedDevices.length, authedFetch, chartFetchKey, coreApiBaseUrl, devicesWithActiveProbes, hasLoadedChartOnce, rangeConfig.hours]);
+
+  useEffect(() => {
+    if (devicesWithActiveProbes.length === 0) return;
+    const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
+
+    const incrementalSeriesList = devicesWithActiveProbes.map(({ deviceId, activeProbeKeys }) => {
+      const activeProbeSet = new Set(activeProbeKeys);
+      const readings = latestByDevice[deviceId] || [];
+
+      return readings
+        .filter((reading) => {
+          if (!isOnline(reading?.timestamp)) return false;
+          const probeKey = reading?.probe ?? '__legacy';
+          return activeProbeSet.has(probeKey);
+        })
+        .map((reading) => ({
+          timestamp: reading?.timestamp,
+          ...extractNumericMeasurements(reading?.measurements),
+        }))
+        .filter((point) => point?.timestamp);
+    });
+
+    const incomingPoints = buildCombinedChartPoints(incrementalSeriesList);
+    if (incomingPoints.length === 0) return;
+
+    queueMicrotask(() => {
+      setCombinedChartPoints((previous) => mergeCombinedChartPoints(previous, incomingPoints, fromIso));
+    });
+  }, [devicesWithActiveProbes, latestByDevice, rangeConfig.hours]);
 
   if (auth.isLoading || isLoading) {
     return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystem...</div>;
@@ -655,225 +526,51 @@ export default function BiosystemDetailPage() {
           />
         ))}
 
-      <section className={styles.attachedDevicesSection}>
-        <h2 className={styles.attachedDevicesTitle}>Active Probe Metrics</h2>
-        {activeProbeEntries.length === 0 ? (
-          <div className={styles.noDataState}>
-            <p className={styles.noDataStateTitle}>No active probes</p>
-            <p className={styles.noDataStateSub}>Active probes will appear here as soon as fresh telemetry arrives.</p>
-          </div>
-        ) : (
-          <div className={styles.probeStack}>
-            {activeProbeEntries.map((entry) => (
-              <section key={entry.key} className={styles.probeBlock}>
-                <div className={styles.probeBlockHeader}>
-                  <span className={styles.probeBlockTitle}>
-                    <MdOutlineSensors aria-hidden="true" /> {entry.probeLabel}
-                  </span>
-                  <span className={styles.probeBlockTime}>
-                    {entry.device.label || entry.device.device_type}
-                    {entry.timestamp ? ` · ${relativeTime(entry.timestamp)}` : ''}
-                  </span>
-                </div>
-                {entry.orderedKeys.length === 0 ? (
-                  <p className={styles.message}>No numeric readings.</p>
-                ) : (
-                  <div className={styles.biosystemMetricsRow}>
-                    {entry.orderedKeys.map((metric) => (
-                      <MetricCard
-                        key={`${entry.key}:${metric}`}
-                        icon={getMetricIcon(metric)}
-                        metricKey={metric}
-                        label={toMetricLabel(metric)}
-                        value={entry.metrics[metric]}
-                        unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}
-                        unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
-                        target={activeTargets?.[metric.toLowerCase()]}
-                        format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-            ))}
-          </div>
-        )}
-      </section>
+      <ActiveProbeMetricsSection
+        activeProbeEntries={activeProbeEntries}
+        activeTargets={activeTargets}
+        getMetricIcon={getMetricIcon}
+        toMetricLabel={toMetricLabel}
+        relativeTime={relativeTime}
+      />
 
-      <section className={styles.attachedDevicesSection}>
-        <h2 className={styles.attachedDevicesTitle}>Temperature & Humidity Trend</h2>
-        <article className={styles.chartCard}>
-          <header className={styles.chartHead}>
-            <div>
-              <p className={styles.panelTitle}>Combined active probe telemetry</p>
-              <p className={styles.chartSub}>
-                {activeProbeEntries.length} active {activeProbeEntries.length === 1 ? 'probe' : 'probes'}
-                {lastActiveProbeReading ? ` · Last reading ${new Date(lastActiveProbeReading).toLocaleString('hr-HR')}` : ''}
-              </p>
-            </div>
-            <div className={styles.rangeRow} role="tablist" aria-label="Time range">
-              {RANGES.map((option) => (
-                <button
-                  key={option.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={range === option.key}
-                  onClick={() => setRange(option.key)}
-                  className={`${styles.rangeButton} ${range === option.key ? styles.rangeButtonActive : ''}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-          </header>
-          {isLoadingChart ? (
-            <p className={styles.message}>Loading telemetry...</p>
-          ) : visibleCombinedChartPoints.length === 0 ? (
-            <p className={styles.message}>No temperature or humidity telemetry in the selected range.</p>
-          ) : (
-            <TelemetryChart points={visibleCombinedChartPoints} targets={activeTargets} height={320} />
-          )}
-        </article>
-      </section>
+      <CombinedTelemetrySection
+        activeProbeEntries={activeProbeEntries}
+        lastActiveProbeReading={lastActiveProbeReading}
+        ranges={RANGES}
+        range={range}
+        onChangeRange={setRange}
+        isLoadingChart={isLoadingChart}
+        visibleCombinedChartPoints={visibleCombinedChartPoints}
+        activeTargets={activeTargets}
+      />
 
-      <section className={styles.attachedDevicesSection}>
-        <div className={styles.attachedDevicesHeader}>
-          <h2 className={styles.attachedDevicesTitle}>Attached Devices</h2>
-          <div className={styles.attachedDevicesActions}>
-            <button
-              type="button"
-              className={styles.bsPrimaryBtn}
-              onClick={() => {
-                setAssignError('');
-                setShowAssignModal(true);
-              }}
-            >
-              <FiLink2 size={14} aria-hidden="true" />
-              <span>Add Device</span>
-            </button>
-          </div>
-        </div>
-        {attachedDevices.length === 0 ? (
-          <div className={styles.noDataState}>
-            <p className={styles.noDataStateTitle}>No devices assigned</p>
-            <p className={styles.noDataStateSub}>Pair a device and assign it to this biosystem.</p>
-          </div>
-        ) : (
-          <div className={styles.deviceTiles}>
-            {attachedDevices.map((d) => (
-              <div key={d.id} className={styles.attachedDeviceCard}>
-                <DeviceTile
-                  device={d}
-                  biosystemMap={{ [biosystem.id]: biosystem }}
-                  isOnline={isOnline}
-                  relativeTime={relativeTime}
-                />
-                
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <AttachedDevicesSection
+        attachedDevices={attachedDevices}
+        biosystem={biosystem}
+        onOpenAssignModal={() => {
+          clearAssignError();
+          setShowAssignModal(true);
+        }}
+        isOnline={isOnline}
+        relativeTime={relativeTime}
+      />
 
-      {showAssignModal ? (
-        <div
-          className={styles.deviceModalOverlay}
-          onClick={(event) => {
-            if (event.target === event.currentTarget && !isAssignMutating) {
-              setShowAssignModal(false);
-              setAssignError('');
-            }
-          }}
-        >
-          <div
-            className={styles.deviceConfirmModal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="assign-device-title"
-            aria-describedby="assign-device-description"
-          >
-            <header className={styles.deviceConfirmModalHeader}>
-              <div className={styles.deviceConfirmModalTitleWrap}>
-                <span className={styles.deviceConfirmModalIcon}>
-                  <FiLink2 size={16} aria-hidden="true" />
-                </span>
-                <div>
-                  <p id="assign-device-title" className={styles.panelTitle}>Assign Device</p>
-                  <p className={styles.deviceConfirmModalKicker}>Attach an active claimed device</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.ghostButton}
-                onClick={() => {
-                  setShowAssignModal(false);
-                  setAssignError('');
-                }}
-                aria-label="Close dialog"
-                disabled={isAssignMutating}
-              >
-                <FiX aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className={styles.deviceConfirmModalBody}>
-              {assignableDevices.length === 0 ? (
-                <p id="assign-device-description" className={styles.deviceConfirmModalText}>
-                  There are no eligible devices to assign. Claim a device first, and ensure it is active and not already assigned to another biosystem.
-                </p>
-              ) : (
-                <>
-                  <p id="assign-device-description" className={styles.deviceConfirmModalText}>
-                    Select one of your unassigned active devices and attach it to this biosystem.
-                  </p>
-                  <label className={styles.bsField}>
-                    <span className={styles.bsLabel}>Available device</span>
-                    <select
-                      className={styles.bsSelect}
-                      value={assignDeviceId}
-                      onChange={(event) => setAssignDeviceId(event.target.value)}
-                      disabled={isAssignMutating}
-                    >
-                      {assignableDevices.map((device) => (
-                        <option key={device.id} value={device.id}>
-                          {device.label || device.device_type} ({device.device_type})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              )}
-
-              {assignError ? <p className={styles.message}>{assignError}</p> : null}
-
-              <div className={styles.deviceConfirmModalActions}>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => {
-                    setShowAssignModal(false);
-                    setAssignError('');
-                  }}
-                  disabled={isAssignMutating}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className={styles.ghostButton}
-                  onClick={() => {
-                    void handleAssignDevice();
-                  }}
-                  disabled={isAssignMutating || assignableDevices.length === 0 || !assignDeviceId}
-                >
-                  <FiLink2 size={14} aria-hidden="true" />
-                  <span>{isAssignMutating ? 'Assigning...' : 'Assign Device'}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <AssignDeviceModal
+        show={showAssignModal}
+        isAssignMutating={isAssignMutating}
+        assignableDevices={assignableDevices}
+        assignDeviceId={assignDeviceId}
+        onAssignDeviceIdChange={setAssignDeviceId}
+        onClose={() => {
+          setShowAssignModal(false);
+          clearAssignError();
+        }}
+        onAssign={() => {
+          void handleAssignDevice();
+        }}
+        assignError={assignError}
+      />
 
     </div>
   );
