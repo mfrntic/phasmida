@@ -32,15 +32,16 @@ export function usePortalWebSocket({
 
   const getWsUrl = () => {
     if (typeof window === 'undefined') return null;
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const pageProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
     // Use the same base URL source as other portal API calls.
     const apiBase = getCoreApiBaseUrl();
     if (apiBase && apiBase.startsWith('http')) {
       const url = new URL(apiBase);
+      const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       return `${protocol}//${url.host}/ws/portal?token=${encodeURIComponent(token)}`;
     }
-    return `${protocol}//${host}/ws/portal?token=${encodeURIComponent(token)}`;
+    return `${pageProtocol}//${host}/ws/portal?token=${encodeURIComponent(token)}`;
   };
 
   const calculateBackoff = () => {
@@ -80,7 +81,8 @@ export function usePortalWebSocket({
 
       socketRef.current.onerror = (event) => {
         const readyState = socketRef.current ? socketRef.current.readyState : null;
-        console.warn('[PortalWS] WebSocket error:', { event, readyState, url: wsUrl });
+        const safeUrl = wsUrl ? wsUrl.split('?')[0] : null;
+        console.warn('[PortalWS] WebSocket error:', { event, readyState, url: safeUrl });
       };
 
       socketRef.current.onclose = (event) => {
