@@ -7,7 +7,6 @@ import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { relativeTime } from '../biosystems/utils';
 import AddCareEntryModal from './AddCareEntryModal';
 import styles from '../portal.module.css';
-import { usePortalPolling } from '@/lib/use-portal-polling';
 
 const PANEL_LIMIT = 5;
 
@@ -53,13 +52,6 @@ export default function CareLogPanel({ biosystemId }) {
       void fetchEntries().finally(() => setIsLoading(false));
     });
   }, [fetchEntries]);
-
-  usePortalPolling({
-    enabled: !!biosystemId,
-    intervalMs: 30000,
-    run: fetchEntries,
-    refreshOnVisible: true,
-  });
 
   const handleSuccess = useCallback((newEntry) => {
     if (newEntry && newEntry.id) {

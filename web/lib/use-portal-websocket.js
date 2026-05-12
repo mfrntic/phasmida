@@ -135,10 +135,7 @@ export function usePortalWebSocket({
     connect();
 
     return () => {
-      // Don't fully disconnect on unmount; just cleanup timeouts
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
+      disconnect();
     };
   }, [enabled, token]);
 
@@ -161,7 +158,6 @@ export function usePortalWebSocket({
   }, [enabled, reconnectOnVisible]);
 
   return {
-    isConnected: socketRef.current !== null && socketRef.current.readyState === WebSocket.OPEN,
     send: sendMessage,
     disconnect,
   };

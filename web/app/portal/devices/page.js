@@ -35,14 +35,12 @@ export default function PortalDevicesPage() {
   const [devices, setDevices] = useState([]);
   const [biosystems, setBiosystems] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
   const [showClaimModal, setShowClaimModal] = useState(false);
   const [claimError, setClaimError] = useState('');
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
-  const fallbackPollTimeoutRef = useRef(null);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -89,28 +87,15 @@ export default function PortalDevicesPage() {
     }
   }, [loadData]);
 
-  const { isConnected } = usePortalWebSocket({
+  usePortalWebSocket({
     enabled: !!auth.user && !!auth.token && devices.length > 0,
     token: auth.token || '',
     onMessage: handleWsMessage,
     onConnect: () => {
       setWsConnected(true);
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-        fallbackPollTimeoutRef.current = null;
-      }
     },
     onDisconnect: () => {
       setWsConnected(false);
-      if (auth.user && devices.length > 0) {
-        fallbackPollTimeoutRef.current = setTimeout(() => {
-          setIsRefreshing(true);
-          void loadData().finally(() => setIsRefreshing(false));
-          fallbackPollTimeoutRef.current = setInterval(() => {
-            void loadData();
-          }, 30000);
-        }, 5000);
-      }
     },
     reconnectOnVisible: true,
     maxReconnectAttempts: 10,
@@ -129,15 +114,6 @@ export default function PortalDevicesPage() {
     }, [loadData]),
     refreshOnVisible: true,
   });
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const handleClaim = useCallback(async (pairing_code) => {
     if (!coreApiBaseUrl) return;

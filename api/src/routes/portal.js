@@ -1,7 +1,7 @@
 'use strict'
 
 const { ObjectId } = require('mongodb')
-const portalUpdates = require('../../services/portal-updates')
+const portalUpdates = require('../services/portal-updates')
 
 /**
  * Portal WebSocket Routes

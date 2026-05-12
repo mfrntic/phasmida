@@ -103,7 +103,7 @@ class PortalUpdates {
    * @param {string} biosystemId - Biosystem ID
    * @param {object} entry - Care log entry object
    */
-  notifyCareLodEntry (userId, biosystemId, entry) {
+  notifyCareLogEntry (userId, biosystemId, entry) {
     this.send(userId, {
       type: 'care_log_added',
       payload: { biosystemId, entry },

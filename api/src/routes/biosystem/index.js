@@ -3,11 +3,28 @@
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = require('../../schemas/biosystem')
+const portalUpdates = require('../../services/portal-updates')
 
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
   const alertService = fastify.alertService
+
+  function broadcastBiosystemUpdate (ownerId, biosystemId, patch = {}) {
+    if (!ownerId || !biosystemId) return
+    portalUpdates.notifyBiosystemUpdated(String(ownerId), String(biosystemId), {
+      id: String(biosystemId),
+      ...patch
+    })
+  }
+
+  function broadcastDeviceUpdate (ownerId, deviceId, patch = {}) {
+    if (!ownerId || !deviceId) return
+    portalUpdates.notifyDeviceUpdated(String(ownerId), String(deviceId), {
+      id: String(deviceId),
+      ...patch
+    })
+  }
 
   fastify.post('/', {
     preHandler: fastify.verifyUserJwt,
@@ -80,6 +97,11 @@ async function biosystemRoutes (fastify) {
     if (alertService && Array.isArray(targets) && targets.length > 0) {
       await syncManagedRulesForBiosystemDevices(alertService, devices(), result.insertedId, owner_id, targets)
     }
+
+    broadcastBiosystemUpdate(owner_id, result.insertedId, {
+      label: resolvedLabel,
+      updated_at: now
+    })
 
     reply.code(201)
     return {
@@ -272,6 +294,11 @@ async function biosystemRoutes (fastify) {
       await syncManagedRulesForBiosystemDevices(alertService, devices(), biosystemId, owner_id, result.targets)
     }
 
+    broadcastBiosystemUpdate(owner_id, result._id, {
+      label: result.label ?? result.name,
+      updated_at: result.updated_at
+    })
+
     return {
       id: result._id,
       label: result.label ?? result.name,
@@ -326,6 +353,12 @@ async function biosystemRoutes (fastify) {
     if (alertService) {
       await Promise.all(assignedDevices.map(device => alertService.removeManagedTargetRulesForDevice(device._id, owner_id)))
     }
+
+    assignedDevices.forEach((device) => {
+      broadcastDeviceUpdate(owner_id, device._id, { biosystem_id: null })
+    })
+
+    broadcastBiosystemUpdate(owner_id, biosystemId, { deleted: true })
 
     await systems().deleteOne({ _id: biosystemId, owner_id })
 
@@ -399,6 +432,9 @@ async function biosystemRoutes (fastify) {
       await alertService.upsertManagedTargetRulesForDevice(deviceId, owner_id, biosystem.targets)
     }
 
+    broadcastDeviceUpdate(owner_id, result._id, { biosystem_id: result.biosystem_id })
+    broadcastBiosystemUpdate(owner_id, biosystemId, { updated_at: new Date() })
+
     return { id: result._id, biosystem_id: result.biosystem_id }
   })
 
@@ -445,6 +481,9 @@ async function biosystemRoutes (fastify) {
     if (alertService) {
       await alertService.removeManagedTargetRulesForDevice(deviceId, owner_id)
     }
+
+    broadcastDeviceUpdate(owner_id, result._id, { biosystem_id: null })
+    broadcastBiosystemUpdate(owner_id, biosystemId, { updated_at: new Date() })
 
     reply.code(204).send()
   })

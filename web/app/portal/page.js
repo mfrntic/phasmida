@@ -22,6 +22,7 @@ import TerrariumSwitcher from './components/TerrariumSwitcher';
 import Spinner from './components/Spinner';
 import { isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
+import { mergeProbeReadings } from './utils/telemetry';
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -70,34 +71,6 @@ function extractNumericMeasurements(measurements) {
   return out;
 }
 
-function mergeProbeReadings(currentReadings, incomingReadings) {
-  const current = Array.isArray(currentReadings) ? currentReadings : [];
-  const incoming = Array.isArray(incomingReadings) ? incomingReadings : [];
-  if (incoming.length === 0) return current;
-
-  const map = new Map();
-  current.forEach((reading) => {
-    const key = reading?.probe ?? '__legacy';
-    map.set(key, reading);
-  });
-
-  incoming.forEach((reading) => {
-    if (!reading || typeof reading !== 'object') return;
-    const key = reading?.probe ?? '__legacy';
-    const prev = map.get(key) || {};
-    map.set(key, {
-      ...prev,
-      ...reading,
-      measurements: {
-        ...(prev.measurements || {}),
-        ...(reading.measurements || {}),
-      },
-    });
-  });
-
-  return Array.from(map.values());
-}
-
 function buildTargets(biosystem) {
   if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
     return DEFAULT_TARGETS;
@@ -131,11 +104,9 @@ export default function PortalHomePage() {
   const [alerts, setAlerts] = useState([]);
   const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
-  const fallbackPollTimeoutRef = useRef(null);
 
   const loadOverview = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -233,31 +204,15 @@ export default function PortalHomePage() {
     }
   }, [loadOverview]);
 
-  const { isConnected } = usePortalWebSocket({
+  usePortalWebSocket({
     enabled: !!auth.user && !!auth.token && biosystems.length > 0,
     token: auth.token || '',
     onMessage: handleWsMessage,
     onConnect: () => {
       setWsConnected(true);
-      // Clear any pending fallback polling
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-        fallbackPollTimeoutRef.current = null;
-      }
     },
     onDisconnect: () => {
       setWsConnected(false);
-      // Schedule fallback polling if WS is not working
-      if (auth.user && biosystems.length > 0) {
-        fallbackPollTimeoutRef.current = setTimeout(() => {
-          setIsRefreshing(true);
-          void loadOverview().finally(() => setIsRefreshing(false));
-          // Continue polling every 30s if WS is down
-          fallbackPollTimeoutRef.current = setInterval(() => {
-            void loadOverview();
-          }, 30000);
-        }, 5000); // Wait 5s before falling back to polling
-      }
     },
     reconnectOnVisible: true,
     maxReconnectAttempts: 10,
@@ -276,15 +231,6 @@ export default function PortalHomePage() {
     }, [loadOverview]),
     refreshOnVisible: true,
   });
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-      }
-    };
-  }, []);
 
   const dismissAlert = useCallback(async (alertId) => {
     if (!alertId || !coreApiBaseUrl) return;

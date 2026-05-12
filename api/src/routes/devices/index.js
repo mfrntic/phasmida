@@ -4,6 +4,7 @@ const { randomBytes, randomUUID } = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { deviceClaimResponse, deviceListItem, deviceDetailItem } = require('../../schemas/device')
+const portalUpdates = require('../../services/portal-updates')
 
 const RGB_COMMAND_TTL_MS = 30000
 const RGB_CONFIRM_WINDOW_MS = 60000
@@ -112,6 +113,14 @@ async function deviceRoutes (fastify) {
   const deviceApiKeys = () => fastify.mongo.db.collection('device_api_keys')
   const alertService = fastify.alertService
 
+  function broadcastDeviceUpdate (ownerId, deviceId, patch = {}) {
+    if (!ownerId || !deviceId) return
+    portalUpdates.notifyDeviceUpdated(String(ownerId), String(deviceId), {
+      id: String(deviceId),
+      ...patch
+    })
+  }
+
   async function syncClaimedDeviceApiKey ({ device, ownerId, now }) {
     if (!device || !device.api_key) return
 
@@ -198,6 +207,11 @@ async function deviceRoutes (fastify) {
 
     if (claimed) {
       await syncClaimedDeviceApiKey({ device: claimed, ownerId: owner_id, now })
+      broadcastDeviceUpdate(owner_id, claimed._id, {
+        status: claimed.status,
+        biosystem_id: claimed.biosystem_id ?? null,
+        claimed_at: now
+      })
       return {
         id: claimed._id,
         device_type: claimed.device_type,
@@ -230,6 +244,11 @@ async function deviceRoutes (fastify) {
       }
 
       await syncClaimedDeviceApiKey({ device: owned, ownerId: owner_id, now })
+      broadcastDeviceUpdate(owner_id, owned._id, {
+        status: owned.status,
+        biosystem_id: owned.biosystem_id ?? null,
+        claimed_at: owned.claimed_at ?? now
+      })
 
       return {
         id: owned._id,
@@ -392,6 +411,14 @@ async function deviceRoutes (fastify) {
       }
     )
 
+    broadcastDeviceUpdate(device.owner_id, device._id, {
+      capabilities: {
+        lighting: {
+          rgbStatus: 'pending_verification'
+        }
+      }
+    })
+
     await fastify.mongo.db.collection('command_log').updateOne(
       { cmdId },
       {
@@ -475,6 +502,14 @@ async function deviceRoutes (fastify) {
         }
       }
     )
+
+    broadcastDeviceUpdate(device.owner_id, device._id, {
+      capabilities: {
+        lighting: {
+          rgbStatus: 'unknown'
+        }
+      }
+    })
 
     reply.code(204).send()
   })
@@ -1005,6 +1040,14 @@ async function deviceRoutes (fastify) {
       }
     )
 
+    broadcastDeviceUpdate(device.owner_id, device._id, {
+      capabilities: {
+        lighting: {
+          rgbStatus: 'unknown'
+        }
+      }
+    })
+
     reply.code(204).send()
   })
 
@@ -1084,6 +1127,11 @@ async function deviceRoutes (fastify) {
       return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
     }
 
+    broadcastDeviceUpdate(owner_id, result._id, {
+      hide_inactive_units: result.hide_inactive_units ?? true,
+      label: result.label ?? null
+    })
+
     return {
       id: result._id,
       hide_inactive_units: result.hide_inactive_units ?? true,
@@ -1131,6 +1179,12 @@ async function deviceRoutes (fastify) {
       await alertService.removeManagedTargetRulesForDevice(_id, owner_id)
     }
 
+    broadcastDeviceUpdate(owner_id, _id, {
+      owner_id: null,
+      biosystem_id: null,
+      claimed_at: null
+    })
+
     reply.code(204).send()
   })
 
@@ -1169,6 +1223,11 @@ async function deviceRoutes (fastify) {
     if (!result) {
       return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
     }
+
+    broadcastDeviceUpdate(owner_id, result._id, {
+      mac_address: null,
+      bound_at: null
+    })
 
     reply.code(204).send()
   })

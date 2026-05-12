@@ -22,6 +22,7 @@ import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
 import { usePortalPolling } from '@/lib/use-portal-polling';
+import { mergeProbeReadings } from '../../utils/telemetry';
 
 
 const RANGES = [
@@ -65,34 +66,6 @@ function extractNumericMeasurements(measurements) {
   }
 
   return result;
-}
-
-function mergeProbeReadings(currentReadings, incomingReadings) {
-  const current = Array.isArray(currentReadings) ? currentReadings : [];
-  const incoming = Array.isArray(incomingReadings) ? incomingReadings : [];
-  if (incoming.length === 0) return current;
-
-  const map = new Map();
-  current.forEach((reading) => {
-    const key = reading?.probe ?? '__legacy';
-    map.set(key, reading);
-  });
-
-  incoming.forEach((reading) => {
-    if (!reading || typeof reading !== 'object') return;
-    const key = reading?.probe ?? '__legacy';
-    const prev = map.get(key) || {};
-    map.set(key, {
-      ...prev,
-      ...reading,
-      measurements: {
-        ...(prev.measurements || {}),
-        ...(reading.measurements || {}),
-      },
-    });
-  });
-
-  return Array.from(map.values());
 }
 
 function getRgbStatus(device) {
@@ -213,12 +186,10 @@ export default function PhysicalDeviceDetailPage() {
   const [probeIsActiveByKey, setProbeIsActiveByKey] = useState({});
   const [telemetryByProbe, setTelemetryByProbe] = useState({});
   const [isLoading, setIsLoading] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingChart, setIsLoadingChart] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
-  const fallbackPollTimeoutRef = useRef(null);
   // Stable probe list for chart — updated silently, avoids chart re-fetch on every poll
   const probeListRef = useRef([]);
   const [activeProbeKey, setActiveProbeKey] = useState(null);
@@ -489,28 +460,15 @@ export default function PhysicalDeviceDetailPage() {
     }
   }, [deviceId, loadData]);
 
-  const { isConnected } = usePortalWebSocket({
+  usePortalWebSocket({
     enabled: !!auth.user && !!auth.token && !!device,
     token: auth.token || '',
     onMessage: handleWsMessage,
     onConnect: () => {
       setWsConnected(true);
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-        fallbackPollTimeoutRef.current = null;
-      }
     },
     onDisconnect: () => {
       setWsConnected(false);
-      if (auth.user && device) {
-        fallbackPollTimeoutRef.current = setTimeout(() => {
-          setIsRefreshing(true);
-          void loadData().finally(() => setIsRefreshing(false));
-          fallbackPollTimeoutRef.current = setInterval(() => {
-            void loadData();
-          }, 30000);
-        }, 5000);
-      }
     },
     reconnectOnVisible: true,
     maxReconnectAttempts: 10,
@@ -529,15 +487,6 @@ export default function PhysicalDeviceDetailPage() {
     }, [loadData]),
     refreshOnVisible: true,
   });
-
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (fallbackPollTimeoutRef.current) {
-        clearTimeout(fallbackPollTimeoutRef.current);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (!showRgbModal) return;
