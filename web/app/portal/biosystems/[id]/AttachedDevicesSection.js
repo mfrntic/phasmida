@@ -16,11 +16,11 @@ export default function AttachedDevicesSection({
     <section className={styles.attachedDevicesSection}>
       <SectionHeaderRow
         title="Attached Devices"
-        middleContent={(
+        rightContent={(
           <div className={styles.attachedDevicesActions}>
             <button
               type="button"
-              className={styles.bsPrimaryBtn}
+              className={`${styles.bsPrimaryBtn} ${styles.bsPrimaryBtnSmall}`}
               onClick={onOpenAssignModal}
             >
               <FiLink2 size={14} aria-hidden="true" />

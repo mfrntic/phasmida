@@ -5,6 +5,7 @@ import styles from '../portal.module.css';
 export default function SectionHeaderRow({
   title,
   label,
+  rightContent = null,
   leftContent = null,
   middleContent = null,
   wrapperClassName = '',
@@ -23,7 +24,11 @@ export default function SectionHeaderRow({
         </h2>
       ) : null)}
       {middleContent}
-      <span className={styles.tabRowLabel} aria-hidden="true">{label || title}</span>
+      {rightContent ? (
+        <div className={styles.sectionHeaderRightContent}>{rightContent}</div>
+      ) : label ? (
+        <span className={styles.tabRowLabel} aria-hidden="true">{label}</span>
+      ) : null}
     </div>
   );
 }

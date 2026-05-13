@@ -76,19 +76,37 @@ function getRgbStatus(device) {
 async function fetchAllTelemetryPages(authedFetch, baseUrl) {
   const allRecords = [];
   let cursor = null;
-  do {
+  const seenCursors = new Set();
+  const maxPages = 100;
+  let pagesFetched = 0;
+
+  while (pagesFetched < maxPages) {
+    if (cursor) {
+      if (seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    }
+
     const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
     let r, p;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
-      r = await authedFetch(url);
+      r = await authedFetch(url, { signal: controller.signal });
       p = await r.json();
     } catch {
       break;
+    } finally {
+      clearTimeout(timeoutId);
     }
     if (!r.ok || !Array.isArray(p?.data)) break;
     allRecords.push(...p.data);
-    cursor = p.nextCursor ?? null;
-  } while (cursor);
+    pagesFetched += 1;
+
+    const nextCursor = p.nextCursor ?? null;
+    if (!nextCursor || nextCursor === cursor) break;
+    cursor = nextCursor;
+  }
+
   return allRecords;
 }
 
