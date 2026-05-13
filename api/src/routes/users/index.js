@@ -420,6 +420,7 @@ async function userRoutes (fastify) {
     type: 'object',
     properties: {
       id: { type: 'string' },
+      api_key: { type: ['string', 'null'] },
       label: { type: ['string', 'null'] },
       status: { type: 'string' },
       device_type: { type: ['string', 'null'] },

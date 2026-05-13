@@ -14,6 +14,7 @@ function toUserView (doc) {
   if (!doc) return null
   return {
     id: String(doc._id),
+    api_key: doc.api_key || null,
     label: doc.label || null,
     status: doc.status,
     device_type: doc.device_type || null,

@@ -115,8 +115,7 @@ test('POST /users/me/api-keys creates a key and returns plaintext once', async (
   const lb = list.json()
   assert.equal(lb.active_count, 1)
   assert.equal(lb.items.length, 1)
-  // Plaintext key must NOT appear in subsequent list responses
-  assert.equal(lb.items[0].api_key, undefined)
+  assert.match(lb.items[0].api_key, /^[0-9a-f]{64}$/)
 })
 
 test('POST /users/me/api-keys enforces free quota (1)', async () => {

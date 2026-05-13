@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiCheck, FiCopy, FiKey, FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -49,6 +49,7 @@ export default function PortalAdminApiKeysPage() {
   const [issueError, setIssueError] = useState('');
   const [isIssuing, setIsIssuing] = useState(false);
   const [revealed, setRevealed] = useState(null);
+  const [copiedField, setCopiedField] = useState(null);
 
   // Change plan
   const [isPlanOpen, setIsPlanOpen] = useState(false);
@@ -179,6 +180,22 @@ export default function PortalAdminApiKeysPage() {
     }
   }
 
+  async function copyApiKey(value, fieldKey) {
+    if (!value || !navigator?.clipboard?.writeText) {
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(fieldKey);
+      window.setTimeout(() => {
+        setCopiedField((current) => (current === fieldKey ? null : current));
+      }, 1500);
+    } catch {
+      setCopiedField(null);
+    }
+  }
+
   if (!isAdmin) {
     return <section className={styles.content}><p className={styles.message}>Admin access required.</p></section>;
   }
@@ -243,7 +260,7 @@ export default function PortalAdminApiKeysPage() {
           <table className={styles.table} style={{ width: '100%' }}>
             <thead>
               <tr>
-                <th>Label</th>
+                <th>API Key</th>
                 <th>Owner</th>
                 <th>Status</th>
                 <th>Created</th>
@@ -255,7 +272,26 @@ export default function PortalAdminApiKeysPage() {
                 <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys.</td></tr>
               ) : items.map((k) => (
                 <tr key={k.id}>
-                  <td>{k.label || '—'}</td>
+                  <td>
+                    <div className={styles.tableMacTile}>
+                      <span className={`${styles.tableMonoCell} ${styles.tableMacValue}`} title={k.api_key || '—'}>
+                        {k.api_key || '—'}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.tableMacCopyButton}
+                        disabled={!k.api_key}
+                        onClick={() => copyApiKey(k.api_key, `admin-api-key-${k.id}`)}
+                        aria-label={copiedField === `admin-api-key-${k.id}` ? 'Copied API key' : 'Copy API key'}
+                      >
+                        {copiedField === `admin-api-key-${k.id}` ? (
+                          <FiCheck aria-hidden="true" />
+                        ) : (
+                          <FiCopy aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  </td>
                   <td>{k.owner_email || (k.owner_user_id ? <code>{k.owner_user_id}</code> : <em>system</em>)}</td>
                   <td><span className={styles.badge} data-status={k.status}>{k.status}</span></td>
                   <td>{formatDate(k.created_at)}</td>

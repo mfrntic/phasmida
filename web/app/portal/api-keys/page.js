@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiCheck, FiCopy, FiKey, FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -52,6 +52,7 @@ export default function PortalApiKeysPage() {
   const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [revealed, setRevealed] = useState(null); // { api_key, key }
+  const [copiedField, setCopiedField] = useState(null);
 
   const [revokeId, setRevokeId] = useState(null);
   const [isRevoking, setIsRevoking] = useState(false);
@@ -144,6 +145,19 @@ export default function PortalApiKeysPage() {
     }
   }
 
+  async function copyApiKey(value, fieldKey) {
+    if (!value || !navigator?.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(fieldKey);
+      window.setTimeout(() => {
+        setCopiedField((current) => (current === fieldKey ? null : current));
+      }, 1500);
+    } catch {
+      setCopiedField(null);
+    }
+  }
+
   if (isLoading) {
     return (
       <section className={styles.content}>
@@ -218,7 +232,7 @@ export default function PortalApiKeysPage() {
         <table className={styles.table} style={{ width: '100%' }}>
           <thead>
             <tr>
-              <th>Label</th>
+              <th>API Key</th>
               <th>Status</th>
               <th>Created</th>
               <th style={{ textAlign: 'right' }}>Actions</th>
@@ -229,7 +243,26 @@ export default function PortalApiKeysPage() {
               <tr><td colSpan={4} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys yet.</td></tr>
             ) : data.items.map((k) => (
               <tr key={k.id}>
-                <td>{k.label || '—'}</td>
+                <td>
+                  <div className={styles.tableMacTile}>
+                    <span className={`${styles.tableMonoCell} ${styles.tableMacValue}`} title={k.api_key || '—'}>
+                      {k.api_key || '—'}
+                    </span>
+                    <button
+                      type="button"
+                      className={styles.tableMacCopyButton}
+                      disabled={!k.api_key}
+                      onClick={() => copyApiKey(k.api_key, `api-key-${k.id}`)}
+                      aria-label={copiedField === `api-key-${k.id}` ? 'Copied API key' : 'Copy API key'}
+                    >
+                      {copiedField === `api-key-${k.id}` ? (
+                        <FiCheck aria-hidden="true" />
+                      ) : (
+                        <FiCopy aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </td>
                 <td>
                   <span className={styles.badge} data-status={k.status}>{k.status}</span>
                 </td>
