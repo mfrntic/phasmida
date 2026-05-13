@@ -21,7 +21,10 @@ function toUserView (doc) {
     notes: doc.notes || null,
     created_at: doc.created_at || null,
     revoked_at: doc.revoked_at || null,
-    bound_device_id: doc.bound_device_id ? String(doc.bound_device_id) : null
+    bound_device_id: doc.bound_device_id ? String(doc.bound_device_id) : null,
+    bound_device_label: doc.bound_device_label || null,
+    bound_device_status: doc.bound_device_status || null,
+    bound_device_type: doc.bound_device_type || null
   }
 }
 
@@ -38,8 +41,27 @@ function toAdminView (doc, owner) {
 
 function buildApiKeyService (fastify) {
   const keys = () => fastify.mongo.db.collection('api_keys')
+  const devices = () => fastify.mongo.db.collection('devices')
   const users = () => fastify.mongo.db.collection('users')
   const audit = () => fastify.mongo.db.collection('api_key_audit_log')
+
+  async function getBoundDeviceMap (docs) {
+    const deviceIds = Array.from(new Set(
+      docs
+        .map((doc) => doc.bound_device_id)
+        .filter(Boolean)
+        .map((id) => String(id))
+    ))
+
+    if (deviceIds.length === 0) return new Map()
+
+    const rows = await devices().find(
+      { _id: { $in: deviceIds.map((id) => new ObjectId(id)) } },
+      { projection: { label: 1, status: 1, device_type: 1 } }
+    ).toArray()
+
+    return new Map(rows.map((row) => [String(row._id), row]))
+  }
 
   async function countActiveForUser (userId) {
     return keys().countDocuments({
@@ -53,7 +75,19 @@ function buildApiKeyService (fastify) {
       .find({ owner_user_id: new ObjectId(userId) })
       .sort({ created_at: -1 })
       .toArray()
-    return docs.map(toUserView)
+    const boundDeviceMap = await getBoundDeviceMap(docs)
+    return docs.map((doc) => {
+      const boundDevice = doc.bound_device_id
+        ? boundDeviceMap.get(String(doc.bound_device_id))
+        : null
+
+      return toUserView({
+        ...doc,
+        bound_device_label: boundDevice?.label || null,
+        bound_device_status: boundDevice?.status || null,
+        bound_device_type: boundDevice?.device_type || null
+      })
+    })
   }
 
   async function getByIdForUser (id, userId) {
@@ -214,6 +248,7 @@ function buildApiKeyService (fastify) {
 
     const cursor = keys().find(filter).sort({ created_at: -1 }).skip(offset).limit(limit)
     const docs = await cursor.toArray()
+    const boundDeviceMap = await getBoundDeviceMap(docs)
     const ownerIds = Array.from(new Set(
       docs.map((d) => d.owner_user_id).filter(Boolean).map(String)
     )).map((id) => new ObjectId(id))
@@ -225,7 +260,18 @@ function buildApiKeyService (fastify) {
 
     const total = await keys().countDocuments(filter)
     return {
-      items: docs.map((d) => toAdminView(d, ownerMap.get(String(d.owner_user_id)))),
+      items: docs.map((doc) => {
+        const boundDevice = doc.bound_device_id
+          ? boundDeviceMap.get(String(doc.bound_device_id))
+          : null
+
+        return toAdminView({
+          ...doc,
+          bound_device_label: boundDevice?.label || null,
+          bound_device_status: boundDevice?.status || null,
+          bound_device_type: boundDevice?.device_type || null
+        }, ownerMap.get(String(doc.owner_user_id)))
+      }),
       total,
       limit,
       offset
@@ -238,11 +284,23 @@ function buildApiKeyService (fastify) {
       .find({ owner_user_id: new ObjectId(userId) })
       .sort({ created_at: -1 })
       .toArray()
+    const boundDeviceMap = await getBoundDeviceMap(docs)
     const owner = await users().findOne(
       { _id: new ObjectId(userId) },
       { projection: { email: 1 } }
     )
-    return docs.map((d) => toAdminView(d, owner))
+    return docs.map((doc) => {
+      const boundDevice = doc.bound_device_id
+        ? boundDeviceMap.get(String(doc.bound_device_id))
+        : null
+
+      return toAdminView({
+        ...doc,
+        bound_device_label: boundDevice?.label || null,
+        bound_device_status: boundDevice?.status || null,
+        bound_device_type: boundDevice?.device_type || null
+      }, owner)
+    })
   }
 
   return {

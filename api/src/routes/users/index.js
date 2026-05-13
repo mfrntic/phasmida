@@ -427,7 +427,10 @@ async function userRoutes (fastify) {
       notes: { type: ['string', 'null'] },
       created_at: { type: ['string', 'null'], format: 'date-time' },
       revoked_at: { type: ['string', 'null'], format: 'date-time' },
-      bound_device_id: { type: ['string', 'null'] }
+      bound_device_id: { type: ['string', 'null'] },
+      bound_device_label: { type: ['string', 'null'] },
+      bound_device_status: { type: ['string', 'null'] },
+      bound_device_type: { type: ['string', 'null'] }
     }
   }
 

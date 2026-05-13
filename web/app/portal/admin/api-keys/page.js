@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiCheck, FiCopy, FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiKey, FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../../components/Spinner';
+import ApiKeysTable from '../../components/ApiKeysTable';
 import styles from '../../portal.module.css';
 
 const PLAN_OPTIONS = [
@@ -23,11 +24,6 @@ function extractErrorMessage(payload, fallback) {
   if (payload?.error?.message) return payload.error.message;
   if (payload?.message) return payload.message;
   return fallback;
-}
-
-function formatDate(value) {
-  if (!value) return '—';
-  try { return new Date(value).toLocaleString(); } catch { return String(value); }
 }
 
 export default function PortalAdminApiKeysPage() {
@@ -49,7 +45,6 @@ export default function PortalAdminApiKeysPage() {
   const [issueError, setIssueError] = useState('');
   const [isIssuing, setIsIssuing] = useState(false);
   const [revealed, setRevealed] = useState(null);
-  const [copiedField, setCopiedField] = useState(null);
 
   // Change plan
   const [isPlanOpen, setIsPlanOpen] = useState(false);
@@ -180,22 +175,6 @@ export default function PortalAdminApiKeysPage() {
     }
   }
 
-  async function copyApiKey(value, fieldKey) {
-    if (!value || !navigator?.clipboard?.writeText) {
-      return;
-    }
-
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(fieldKey);
-      window.setTimeout(() => {
-        setCopiedField((current) => (current === fieldKey ? null : current));
-      }, 1500);
-    } catch {
-      setCopiedField(null);
-    }
-  }
-
   if (!isAdmin) {
     return <section className={styles.content}><p className={styles.message}>Admin access required.</p></section>;
   }
@@ -257,53 +236,12 @@ export default function PortalAdminApiKeysPage() {
         {isLoading ? (
           <div style={{ padding: 24, textAlign: 'center' }}><Spinner /> Loading…</div>
         ) : (
-          <table className={styles.table} style={{ width: '100%' }}>
-            <thead>
-              <tr>
-                <th>API Key</th>
-                <th>Owner</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.length === 0 ? (
-                <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys.</td></tr>
-              ) : items.map((k) => (
-                <tr key={k.id}>
-                  <td>
-                    <div className={styles.tableMacTile}>
-                      <span className={`${styles.tableMonoCell} ${styles.tableMacValue}`} title={k.api_key || '—'}>
-                        {k.api_key || '—'}
-                      </span>
-                      <button
-                        type="button"
-                        className={styles.tableMacCopyButton}
-                        disabled={!k.api_key}
-                        onClick={() => copyApiKey(k.api_key, `admin-api-key-${k.id}`)}
-                        aria-label={copiedField === `admin-api-key-${k.id}` ? 'Copied API key' : 'Copy API key'}
-                      >
-                        {copiedField === `admin-api-key-${k.id}` ? (
-                          <FiCheck aria-hidden="true" />
-                        ) : (
-                          <FiCopy aria-hidden="true" />
-                        )}
-                      </button>
-                    </div>
-                  </td>
-                  <td>{k.owner_email || (k.owner_user_id ? <code>{k.owner_user_id}</code> : <em>system</em>)}</td>
-                  <td><span className={styles.badge} data-status={k.status}>{k.status}</span></td>
-                  <td>{formatDate(k.created_at)}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    {k.status === 'active' ? (
-                      <button type="button" className={styles.ghostButton} onClick={() => handleRevoke(k.id)}>Revoke</button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ApiKeysTable
+            items={items}
+            showOwner
+            emptyText="No API keys."
+            onRevoke={handleRevoke}
+          />
         )}
       </div>
 

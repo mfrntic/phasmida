@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FiCheck, FiCopy, FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiKey, FiPlus, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../components/Spinner';
+import ApiKeysTable from '../components/ApiKeysTable';
 import styles from '../portal.module.css';
 
 function parseJsonSafe(response) {
@@ -18,15 +19,6 @@ function extractErrorMessage(payload, fallback) {
   if (payload?.error?.message) return payload.error.message;
   if (payload?.message) return payload.message;
   return fallback;
-}
-
-function formatDate(value) {
-  if (!value) return '—';
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return String(value);
-  }
 }
 
 function planLabel(planId) {
@@ -52,7 +44,6 @@ export default function PortalApiKeysPage() {
   const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [revealed, setRevealed] = useState(null); // { api_key, key }
-  const [copiedField, setCopiedField] = useState(null);
 
   const [revokeId, setRevokeId] = useState(null);
   const [isRevoking, setIsRevoking] = useState(false);
@@ -145,19 +136,6 @@ export default function PortalApiKeysPage() {
     }
   }
 
-  async function copyApiKey(value, fieldKey) {
-    if (!value || !navigator?.clipboard?.writeText) return;
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopiedField(fieldKey);
-      window.setTimeout(() => {
-        setCopiedField((current) => (current === fieldKey ? null : current));
-      }, 1500);
-    } catch {
-      setCopiedField(null);
-    }
-  }
-
   if (isLoading) {
     return (
       <section className={styles.content}>
@@ -229,53 +207,13 @@ export default function PortalApiKeysPage() {
       ) : null}
 
       <div className={styles.panel} style={{ padding: 0 }}>
-        <table className={styles.table} style={{ width: '100%' }}>
-          <thead>
-            <tr>
-              <th>API Key</th>
-              <th>Status</th>
-              <th>Created</th>
-              <th style={{ textAlign: 'right' }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.items.length === 0 ? (
-              <tr><td colSpan={4} style={{ textAlign: 'center', padding: 24, opacity: 0.7 }}>No API keys yet.</td></tr>
-            ) : data.items.map((k) => (
-              <tr key={k.id}>
-                <td>
-                  <div className={styles.tableMacTile}>
-                    <span className={`${styles.tableMonoCell} ${styles.tableMacValue}`} title={k.api_key || '—'}>
-                      {k.api_key || '—'}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.tableMacCopyButton}
-                      disabled={!k.api_key}
-                      onClick={() => copyApiKey(k.api_key, `api-key-${k.id}`)}
-                      aria-label={copiedField === `api-key-${k.id}` ? 'Copied API key' : 'Copy API key'}
-                    >
-                      {copiedField === `api-key-${k.id}` ? (
-                        <FiCheck aria-hidden="true" />
-                      ) : (
-                        <FiCopy aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </td>
-                <td>
-                  <span className={styles.badge} data-status={k.status}>{k.status}</span>
-                </td>
-                <td>{formatDate(k.created_at)}</td>
-                <td style={{ textAlign: 'right' }}>
-                  {k.status === 'active' ? (
-                    <button type="button" className={styles.ghostButton} onClick={() => setRevokeId(k.id)}>Revoke</button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ApiKeysTable
+          items={data.items}
+          showOwner
+          resolveOwner={() => auth.user?.email || 'You'}
+          emptyText="No API keys yet."
+          onRevoke={(id) => setRevokeId(id)}
+        />
       </div>
 
       {/* Create modal */}
