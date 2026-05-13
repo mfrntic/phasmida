@@ -47,6 +47,30 @@ function formatLastSeen(value) {
   return { label: absolute, title: absolute };
 }
 
+function resolveApiKeyPresentation(device) {
+  if (device?.api_key) {
+    return {
+      value: device.api_key,
+      hint: null,
+      copyable: true,
+    };
+  }
+
+  if (device?.status === 'revoked') {
+    return {
+      value: 'Unavailable',
+      hint: 'API key is revoked for this device.',
+      copyable: false,
+    };
+  }
+
+  return {
+    value: 'Unavailable',
+    hint: 'API key was not returned in this response. Device linkage is handled by backend canonical key mapping.',
+    copyable: false,
+  };
+}
+
 export default function DevicesTable({
   devices,
   isLoading,
@@ -183,6 +207,8 @@ export default function DevicesTable({
       setCopiedField(null);
     }
   }
+
+  const apiKeyPresentation = credentialsDevice ? resolveApiKeyPresentation(credentialsDevice) : null;
 
   return (
     <div className={styles.tableWrap}>
@@ -403,8 +429,8 @@ export default function DevicesTable({
                     <button
                       type="button"
                       className={styles.credentialsInlineCopy}
-                      disabled={!credentialsDevice.api_key}
-                      onClick={() => copyCredential(credentialsDevice.api_key, 'api')}
+                      disabled={!apiKeyPresentation?.copyable}
+                      onClick={() => copyCredential(apiKeyPresentation?.value, 'api')}
                       aria-label={copiedField === 'api' ? 'Copied API key' : 'Copy API key'}
                     >
                       {copiedField === 'api' ? (
@@ -414,9 +440,12 @@ export default function DevicesTable({
                       )}
                     </button>
                   </div>
-                  <span className={`${styles.deviceConfirmModalMetaValue} ${styles.credentialsValueWrap}`} title={credentialsDevice.api_key || '—'}>
-                    {credentialsDevice.api_key || '—'}
+                  <span className={`${styles.deviceConfirmModalMetaValue} ${styles.credentialsValueWrap}`} title={apiKeyPresentation?.value || 'Unavailable'}>
+                    {apiKeyPresentation?.value || 'Unavailable'}
                   </span>
+                  {apiKeyPresentation?.hint ? (
+                    <span className={styles.credentialsValueHint}>{apiKeyPresentation.hint}</span>
+                  ) : null}
                 </div>
               </div>
             </div>

@@ -2249,6 +2249,12 @@
   word-break: break-all;
 }
 
+.credentialsValueHint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--portal-text-dim);
+}
+
 .cellAlert {
   color: #d66a6a;
   font-weight: 600;
@@ -2704,7 +2710,15 @@
   gap: 10px;
 }
 
+.deviceInfoMetaRow {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
 @media (max-width: 720px) {
+  .deviceInfoMetaRow,
   .deviceInfoBiosystemRow {
     grid-template-columns: 1fr;
   }
@@ -2743,6 +2757,58 @@
   color: var(--portal-text);
   font-weight: 500;
   word-break: break-word;
+}
+
+.deviceInfoCopyRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.deviceInfoCopyValue {
+  min-width: 0;
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.deviceInfoCopyValueWrap {
+  overflow-wrap: anywhere;
+}
+
+.deviceInfoCopyButton {
+  width: auto;
+  min-width: 24px;
+  padding: 0 7px;
+  flex-shrink: 0;
+}
+
+.deviceInfoApiKeyTile {
+  grid-column: span 3;
+}
+
+.deviceInfoMacTile {
+  grid-column: span 1;
+}
+
+@media (max-width: 1200px) {
+  .deviceInfoApiKeyTile,
+  .deviceInfoMacTile {
+    grid-column: span 1;
+  }
+
+  .deviceInfoApiKeyTile {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 720px) {
+  .deviceInfoApiKeyTile,
+  .deviceInfoMacTile {
+    grid-column: 1 / -1;
+  }
 }
 
 .deviceInfoCardHeader {
