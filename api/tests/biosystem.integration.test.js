@@ -26,6 +26,8 @@ before(async () => {
   process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
   process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '200'
   process.env.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX = '200'
+  process.env.AZURE_STORAGE_CONNECTION_STRING = 'DefaultEndpointsProtocol=https;AccountName=test;AccountKey=dGVzdGtleQ==;EndpointSuffix=core.windows.net'
+  process.env.AZURE_STORAGE_CONTAINER = 'phasmida-test'
 
   const buildApp = require('../src/app')
   app = await buildApp({ logger: false })
@@ -376,6 +378,101 @@ test('DELETE /biosystem/:id cascades unassign for assigned devices', async () =>
   })
   assert.equal(listDevices.statusCode, 200)
   assert.equal(listDevices.json()[0].biosystem_id, null)
+})
+
+test('POST /biosystem/:id/hero-image uploads hero banner image', async () => {
+  await createVerifiedUser('biosystem-hero-owner@example.com', 'user')
+  const userToken = await loginAs('biosystem-hero-owner@example.com')
+
+  const create = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Banner System' }
+  })
+  assert.equal(create.statusCode, 201)
+  const biosystemId = create.json().id
+
+  const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const heroUpload = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemId}/hero-image`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { image_data_url: `data:image/png;base64,${pngBase64}` }
+  })
+
+  assert.equal(heroUpload.statusCode, 200)
+  const heroUrl = heroUpload.json().hero_image_url
+  assert.ok(heroUrl)
+  assert.ok(typeof heroUrl === 'string')
+
+  const get = await app.inject({
+    method: 'GET',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(get.statusCode, 200)
+  assert.equal(get.json().hero_image_url, heroUrl)
+})
+
+test('POST /biosystem/:id/hero-image rejects invalid image formats', async () => {
+  await createVerifiedUser('biosystem-hero-invalid@example.com', 'user')
+  const userToken = await loginAs('biosystem-hero-invalid@example.com')
+
+  const create = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Invalid Banner' }
+  })
+  const biosystemId = create.json().id
+
+  const invalidUpload = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemId}/hero-image`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { image_data_url: 'not-a-base64-url' }
+  })
+  assert.equal(invalidUpload.statusCode, 400)
+  assert.equal(invalidUpload.json().error.code, 'INVALID_HERO_IMAGE')
+})
+
+test('DELETE /biosystem/:id/hero-image removes hero image', async () => {
+  await createVerifiedUser('biosystem-hero-remove@example.com', 'user')
+  const userToken = await loginAs('biosystem-hero-remove@example.com')
+
+  const create = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Removable Banner' }
+  })
+  const biosystemId = create.json().id
+
+  const pngBase64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const heroUpload = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemId}/hero-image`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { image_data_url: `data:image/png;base64,${pngBase64}` }
+  })
+  assert.equal(heroUpload.statusCode, 200)
+
+  const heroRemove = await app.inject({
+    method: 'DELETE',
+    url: `/biosystem/${biosystemId}/hero-image`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(heroRemove.statusCode, 200)
+  assert.equal(heroRemove.json().hero_image_url, null)
+
+  const get = await app.inject({
+    method: 'GET',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(get.statusCode, 200)
+  assert.equal(get.json().hero_image_url, null)
 })
 
 test('/biosystem routes require JWT authentication', async () => {

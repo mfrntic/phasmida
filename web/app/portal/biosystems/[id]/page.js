@@ -97,22 +97,38 @@ function extractNumericMeasurements(measurements) {
 async function fetchAllTelemetryPages(authedFetch, baseUrl) {
   const allRecords = [];
   let cursor = null;
+  const seenCursors = new Set();
+  const maxPages = 100;
+  let pagesFetched = 0;
 
-  do {
+  while (pagesFetched < maxPages) {
+    if (cursor) {
+      if (seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    }
+
     const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
     let response;
     let payload;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
-      response = await authedFetch(url);
+      response = await authedFetch(url, { signal: controller.signal });
       payload = await response.json();
     } catch {
       break;
+    } finally {
+      clearTimeout(timeoutId);
     }
 
     if (!response.ok || !Array.isArray(payload?.data)) break;
     allRecords.push(...payload.data);
-    cursor = payload.nextCursor ?? null;
-  } while (cursor);
+    pagesFetched += 1;
+
+    const nextCursor = payload.nextCursor ?? null;
+    if (!nextCursor || nextCursor === cursor) break;
+    cursor = nextCursor;
+  }
 
   return allRecords;
 }

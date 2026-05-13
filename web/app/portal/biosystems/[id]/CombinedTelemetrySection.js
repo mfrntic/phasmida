@@ -16,11 +16,10 @@ export default function CombinedTelemetrySection({
 }) {
   return (
     <section className={styles.attachedDevicesSection}>
-      <SectionHeaderRow title="Temperature & Humidity Trend" />
+      <SectionHeaderRow label="Temperature & Humidity Trend" title="Combined active probe telemetry" />
       <article className={styles.chartCard}>
         <header className={styles.chartHead}>
-          <div>
-            <p className={styles.panelTitle}>Combined active probe telemetry</p>
+          <div> 
             <p className={styles.chartSub}>
               {activeProbeEntries.length} active {activeProbeEntries.length === 1 ? 'probe' : 'probes'}
               {lastActiveProbeReading ? ` · Last reading ${new Date(lastActiveProbeReading).toLocaleString('hr-HR')}` : ''}

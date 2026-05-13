@@ -14,7 +14,7 @@ export default function ActiveProbeMetricsSection({
 }) {
   return (
     <section className={styles.attachedDevicesSection}>
-      <SectionHeaderRow title="Active Probe Metrics" />
+      <SectionHeaderRow label="Active Probe Metrics" title="Metrics" />
       {activeProbeEntries.length === 0 ? (
         <div className={styles.noDataState}>
           <p className={styles.noDataStateTitle}>No active probes</p>

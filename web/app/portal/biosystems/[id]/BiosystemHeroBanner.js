@@ -21,7 +21,7 @@ function createImage(src) {
   });
 }
 
-async function getCroppedImageObjectUrl(imageSrc, pixelCrop) {
+async function getCroppedImageBlob(imageSrc, pixelCrop) {
   if (!pixelCrop) {
     throw new Error('Missing crop area');
   }
@@ -56,32 +56,53 @@ async function getCroppedImageObjectUrl(imageSrc, pixelCrop) {
     throw new Error('Failed to create image blob');
   }
 
-  return URL.createObjectURL(blob);
+  return blob;
 }
 
-export default function BiosystemHeroBanner() {
+function blobToBase64DataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      resolve(reader.result);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+
+export default function BiosystemHeroBanner({
+  biosystemId,
+  authedFetch,
+  coreApiBaseUrl,
+  heroImageUrl,
+  onUploadSuccess,
+}) {
   const fileInputRef = useRef(null);
-  const [bannerPreviewUrl, setBannerPreviewUrl] = useState('');
+  const [previewUrl, setPreviewUrl] = useState(heroImageUrl || '');
   const [draftImageUrl, setDraftImageUrl] = useState('');
   const [isCropOpen, setIsCropOpen] = useState(false);
   const [isApplyingCrop, setIsApplyingCrop] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isRemoving, setIsRemoving] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+
+  useEffect(() => {
+    setPreviewUrl(heroImageUrl || '');
+  }, [heroImageUrl]);
 
   useEffect(() => {
     return () => {
-      if (bannerPreviewUrl) {
-        URL.revokeObjectURL(bannerPreviewUrl);
-      }
-      if (draftImageUrl) {
+      if (draftImageUrl && draftImageUrl.startsWith('blob:')) {
         URL.revokeObjectURL(draftImageUrl);
       }
     };
-  }, [bannerPreviewUrl, draftImageUrl]);
+  }, [draftImageUrl]);
 
   const closeCropDialog = useCallback(() => {
     setIsCropOpen(false);
-    if (draftImageUrl) {
+    if (draftImageUrl && draftImageUrl.startsWith('blob:')) {
       URL.revokeObjectURL(draftImageUrl);
       setDraftImageUrl('');
     }
@@ -91,6 +112,7 @@ export default function BiosystemHeroBanner() {
   }, [draftImageUrl]);
 
   function handleOpenPicker() {
+    setUploadError('');
     fileInputRef.current?.click();
   }
 
@@ -98,7 +120,7 @@ export default function BiosystemHeroBanner() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (draftImageUrl) {
+    if (draftImageUrl && draftImageUrl.startsWith('blob:')) {
       URL.revokeObjectURL(draftImageUrl);
     }
 
@@ -109,50 +131,87 @@ export default function BiosystemHeroBanner() {
     setIsCropOpen(true);
   }
 
-  function handleResetPreview() {
-    if (bannerPreviewUrl) {
-      URL.revokeObjectURL(bannerPreviewUrl);
-    }
-
-    setBannerPreviewUrl('');
-
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  }
-
   const handleCropComplete = useCallback((_, pixels) => {
     setCroppedAreaPixels(pixels);
   }, []);
 
   const handleApplyCrop = useCallback(async () => {
-    if (!draftImageUrl) return;
+    if (!draftImageUrl || !croppedAreaPixels) return;
 
     setIsApplyingCrop(true);
     try {
-      const nextPreviewUrl = await getCroppedImageObjectUrl(draftImageUrl, croppedAreaPixels);
-      setBannerPreviewUrl((prevUrl) => {
-        if (prevUrl) {
-          URL.revokeObjectURL(prevUrl);
-        }
-        return nextPreviewUrl;
-      });
+      const blob = await getCroppedImageBlob(draftImageUrl, croppedAreaPixels);
+      const dataUrl = await blobToBase64DataUrl(blob);
+
+      setIsUploading(true);
+      setUploadError('');
+
+      const response = await authedFetch(
+        `${coreApiBaseUrl}/biosystem/${biosystemId}/hero-image`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_data_url: dataUrl }),
+        },
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error?.message || 'Upload failed');
+      }
+
+      const result = await response.json();
+      setPreviewUrl(result.hero_image_url || '');
       closeCropDialog();
-    } catch {
-      // Keep current preview unchanged when crop export fails.
+
+      if (onUploadSuccess) {
+        onUploadSuccess(result.hero_image_url);
+      }
+    } catch (err) {
+      setUploadError(err.message || 'Upload failed');
     } finally {
       setIsApplyingCrop(false);
+      setIsUploading(false);
     }
-  }, [closeCropDialog, croppedAreaPixels, draftImageUrl]);
+  }, [closeCropDialog, croppedAreaPixels, draftImageUrl, biosystemId, authedFetch, coreApiBaseUrl, onUploadSuccess]);
+
+  const handleRemoveImage = useCallback(async () => {
+    if (!previewUrl) return;
+
+    setIsRemoving(true);
+    setUploadError('');
+
+    try {
+      const response = await authedFetch(
+        `${coreApiBaseUrl}/biosystem/${biosystemId}/hero-image`,
+        { method: 'DELETE' },
+      );
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error?.message || 'Remove failed');
+      }
+
+      setPreviewUrl('');
+
+      if (onUploadSuccess) {
+        onUploadSuccess(null);
+      }
+    } catch (err) {
+      setUploadError(err.message || 'Remove failed');
+    } finally {
+      setIsRemoving(false);
+    }
+  }, [previewUrl, biosystemId, authedFetch, coreApiBaseUrl, onUploadSuccess]);
 
   return (
     <>
       <section className={styles.banner} aria-label="Biosystem banner">
         <div
-          className={`${styles.media} ${!bannerPreviewUrl ? styles.mediaEmpty : ''}`}
-          style={bannerPreviewUrl ? { backgroundImage: `url(${bannerPreviewUrl})` } : undefined}
+          className={`${styles.media} ${!previewUrl ? styles.mediaEmpty : ''}`}
+          style={previewUrl ? { backgroundImage: `url(${previewUrl})` } : undefined}
         >
-          {!bannerPreviewUrl ? (
+          {!previewUrl ? (
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon} aria-hidden="true"><FiImage /></span>
               <p className={styles.instruction}>Upload an image of your biosystem here.</p>
@@ -167,14 +226,27 @@ export default function BiosystemHeroBanner() {
               className={styles.hiddenInput}
               onChange={handleFileChange}
             />
-            <button type="button" className={styles.overlayButton} onClick={handleOpenPicker}>
+            <button
+              type="button"
+              className={styles.overlayButton}
+              onClick={handleOpenPicker}
+              disabled={isUploading || isRemoving}
+            >
               <FiUploadCloud aria-hidden="true" />
-              <span>{bannerPreviewUrl ? 'Change image' : 'Upload image'}</span>
+              <span>{previewUrl ? 'Change image' : 'Upload image'}</span>
             </button>
-            {bannerPreviewUrl ? (
-              <button type="button" className={styles.overlayButton} onClick={handleResetPreview} aria-label="Remove banner image">
+            {previewUrl ? (
+              <button
+                type="button"
+                className={styles.overlayButton}
+                onClick={() => {
+                  void handleRemoveImage();
+                }}
+                aria-label="Remove banner image"
+                disabled={isRemoving}
+              >
                 <FiX aria-hidden="true" />
-                <span>Remove</span>
+                <span>{isRemoving ? 'Removing...' : 'Remove'}</span>
               </button>
             ) : null}
             <button type="button" className={`${styles.overlayButton} ${styles.teaserButton}`} disabled aria-label="Video stream coming soon">
@@ -182,18 +254,22 @@ export default function BiosystemHeroBanner() {
               <span>Video stream soon</span>
             </button>
           </div>
-        </div>
 
-        {/* TODO: Hook this CTA to Azure Storage upload flow once backend endpoint contract is finalized. */}
+          {uploadError && (
+            <div className={styles.errorMessage} role="alert">
+              {uploadError}
+            </div>
+          )}
+        </div>
       </section>
 
       <PortalModalShell
         isOpen={isCropOpen}
         onClose={() => {
-          if (isApplyingCrop) return;
+          if (isApplyingCrop || isUploading) return;
           closeCropDialog();
         }}
-        closeDisabled={isApplyingCrop}
+        closeDisabled={isApplyingCrop || isUploading}
         titleId="banner-crop-title"
         kicker="Image crop"
         title="Adjust banner"
@@ -203,7 +279,7 @@ export default function BiosystemHeroBanner() {
         bodyClassName={styles.cropBody}
         footer={(
           <div className={styles.cropFooter}>
-            <button type="button" className={portalStyles.ghostButton} onClick={closeCropDialog} disabled={isApplyingCrop}>
+            <button type="button" className={portalStyles.ghostButton} onClick={closeCropDialog} disabled={isApplyingCrop || isUploading}>
               Cancel
             </button>
             <button
@@ -212,9 +288,9 @@ export default function BiosystemHeroBanner() {
               onClick={() => {
                 void handleApplyCrop();
               }}
-              disabled={isApplyingCrop}
+              disabled={isApplyingCrop || isUploading}
             >
-              {isApplyingCrop ? 'Applying...' : 'Apply crop'}
+              {isApplyingCrop || isUploading ? 'Uploading...' : 'Apply crop'}
             </button>
           </div>
         )}
