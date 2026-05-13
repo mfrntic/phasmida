@@ -239,6 +239,29 @@ function buildApiKeyService (fastify) {
     return true
   }
 
+  async function deleteKeyByIdForUser (id, userId) {
+    if (!ObjectId.isValid(id) || !ObjectId.isValid(userId)) {
+      return { ok: false, reason: 'not_found' }
+    }
+
+    const objectId = new ObjectId(id)
+    const ownerObjectId = new ObjectId(userId)
+    const doc = await keys().findOne({ _id: objectId, owner_user_id: ownerObjectId })
+    if (!doc) {
+      return { ok: false, reason: 'not_found' }
+    }
+    if (doc.status !== 'revoked') {
+      return { ok: false, reason: 'not_revoked' }
+    }
+    if (doc.bound_device_id) {
+      return { ok: false, reason: 'still_linked' }
+    }
+
+    await keys().deleteOne({ _id: objectId, owner_user_id: ownerObjectId })
+    await audit().deleteMany({ api_key_id: objectId })
+    return { ok: true }
+  }
+
   async function listAdmin ({ q, status, ownerUserId, createdBy, limit = 25, offset = 0 }) {
     const filter = {}
     if (status) filter.status = status
@@ -322,6 +345,7 @@ function buildApiKeyService (fastify) {
     createKey,
     revokeKey,
     deleteKeyByIdAdmin,
+    deleteKeyByIdForUser,
     listAdmin,
     listForUserAdmin,
     toUserView,

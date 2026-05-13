@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiGrid, FiList, FiPlus, FiSearch } from 'react-icons/fi';
+import { FiGrid, FiList, FiSearch } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../portal.module.css';
 import Spinner from '../components/Spinner';
+import PrimaryActionButton from '../components/PrimaryActionButton';
 import { FILTERS } from './constants';
 import { isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
@@ -281,9 +282,7 @@ export default function BiosystemsPage() {
             {biosystems.length} systems · {onlineCount} online. Tap a tile to open the live view.
           </p>
         </div>
-        <button type="button" className={styles.primaryButton} disabled aria-disabled="true">
-          <FiPlus aria-hidden="true" /> New Biosystem
-        </button>
+        <PrimaryActionButton disabled ariaDisabled="true">New Biosystem</PrimaryActionButton>
       </header>
 
       <div className={styles.devicesToolbar}>

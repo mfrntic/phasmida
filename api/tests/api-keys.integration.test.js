@@ -3,6 +3,7 @@
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const bcrypt = require('bcryptjs')
+const { ObjectId } = require('mongodb')
 const { MongoMemoryServer } = require('mongodb-memory-server')
 
 let mongod
@@ -190,6 +191,92 @@ test('POST /users/me/api-keys/:id/revoke marks key revoked and frees quota', asy
     payload: { label: 'k2' }
   })
   assert.equal(second.statusCode, 201)
+})
+
+test('DELETE /users/me/api-keys/:id allows deleting only revoked and unlinked keys', async () => {
+  await createUser({ email: 'free-delete-own@example.com', plan: 'hobby' })
+  const token = await loginAs('free-delete-own@example.com')
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/users/me/api-keys',
+    headers: { authorization: `Bearer ${token}` },
+    payload: { label: 'delete-me' }
+  })
+  assert.equal(created.statusCode, 201)
+  const id = created.json().key.id
+
+  const denyActive = await app.inject({
+    method: 'DELETE',
+    url: `/users/me/api-keys/${id}`,
+    headers: { authorization: `Bearer ${token}` }
+  })
+  assert.equal(denyActive.statusCode, 409)
+
+  const revoked = await app.inject({
+    method: 'POST',
+    url: `/users/me/api-keys/${id}/revoke`,
+    headers: { authorization: `Bearer ${token}` }
+  })
+  assert.equal(revoked.statusCode, 200)
+
+  const deleted = await app.inject({
+    method: 'DELETE',
+    url: `/users/me/api-keys/${id}`,
+    headers: { authorization: `Bearer ${token}` }
+  })
+  assert.equal(deleted.statusCode, 200)
+  assert.equal(deleted.json().success, true)
+
+  const list = await app.inject({
+    method: 'GET',
+    url: '/users/me/api-keys',
+    headers: { authorization: `Bearer ${token}` }
+  })
+  assert.equal(list.statusCode, 200)
+  assert.equal(list.json().items.find((item) => item.id === id), undefined)
+})
+
+test('DELETE /users/me/api-keys/:id denies deleting linked revoked key and others keys', async () => {
+  const ownerId = await createUser({ email: 'owner-delete-check@example.com', plan: 'hobby' })
+  await createUser({ email: 'other-delete-check@example.com', plan: 'hobby' })
+  const ownerTok = await loginAs('owner-delete-check@example.com')
+  const otherTok = await loginAs('other-delete-check@example.com')
+
+  const created = await app.inject({
+    method: 'POST',
+    url: '/users/me/api-keys',
+    headers: { authorization: `Bearer ${ownerTok}` },
+    payload: { label: 'linked-case' }
+  })
+  assert.equal(created.statusCode, 201)
+  const id = created.json().key.id
+
+  const revoked = await app.inject({
+    method: 'POST',
+    url: `/users/me/api-keys/${id}/revoke`,
+    headers: { authorization: `Bearer ${ownerTok}` }
+  })
+  assert.equal(revoked.statusCode, 200)
+
+  await app.mongo.db.collection('api_keys').updateOne(
+    { _id: new ObjectId(id) },
+    { $set: { bound_device_id: new ObjectId() } }
+  )
+
+  const denyLinked = await app.inject({
+    method: 'DELETE',
+    url: `/users/me/api-keys/${id}`,
+    headers: { authorization: `Bearer ${ownerTok}` }
+  })
+  assert.equal(denyLinked.statusCode, 409)
+
+  const denyOther = await app.inject({
+    method: 'DELETE',
+    url: `/users/me/api-keys/${id}`,
+    headers: { authorization: `Bearer ${otherTok}` }
+  })
+  assert.equal(denyOther.statusCode, 404)
 })
 
 test('User cannot revoke another user key (404)', async () => {

@@ -542,6 +542,42 @@ async function userRoutes (fastify) {
     })
     return apiKeyService.toUserView(updated)
   })
+
+  fastify.delete('/me/api-keys/:id', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Delete one of my API keys (revoked and unlinked only)',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', minLength: 1 } }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const result = await apiKeyService.deleteKeyByIdForUser(request.params.id, request.authUser._id)
+    if (!result.ok) {
+      if (result.reason === 'not_found') {
+        return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+      }
+      return sendError(
+        reply,
+        409,
+        'API_KEY_DELETE_FORBIDDEN',
+        'Only revoked and unlinked API keys can be deleted'
+      )
+    }
+    return { success: true }
+  })
 }
 
 module.exports = userRoutes

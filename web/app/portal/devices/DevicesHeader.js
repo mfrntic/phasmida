@@ -1,7 +1,7 @@
 'use client';
 
-import { FiPlus } from 'react-icons/fi';
 import styles from '../portal.module.css';
+import PrimaryActionButton from '../components/PrimaryActionButton';
 
 export default function DevicesHeader({ totalCount, onlineCount, onPairClick }) {
   return (
@@ -13,9 +13,7 @@ export default function DevicesHeader({ totalCount, onlineCount, onPairClick }) 
           {totalCount} devices · {onlineCount} online. Physical sensor units assigned to your biosystems.
         </p>
       </div>
-      <button type="button" className={styles.primaryButton} onClick={onPairClick}>
-        <FiPlus aria-hidden="true" /> Pair new device
-      </button>
+      <PrimaryActionButton onClick={onPairClick}>Pair new device</PrimaryActionButton>
     </header>
   );
 }

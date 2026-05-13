@@ -3,13 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
-import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
-import { plans } from '@/app/smartcloud/content';
+import { getCoreApiBaseUrl } from '@/lib/core-auth-api'; 
 import Spinner from '../components/Spinner';
 import ProfileAccountSection from './components/ProfileAccountSection';
 import ProfileHeaderCard from './components/ProfileHeaderCard';
-import ProfileSecuritySection from './components/ProfileSecuritySection';
-import ProfilePlanSection from './components/ProfilePlanSection';
+import ProfileSecuritySection from './components/ProfileSecuritySection'; 
 import ChangePasswordModal from './components/ChangePasswordModal';
 import {
   getPlanMetaFromTier,
@@ -330,11 +328,7 @@ export default function PortalProfilePage() {
         <ProfileSecuritySection onOpenChangePassword={openPasswordModal} />
       </div>
 
-      <ProfilePlanSection
-        plans={plans}
-        currentPlanKey={currentPlan.key}
-        currentPlanLabel={currentPlan.label}
-      />
+      
 
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}

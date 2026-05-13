@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FiKey, FiPlus } from 'react-icons/fi';
+import { FiKey } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../components/Spinner';
 import ApiKeysTable from '../components/ApiKeysTable';
+import PrimaryActionButton from '../components/PrimaryActionButton';
 import styles from '../portal.module.css';
 
 function parseJsonSafe(response) {
@@ -43,6 +44,8 @@ export default function PortalApiKeysPage() {
 
   const [revokeId, setRevokeId] = useState(null);
   const [isRevoking, setIsRevoking] = useState(false);
+  const [deleteId, setDeleteId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!coreApiBaseUrl || !isAuthenticated) return;
@@ -140,6 +143,30 @@ export default function PortalApiKeysPage() {
     }
   }
 
+  async function handleDelete(id) {
+    setIsDeleting(true);
+    try {
+      const res = await authedFetch(`${coreApiBaseUrl}/users/me/api-keys/${id}`, {
+        method: 'DELETE',
+      });
+      const payload = await parseJsonSafe(res);
+      if (!res.ok) {
+        setError(extractErrorMessage(payload, 'Failed to delete API key'));
+        return;
+      }
+      setData((current) => ({
+        ...current,
+        items: current.items.filter((item) => item.id !== id),
+      }));
+      setNotice('API key deleted.');
+      setDeleteId(null);
+    } catch {
+      setError('Failed to delete API key');
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   if (isLoading) {
     return (
       <section className={styles.content}>
@@ -159,29 +186,33 @@ export default function PortalApiKeysPage() {
             Use API keys to register Phasmida devices with the cloud. Each device needs its own key.
           </p>
         </div>
-        <button
-          type="button"
-          className={styles.primaryButton}
+        <PrimaryActionButton
           onClick={() => { void handleCreate(); }}
           disabled={atLimit || isCreating}
           title={atLimit ? 'Plan limit reached — upgrade or revoke an unused key' : 'Issue a new API key'}
         >
-          <FiPlus aria-hidden /> {isCreating ? 'Creating…' : 'New API key'}
-        </button>
+          {isCreating ? 'Creating…' : 'New API key'}
+        </PrimaryActionButton>
       </header>
 
-      <div className={styles.panel} style={{ padding: 16, marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <strong>Plan:</strong> {planLabel(data.plan)}
+      <div className={`${styles.panel} ${styles.apiKeysOverview}`}>
+        <div className={styles.apiKeysOverviewStats}>
+          <div className={styles.apiKeysOverviewStat}>
+            <span className={styles.apiKeysOverviewLabel}>Plan</span>
+            <span className={styles.apiKeysOverviewValue}>{planLabel(data.plan)}</span>
           </div>
-          <div>
-            <strong>Active keys:</strong> {data.active_count} / {data.limit}
-            {atLimit ? <span className={styles.badge} style={{ marginLeft: 8 }}>limit reached</span> : null}
+
+          <div className={styles.apiKeysOverviewStat}>
+            <span className={styles.apiKeysOverviewLabel}>Active keys</span>
+            <span className={styles.apiKeysOverviewValue}>
+              {data.active_count} / {data.limit}
+              {atLimit ? <span className={styles.apiKeysOverviewHint}>limit reached</span> : null}
+            </span>
           </div>
-          <div>
-            <Link href="/smartcloud" className={styles.ghostButton}>Compare plans</Link>
-          </div>
+        </div>
+
+        <div className={styles.apiKeysOverviewAction}>
+          <Link href="/smartcloud" className={styles.ghostButton}>Compare plans</Link>
         </div>
       </div>
 
@@ -194,6 +225,8 @@ export default function PortalApiKeysPage() {
           resolveOwner={() => auth.user?.email || 'You'}
           emptyText="No API keys yet."
           onRevoke={(id) => setRevokeId(id)}
+          onDelete={(id) => setDeleteId(id)}
+          canDelete={(item) => item.status === 'revoked' && !item.bound_device_id}
         />
       </div>
 
@@ -207,6 +240,22 @@ export default function PortalApiKeysPage() {
               <button type="button" className={styles.ghostButton} onClick={() => setRevokeId(null)} disabled={isRevoking}>Cancel</button>
               <button type="button" className={styles.primaryButton} onClick={() => handleRevoke(revokeId)} disabled={isRevoking}>
                 {isRevoking ? 'Revoking…' : 'Revoke key'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Delete confirm */}
+      {deleteId ? (
+        <div role="dialog" aria-modal="true" style={modalBackdrop}>
+          <div style={modalCard} className={styles.panel}>
+            <h3 style={{ marginTop: 0 }}>Delete API key?</h3>
+            <p>This permanently removes the revoked key. This action cannot be undone.</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+              <button type="button" className={styles.ghostButton} onClick={() => setDeleteId(null)} disabled={isDeleting}>Cancel</button>
+              <button type="button" className={styles.primaryButton} onClick={() => handleDelete(deleteId)} disabled={isDeleting}>
+                {isDeleting ? 'Deleting…' : 'Delete key'}
               </button>
             </div>
           </div>

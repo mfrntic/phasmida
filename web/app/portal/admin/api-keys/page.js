@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiKey, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../../components/Spinner';
 import ApiKeysTable from '../../components/ApiKeysTable';
+import PrimaryActionButton from '../../components/PrimaryActionButton';
 import styles from '../../portal.module.css';
 
 const PLAN_OPTIONS = [
@@ -206,9 +207,9 @@ export default function PortalAdminApiKeysPage() {
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button type="button" className={styles.ghostButton} onClick={() => { setPlanError(''); setIsPlanOpen(true); }}>Change user plan</button>
-          <button type="button" className={styles.primaryButton} onClick={() => { setRevealed(null); setIssueError(''); setIsIssueOpen(true); }}>
-            <FiPlus aria-hidden /> Issue API key
-          </button>
+          <PrimaryActionButton onClick={() => { setRevealed(null); setIssueError(''); setIsIssueOpen(true); }}>
+            Issue API key
+          </PrimaryActionButton>
         </div>
       </header>
 

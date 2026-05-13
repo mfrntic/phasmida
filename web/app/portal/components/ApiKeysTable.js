@@ -21,6 +21,7 @@ export default function ApiKeysTable({
   resolveOwner,
   onRevoke,
   onDelete,
+  canDelete,
 }) {
   const [copiedField, setCopiedField] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -114,10 +115,20 @@ export default function ApiKeysTable({
     }
   }
 
+  function canDeleteItem(item) {
+    if (!onDelete) return false;
+    if (typeof canDelete === 'function') return Boolean(canDelete(item));
+    return true;
+  }
+
+  function hasAnyAction(item) {
+    return Boolean((onRevoke && item.status === 'active') || canDeleteItem(item));
+  }
+
   const columnCount = showOwner ? 6 : 5;
   const menuItem = openMenuId ? items.find((item) => item.id === openMenuId) : null;
   const menuCanRevoke = Boolean(menuItem && menuItem.status === 'active' && onRevoke);
-  const menuCanDelete = Boolean(menuItem && onDelete);
+  const menuCanDelete = Boolean(menuItem && canDeleteItem(menuItem));
 
   return (
     <>
@@ -210,6 +221,7 @@ export default function ApiKeysTable({
                 className={styles.actionMenuTriggerPlain}
                 aria-label="Open actions menu"
                 aria-expanded={openMenuId === item.id}
+                disabled={!hasAnyAction(item)}
                 onClick={() => toggleActionMenu(item.id)}
                 ref={(element) => setTriggerRef(item.id, element)}
               >
@@ -242,16 +254,13 @@ export default function ApiKeysTable({
             Revoke key
           </button>
 
-          {onDelete ? (
+          {menuCanDelete ? (
             <button
               type="button"
               className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
-              disabled={!menuCanDelete}
               onClick={() => {
                 setOpenMenuId(null);
-                if (menuCanDelete) {
-                  onDelete(menuItem.id);
-                }
+                onDelete(menuItem.id);
               }}
             >
               <FiTrash2 className={styles.actionMenuItemIcon} aria-hidden="true" />
