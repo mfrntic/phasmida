@@ -228,6 +228,17 @@ function buildApiKeyService (fastify) {
     return updated
   }
 
+  async function deleteKeyByIdAdmin (id) {
+    if (!ObjectId.isValid(id)) return false
+    const objectId = new ObjectId(id)
+    const existing = await keys().findOne({ _id: objectId }, { projection: { _id: 1 } })
+    if (!existing) return false
+
+    await keys().deleteOne({ _id: objectId })
+    await audit().deleteMany({ api_key_id: objectId })
+    return true
+  }
+
   async function listAdmin ({ q, status, ownerUserId, createdBy, limit = 25, offset = 0 }) {
     const filter = {}
     if (status) filter.status = status
@@ -310,6 +321,7 @@ function buildApiKeyService (fastify) {
     getByIdAdmin,
     createKey,
     revokeKey,
+    deleteKeyByIdAdmin,
     listAdmin,
     listForUserAdmin,
     toUserView,

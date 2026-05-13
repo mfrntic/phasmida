@@ -1360,6 +1360,34 @@ async function adminRoutes (fastify) {
     return apiKeyService.toAdminView(updated, owner)
   })
 
+  fastify.delete('/api-keys/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Delete any API key (admin)',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const deleted = await apiKeyService.deleteKeyByIdAdmin(request.params.id)
+    if (!deleted) {
+      return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+    }
+    return { success: true }
+  })
+
   fastify.get('/users/:id/api-keys', {
     preHandler: adminGuard,
     schema: {

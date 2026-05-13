@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { FiCheck, FiCopy } from 'react-icons/fi';
+import { useEffect, useRef, useState } from 'react';
+import { FiCheck, FiClock, FiCopy, FiLink2, FiMoreHorizontal, FiShieldOff, FiTrash2 } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function formatDate(value) {
@@ -20,8 +20,83 @@ export default function ApiKeysTable({
   showOwner = false,
   resolveOwner,
   onRevoke,
+  onDelete,
 }) {
   const [copiedField, setCopiedField] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const menuRef = useRef(null);
+  const triggerRefs = useRef(new Map());
+
+  useEffect(() => {
+    if (!openMenuId) {
+      return undefined;
+    }
+
+    function handlePointerDown(event) {
+      const triggerElement = triggerRefs.current.get(openMenuId);
+      if (menuRef.current?.contains(event.target) || triggerElement?.contains(event.target)) {
+        return;
+      }
+      setOpenMenuId(null);
+    }
+
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    }
+
+    function handleViewportChange() {
+      setOpenMenuId(null);
+    }
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleEscape);
+    window.addEventListener('resize', handleViewportChange);
+    window.addEventListener('scroll', handleViewportChange, true);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('resize', handleViewportChange);
+      window.removeEventListener('scroll', handleViewportChange, true);
+    };
+  }, [openMenuId]);
+
+  function setTriggerRef(itemId, element) {
+    if (!element) {
+      triggerRefs.current.delete(itemId);
+      return;
+    }
+    triggerRefs.current.set(itemId, element);
+  }
+
+  function toggleActionMenu(itemId) {
+    if (openMenuId === itemId) {
+      setOpenMenuId(null);
+      return;
+    }
+
+    const triggerElement = triggerRefs.current.get(itemId);
+    if (!triggerElement) {
+      return;
+    }
+
+    const rect = triggerElement.getBoundingClientRect();
+    const menuWidth = 220;
+    const viewportPadding = 8;
+    const left = Math.max(
+      viewportPadding,
+      Math.min(window.innerWidth - menuWidth - viewportPadding, rect.right - menuWidth),
+    );
+
+    setMenuPosition({
+      top: rect.bottom + 6,
+      left,
+    });
+    setOpenMenuId(itemId);
+  }
 
   async function copyApiKey(value, fieldKey) {
     if (!value || !navigator?.clipboard?.writeText) {
@@ -40,9 +115,13 @@ export default function ApiKeysTable({
   }
 
   const columnCount = showOwner ? 6 : 5;
+  const menuItem = openMenuId ? items.find((item) => item.id === openMenuId) : null;
+  const menuCanRevoke = Boolean(menuItem && menuItem.status === 'active' && onRevoke);
+  const menuCanDelete = Boolean(menuItem && onDelete);
 
   return (
-    <table className={styles.table} style={{ width: '100%' }}>
+    <>
+      <table className={styles.table} style={{ width: '100%' }}>
       <thead>
         <tr>
           <th>API Key</th>
@@ -99,14 +178,17 @@ export default function ApiKeysTable({
 
             <td>
               {item.bound_device_id ? (
-                <div style={{ display: 'grid', gap: 4 }}>
-                  <span className={styles.badge} data-status="linked">linked</span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <FiLink2 aria-hidden="true" style={{ color: 'var(--portal-accent)' }} />
                   <span title={item.bound_device_id}>
                     {item.bound_device_type || item.bound_device_label || 'Unknown device'}
                   </span>
                 </div>
               ) : (
-                <span className={styles.badge} data-status="unlinked">unlinked</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <FiClock aria-hidden="true" style={{ color: 'var(--portal-text-dim)' }} />
+                  Waiting for link
+                </span>
               )}
             </td>
 
@@ -122,14 +204,62 @@ export default function ApiKeysTable({
               <span className={styles.badge} data-status={item.status}>{item.status}</span>
             </td>
             <td>{formatDate(item.created_at)}</td>
-            <td style={{ textAlign: 'right' }}>
-              {item.status === 'active' && onRevoke ? (
-                <button type="button" className={styles.ghostButton} onClick={() => onRevoke(item.id)}>Revoke</button>
-              ) : null}
+            <td className={styles.tableActionsCell}>
+              <button
+                type="button"
+                className={styles.actionMenuTriggerPlain}
+                aria-label="Open actions menu"
+                aria-expanded={openMenuId === item.id}
+                onClick={() => toggleActionMenu(item.id)}
+                ref={(element) => setTriggerRef(item.id, element)}
+              >
+                <FiMoreHorizontal aria-hidden="true" />
+              </button>
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+      </table>
+
+      {menuItem ? (
+        <div
+          ref={menuRef}
+          className={styles.actionMenuDropdownFloating}
+          style={{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
+        >
+          <button
+            type="button"
+            className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
+            disabled={!menuCanRevoke}
+            onClick={() => {
+              setOpenMenuId(null);
+              if (menuCanRevoke) {
+                onRevoke(menuItem.id);
+              }
+            }}
+          >
+            <FiShieldOff className={styles.actionMenuItemIcon} aria-hidden="true" />
+            Revoke key
+          </button>
+
+          {onDelete ? (
+            <button
+              type="button"
+              className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
+              disabled={!menuCanDelete}
+              onClick={() => {
+                setOpenMenuId(null);
+                if (menuCanDelete) {
+                  onDelete(menuItem.id);
+                }
+              }}
+            >
+              <FiTrash2 className={styles.actionMenuItemIcon} aria-hidden="true" />
+              Delete key
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
   );
 }

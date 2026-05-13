@@ -141,6 +141,22 @@ export default function PortalAdminApiKeysPage() {
     }
   }
 
+  async function handleDelete(id) {
+    if (!confirm('Delete this API key permanently? This action cannot be undone.')) return;
+    try {
+      const res = await authedFetch(`${coreApiBaseUrl}/admin/api-keys/${id}`, { method: 'DELETE' });
+      const payload = await parseJsonSafe(res);
+      if (!res.ok) {
+        setError(extractErrorMessage(payload, 'Failed to delete API key'));
+        return;
+      }
+      setNotice('API key deleted.');
+      await load();
+    } catch {
+      setError('Failed to delete API key');
+    }
+  }
+
   async function handleSavePlan(event) {
     event.preventDefault();
     if (!planForm.user_id.trim()) {
@@ -241,6 +257,7 @@ export default function PortalAdminApiKeysPage() {
             showOwner
             emptyText="No API keys."
             onRevoke={handleRevoke}
+            onDelete={handleDelete}
           />
         )}
       </div>

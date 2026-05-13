@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { FiKey, FiPlus, FiX } from 'react-icons/fi';
+import { FiKey, FiPlus } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -39,11 +39,7 @@ export default function PortalApiKeysPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({ label: '', device_type: '', notes: '' });
-  const [createError, setCreateError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
-  const [revealed, setRevealed] = useState(null); // { api_key, key }
 
   const [revokeId, setRevokeId] = useState(null);
   const [isRevoking, setIsRevoking] = useState(false);
@@ -72,44 +68,52 @@ export default function PortalApiKeysPage() {
     queueMicrotask(() => { void load(); });
   }, [isAuthenticated, load]);
 
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 2400);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const remaining = useMemo(() => Math.max(0, (data.limit ?? 0) - (data.active_count ?? 0)), [data.limit, data.active_count]);
   const atLimit = remaining === 0;
 
-  async function handleCreate(event) {
-    event.preventDefault();
-    if (!createForm.label.trim()) {
-      setCreateError('Label is required');
-      return;
-    }
+  async function handleCreate() {
+    if (!coreApiBaseUrl || !isAuthenticated) return;
     setIsCreating(true);
-    setCreateError('');
+    setError('');
+    setNotice('');
     try {
       const res = await authedFetch(`${coreApiBaseUrl}/users/me/api-keys`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          label: createForm.label.trim(),
-          device_type: createForm.device_type.trim() || undefined,
-          notes: createForm.notes.trim() || undefined,
+          label: 'Auto generated key',
         }),
       });
       const payload = await parseJsonSafe(res);
       if (!res.ok) {
         if (payload?.error?.code === 'PLAN_QUOTA_EXCEEDED') {
           const d = payload.error.details || {};
-          setCreateError(`Plan limit reached (${d.current}/${d.limit} on ${planLabel(d.plan)}). Upgrade your plan to add more keys.`);
+          setError(`Plan limit reached (${d.current}/${d.limit} on ${planLabel(d.plan)}). Upgrade your plan to add more keys.`);
         } else {
-          setCreateError(extractErrorMessage(payload, 'Failed to create API key'));
+          setError(extractErrorMessage(payload, 'Failed to create API key'));
         }
         return;
       }
-      setRevealed(payload);
-      setCreateForm({ label: '', device_type: '', notes: '' });
-      setIsCreateOpen(false);
-      setNotice('API key created. Copy it now — it will not be shown again.');
-      await load();
+      setData((current) => {
+        const nextItems = payload?.key ? [payload.key, ...current.items] : current.items;
+        const nextActiveCount = payload?.key?.status === 'active'
+          ? Math.min((current.active_count ?? 0) + 1, current.limit ?? 0)
+          : current.active_count;
+        return {
+          ...current,
+          active_count: nextActiveCount,
+          items: nextItems,
+        };
+      });
+      setNotice('API key created and added to the table.');
     } catch {
-      setCreateError('Failed to create API key');
+      setError('Failed to create API key');
     } finally {
       setIsCreating(false);
     }
@@ -158,11 +162,11 @@ export default function PortalApiKeysPage() {
         <button
           type="button"
           className={styles.primaryButton}
-          onClick={() => { setRevealed(null); setCreateError(''); setIsCreateOpen(true); }}
-          disabled={atLimit}
+          onClick={() => { void handleCreate(); }}
+          disabled={atLimit || isCreating}
           title={atLimit ? 'Plan limit reached — upgrade or revoke an unused key' : 'Issue a new API key'}
         >
-          <FiPlus aria-hidden /> New API key
+          <FiPlus aria-hidden /> {isCreating ? 'Creating…' : 'New API key'}
         </button>
       </header>
 
@@ -182,29 +186,6 @@ export default function PortalApiKeysPage() {
       </div>
 
       {error ? <div className={styles.message} role="alert">{error}</div> : null}
-      {notice ? <div className={styles.message}>{notice}</div> : null}
-
-      {revealed ? (
-        <div className={styles.panel} style={{ padding: 16, marginBottom: 16, borderColor: 'var(--accent, #8b5cf6)' }}>
-          <h3 style={{ marginTop: 0 }}>Copy your new API key</h3>
-          <p style={{ marginTop: 0 }}>
-            This key will <strong>not</strong> be shown again. Store it somewhere safe and paste it into the device firmware configuration.
-          </p>
-          <pre style={{ background: 'rgba(0,0,0,0.06)', padding: 12, borderRadius: 6, overflow: 'auto', userSelect: 'all' }}>
-            {revealed.api_key}
-          </pre>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => navigator.clipboard?.writeText(revealed.api_key).then(() => setNotice('Copied to clipboard.'))}
-            >
-              Copy to clipboard
-            </button>
-            <button type="button" className={styles.ghostButton} onClick={() => setRevealed(null)}>Dismiss</button>
-          </div>
-        </div>
-      ) : null}
 
       <div className={styles.panel} style={{ padding: 0 }}>
         <ApiKeysTable
@@ -215,60 +196,6 @@ export default function PortalApiKeysPage() {
           onRevoke={(id) => setRevokeId(id)}
         />
       </div>
-
-      {/* Create modal */}
-      {isCreateOpen ? (
-        <div role="dialog" aria-modal="true" style={modalBackdrop}>
-          <div style={modalCard} className={styles.panel}>
-            <header style={modalHeader}>
-              <h3 style={{ margin: 0 }}>New API key</h3>
-              <button type="button" className={styles.ghostButton} onClick={() => setIsCreateOpen(false)} aria-label="Close"><FiX /></button>
-            </header>
-            <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <label>
-                Label *
-                <input
-                  type="text"
-                  value={createForm.label}
-                  onChange={(e) => setCreateForm((f) => ({ ...f, label: e.target.value }))}
-                  required
-                  maxLength={120}
-                  placeholder="e.g. Living room camera"
-                  style={inputStyle}
-                />
-              </label>
-              <label>
-                Device type (optional)
-                <input
-                  type="text"
-                  value={createForm.device_type}
-                  onChange={(e) => setCreateForm((f) => ({ ...f, device_type: e.target.value }))}
-                  maxLength={60}
-                  placeholder="e.g. camera"
-                  style={inputStyle}
-                />
-              </label>
-              <label>
-                Notes (optional)
-                <textarea
-                  value={createForm.notes}
-                  onChange={(e) => setCreateForm((f) => ({ ...f, notes: e.target.value }))}
-                  rows={3}
-                  maxLength={500}
-                  style={inputStyle}
-                />
-              </label>
-              {createError ? <div role="alert" style={{ color: 'crimson' }}>{createError}</div> : null}
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" className={styles.ghostButton} onClick={() => setIsCreateOpen(false)}>Cancel</button>
-                <button type="submit" className={styles.primaryButton} disabled={isCreating}>
-                  {isCreating ? 'Creating…' : 'Create key'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
 
       {/* Revoke confirm */}
       {revokeId ? (
@@ -285,6 +212,8 @@ export default function PortalApiKeysPage() {
           </div>
         </div>
       ) : null}
+
+      {notice ? <div className={styles.toastNotice} role="status" aria-live="polite">{notice}</div> : null}
     </section>
   );
 }
@@ -294,5 +223,3 @@ const modalBackdrop = {
   display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
 };
 const modalCard = { width: 'min(520px, 92vw)', padding: 24 };
-const modalHeader = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 };
-const inputStyle = { display: 'block', width: '100%', padding: 8, marginTop: 4, borderRadius: 6, border: '1px solid var(--border, #ccc)', background: 'transparent', color: 'inherit' };

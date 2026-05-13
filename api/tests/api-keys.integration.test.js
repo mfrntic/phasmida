@@ -269,6 +269,22 @@ test('Admin can list, issue (for user), and revoke any key', async () => {
   })
   assert.equal(rev.statusCode, 200)
   assert.equal(rev.json().status, 'revoked')
+
+  const del = await app.inject({
+    method: 'DELETE',
+    url: `/admin/api-keys/${issued.key.id}`,
+    headers: { authorization: `Bearer ${adminTok}` }
+  })
+  assert.equal(del.statusCode, 200)
+  assert.equal(del.json().success, true)
+
+  const listAfterDelete = await app.inject({
+    method: 'GET',
+    url: `/admin/api-keys?owner_user_id=${ownerId}`,
+    headers: { authorization: `Bearer ${adminTok}` }
+  })
+  assert.equal(listAfterDelete.statusCode, 200)
+  assert.equal(listAfterDelete.json().items.length, 0)
 })
 
 test('Admin can issue system key without owner', async () => {
@@ -345,6 +361,16 @@ test('PATCH /admin/users/:id/plan changes plan and applies new quota', async () 
 
 test('Non-admin cannot access /admin/api-keys', async () => {
   await createUser({ email: 'plain@example.com', plan: 'free' })
+  await createUser({ email: 'admin-delete-seed@example.com', role: 'admin' })
+  const adminTok = await loginAs('admin-delete-seed@example.com')
+  const issued = await app.inject({
+    method: 'POST',
+    url: '/admin/api-keys',
+    headers: { authorization: `Bearer ${adminTok}` },
+    payload: { label: 'seed-forbidden-check' }
+  })
+  assert.equal(issued.statusCode, 201)
+
   const tok = await loginAs('plain@example.com')
   const res = await app.inject({
     method: 'GET',
@@ -352,6 +378,13 @@ test('Non-admin cannot access /admin/api-keys', async () => {
     headers: { authorization: `Bearer ${tok}` }
   })
   assert.equal(res.statusCode, 403)
+
+  const delForbidden = await app.inject({
+    method: 'DELETE',
+    url: `/admin/api-keys/${issued.json().key.id}`,
+    headers: { authorization: `Bearer ${tok}` }
+  })
+  assert.equal(delForbidden.statusCode, 403)
 })
 
 test('GET /admin/users/:id/api-keys returns user-scoped list', async () => {
