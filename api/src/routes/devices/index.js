@@ -65,11 +65,11 @@ async function maybeExpireRgbVerificationSession (collection, device) {
   }
 }
 
-function toListDeviceResponse (device) {
+function toListDeviceResponse (device, apiKey = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   return {
     id: device._id,
-    api_key: device.api_key,
+    api_key: apiKey,
     pairing_code: device.pairing_code,
     device_type: device.device_type,
     key_type: device.key_type,
@@ -91,10 +91,10 @@ function toListDeviceResponse (device) {
   }
 }
 
-function toDetailDeviceResponse (device) {
+function toDetailDeviceResponse (device, apiKey = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   return {
-    ...toListDeviceResponse(device),
+    ...toListDeviceResponse(device, apiKey),
     capabilities: {
       lighting: {
         rgbStatus: lighting.rgbStatus,
@@ -110,8 +110,17 @@ function toDetailDeviceResponse (device) {
 
 async function deviceRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
-  const deviceApiKeys = () => fastify.mongo.db.collection('device_api_keys')
+  const apiKeys = () => fastify.mongo.db.collection('api_keys')
   const alertService = fastify.alertService
+
+  async function getApiKeyByDeviceIdMap (deviceIds) {
+    if (!deviceIds || deviceIds.length === 0) return new Map()
+    const rows = await apiKeys().find(
+      { bound_device_id: { $in: deviceIds } },
+      { projection: { api_key: 1, bound_device_id: 1 } }
+    ).toArray()
+    return new Map(rows.map((row) => [String(row.bound_device_id), row.api_key || null]))
+  }
 
   function broadcastDeviceUpdate (ownerId, deviceId, patch = {}) {
     if (!ownerId || !deviceId) return
@@ -122,7 +131,11 @@ async function deviceRoutes (fastify) {
   }
 
   async function syncClaimedDeviceApiKey ({ device, ownerId, now }) {
-    if (!device || !device.api_key) return
+    if (!device || !device.api_key_id) {
+      const err = new Error('Device is missing api_key_id link')
+      err.code = 'DEVICE_API_KEY_MISSING_LINK'
+      throw err
+    }
 
     const ownerObjectId = ownerId instanceof ObjectId
       ? ownerId
@@ -134,26 +147,14 @@ async function deviceRoutes (fastify) {
       throw err
     }
 
-    const syncResult = await deviceApiKeys().updateOne(
-      { api_key: device.api_key },
+    const syncResult = await apiKeys().updateOne(
+      { _id: new ObjectId(device.api_key_id) },
       {
         $set: {
           owner_user_id: ownerObjectId,
           bound_device_id: device._id
-        },
-        $setOnInsert: {
-          api_key: device.api_key,
-          status: device.status === 'revoked' ? 'revoked' : 'active',
-          label: device.label || null,
-          device_type: device.device_type || null,
-          notes: device.notes || null,
-          created_at: device.created_at || now,
-          created_by: 'system',
-          revoked_at: device.status === 'revoked' ? (device.updated_at || now) : null,
-          revoked_by: null
         }
-      },
-      { upsert: true }
+      }
     )
 
     if ((syncResult.matchedCount + syncResult.upsertedCount) === 0) {
@@ -162,10 +163,16 @@ async function deviceRoutes (fastify) {
       throw err
     }
 
-    const syncedDoc = await deviceApiKeys().findOne(
-      { api_key: device.api_key },
-      { projection: { owner_user_id: 1, bound_device_id: 1 } }
+    const syncedDoc = await apiKeys().findOne(
+      { _id: new ObjectId(device.api_key_id) },
+      { projection: { _id: 1, owner_user_id: 1, bound_device_id: 1 } }
     )
+
+    if (!syncedDoc) {
+      const err = new Error('Claimed device API key document not found')
+      err.code = 'DEVICE_API_KEY_SYNC_NOT_FOUND'
+      throw err
+    }
     const ownerMatches = syncedDoc?.owner_user_id && String(syncedDoc.owner_user_id) === String(ownerObjectId)
     const deviceMatches = syncedDoc?.bound_device_id && String(syncedDoc.bound_device_id) === String(device._id)
 
@@ -334,8 +341,9 @@ async function deviceRoutes (fastify) {
     }
 
     const docs = await col().find(filter).sort({ claimed_at: -1 }).toArray()
+    const keyMap = await getApiKeyByDeviceIdMap(docs.map((doc) => doc._id))
 
-    return docs.map(toListDeviceResponse)
+    return docs.map((doc) => toListDeviceResponse(doc, keyMap.get(String(doc._id)) || null))
   })
 
   // GET /devices/:id — single device detail for owner/admin
@@ -371,9 +379,10 @@ async function deviceRoutes (fastify) {
         { projection: { name: 1, status: 1 } }
       )
       : null
+    const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
 
     return {
-      ...toDetailDeviceResponse(normalizedDevice),
+      ...toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null),
       linkedCamera: linkedCamera
         ? {
             id: String(linkedCamera._id),

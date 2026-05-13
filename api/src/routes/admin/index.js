@@ -15,6 +15,7 @@ const { PLAN_IDS, normalizePlanId } = require('../../services/plan-catalog')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
+  const apiKeys = () => fastify.mongo.db.collection('api_keys')
   const cameras = () => fastify.mongo.db.collection('cameras')
   const users = () => fastify.mongo.db.collection('users')
   const scenes = () => fastify.mongo.db.collection('scenes')
@@ -95,12 +96,22 @@ async function adminRoutes (fastify) {
     }
   }, async (request, reply) => {
     const { device_type, key_type, label = null, notes = null } = request.body
-    const api_key = crypto.randomBytes(32).toString('hex')
+    const { doc: keyDoc, plain_api_key } = await apiKeyService.createKey({
+      user: null,
+      label,
+      deviceType: device_type,
+      notes,
+      createdBy: 'admin',
+      ownerUserId: null,
+      actorUserId: request.authUser._id,
+      bypassQuota: true
+    })
+    const api_key = plain_api_key
     const pairing_code = generatePairingCode()
     const now = new Date()
 
     const doc = {
-      api_key,
+      api_key_id: keyDoc._id,
       pairing_code,
       status: 'active',
       device_type,
@@ -127,7 +138,19 @@ async function adminRoutes (fastify) {
       last_seen_at: null
     }
 
-    const result = await devices().insertOne(doc)
+    let result
+    try {
+      result = await devices().insertOne(doc)
+    } catch (err) {
+      // Best-effort compensation so failed provisioning does not leave an orphan key.
+      await fastify.mongo.db.collection('api_keys').deleteOne({ _id: keyDoc._id })
+      throw err
+    }
+
+    await fastify.mongo.db.collection('api_keys').updateOne(
+      { _id: keyDoc._id },
+      { $set: { bound_device_id: result.insertedId } }
+    )
 
     reply.code(201)
     return {
@@ -177,9 +200,15 @@ async function adminRoutes (fastify) {
       }
     }
 
+    const keyRows = await apiKeys().find(
+      { bound_device_id: { $in: docs.map((doc) => doc._id) } },
+      { projection: { api_key: 1, bound_device_id: 1 } }
+    ).toArray()
+    const keyMap = new Map(keyRows.map((row) => [String(row.bound_device_id), row.api_key || null]))
+
     return docs.map(d => ({
       id: d._id,
-      api_key: d.api_key,
+      api_key: keyMap.get(String(d._id)) || null,
       pairing_code: d.pairing_code ?? null,
       device_type: d.device_type,
       key_type: d.key_type,
@@ -314,9 +343,14 @@ async function adminRoutes (fastify) {
       ownerEmail = owner?.email ?? null
     }
 
+    const keyRow = await apiKeys().findOne(
+      { bound_device_id: d._id },
+      { projection: { api_key: 1 } }
+    )
+
     return {
       id: d._id,
-      api_key: d.api_key,
+      api_key: keyRow?.api_key || null,
       pairing_code: d.pairing_code ?? null,
       device_type: d.device_type,
       key_type: d.key_type,

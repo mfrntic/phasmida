@@ -36,7 +36,7 @@ function toAdminView (doc, owner) {
 }
 
 function buildApiKeyService (fastify) {
-  const keys = () => fastify.mongo.db.collection('device_api_keys')
+  const keys = () => fastify.mongo.db.collection('api_keys')
   const users = () => fastify.mongo.db.collection('users')
   const audit = () => fastify.mongo.db.collection('api_key_audit_log')
 

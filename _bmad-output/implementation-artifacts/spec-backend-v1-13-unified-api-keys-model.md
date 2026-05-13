@@ -2,7 +2,7 @@
 title: "Spec Backend v1.13 — Unified API Keys Model Foundation"
 version: "1.0"
 date: 2026-05-13
-status: draft
+status: done
 owner: Backend
 relates-to:
   - "_bmad-output/planning-artifacts/epic-api-keys-and-plans-v1.md"
@@ -347,3 +347,29 @@ Recommended validation order:
 ## 13. Definition of Done
 
 This story is done when the backend has a canonical `api_keys` model ready for the rest of the migration, existing data still works, and the next refactor step can safely remove the old duplication without breaking auth or onboarding.
+
+---
+
+## 14. Implementation Status (2026-05-13)
+
+### Done in this story
+
+- Canonical key service now uses `api_keys` as the runtime source of truth.
+- Device provisioning stores both `devices.api_key_id` and compatibility `devices.api_key`.
+- MQTT first-boot auto-registration binds devices to canonical keys and stores `api_key_id`.
+- Claim flow sync prefers `api_key_id` and backfills missing device references.
+- Device auth validates canonical key status first and blocks revoked keys reliably.
+- Mongo bootstrap creates `api_keys` indexes and backfills `devices.api_key_id` where possible.
+- `api_key_audit_log` remains active for create/revoke lifecycle tracking.
+
+### Explicitly removed / no longer used
+
+- Runtime usage of `device_api_keys` collection.
+- Legacy cleanup script wiring from `api/package.json`.
+- Cutover runbook tied to manual `device_api_keys` drop.
+
+### Remaining follow-up (next story)
+
+- Remove compatibility `devices.api_key` as the primary join dependency and complete move to `api_key_id`-first semantics across all runtime paths.
+- Add focused integration tests for strict `api_key_id`-driven paths (including legacy fallback boundaries).
+- Document final post-compatibility data contract for device/key relations.

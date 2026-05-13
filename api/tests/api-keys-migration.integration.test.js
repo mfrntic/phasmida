@@ -168,7 +168,7 @@ test('Migration is idempotent: no duplicate rows on rerun', async () => {
   assert.equal(rerun.upsertedCount, 0)
 
   // Unique api_key index should guarantee no duplicate rows.
-  const dak = preSeedClient.db(dbName).collection('device_api_keys')
+  const dak = preSeedClient.db(dbName).collection('api_keys')
   const dupes = await dak.aggregate([
     { $group: { _id: '$api_key', n: { $sum: 1 } } },
     { $match: { n: { $gt: 1 } } }
@@ -177,7 +177,7 @@ test('Migration is idempotent: no duplicate rows on rerun', async () => {
 })
 
 test('Unowned legacy devices are NOT migrated', async () => {
-  const dak = preSeedClient.db(dbName).collection('device_api_keys')
+  const dak = preSeedClient.db(dbName).collection('api_keys')
   const owners = await dak.distinct('owner_user_id')
   // Only the legacy owner should appear (no nulls from the unowned device).
   assert.ok(owners.every((o) => o !== null), 'unowned device key must not be backfilled')

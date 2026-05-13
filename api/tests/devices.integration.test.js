@@ -100,6 +100,13 @@ test('POST /admin/devices returns pairing_code (8 uppercase alphanumeric)', asyn
 
   const device = await issueDevice(adminToken)
 
+  const keyDoc = await app.mongo.db.collection('api_keys').findOne({ api_key: device.api_key })
+  assert.ok(keyDoc, 'api_keys row should be created during admin provisioning')
+  assert.equal(String(keyDoc.bound_device_id), String(device.id), 'api key should be bound to provisioned device')
+
+  const persistedDevice = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.equal(String(persistedDevice.api_key_id), String(keyDoc._id), 'device should store canonical api_key_id reference')
+
   assert.ok(device.pairing_code, 'pairing_code is present')
   assert.equal(device.pairing_code.length, 8, 'pairing_code length is 8')
   assert.match(device.pairing_code, /^[A-Z0-9]+$/, 'pairing_code is uppercase alphanumeric')
@@ -174,10 +181,13 @@ test('POST /devices/claim — success flow', async () => {
   assert.equal(body.device_type, 'GAD-CLIMATE-01')
   assert.equal(body.hide_inactive_units, true)
 
-  const keyDoc = await app.mongo.db.collection('device_api_keys').findOne({ api_key: device.api_key })
-  assert.ok(keyDoc, 'device_api_keys row should be created/synced on claim')
+  const keyDoc = await app.mongo.db.collection('api_keys').findOne({ api_key: device.api_key })
+  assert.ok(keyDoc, 'api_keys row should be created/synced on claim')
   assert.equal(String(keyDoc.owner_user_id), String(userId))
   assert.equal(String(keyDoc.bound_device_id), String(device.id))
+
+  const persistedDevice = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(device.id) })
+  assert.equal(String(persistedDevice.api_key_id), String(keyDoc._id), 'claim flow should keep device.api_key_id linked')
 
   const apiKeysResponse = await app.inject({
     method: 'GET',
@@ -451,9 +461,14 @@ test('POST /devices/:id/capabilities/rgb/verify — starts verification session 
     payload: { pairing_code: device.pairing_code }
   })
 
+  const uniqueMac = device.id
+    .slice(0, 12)
+    .toUpperCase()
+    .match(/.{1,2}/g)
+    .join(':')
   await app.mongo.db.collection('devices').updateOne(
     { _id: new ObjectId(device.id) },
-    { $set: { mac_address: 'AA:BB:CC:DD:EE:FF', bound_at: new Date() } }
+    { $set: { mac_address: uniqueMac, bound_at: new Date() } }
   )
   await upsertDeviceOnlineState(device.id, true)
 
@@ -919,9 +934,14 @@ test('DELETE /devices/:id/mac — owner can unbind device hardware', async () =>
   })
 
   // Simulate a hardware binding by directly setting mac_address in DB
+  const uniqueMac = device.id
+    .slice(0, 12)
+    .toUpperCase()
+    .match(/.{1,2}/g)
+    .join(':')
   await app.mongo.db.collection('devices').updateOne(
     { _id: new (require('mongodb').ObjectId)(device.id) },
-    { $set: { mac_address: 'AA:BB:CC:DD:EE:FF', bound_at: new Date() } }
+    { $set: { mac_address: uniqueMac, bound_at: new Date() } }
   )
 
   const unbind = await app.inject({

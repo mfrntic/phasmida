@@ -35,6 +35,13 @@ after(async () => {
   if (mongod) await mongod.stop()
 })
 
+test('Fresh runtime does not create legacy device_api_keys collection', async () => {
+  const collections = await app.mongo.db.listCollections({}, { nameOnly: true }).toArray()
+  const names = new Set(collections.map((c) => c.name))
+  assert.equal(names.has('api_keys'), true)
+  assert.equal(names.has('device_api_keys'), false)
+})
+
 async function createUser ({ email, role = 'user', plan = 'free', quotaOverride = null }) {
   const passwordHash = await bcrypt.hash('TestPass!1', 12)
   const now = new Date()

@@ -87,8 +87,7 @@ export default function BottomStripCard({
           <span>{isMutating ? 'Applying...' : 'Apply'}</span>
         </button>
       </div>
-
-      {notice ? <p className={styles.bottomStripNotice}>{notice}</p> : null}
+ 
     </div>
   );
 }

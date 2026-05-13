@@ -19,7 +19,22 @@ async function deviceAuthPlugin (fastify) {
       return reply.code(401).send({ error: 'Missing or invalid Authorization header' })
     }
 
-    const device = await fastify.mongo.db.collection('devices').findOne({ api_key: apiKey })
+    const keyDoc = await fastify.mongo.db.collection('api_keys').findOne(
+      { api_key: apiKey },
+      { projection: { _id: 1, status: 1, bound_device_id: 1 } }
+    )
+
+    if (!keyDoc) {
+      return reply.code(401).send({ error: 'Unknown device' })
+    }
+
+    if (keyDoc && keyDoc.status !== 'active') {
+      return reply.code(403).send({ error: 'Device not active' })
+    }
+
+    const device = keyDoc.bound_device_id
+      ? await fastify.mongo.db.collection('devices').findOne({ _id: keyDoc.bound_device_id })
+      : await fastify.mongo.db.collection('devices').findOne({ api_key_id: keyDoc._id })
 
     if (!device) {
       return reply.code(401).send({ error: 'Unknown device' })

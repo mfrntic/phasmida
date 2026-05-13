@@ -8,7 +8,7 @@ const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 async function internalRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
-  const deviceApiKeys = () => fastify.mongo.db.collection('device_api_keys')
+  const apiKeys = () => fastify.mongo.db.collection('api_keys')
 
   fastify.addHook('preHandler', async (request, reply) => {
     if (!isInternalAddress(request.socket.remoteAddress)) {
@@ -53,7 +53,7 @@ async function internalRoutes (fastify) {
     // auto-register the device on first seen.
     const device = await findOrAutoRegisterDevice({
       devices,
-      deviceApiKeys,
+      apiKeys,
       fastify,
       apiKey: password,
       username
@@ -74,7 +74,7 @@ async function internalRoutes (fastify) {
       const macToBind = slugToDisplayUpper(username)
       const firstBind = await devices().findOneAndUpdate(
         {
-          api_key: password,
+          _id: device._id,
           $or: [{ mac_address: null }, { mac_address: { $exists: false } }]
         },
         { $set: { mac_address: macToBind, bound_at: new Date() } },
@@ -141,14 +141,14 @@ async function internalRoutes (fastify) {
   })
 }
 
-async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiKey, username }) {
-  const existing = await devices().findOne({ api_key: apiKey })
-  if (existing) return existing
-
-  const keyEntry = await deviceApiKeys().findOne({ api_key: apiKey, status: 'active' })
+async function findOrAutoRegisterDevice ({ devices, apiKeys, fastify, apiKey, username }) {
+  const keyEntry = await apiKeys().findOne({ api_key: apiKey, status: 'active' })
   if (!keyEntry) {
     return null
   }
+
+  const existingById = await devices().findOne({ api_key_id: keyEntry._id })
+  if (existingById) return existingById
 
   const now = new Date()
   const macAddress = slugToDisplayUpper(username)
@@ -168,7 +168,7 @@ async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiK
     const pairingCode = generatePairingCode()
     try {
       const result = await devices().insertOne({
-        api_key: apiKey,
+        api_key_id: keyEntry._id,
         pairing_code: pairingCode,
         status: 'active',
         device_type: keyEntry.device_type || 'GAD-CLIMATE-01',
@@ -184,7 +184,7 @@ async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiK
         last_seen_at: now
       })
 
-      await deviceApiKeys().updateOne(
+      await apiKeys().updateOne(
         { _id: keyEntry._id },
         {
           $set: {
@@ -199,7 +199,7 @@ async function findOrAutoRegisterDevice ({ devices, deviceApiKeys, fastify, apiK
       if (error?.code !== 11000) throw error
 
       // If another request created this API key in parallel, reuse it.
-      const raceWinner = await devices().findOne({ api_key: apiKey })
+      const raceWinner = await devices().findOne({ api_key_id: keyEntry._id })
       if (raceWinner) return raceWinner
       // Otherwise retry pairing_code collision.
     }

@@ -3,6 +3,7 @@
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const { MongoMemoryServer } = require('mongodb-memory-server')
+const { ObjectId } = require('mongodb')
 
 let mongod
 let app
@@ -29,9 +30,48 @@ before(async () => {
   activeApiKey = 'a'.repeat(64)
   const revokedApiKey = 'b'.repeat(64)
 
-  await app.mongo.db.collection('devices').insertMany([
+  const now = new Date()
+  const keyRows = await app.mongo.db.collection('api_keys').insertMany([
     {
       api_key: activeApiKey,
+      status: 'active',
+      device_type: 'GAD-CLIMATE-01',
+      key_type: 'bundled',
+      label: null,
+      notes: null,
+      created_at: now,
+      created_by: 'system',
+      owner_user_id: null,
+      bound_device_id: null,
+      revoked_at: null,
+      revoked_by: null
+    },
+    {
+      api_key: revokedApiKey,
+      status: 'revoked',
+      device_type: 'GAD-CLIMATE-01',
+      key_type: 'bundled',
+      label: null,
+      notes: null,
+      created_at: now,
+      created_by: 'system',
+      owner_user_id: null,
+      bound_device_id: null,
+      revoked_at: now,
+      revoked_by: null
+    }
+  ])
+
+  const activeKeyId = keyRows.insertedIds[0]
+  const revokedKeyId = keyRows.insertedIds[1]
+
+  const activeDeviceId = new ObjectId()
+  const revokedDeviceId = new ObjectId()
+
+  await app.mongo.db.collection('devices').insertMany([
+    {
+      _id: activeDeviceId,
+      api_key_id: activeKeyId,
       pairing_code: 'ABCD2345',
       status: 'active',
       device_type: 'GAD-CLIMATE-01',
@@ -46,7 +86,8 @@ before(async () => {
       last_seen_at: null
     },
     {
-      api_key: revokedApiKey,
+      _id: revokedDeviceId,
+      api_key_id: revokedKeyId,
       pairing_code: 'EFGH6789',
       status: 'revoked',
       device_type: 'GAD-CLIMATE-01',
@@ -61,6 +102,23 @@ before(async () => {
       last_seen_at: null
     }
   ])
+
+  await app.mongo.db.collection('api_keys').updateMany(
+    { _id: { $in: [activeKeyId, revokedKeyId] } },
+    [
+      {
+        $set: {
+          bound_device_id: {
+            $cond: [
+              { $eq: ['$_id', activeKeyId] },
+              activeDeviceId,
+              revokedDeviceId
+            ]
+          }
+        }
+      }
+    ]
+  )
 })
 
 after(async () => {
@@ -154,7 +212,7 @@ test('POST /internal/mqtt-auth/user denies unknown API key that is not in device
 
 test('POST /internal/mqtt-auth/user auto-registers device when API key exists in key registry', async () => {
   const registryApiKey = 'd'.repeat(64)
-  await app.mongo.db.collection('device_api_keys').insertOne({
+  await app.mongo.db.collection('api_keys').insertOne({
     api_key: registryApiKey,
     status: 'active',
     device_type: 'GAD-CLIMATE-01',
@@ -176,18 +234,19 @@ test('POST /internal/mqtt-auth/user auto-registers device when API key exists in
 
   assert.equal(response.statusCode, 200)
 
-  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: registryApiKey })
+  const keyEntry = await app.mongo.db.collection('api_keys').findOne({ api_key: registryApiKey })
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key_id: keyEntry._id })
   assert.ok(persisted, 'device should be created from registry key')
   assert.equal(persisted.mac_address, '12:34:56:AB:CD:EF')
   assert.equal(persisted.label, 'Factory key device')
 
-  const keyEntry = await app.mongo.db.collection('device_api_keys').findOne({ api_key: registryApiKey })
   assert.ok(keyEntry.bound_device_id, 'registry key should be linked to created device')
+  assert.equal(String(persisted.api_key_id), String(keyEntry._id), 'device should reference key entry by api_key_id')
 })
 
 test('POST /internal/mqtt-auth/user denies registry key with revoked status', async () => {
   const revokedRegistryKey = 'e'.repeat(64)
-  await app.mongo.db.collection('device_api_keys').insertOne({
+  await app.mongo.db.collection('api_keys').insertOne({
     api_key: revokedRegistryKey,
     status: 'revoked',
     device_type: 'GAD-CLIMATE-01',
@@ -206,13 +265,14 @@ test('POST /internal/mqtt-auth/user denies registry key with revoked status', as
   })
 
   assert.equal(response.statusCode, 403)
-  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: revokedRegistryKey })
+  const revokedKeyEntry = await app.mongo.db.collection('api_keys').findOne({ api_key: revokedRegistryKey })
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key_id: revokedKeyEntry._id })
   assert.equal(persisted, null, 'no device should be created from revoked key')
 })
 
 test('POST /internal/mqtt-auth/user denies auto-register when MAC already bound to another device', async () => {
   const collidingRegistryKey = 'f'.repeat(64)
-  await app.mongo.db.collection('device_api_keys').insertOne({
+  await app.mongo.db.collection('api_keys').insertOne({
     api_key: collidingRegistryKey,
     status: 'active',
     device_type: 'GAD-CLIMATE-01',
@@ -232,14 +292,32 @@ test('POST /internal/mqtt-auth/user denies auto-register when MAC already bound 
   })
 
   assert.equal(response.statusCode, 403)
-  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: collidingRegistryKey })
+  const collidingKeyEntry = await app.mongo.db.collection('api_keys').findOne({ api_key: collidingRegistryKey })
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key_id: collidingKeyEntry._id })
   assert.equal(persisted, null, 'no device should be created when MAC is already bound')
 })
 
 test('POST /internal/mqtt-auth/user binds MAC on first connect when mac_address is null', async () => {
   const unboundApiKey = 'c'.repeat(64)
-  await app.mongo.db.collection('devices').insertOne({
+  const now = new Date()
+  const keyInsert = await app.mongo.db.collection('api_keys').insertOne({
     api_key: unboundApiKey,
+    status: 'active',
+    device_type: 'GAD-CLIMATE-01',
+    key_type: 'bundled',
+    label: null,
+    notes: null,
+    created_at: now,
+    created_by: 'system',
+    owner_user_id: null,
+    bound_device_id: null,
+    revoked_at: null,
+    revoked_by: null
+  })
+  const unboundKeyId = keyInsert.insertedId
+
+  const deviceInsert = await app.mongo.db.collection('devices').insertOne({
+    api_key_id: unboundKeyId,
     pairing_code: 'IJKL2345',
     status: 'active',
     device_type: 'GAD-CLIMATE-01',
@@ -253,6 +331,10 @@ test('POST /internal/mqtt-auth/user binds MAC on first connect when mac_address 
     created_at: new Date(),
     last_seen_at: null
   })
+  await app.mongo.db.collection('api_keys').updateOne(
+    { _id: unboundKeyId },
+    { $set: { bound_device_id: deviceInsert.insertedId } }
+  )
 
   const response = await app.inject({
     method: 'POST',
@@ -266,9 +348,12 @@ test('POST /internal/mqtt-auth/user binds MAC on first connect when mac_address 
 
   assert.equal(response.statusCode, 200)
 
-  const persisted = await app.mongo.db.collection('devices').findOne({ api_key: unboundApiKey })
+  const persisted = await app.mongo.db.collection('devices').findOne({ api_key_id: unboundKeyId })
   assert.equal(persisted.mac_address, '77:88:AA:BB:CC:DD')
   assert.ok(persisted.bound_at instanceof Date, 'bound_at should be a Date after first bind')
+
+  const keyEntry = await app.mongo.db.collection('api_keys').findOne({ api_key: unboundApiKey })
+  assert.equal(String(persisted.api_key_id), String(keyEntry._id), 'device should remain linked to canonical key id')
 
   // Second connect with the same MAC should still pass.
   const second = await app.inject({

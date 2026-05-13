@@ -1,7 +1,7 @@
 'use strict'
 
 const fp = require('fastify-plugin')
-const { MongoClient } = require('mongodb')
+const { MongoClient, ObjectId } = require('mongodb')
 
 async function ensureTimeSeriesCollection (db, log, name) {
   const existing = await db.listCollections({ name }).toArray()
@@ -55,7 +55,10 @@ async function ensureCollections (db, log) {
   } else {
     log.debug('Collection devices already exists, skipping creation')
   }
-  await db.collection('devices').createIndex({ api_key: 1 }, { unique: true })
+  await db.collection('devices').createIndex(
+    { api_key_id: 1 },
+    { unique: true, partialFilterExpression: { api_key_id: { $type: 'objectId' } } }
+  )
   await db.collection('devices').createIndex({ pairing_code: 1 }, { unique: true, sparse: true })
   await db.collection('devices').createIndex(
     { mac_address: 1 },
@@ -64,17 +67,81 @@ async function ensureCollections (db, log) {
   await db.collection('devices').createIndex({ owner_id: 1 })
   await db.collection('devices').createIndex({ owner_id: 1, biosystem_id: 1 })
 
-  const deviceApiKeysExists = await db.listCollections({ name: 'device_api_keys' }).toArray()
-  if (deviceApiKeysExists.length === 0) {
-    await db.createCollection('device_api_keys')
-    log.info('Created collection: device_api_keys')
+  const apiKeysExists = await db.listCollections({ name: 'api_keys' }).toArray()
+  if (apiKeysExists.length === 0) {
+    await db.createCollection('api_keys')
+    log.info('Created collection: api_keys')
   } else {
-    log.debug('Collection device_api_keys already exists, skipping creation')
+    log.debug('Collection api_keys already exists, skipping creation')
   }
-  await db.collection('device_api_keys').createIndex({ api_key: 1 }, { unique: true })
-  await db.collection('device_api_keys').createIndex({ status: 1 })
-  await db.collection('device_api_keys').createIndex({ bound_device_id: 1 })
-  await db.collection('device_api_keys').createIndex({ owner_user_id: 1 })
+  await db.collection('api_keys').createIndex({ api_key: 1 }, { unique: true })
+  await db.collection('api_keys').createIndex({ status: 1 })
+  await db.collection('api_keys').createIndex({ bound_device_id: 1 })
+  await db.collection('api_keys').createIndex({ owner_user_id: 1 })
+
+  // Backfill devices.api_key_id from canonical api_keys records for legacy rows.
+  const devicesWithoutApiKeyId = await db.collection('devices')
+    .find(
+      {
+        $or: [{ api_key_id: { $exists: false } }, { api_key_id: null }]
+      },
+      { projection: { _id: 1, api_key: 1 } }
+    )
+    .toArray()
+
+  if (devicesWithoutApiKeyId.length > 0) {
+    const deviceIds = devicesWithoutApiKeyId.map((item) => item._id)
+    const keyDocs = await db.collection('api_keys')
+      .find(
+        {
+          $or: [
+            { bound_device_id: { $in: deviceIds } },
+            { api_key: { $in: Array.from(new Set(devicesWithoutApiKeyId.map((item) => item.api_key).filter(Boolean))) } }
+          ]
+        },
+        { projection: { _id: 1, api_key: 1, bound_device_id: 1 } }
+      )
+      .toArray()
+    const keyIdByDeviceId = new Map(keyDocs.filter((item) => item.bound_device_id).map((item) => [String(item.bound_device_id), item._id]))
+    const keyIdByValue = new Map(keyDocs.filter((item) => item.api_key).map((item) => [item.api_key, item._id]))
+
+    const ops = devicesWithoutApiKeyId
+      .map((item) => {
+        const keyId = keyIdByDeviceId.get(String(item._id)) || keyIdByValue.get(item.api_key)
+        if (!keyId || !ObjectId.isValid(keyId)) return null
+        return {
+          updateOne: {
+            filter: { _id: item._id, $or: [{ api_key_id: { $exists: false } }, { api_key_id: null }] },
+            update: { $set: { api_key_id: keyId } }
+          }
+        }
+      })
+      .filter(Boolean)
+
+    if (ops.length > 0) {
+      const result = await db.collection('devices').bulkWrite(ops, { ordered: false })
+      if (result.modifiedCount > 0) {
+        log.info({ modifiedCount: result.modifiedCount }, 'Backfilled devices.api_key_id from api_keys')
+      }
+    }
+  }
+
+  try {
+    await db.collection('devices').dropIndex('api_key_1')
+    log.info('Dropped legacy index: devices.api_key_1')
+  } catch (err) {
+    if (err && err.codeName !== 'IndexNotFound') {
+      throw err
+    }
+  }
+
+  const cleanupLegacyApiKeyField = await db.collection('devices').updateMany(
+    { api_key: { $exists: true } },
+    { $unset: { api_key: '' } }
+  )
+  if (cleanupLegacyApiKeyField.modifiedCount > 0) {
+    log.info({ modifiedCount: cleanupLegacyApiKeyField.modifiedCount }, 'Removed legacy devices.api_key field')
+  }
 
 
   await ensureCollection(db, log, 'api_key_audit_log')
