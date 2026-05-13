@@ -658,6 +658,61 @@
   padding: 14px;
 }
 
+.apiKeysOverview {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background:
+    radial-gradient(circle at 8% 10%, color-mix(in oklab, var(--portal-accent) 12%, transparent), transparent 58%),
+    var(--portal-surface-soft);
+}
+
+.apiKeysOverviewStats {
+  display: inline-flex;
+  align-items: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.apiKeysOverviewStat {
+  display: grid;
+  gap: 3px;
+  min-width: 140px;
+}
+
+.apiKeysOverviewLabel {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.apiKeysOverviewValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.apiKeysOverviewHint {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c2882a;
+}
+
+.apiKeysOverviewAction {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
 .panelTitle {
   display: inline-flex;
   align-items: center;
@@ -1335,7 +1390,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text);
@@ -1559,17 +1614,32 @@
   align-items: center;
   gap: 8px;
   padding: 11px 18px;
-  border-radius: 999px;
-  border: 1px solid var(--portal-accent);
-  background: var(--portal-accent);
-  color: #0c1a10; 
+  border-radius: 10px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, #163123);
+  background:
+    linear-gradient(160deg, color-mix(in oklab, var(--portal-accent) 86%, #1d3b2b), color-mix(in oklab, var(--portal-accent) 74%, #163123));
+  color: #f3fff8;
   font-weight: 600;
   font-size: 14px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.14);
+  box-shadow: 0 1px 2px rgba(17, 37, 28, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   cursor: pointer;
-  transition: filter 160ms ease, transform 160ms ease;
+  transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
 }
 
-.primaryButton:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.primaryButton:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  border-color: color-mix(in oklab, var(--portal-accent) 72%, #1b3a2a);
+  box-shadow: 0 4px 10px rgba(17, 37, 28, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.primaryButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
 
 .devicesToolbar {
   display: flex;
@@ -4139,10 +4209,22 @@
   overflow: hidden;
 }
 
+.biosystemTileCoverWithImage {
+  background:
+    linear-gradient(160deg, rgba(10, 19, 13, 0.2) 8%, rgba(6, 12, 8, 0.68) 100%),
+    var(--biosystem-cover-image) center / cover no-repeat;
+}
+
 .biosystemTileOffline .biosystemTileCover {
   background:
     radial-gradient(ellipse at 85% 5%, rgba(255,255,255,0.05), transparent 50%),
     linear-gradient(155deg, #282c32 0%, #13161a 100%);
+}
+
+.biosystemTileOffline .biosystemTileCoverWithImage {
+  background:
+    linear-gradient(160deg, rgba(16, 19, 22, 0.38) 6%, rgba(9, 11, 13, 0.78) 100%),
+    var(--biosystem-cover-image) center / cover no-repeat;
 }
 
 .biosystemTileCover::after {
@@ -4153,6 +4235,16 @@
     radial-gradient(circle at 20% 85%, rgba(255,255,255,0.05), transparent 35%),
     repeating-linear-gradient(135deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 22px);
   pointer-events: none;
+}
+
+.biosystemTileCoverWithImage::after {
+  background:
+    linear-gradient(180deg, rgba(5, 10, 7, 0.06) 0%, rgba(5, 10, 7, 0.42) 100%);
+}
+
+.biosystemTileOffline .biosystemTileCoverWithImage::after {
+  background:
+    linear-gradient(180deg, rgba(11, 12, 14, 0.24) 0%, rgba(11, 12, 14, 0.58) 100%);
 }
 
 .biosystemTileCoverText {

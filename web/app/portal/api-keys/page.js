@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { FiKey } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -9,6 +8,7 @@ import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../components/Spinner';
 import ApiKeysTable from '../components/ApiKeysTable';
 import PrimaryActionButton from '../components/PrimaryActionButton';
+import ApiKeysOverviewCard from '../components/ApiKeysOverviewCard';
 import styles from '../portal.module.css';
 
 function parseJsonSafe(response) {
@@ -195,26 +195,12 @@ export default function PortalApiKeysPage() {
         </PrimaryActionButton>
       </header>
 
-      <div className={`${styles.panel} ${styles.apiKeysOverview}`}>
-        <div className={styles.apiKeysOverviewStats}>
-          <div className={styles.apiKeysOverviewStat}>
-            <span className={styles.apiKeysOverviewLabel}>Plan</span>
-            <span className={styles.apiKeysOverviewValue}>{planLabel(data.plan)}</span>
-          </div>
-
-          <div className={styles.apiKeysOverviewStat}>
-            <span className={styles.apiKeysOverviewLabel}>Active keys</span>
-            <span className={styles.apiKeysOverviewValue}>
-              {data.active_count} / {data.limit}
-              {atLimit ? <span className={styles.apiKeysOverviewHint}>limit reached</span> : null}
-            </span>
-          </div>
-        </div>
-
-        <div className={styles.apiKeysOverviewAction}>
-          <Link href="/smartcloud" className={styles.ghostButton}>Compare plans</Link>
-        </div>
-      </div>
+      <ApiKeysOverviewCard
+        planText={planLabel(data.plan)}
+        activeCount={data.active_count}
+        limit={data.limit}
+        atLimit={atLimit}
+      />
 
       {error ? <div className={styles.message} role="alert">{error}</div> : null}
 

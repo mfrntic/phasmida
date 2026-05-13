@@ -48,6 +48,7 @@ function normalizeProbeName(probeName) {
 
 export default function BiosystemTile({ biosystem: bs }) {
   const online = bs._online;
+  const heroImageUrl = String(bs.hero_image_url || '').trim();
   const targets = Array.isArray(bs.targets)
     ? bs.targets.map((target) => scaledTarget(target))
     : [];
@@ -59,6 +60,9 @@ export default function BiosystemTile({ biosystem: bs }) {
   )];
   const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
   const isWide = targets.length > 2 || probes.length > 3;
+  const tileCoverStyle = heroImageUrl
+    ? { '--biosystem-cover-image': `url("${heroImageUrl}")` }
+    : undefined;
 
   return (
     <Link
@@ -66,7 +70,10 @@ export default function BiosystemTile({ biosystem: bs }) {
       className={`${styles.biosystemTile} ${online ? '' : styles.biosystemTileOffline} ${isWide ? styles.biosystemTileWide : ''}`}
     >
       {/* Cover */}
-      <header className={styles.biosystemTileCover}>
+      <header
+        className={`${styles.biosystemTileCover} ${heroImageUrl ? styles.biosystemTileCoverWithImage : ''}`}
+        style={tileCoverStyle}
+      >
         <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
           <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
           {online ? 'Online' : 'Offline'}
