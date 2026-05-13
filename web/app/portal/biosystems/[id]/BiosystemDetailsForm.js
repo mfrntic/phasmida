@@ -223,6 +223,10 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
     }
   }, [authedFetch, coreApiBaseUrl, biosystem, form, speciesDraft, onSaved]);
 
+  const handleHeroImageUpload = useCallback((newHeroImageUrl) => {
+    onSaved?.({ ...biosystem, hero_image_url: newHeroImageUrl });
+  }, [biosystem, onSaved]);
+
   const availablePresets = TARGET_PRESETS.filter(
     (p) => !form.targets.some((t) => t.metric === p.metric)
   );
@@ -230,7 +234,13 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
   return (
     <form onSubmit={handleSubmit} className={`${styles.bsForm} ${styles.bsFormFlushTop}`}>
       <div className={styles.bsBody}>
-        <BiosystemHeroBanner />
+        <BiosystemHeroBanner
+          biosystemId={biosystem?.id}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          heroImageUrl={biosystem?.hero_image_url}
+          onUploadSuccess={handleHeroImageUpload}
+        />
 
         <div className={styles.probeTabs} role="tablist" aria-label="Biosystem detail tabs">
           <button

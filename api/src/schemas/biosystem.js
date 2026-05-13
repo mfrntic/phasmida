@@ -35,6 +35,7 @@ const biosystemFields = {
   // biosystem_type: preporučene vrijednosti: 'bioactive' | 'standard' | 'arboreal' | 'aquatic' | 'desert'
   biosystem_type: { type: 'string', nullable: true, description: 'Optional system classification.' },
   description: { type: 'string', nullable: true, description: 'Optional notes for this system.' },
+  hero_image_url: { type: 'string', nullable: true, description: 'Azure Blob Storage URL for hero banner image.' },
   created_at: { type: 'string', format: 'date-time' },
   updated_at: { type: 'string', format: 'date-time' },
   device_count: { type: 'integer', minimum: 0 }
@@ -48,17 +49,17 @@ function pick (...keys) {
 
 const biosystemListItem = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'device_count', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'device_count', 'created_at', 'updated_at')
 }
 
 const biosystemDetail = {
   type: 'object',
-  properties: pick('id', 'owner_id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'device_count', 'created_at', 'updated_at')
+  properties: pick('id', 'owner_id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'device_count', 'created_at', 'updated_at')
 }
 
 const biosystemMutationResponse = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'created_at', 'updated_at')
 }
 
 module.exports = {

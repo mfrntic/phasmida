@@ -4,11 +4,82 @@ const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = require('../../schemas/biosystem')
 const portalUpdates = require('../../services/portal-updates')
+const crypto = require('node:crypto')
 
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
   const alertService = fastify.alertService
+  const {
+    deleteBlobIfExists,
+    getContainerName,
+    uploadBlobBuffer
+  } = require('../../utils/azure-blob')
+
+  const HERO_IMAGE_MAX_BYTES = 4 * 1024 * 1024
+  const HERO_IMAGE_FILE_NAME_RE = /^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|webp)$/
+
+  const HERO_IMAGE_MIME_TO_EXT = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/jpg': 'jpg',
+    'image/webp': 'webp'
+  }
+
+  function parseHeroImageDataUrl (value) {
+    const raw = String(value || '').trim()
+    const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([a-zA-Z0-9+/=\r\n]+)$/.exec(raw)
+    if (!match) {
+      return { ok: false, message: 'Hero image must be a valid base64 image data URL (png, jpeg, or webp)' }
+    }
+
+    const base64 = match[2].replace(/\s+/g, '')
+    let buffer
+    try {
+      buffer = Buffer.from(base64, 'base64')
+    } catch {
+      return { ok: false, message: 'Hero image encoding is invalid' }
+    }
+
+    if (!buffer || buffer.length === 0) {
+      return { ok: false, message: 'Hero image is empty' }
+    }
+
+    if (buffer.length > HERO_IMAGE_MAX_BYTES) {
+      return { ok: false, message: 'Hero image is too large (max 4MB)' }
+    }
+
+    return { ok: true, mimeType: match[1].toLowerCase(), buffer }
+  }
+
+  function resolveStoredHeroBlobNameFromUrl (heroImageUrl, containerName, biosystemId) {
+    if (!heroImageUrl || !biosystemId) return null
+
+    const pathname = String(heroImageUrl)
+    if (/^https?:\/\//.test(pathname)) {
+      try {
+        const parsed = new URL(pathname)
+        const cleanPath = parsed.pathname.replace(/^\/+/, '')
+        const firstSlash = cleanPath.indexOf('/')
+        if (firstSlash < 0) return null
+        const urlContainer = cleanPath.slice(0, firstSlash)
+        if (urlContainer !== containerName) return null
+
+        const blobName = decodeURIComponent(cleanPath.slice(firstSlash + 1))
+        const prefix = `biosystems/${biosystemId}/hero-`
+        if (!blobName.startsWith(prefix)) return null
+
+        const fileName = blobName.slice(prefix.length)
+        if (!HERO_IMAGE_FILE_NAME_RE.test(fileName)) return null
+
+        return blobName
+      } catch {
+        return null
+      }
+    }
+
+    return null
+  }
 
   function broadcastBiosystemUpdate (ownerId, biosystemId, patch = {}) {
     if (!ownerId || !biosystemId) return
@@ -112,6 +183,7 @@ async function biosystemRoutes (fastify) {
       targets,
       biosystem_type,
       description,
+      hero_image_url: null,
       created_at: now,
       updated_at: now
     }
@@ -146,6 +218,7 @@ async function biosystemRoutes (fastify) {
       targets: d.targets ?? null,
       biosystem_type: d.biosystem_type ?? null,
       description: d.description ?? null,
+      hero_image_url: d.hero_image_url ?? null,
       device_count: counts.get(String(d._id)) ?? 0,
       created_at: d.created_at,
       updated_at: d.updated_at
@@ -194,6 +267,7 @@ async function biosystemRoutes (fastify) {
       targets: biosystem.targets ?? null,
       biosystem_type: biosystem.biosystem_type ?? null,
       description: biosystem.description ?? null,
+      hero_image_url: biosystem.hero_image_url ?? null,
       device_count,
       created_at: biosystem.created_at,
       updated_at: biosystem.updated_at
@@ -307,6 +381,7 @@ async function biosystemRoutes (fastify) {
       targets: result.targets ?? null,
       biosystem_type: result.biosystem_type ?? null,
       description: result.description ?? null,
+      hero_image_url: result.hero_image_url ?? null,
       created_at: result.created_at,
       updated_at: result.updated_at
     }
@@ -486,6 +561,172 @@ async function biosystemRoutes (fastify) {
     broadcastBiosystemUpdate(owner_id, biosystemId, { updated_at: new Date() })
 
     reply.code(204).send()
+  })
+
+  fastify.post('/:id/hero-image', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Upload hero banner image',
+      description: 'Uploads a hero banner image for the biosystem from a base64 data URL and stores it in Azure Blob Storage.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['image_data_url'],
+        additionalProperties: false,
+        properties: {
+          image_data_url: { type: 'string', minLength: 32, maxLength: 6000000 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Hero image uploaded',
+          type: 'object',
+          properties: {
+            hero_image_url: { type: ['string', 'null'] }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const parsed = parseHeroImageDataUrl(request.body.image_data_url)
+    if (!parsed.ok) {
+      return sendError(reply, 400, 'INVALID_HERO_IMAGE', parsed.message)
+    }
+
+    const extension = HERO_IMAGE_MIME_TO_EXT[parsed.mimeType]
+    if (!extension) {
+      return sendError(reply, 400, 'INVALID_HERO_IMAGE', 'Hero image type is not supported')
+    }
+
+    const fileName = `hero-${Date.now()}-${crypto.randomUUID()}.${extension}`
+    const blobName = `biosystems/${biosystemId}/hero-${fileName}`
+    const upload = await uploadBlobBuffer({
+      config: fastify.config,
+      blobName,
+      buffer: parsed.buffer,
+      contentType: parsed.mimeType
+    })
+
+    const heroImageUrl = upload.url
+
+    const updated = await systems().findOneAndUpdate(
+      { _id: biosystemId, owner_id },
+      {
+        $set: {
+          hero_image_url: heroImageUrl,
+          updated_at: new Date()
+        }
+      },
+      { returnDocument: 'after' }
+    )
+
+    if (!updated) {
+      await deleteBlobIfExists({ config: fastify.config, blobName })
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const containerName = getContainerName(fastify.config)
+    const previousHeroBlobName = resolveStoredHeroBlobNameFromUrl(biosystem.hero_image_url, containerName, biosystemId)
+    if (previousHeroBlobName && previousHeroBlobName !== blobName) {
+      await deleteBlobIfExists({ config: fastify.config, blobName: previousHeroBlobName })
+    }
+
+    broadcastBiosystemUpdate(owner_id, biosystemId, {
+      hero_image_url: heroImageUrl,
+      updated_at: updated.updated_at
+    })
+
+    return {
+      hero_image_url: updated.hero_image_url ?? null
+    }
+  })
+
+  fastify.delete('/:id/hero-image', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Delete hero banner image',
+      description: 'Removes the hero banner image for the biosystem from Azure Blob Storage.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      response: {
+        200: {
+          description: 'Hero image removed',
+          type: 'object',
+          properties: {
+            hero_image_url: { type: ['string', 'null'] }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    if (biosystem.hero_image_url) {
+      const containerName = getContainerName(fastify.config)
+      const heroBlobName = resolveStoredHeroBlobNameFromUrl(biosystem.hero_image_url, containerName, biosystemId)
+      if (heroBlobName) {
+        await deleteBlobIfExists({ config: fastify.config, blobName: heroBlobName })
+      }
+    }
+
+    const updated = await systems().findOneAndUpdate(
+      { _id: biosystemId, owner_id },
+      {
+        $set: {
+          hero_image_url: null,
+          updated_at: new Date()
+        }
+      },
+      { returnDocument: 'after' }
+    )
+
+    if (!updated) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    broadcastBiosystemUpdate(owner_id, biosystemId, {
+      hero_image_url: null,
+      updated_at: updated.updated_at
+    })
+
+    return {
+      hero_image_url: null
+    }
   })
 
   fastify.register(require('./care-log'), { prefix: '/:id/care-log' })
