@@ -124,11 +124,21 @@ async function deviceRoutes (fastify) {
   async function syncClaimedDeviceApiKey ({ device, ownerId, now }) {
     if (!device || !device.api_key) return
 
-    await deviceApiKeys().updateOne(
+    const ownerObjectId = ownerId instanceof ObjectId
+      ? ownerId
+      : (ObjectId.isValid(ownerId) ? new ObjectId(ownerId) : null)
+
+    if (!ownerObjectId) {
+      const err = new Error('Invalid owner id for claimed device API key sync')
+      err.code = 'INVALID_OWNER_ID'
+      throw err
+    }
+
+    const syncResult = await deviceApiKeys().updateOne(
       { api_key: device.api_key },
       {
         $set: {
-          owner_user_id: ownerId,
+          owner_user_id: ownerObjectId,
           bound_device_id: device._id
         },
         $setOnInsert: {
@@ -145,6 +155,25 @@ async function deviceRoutes (fastify) {
       },
       { upsert: true }
     )
+
+    if ((syncResult.matchedCount + syncResult.upsertedCount) === 0) {
+      const err = new Error('Claimed device API key sync did not match or upsert any document')
+      err.code = 'DEVICE_API_KEY_SYNC_NOOP'
+      throw err
+    }
+
+    const syncedDoc = await deviceApiKeys().findOne(
+      { api_key: device.api_key },
+      { projection: { owner_user_id: 1, bound_device_id: 1 } }
+    )
+    const ownerMatches = syncedDoc?.owner_user_id && String(syncedDoc.owner_user_id) === String(ownerObjectId)
+    const deviceMatches = syncedDoc?.bound_device_id && String(syncedDoc.bound_device_id) === String(device._id)
+
+    if (!ownerMatches || !deviceMatches) {
+      const err = new Error('Claimed device API key sync verification failed')
+      err.code = 'DEVICE_API_KEY_SYNC_MISMATCH'
+      throw err
+    }
   }
 
   async function getAccessibleDeviceOrReply (rawId, authUser, reply) {
@@ -206,7 +235,12 @@ async function deviceRoutes (fastify) {
     )
 
     if (claimed) {
-      await syncClaimedDeviceApiKey({ device: claimed, ownerId: owner_id, now })
+      try {
+        await syncClaimedDeviceApiKey({ device: claimed, ownerId: owner_id, now })
+      } catch (err) {
+        request.log.error({ err, deviceId: claimed._id, ownerId: owner_id }, 'Failed to sync claimed device API key owner')
+        return sendError(reply, 500, 'CLAIM_API_KEY_SYNC_FAILED', 'Failed to claim related API key')
+      }
       broadcastDeviceUpdate(owner_id, claimed._id, {
         status: claimed.status,
         biosystem_id: claimed.biosystem_id ?? null,
@@ -243,7 +277,12 @@ async function deviceRoutes (fastify) {
         if (refreshed) owned = refreshed
       }
 
-      await syncClaimedDeviceApiKey({ device: owned, ownerId: owner_id, now })
+      try {
+        await syncClaimedDeviceApiKey({ device: owned, ownerId: owner_id, now })
+      } catch (err) {
+        request.log.error({ err, deviceId: owned._id, ownerId: owner_id }, 'Failed to sync claimed device API key owner')
+        return sendError(reply, 500, 'CLAIM_API_KEY_SYNC_FAILED', 'Failed to claim related API key')
+      }
       broadcastDeviceUpdate(owner_id, owned._id, {
         status: owned.status,
         biosystem_id: owned.biosystem_id ?? null,

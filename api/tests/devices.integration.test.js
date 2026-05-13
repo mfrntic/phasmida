@@ -178,6 +178,16 @@ test('POST /devices/claim — success flow', async () => {
   assert.ok(keyDoc, 'device_api_keys row should be created/synced on claim')
   assert.equal(String(keyDoc.owner_user_id), String(userId))
   assert.equal(String(keyDoc.bound_device_id), String(device.id))
+
+  const apiKeysResponse = await app.inject({
+    method: 'GET',
+    url: '/users/me/api-keys',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(apiKeysResponse.statusCode, 200)
+  const apiKeysBody = apiKeysResponse.json()
+  const claimedKey = apiKeysBody.items.find((item) => item.bound_device_id === String(device.id))
+  assert.ok(claimedKey, 'claimed device key should be visible in /users/me/api-keys')
 })
 
 test('POST /devices/claim — 409 when device already claimed', async () => {
