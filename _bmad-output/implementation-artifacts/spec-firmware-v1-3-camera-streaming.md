@@ -1,7 +1,7 @@
 ---
 title: "Firmware v1.3 Camera Streaming Technical Spec"
-version: "1.0"
-date: "2026-05-11"
+version: "1.1"
+date: "2026-05-14"
 status: "draft"
 author: "Backend Team"
 relates-to:
@@ -15,20 +15,25 @@ relates-to:
 
 ## Svrha dokumenta
 
-Ovaj dokument je **normativni tehnički kontrakt** za firmware tim koji implementira Timer Camera F streaming prema postojećem backendu.
+Ovaj dokument je normativni tehnicki kontrakt za firmware tim koji implementira Timer Camera F streaming prema postojecem backendu.
 
-Dokument je pisan prema stvarno implementiranom backend kodu i postojećim integration testovima, ne prema željenom budućem ponašanju.
+Dokument je pisan prema stvarno implementiranom backend kodu (rute i plugini), ne prema zeljenom buducem ponasanju.
 
 ## Izvori istine
 
-Ovaj spec je verificiran prema ovim backend artefaktima:
+Ovaj spec je verificiran prema ovim artefaktima:
 - `api/src/routes/cameras/ws.js`
 - `api/src/routes/cameras/index.js`
 - `api/src/plugins/camera-registry.js`
-- `api/tests/cameras.streaming.integration.test.js`
-- `api/tests/cameras.integration.test.js`
+- `api/src/routes/devices/index.js`
+- `api/src/routes/admin/index.js`
+- `web/app/portal/components/VideoStreamCard.js`
+- `web/app/portal/page.js`
 
-Ako se backend kod promijeni, ovaj dokument treba ažurirati zajedno s testovima.
+Napomena:
+- Trenutni camera integration testovi u `api/tests/cameras.streaming.integration.test.js` koriste zastarjele rute za provisioning/claim i trenutno nisu pouzdan izvor istine za ovaj kontrakt.
+
+Ako se backend kod promijeni, ovaj dokument treba azurirati zajedno s rutama i runtime provjerama.
 
 ---
 
@@ -36,53 +41,53 @@ Ako se backend kod promijeni, ovaj dokument treba ažurirati zajedno s testovima
 
 Ovaj dokument pokriva:
 - kako se kamera autentificira na backend
-- kako kamera šalje JPEG frameove
+- kako kamera salje JPEG frameove
 - kako backend tretira online/offline lifecycle
 - koje su granice backend kontrakta prema firmwareu
-- što firmware mora implementirati da bi integracija bila stabilna
+- sto firmware mora implementirati da bi integracija bila stabilna
 
 Ovaj dokument ne pokriva:
 - portal UI implementaciju
 - admin UI za registraciju kamere
-- fizički pin mapping i vendor-level board setup detalje koji nisu definirani backend kodom
+- fizicki pin mapping i vendor-level board setup detalje koji nisu definirani backend kodom
 - OTA, recording, motion detection, clip storage
 
 ---
 
-## Ključna arhitektura
+## Kljucna arhitektura
 
-Timer Camera F je zaseban uređaj koji uspostavlja **outbound WebSocket** konekciju prema backendu i šalje **jedan kompletan JPEG frame po jednoj binary WS poruci**.
+Timer Camera F je zaseban uredaj koji uspostavlja outbound WebSocket konekciju prema backendu i salje jedan kompletan JPEG frame po jednoj binary WS poruci.
 
 Backend:
-- validira `slug + apiKey`
-- označava kameru `online` kada je WS konekcija prihvaćena
-- čuva samo **zadnji** frame u process-local memoriji
-- označava kameru `offline` na close/error
+- validira slug plus apiKey
+- oznacava kameru online kada je WS konekcija prihvacena
+- cuva samo zadnji frame u process-local memoriji
+- oznacava kameru offline na close/error
 
-Portal ne razgovara direktno s kamerom. Portal koristi backend rute `/cameras/*`, ali to **nije firmware responsibility**.
+Portal ne razgovara direktno s kamerom. Portal koristi backend rute `/cameras/*`, ali to nije firmware responsibility.
 
 ---
 
 ## Potrebni ulazi za firmware
 
 Firmware mora imati ove runtime podatke:
-- **device MAC address** (poznat uređaju lokalno)
-- **cameraApiKey** (issued at admin provisioning time)
-- **pairingCode** (issued at admin provisioning time; koristi ga krajnji korisnik tijekom claim koraka)
+- device MAC address (poznat uredaju lokalno)
+- deviceApiKey (issued at admin provisioning time)
+- pairingCode (issued at admin provisioning time; koristi ga krajnji korisnik tijekom claim koraka)
 - Wi-Fi SSID i password
 - backend base URL / host
 
-**Deriviran podatak (nakon claim koraka):**
-- **cameraSlug** = normalizirana MAC adresa (lowercase hex bez separatora)
-  - MAC `AA:BB:CC:DD:EE:FF` → slug `aabbccddeeff`
-  - firmware i backend koriste isti derivat nakon što je kamera claimana
+Deriviran podatak:
+- cameraSlug = normalizirana MAC adresa (lowercase hex bez separatora)
+  - MAC `AA:BB:CC:DD:EE:FF` -> slug `aabbccddeeff`
+  - backend ocekuje tocno 12 lower-hex znakova u WS path parametru
 
-Minimalni provisioning payload za uređaj je zato:
+Minimalni provisioning payload za uredaj je zato:
 
 ```json
 {
   "deviceMac": "AA:BB:CC:DD:EE:FF",
-  "cameraApiKey": "plaintext-issued-once",
+  "deviceApiKey": "plaintext-issued-once",
   "pairingCode": "AB3DEFGH",
   "wifiSsid": "example-ssid",
   "wifiPassword": "example-password",
@@ -91,25 +96,30 @@ Minimalni provisioning payload za uređaj je zato:
 ```
 
 Napomena:
-- `POST /admin/cameras` više ne prima MAC adresu; backend vraća `apiKey` i `pairingCode`, a kamera ostaje u statusu `unclaimed`
-- korisnik zatim radi `POST /cameras/claim` s `pairingCode + mac`; tek tada backend upisuje `mac`, derivira `slug` i prelazi u `offline`
-- `deviceMac` se koristi za lokalno generiranje `cameraSlug`, ali tek nakon claim koraka kada backend i firmware moraju koristiti isti normalizirani MAC
-- `cameraApiKey` backend prikazuje samo pri create operaciji (`POST /admin/cameras`)
+- provisioning kljuca radi se kroz `POST /admin/devices` i vraca `api_key` plus `pairing_code`
+- korisnik radi claim kroz `POST /devices/claim` s `pairing_code`
+- `deviceMac` se koristi lokalno za generiranje `cameraSlug`
+- backend na WS putu validira slug format (`^[0-9a-f]{12}$`)
+- backend mapira WS auth na `api_keys.api_key` (plaintext lookup, aktivan kljuc)
 - linking na senzor je kasnije (portal-side, ne firmware-side)
 
 ---
 
 ## Registracija i linking semantika
 
-Važno za firmware tim:
-- admin provisiona kameru kroz `POST /admin/cameras` bez MAC adrese
-- backend vraća `apiKey` i `pairingCode`, a kamera ostaje `unclaimed`
-- korisnik claima kameru kroz `POST /cameras/claim` s `pairingCode` i stvarnom MAC adresom uređaja
-- backend tada kalkulira `slug = normalized MAC`, sprema `claimedAt`, postavlja `ownerId` i status `offline`
-- firmware **također genira slug lokalno** iz iste MAC adrese nakon claim koraka — obje vrijednosti se moraju poklapati
-- neclaimana kamera ne smije gurati frameove; backend odbija WS konekciju close codeom `4403`
+Vazno za firmware tim:
+- admin provisiona uredaj kroz `POST /admin/devices` i dobiva `api_key` plus `pairing_code`
+- korisnik claima uredaj kroz `POST /devices/claim`
+- kamera salje WS na `/ws/camera/{slug}?apiKey={deviceApiKey}`
+- backend u `findOrBootstrapCamera` radi mapiranje apiKey -> api key zapis -> device
+- ako `device.mac_address` vec postoji, njegov normalizirani slug mora se poklapati s WS slugom
+- ako `device.mac_address` ne postoji, backend ga prvom WS vezom binda iz sluga (format `AA:BB:CC:DD:EE:FF` u `devices.mac_address`)
+- backend upserta/refresha `cameras` zapis i postavlja status:
+  - `unclaimed` kad `device.owner_id` nije postavljen
+  - `offline` kad je uredaj claiman
+- neclaiman uredaj ne smije ingestati frameove; backend odbija WS konekciju close codeom `4403`
 - `linkedDeviceId` nije preduvjet za WS ingest
-- linking je potreban samo za korisničku autorizaciju streama u portalu
+- linking je potreban samo za korisnicku autorizaciju streama u portalu
 
 ---
 
@@ -123,7 +133,7 @@ Firmware otvara outbound WebSocket na:
 /ws/camera/{slug}?apiKey={key}
 ```
 
-Primjer produkcijskog URL-a (nakon claim koraka, gdje je `{slug}` normalizirana MAC adresa):
+Primjer produkcijskog URL-a:
 
 ```text
 wss://api.phasmida.eu/ws/camera/aabbccddeeff?apiKey=plaintext-issued-once
@@ -132,61 +142,64 @@ wss://api.phasmida.eu/ws/camera/aabbccddeeff?apiKey=plaintext-issued-once
 U ovom primjeru:
 - MAC adresa kamere: `AA:BB:CC:DD:EE:FF`
 - Normalizirana u slug: `aabbccddeeff`
-- `apiKey`: plaintext vrijednost dobivena od `POST /admin/cameras`
+- apiKey: plaintext vrijednost dobivena od `POST /admin/devices`
 
 Normativno iz backend koda vrijedi:
 - route path je `/ws/camera/:slug`
-- `apiKey` se šalje kao query parametar
-- backend ne očekuje auth header ni cookie
+- `apiKey` se salje kao query parametar
+- backend ne ocekuje auth header ni cookie
 - backend ne koristi MQTT za kameru
 
-### Backend auth ponašanje
+### Backend auth ponasanje
 
-Backend radi sljedeće:
-1. traži kameru po `slug`
-2. čita `apiKeyHash` iz `cameras` kolekcije
-3. validira `bcrypt.compare(incomingApiKey, storedHash)`
-4. ako auth ne prođe: zatvara socket s close code `4401`
-5. ako je kamera još `unclaimed`: zatvara socket s close code `4403`
-6. ako auth prođe i kamera je claimana: prihvaća konekciju i označava kameru `online`
+Backend radi sljedece:
+1. validira `slug` regexom `^[0-9a-f]{12}$` i provjerava da `apiKey` postoji
+2. trazi aktivni API key zapis po `api_keys.api_key` i `status: active`
+3. trazi aktivni `devices` zapis vezan na taj kljuc
+4. provjerava MAC/slug konzistentnost (ako je MAC vec bindan)
+5. upserta ili osvjezi `cameras` zapis iz device podataka
+6. ako auth ili binding ne prode: zatvara socket s close code `4401`
+7. ako je uredaj jos `unclaimed`: zatvara socket s close code `4403`
+8. inace prihvaca konekciju i oznacava kameru `online`
 
 Firmware mora tretirati:
-- `4401` kao **credential/config error**, a ne kao transient network failure
-- `4403` kao **claim/provisioning error**: kamera još nije claimana ili backend još nema valjani `slug/mac` bind
+- `4401` kao credential/config error, a ne kao transient network failure
+- `4403` kao claim/provisioning error: uredaj jos nije claiman
+- `4000` kao superseded close: backend je zatvorio staru konekciju jer je nova konekcija s istim kredencijalima dosla; ovo nije credential error, firmware treba normalno reconnectati
 
-### Normativne činjenice iz koda
+### Normativne cinjenice iz koda
 
 Backend trenutno:
 - ne zahtijeva nikakav handshake payload nakon connecta
 - ne zahtijeva JSON welcome poruku
 - ne zahtijeva registraciju capabilities
-- ne traži sequence number frameova
+- ne trazi sequence number frameova
 - ne radi application-level ACK za frameove
 
-Zato firmware nakon `open` eventa može odmah krenuti slati JPEG binary poruke.
+Zato firmware nakon open eventa moze odmah krenuti slati JPEG binary poruke.
 
 ---
 
 ## Payload kontrakt za frameove
 
-### Što backend prihvaća
+### Sto backend prihvaca
 
 Backend tretira WS poruke ovako:
 - text message: ignorira
-- binary message: pokušava tretirati kao JPEG frame
+- binary message: pokusava tretirati kao JPEG frame
 
 Minimalna validacija u backendu je:
 - payload mora biti binary
 - payload mora imati barem 2 byte-a
 - prva dva byte-a moraju biti `0xFF 0xD8`
 
-Drugim riječima, backend **trenutno provjerava samo JPEG SOI marker**.
+Drugim rijecima, backend trenutno provjerava samo JPEG SOI marker.
 
-### Što firmware mora slati
+### Sto firmware mora slati
 
-Jedna WS binary poruka mora sadržavati **jedan kompletan JPEG frame**.
+Jedna WS binary poruka mora sadrzavati jedan kompletan JPEG frame.
 
-Preporučeni payload oblik:
+Preporuceni payload oblik:
 
 ```text
 [FF D8 ...... FF D9]
@@ -194,10 +207,10 @@ Preporučeni payload oblik:
 
 Iako backend trenutno ne provjerava `FF D9`, firmware treba slati kompletan JPEG, ne parcijalne chunkove.
 
-### Što firmware ne smije raditi
+### Sto firmware ne smije raditi
 
 Firmware ne smije:
-- slati jedan frame u više WS poruka
+- slati jedan frame u vise WS poruka
 - slati custom wrapper format oko JPEG-a
 - slati JSON metadata umjesto raw JPEG-a
 - slati base64 umjesto binary payloada
@@ -206,34 +219,34 @@ Firmware ne smije:
 
 ## Online/offline lifecycle
 
-### Backend runtime ponašanje
+### Backend runtime ponasanje
 
-Backend označava kameru `online` kada:
-- WS konekcija uspješno prođe auth i bude registrirana
+Backend oznacava kameru `online` kada:
+- WS konekcija uspjesno prode auth i bude registrirana
 
-Backend osvježava `lastSeenAt` kada primi:
+Backend osvjezava `lastSeenAt` kada primi:
 - binary/text message
 - `ping`
 - `pong`
 
-Backend označava kameru `offline` kada:
+Backend oznacava kameru `offline` kada:
 - socket ode na `close`
 - socket ode na `error`
 
 ### Bitna granica
 
-Backend trenutno **ne pokreće vlastiti heartbeat timer** koji bi sam zatvorio socket zbog neaktivnosti.
+Backend trenutno ne pokrece vlastiti heartbeat timer koji bi sam zatvorio socket zbog neaktivnosti.
 
-To znači da heartbeat i reconnect disciplina moraju živjeti u firmwareu.
+To znaci da heartbeat i reconnect disciplina moraju zivjeti u firmwareu.
 
 ### Firmware zahtjev
 
 Firmware treba implementirati ovu politiku:
 - slati WS `ping` svakih 30 sekundi
-- očekivati `pong`
-- ako `pong` ne stigne unutar 60 sekundi od zadnjeg uspješnog heartbeat signala, firmware treba sam zatvoriti socket i ući u reconnect
+- ocekivati `pong`
+- ako `pong` ne stigne unutar 60 sekundi od zadnjeg uspjesnog heartbeat signala, firmware treba sam zatvoriti socket i uci u reconnect
 
-Ovo je firmware-side policy za robusnost. Backend kod trenutno samo reagira na ping/pong događaje koje primi.
+Ovo je firmware-side policy za robusnost. Backend kod trenutno samo reagira na ping/pong dogadaje koje primi.
 
 ---
 
@@ -247,23 +260,23 @@ Firmware mora implementirati reconnect s eksponencijalnim backoffom:
 - ...
 - cap na 60s
 
-Reconnect se pokreće nakon:
+Reconnect se pokrece nakon:
 - network error
 - socket close
 - heartbeat timeout
 
-Poseban slučaj `4401`:
+Poseban slucaj `4401`:
 - firmware mora jasno logirati auth failure
 - firmware ne smije ulaziti u agresivni reconnect loop
 - preporuka je usporeni retry ili prelazak u `AUTH_FAILED` stanje dok se kredencijali ne promijene
 
-Backend ne šalje dodatni remediation signal osim close code `4401`.
+Backend ne salje dodatni remediation signal osim close code `4401`.
 
 ---
 
 ## Portal-related backend rute koje firmware ne koristi
 
-Firmware tim treba znati da ove rute postoje, ali ih firmware **ne koristi**:
+Firmware tim treba znati da ove rute postoje, ali ih firmware ne koristi:
 
 ### `POST /cameras/:id/stream-token`
 
@@ -274,7 +287,8 @@ Uvjeti da uspije:
 - kamera mora biti linkana na senzor koji user posjeduje
 - kamera mora biti online
 
-Greške:
+Greske:
+- `400 INVALID_CAMERA_ID`
 - `401` bez JWT-a
 - `403 UNAUTHORIZED`
 - `404 CAMERA_NOT_FOUND`
@@ -284,32 +298,35 @@ Greške:
 
 MJPEG relay endpoint za portal.
 
-Vraća:
+Vraca:
 - `multipart/x-mixed-replace; boundary=phasmidaframe`
 
-Greške:
+Greske:
 - `401 INVALID_TOKEN`
 - `401 TOKEN_EXPIRED`
 - `503 CAMERA_OFFLINE`
 
 ### `GET /cameras/snapshot/:token`
 
-Vraća zadnji frame kao `image/jpeg`.
+Vraca zadnji frame kao `image/jpeg`.
 
-Greške:
+Greske:
 - `401 INVALID_TOKEN`
 - `401 TOKEN_EXPIRED`
 - `503 NO_FRAME`
 
-Zaključak za firmware tim:
-- firmware target je isključivo `/ws/camera/:slug?apiKey=...`
-- `/cameras/*` je relevantan samo kao dokaz da backend ingest radi i da portal može konzumirati frameove
+Napomena:
+- snapshot endpoint ne zahtijeva da je kamera trenutno online; dovoljno je da postoji validan token i zadnji frame u registriju.
+
+Zakljucak za firmware tim:
+- firmware target je iskljucivo `/ws/camera/:slug?apiKey=...`
+- `/cameras/*` je relevantan samo kao dokaz da backend ingest radi i da portal moze konzumirati frameove
 
 ---
 
-## Preporučeni firmware state machine
+## Preporuceni firmware state machine
 
-Ovo nije backend-enforced, ali je preporučena implementacijska struktura:
+Ovo nije backend-enforced, ali je preporucena implementacijska struktura:
 
 ```text
 BOOT
@@ -326,24 +343,24 @@ error branches:
   -> CAMERA_INIT_FAILED
 ```
 
-### Preporučena semantika stanja
+### Preporucena semantika stanja
 
-- `BOOT`: start uređaja
-- `LOAD_CONFIG`: učitavanje Wi-Fi i camera credentialsa iz NVS-a ili provisioning sourcea
+- `BOOT`: start uredaja
+- `LOAD_CONFIG`: ucitavanje Wi-Fi i camera credentialsa iz NVS-a ili provisioning sourcea
 - `WIFI_PROVISIONING`: captive portal ili drugi provisioning mode ako nema valjane konfiguracije
 - `WIFI_CONNECTING`: spajanje na Wi-Fi
 - `CAMERA_INIT`: inicijalizacija kamera drivera
-- `WS_CONNECTING`: pokušaj spajanja na backend
+- `WS_CONNECTING`: pokusaj spajanja na backend
 - `STREAMING`: aktivna WS konekcija i push loop
-- `BACKOFF`: čekanje prije reconnecta
+- `BACKOFF`: cekanje prije reconnecta
 - `AUTH_FAILED`: dobiven `4401`, potrebna ljudska intervencija ili credential refresh
 
 ---
 
-## Preporučeni main loop tok
+## Preporuceni main loop tok
 
 ```text
-1. učitaj konfiguraciju
+1. ucitaj konfiguraciju
 2. spoji Wi-Fi
 3. inicijaliziraj kameru
 4. otvori WS prema /ws/camera/{slug}?apiKey={key}
@@ -352,14 +369,14 @@ error branches:
    - kreni sa streaming loopom
 6. za svaki ciklus:
    - capture JPEG frame
-   - pošalji frame kao binary WS poruku
+   - posalji frame kao binary WS poruku
    - vrati framebuffer odmah nakon slanja
 7. paralelno:
-   - šalji ping svakih 30s
+   - salji ping svakih 30s
    - prati pong timeout
 8. na close/error/heartbeat timeout:
    - prekini streaming loop
-   - uđi u reconnect backoff
+   - udi u reconnect backoff
 ```
 
 ---
@@ -368,12 +385,12 @@ error branches:
 
 Ovo nisu backend hard limitovi, nego preporuke da integracija ostane stabilna:
 - koristiti stabilan JPEG quality/rate umjesto maksimalne kvalitete
-- početi s VGA klasom rezolucije i umjerenim FPS-om
-- držati frame cadence stabilnim radije nego agresivnim
+- poceti s VGA klasom rezolucije i umjerenim FPS-om
+- drzati frame cadence stabilnim radije nego agresivnim
 - osigurati da send loop ne blokira watchdog
-- ne gomilati više frameova u queueu; ako mreža kasni, dropati stare frameove i slati najnoviji
+- ne gomilati vise frameova u queueu; ako mreza kasni, dropati stare frameove i slati najnoviji
 
-Backend trenutno čuva samo zadnji frame, pa je i firmware model s "latest frame wins" kompatibilan s backendom.
+Backend trenutno cuva samo zadnji frame, pa je i firmware model s latest frame wins kompatibilan s backendom.
 
 ---
 
@@ -387,64 +404,69 @@ Firmware logovi trebaju eksplicitno razlikovati ove situacije:
 - WS auth fail (`4401`)
 - WS close bez `4401`
 - heartbeat timeout
-- reconnect attempt + trenutni backoff
+- reconnect attempt plus trenutni backoff
 - frame send fail
 
-Minimalni log format može biti tekstualan, ali mora omogućiti serijsku dijagnostiku bez nagađanja.
+Minimalni log format moze biti tekstualan, ali mora omoguciti serijsku dijagnostiku bez nagadanja.
 
 ---
 
 ## Acceptance kriteriji za firmware tim
 
-Firmware implementation se smatra spremnom za backend integraciju kada su ispunjeni svi sljedeći uvjeti:
+Firmware implementation se smatra spremnom za backend integraciju kada su ispunjeni svi sljedeci uvjeti:
 
-1. uređaj može otvoriti WS na `/ws/camera/{slug}?apiKey={key}` s valjanim kredencijalima
-2. loš `apiKey` rezultira `4401` i ne ruši uređaj
-3. firmware šalje raw JPEG frame kao jednu binary poruku
-4. backend nakon toga može izdati stream token i vratiti snapshot
-5. uređaj nakon disconnecta automatski reconnecta bez ručnog reseta
-6. heartbeat timeout dovodi do controlled reconnecta
-7. uređaj ne ulazi u beskonačni brzi reconnect loop na auth failure
-
----
-
-## Backend-verified scenariji
-
-Ovo je već potvrđeno integration testovima na backend strani:
-- stream token traži auth i ownership
-- loš `apiKey` daje WS close code `4401`
-- valjani WS ingest omogućuje stream token i snapshot
-- MJPEG endpoint vraća multipart response s JPEG frameom
-- disconnect kamere vraća stanje na `CAMERA_OFFLINE`
-- invalid token daje `401 INVALID_TOKEN`
-
-To firmware timu daje minimalni dokaz da backend target postoji i da je testiran.
+1. uredaj moze otvoriti WS na `/ws/camera/{slug}?apiKey={key}` s valjanim kredencijalima
+2. los `apiKey` rezultira `4401` i ne rusi uredaj
+3. neclaiman uredaj rezultira `4403`
+4. firmware salje raw JPEG frame kao jednu binary poruku
+5. backend nakon toga moze izdati stream token i vratiti snapshot
+6. uredaj nakon disconnecta automatski reconnecta bez rucnog reseta
+7. heartbeat timeout dovodi do controlled reconnecta
+8. uredaj ne ulazi u beskonacni brzi reconnect loop na auth failure
 
 ---
 
-## Što nije definirano ovim dokumentom
+## Trenutni status verifikacije
 
-Sljedeće odluke nisu backend contract i firmware tim ih mora potvrditi kroz svoj projekt:
-- točan PlatformIO project layout
-- točna ESP32 / Timer Camera F pin konfiguracija
+Runtime ponasanje koje ovaj dokument koristi potvrdjeno je citanjem implementacije ruta i plugina.
+
+Bitno:
+- postojeci camera integration testovi sadrze zastarjele korake za provisioning/claim i trebaju uskladenje prije nego postanu release-gate za ovaj kontrakt.
+
+---
+
+## Sto nije definirano ovim dokumentom
+
+Sljedece odluke nisu backend contract i firmware tim ih mora potvrditi kroz svoj projekt:
+- tocan PlatformIO project layout
+- tocna ESP32 / Timer Camera F pin konfiguracija
 - konkretna biblioteka za captive portal
 - konkretna WebSocket biblioteka na firmware strani
 - brownout workaround i low-level camera tuning
 
-Ako firmware tim želi, za ove teme treba napraviti zaseban hardware/bring-up dokument.
+Ako firmware tim zeli, za ove teme treba napraviti zaseban hardware/bring-up dokument.
 
 ---
 
-## Kratki implementacijski sažetak
+## Kratki implementacijski sazetak
 
-Ako firmware tim treba najkraću moguću verziju:
+Ako firmware tim treba najkracu mogucu verziju:
 
-1. uzmi `slug` i plaintext `apiKey` iz admin registracije
-2. spoji Wi-Fi
-3. inicijaliziraj kameru
-4. otvori WS na `/ws/camera/{slug}?apiKey={key}`
-5. šalji jedan kompletan JPEG po jednoj binary poruci
-6. šalji ping svakih 30s i reconnectaj na close/timeout
-7. tretiraj `4401` kao credential problem
+1. uzmi plaintext `apiKey` iz `POST /admin/devices`, a `slug` generiraj lokalno iz MAC-a
+2. osiguraj da je uredaj claiman kroz `POST /devices/claim` (inace ce WS vratiti `4403`)
+3. spoji Wi-Fi
+4. inicijaliziraj kameru
+5. otvori WS na `/ws/camera/{slug}?apiKey={key}`
+6. salji jedan kompletan JPEG po jednoj binary poruci
+7. salji ping svakih 30s i reconnectaj na close/timeout
+8. tretiraj `4401` kao credential problem
 
 To je cijeli firmware/backend contract za v1.
+
+---
+
+## Informativno: frontend status (nije firmware kontrakt)
+
+Portal kod za stream token plus MJPEG plus snapshot postoji u `VideoStreamCard`, ali je na glavnoj portal stranici trenutno forsiran preview mode (`forceCameraPreviewMode = true`).
+
+To ne mijenja firmware kontrakt, ali znaci da backend ingest moze biti spreman prije nego sto je live prikaz u portalu ukljucen za produkcijski tok.
