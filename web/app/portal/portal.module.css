@@ -3327,12 +3327,12 @@
 
 .rgbModuleCard {
   display: grid;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .rgbModuleHeader {
@@ -3360,26 +3360,143 @@
   gap: 2px;
 }
 
+.rgbModuleKicker {
+  margin: 0;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--portal-text-dim) 80%, var(--portal-accent));
+}
+
 .rgbModuleTitle {
   margin: 0;
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
   line-height: 1.25;
   color: var(--portal-text);
 }
 
 .rgbModuleSubtitle {
   margin: 0;
-  font-size: 12px;
+  font-size: 11px;
   line-height: 1.35;
+  color: var(--portal-text-dim);
+}
+
+.rgbModuleMessage {
+  display: grid;
+  gap: 4px;
+  margin-top: 1px;
+  padding: 9px 10px;
+  border-top: 1px solid var(--portal-border);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--portal-card-bg) 85%, transparent);
+}
+
+.rgbModuleCompactText {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--portal-text-dim);
+}
+
+.rgbModuleCompactLabel {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-accent);
+}
+
+.rgbModuleCompactTitle {
+  color: var(--portal-text);
+  font-weight: 600;
+}
+
+.rgbModuleMessageHint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--portal-text-dim);
 }
 
 .rgbModuleActions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.rgbModuleActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.rgbModuleActionBtn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--portal-accent) 10%, transparent);
+  border-color: color-mix(in oklab, var(--portal-accent) 36%, var(--portal-border));
+}
+
+.rgbModuleActionBtn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rgbModuleActionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 28%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  color: var(--portal-accent);
+  flex-shrink: 0;
+}
+
+.rgbModuleActionBtnDanger {
+  color: #d97171;
+  border-color: color-mix(in oklab, #d97171 34%, var(--portal-border));
+}
+
+.rgbModuleActionBtnDanger:hover:not(:disabled) {
+  background: color-mix(in oklab, #d97171 10%, transparent);
+  border-color: color-mix(in oklab, #d97171 46%, var(--portal-border));
+}
+
+.rgbModuleActionBtnDanger .rgbModuleActionIcon {
+  border-color: color-mix(in oklab, #d97171 40%, var(--portal-border));
+  background: color-mix(in oklab, #d97171 14%, transparent);
+  color: #d97171;
+}
+
+@media (max-width: 640px) {
+  .rgbModuleActions {
+    justify-content: stretch;
+  }
+
+  .rgbModuleActions .rgbModuleActionBtn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .bottomStripControlGrid {

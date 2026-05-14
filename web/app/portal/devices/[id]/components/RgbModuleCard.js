@@ -7,8 +7,9 @@ import styles from '../../../portal.module.css';
 function buildStatusCopy(rgbStatus) {
   if (rgbStatus === 'enabled') {
     return {
-      title: 'RGB module is active',
-      body: 'Verification is complete and RGB control commands are available for this device.',
+      title: 'RGB control is ready',
+      body: 'Module is verified and scene commands are available for this device.',
+      hint: 'Open verification any time if you change hardware or want to re-check capability.',
       badge: 'Enabled',
       cta: 'Run verification again',
       tone: 'enabled',
@@ -17,8 +18,9 @@ function buildStatusCopy(rgbStatus) {
 
   if (rgbStatus === 'pending_verification') {
     return {
-      title: 'RGB verification in progress',
-      body: 'Device is waiting for on-screen confirmation. Open the wizard to continue or cancel.',
+      title: 'Verification is in progress',
+      body: 'Device is waiting for confirmation from the RGB wizard.',
+      hint: 'Keep the device online, then open verification to complete or withdraw this run.',
       badge: 'Pending',
       cta: 'Open verification',
       tone: 'pending',
@@ -27,8 +29,9 @@ function buildStatusCopy(rgbStatus) {
 
   if (rgbStatus === 'error') {
     return {
-      title: 'RGB verification failed',
-      body: 'The previous run returned an error. Start a fresh verification to retry module detection.',
+      title: 'Last verification failed',
+      body: 'The previous check returned an error and capability is not confirmed.',
+      hint: 'Start a new verification to retry detection with a fresh session window.',
       badge: 'Error',
       cta: 'Retry verification',
       tone: 'error',
@@ -37,8 +40,9 @@ function buildStatusCopy(rgbStatus) {
 
   if (rgbStatus === 'disabled') {
     return {
-      title: 'RGB module is not confirmed',
-      body: 'Module was rejected or not confirmed. Run the wizard again to enable RGB capability.',
+      title: 'RGB capability not confirmed',
+      body: 'Module was rejected or timed out before confirmation completed.',
+      hint: 'Run verification again to enable lighting controls for this device.',
       badge: 'Not confirmed',
       cta: 'Start verification',
       tone: 'disabled',
@@ -47,7 +51,8 @@ function buildStatusCopy(rgbStatus) {
 
   return {
     title: 'RGB module not configured',
-    body: 'Connect the RGB module and start verification to unlock lighting controls.',
+    body: 'Connect the module and run verification to enable lighting controls.',
+    hint: 'Verification checks hardware presence and confirms command handshake.',
     badge: 'Inactive',
     cta: 'Activate RGB module',
     tone: 'unknown',
@@ -76,13 +81,22 @@ export default function RgbModuleCard({ rgbStatus, onOpen, onWithdraw, isWithdra
           <FiCpu size={17} aria-hidden="true" />
         </span>
         <div className={styles.rgbModuleHeaderText}>
-          <h3 className={styles.rgbModuleTitle}>RGB modul</h3>
-          <p className={styles.rgbModuleSubtitle}>Capability detection and verification</p>
+          <p className={styles.rgbModuleKicker}>Lighting capability</p>
+          <h3 className={styles.rgbModuleTitle}>RGB Light Module</h3>
         </div>
         <span className={`${styles.statusPill} ${statusClass}`}>{statusCopy.badge}</span>
       </div>
 
-      <p className={styles.deviceConfirmModalText}>{statusCopy.body}</p>
+      <div className={styles.rgbModuleMessage}>
+        <p className={styles.rgbModuleCompactText}>
+          <span className={styles.rgbModuleCompactLabel}>Status</span>
+          <span className={styles.rgbModuleCompactTitle}>{statusCopy.title}.</span> {statusCopy.body}
+        </p>
+        <p className={styles.rgbModuleMessageHint}>
+          <span className={styles.rgbModuleCompactLabel}>Next step</span>
+          {statusCopy.hint}
+        </p>
+      </div>
 
       {showRemoveConfirm ? (
         <div className={styles.rgbRemoveConfirm}>
@@ -100,20 +114,20 @@ export default function RgbModuleCard({ rgbStatus, onOpen, onWithdraw, isWithdra
           <div className={styles.rgbRemoveConfirmActions}>
             <button
               type="button"
-              className={styles.ghostButton}
+              className={styles.rgbModuleActionBtn}
               onClick={() => setShowRemoveConfirm(false)}
               disabled={isResetting}
             >
-              <FiX size={13} aria-hidden="true" />
+              <span className={styles.rgbModuleActionIcon}><FiX size={12} aria-hidden="true" /></span>
               Cancel
             </button>
             <button
               type="button"
-              className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+              className={`${styles.rgbModuleActionBtn} ${styles.rgbModuleActionBtnDanger}`}
               onClick={() => { onReset(); setShowRemoveConfirm(false); }}
               disabled={isResetting}
             >
-              <FiRotateCcw size={13} aria-hidden="true" />
+              <span className={styles.rgbModuleActionIcon}><FiRotateCcw size={12} aria-hidden="true" /></span>
               {isResetting ? 'Removing...' : 'Yes, remove module'}
             </button>
           </div>
@@ -121,29 +135,29 @@ export default function RgbModuleCard({ rgbStatus, onOpen, onWithdraw, isWithdra
       ) : null}
 
       <div className={styles.rgbModuleActions}>
-        <button type="button" className={styles.ghostButton} onClick={onOpen}>
-          <FiZap size={14} aria-hidden="true" />
+        <button type="button" className={styles.rgbModuleActionBtn} onClick={onOpen}>
+          <span className={styles.rgbModuleActionIcon}><FiZap size={13} aria-hidden="true" /></span>
           <span>{statusCopy.cta}</span>
         </button>
         {rgbStatus === 'pending_verification' ? (
           <button
             type="button"
-            className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+            className={`${styles.rgbModuleActionBtn} ${styles.rgbModuleActionBtnDanger}`}
             onClick={onWithdraw}
             disabled={isWithdrawing}
           >
-            <FiTrash2 size={14} aria-hidden="true" />
+            <span className={styles.rgbModuleActionIcon}><FiTrash2 size={13} aria-hidden="true" /></span>
             <span>{isWithdrawing ? 'Withdrawing...' : 'Withdraw verification'}</span>
           </button>
         ) : null}
         {canRemove && !showRemoveConfirm ? (
           <button
             type="button"
-            className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+            className={`${styles.rgbModuleActionBtn} ${styles.rgbModuleActionBtnDanger}`}
             onClick={() => setShowRemoveConfirm(true)}
             disabled={isResetting}
           >
-            <FiRotateCcw size={14} aria-hidden="true" />
+            <span className={styles.rgbModuleActionIcon}><FiRotateCcw size={13} aria-hidden="true" /></span>
             <span>{isResetting ? 'Removing...' : 'Remove RGB module'}</span>
           </button>
         ) : null}
