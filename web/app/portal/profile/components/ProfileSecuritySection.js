@@ -1,6 +1,6 @@
 'use client';
 
-import { FiKey, FiShield } from 'react-icons/fi';
+import { FiKey } from 'react-icons/fi';
 import styles from '../../portal.module.css';
 
 export default function ProfileSecuritySection({ onOpenChangePassword }) {
@@ -15,9 +15,6 @@ export default function ProfileSecuritySection({ onOpenChangePassword }) {
 
       <div className={`${styles.bsBody} ${styles.profileSecurityBody}`}>
         <div className={styles.profileSecurityRow}>
-          <div className={styles.profileSecurityRowIcon}>
-            <FiShield aria-hidden="true" />
-          </div>
           <div className={styles.profileSecurityRowText}>
             <p className={styles.profileSecurityRowTitle}>Account password</p>
             <p className={styles.profileSecurityRowHint}>

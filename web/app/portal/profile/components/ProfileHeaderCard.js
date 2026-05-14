@@ -43,29 +43,11 @@ export default function ProfileHeaderCard({
   return (
     <section className={styles.profileHeaderCard}>
       <div className={styles.profileHeaderMain}>
-        <button
-          type="button"
-          className={styles.profileHeaderAvatar}
-          onClick={handleChangePhotoClick}
-          aria-label="Change profile photo"
-          title="Change profile photo"
-        >
-          {currentAvatarUrl ? (
-            <img src={currentAvatarUrl} alt="Profile avatar" className={styles.profileHeaderAvatarImg} />
-          ) : (
-            <span className={styles.profileHeaderAvatarFallback}>
-              <FiUser aria-hidden="true" />
-            </span>
-          )}
-          <span className={styles.profileHeaderAvatarOverlay}>
-            <FiCamera aria-hidden="true" />
-          </span>
-        </button>
-
         <div className={styles.profileHeaderIdentity}>
-          <p className={styles.profileHeaderName}>{displayName}</p>
+          <p className={styles.profileHeaderKicker}>Profile media</p>
           <p className={styles.profileHeaderEmail}>{profile?.email || ''}</p>
           <div className={styles.profileHeaderChips}>
+            <span className={styles.profileHeaderChip}>{displayName}</span>
             <span className={styles.profileHeaderChip}>{role}</span>
             <span className={`${styles.profileHeaderChip} ${styles.profileHeaderChipPlan}`}>
               {currentPlanLabel} plan
@@ -73,14 +55,31 @@ export default function ProfileHeaderCard({
           </div>
         </div>
 
-        <div className={styles.profileHeaderActions}>
+        <div className={styles.profileHeaderAvatarPane}>
+          <button
+            type="button"
+            className={styles.profileHeaderAvatar}
+            onClick={handleChangePhotoClick}
+            aria-label="Change profile photo"
+            title="Change profile photo"
+          >
+            {currentAvatarUrl ? (
+              <img src={currentAvatarUrl} alt="Profile avatar" className={styles.profileHeaderAvatarImg} />
+            ) : (
+              <span className={styles.profileHeaderAvatarFallback}>
+                <FiUser aria-hidden="true" />
+              </span>
+            )}
+            <span className={styles.profileHeaderAvatarOverlay}>
+              <FiCamera aria-hidden="true" />
+            </span>
+          </button>
           <button
             type="button"
             className={styles.profileHeaderLinkBtn}
             onClick={handleChangePhotoClick}
           >
-            <FiCamera aria-hidden="true" />
-            Change photo
+            Upload
           </button>
         </div>
       </div>

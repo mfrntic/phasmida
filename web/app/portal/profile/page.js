@@ -1,16 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api'; 
 import Spinner from '../components/Spinner';
 import ProfileAccountSection from './components/ProfileAccountSection';
-import ProfileHeaderCard from './components/ProfileHeaderCard';
 import ProfileSecuritySection from './components/ProfileSecuritySection'; 
 import ChangePasswordModal from './components/ChangePasswordModal';
 import {
-  getPlanMetaFromTier,
   mapProfileToAuthUser,
   resolveAvatarUrl,
 } from './profile-utils';
@@ -41,7 +39,6 @@ export default function PortalProfilePage() {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState({
     display_name: '',
-    locale: 'en',
     timezone: 'Europe/Zagreb',
     phone: '',
   });
@@ -86,7 +83,6 @@ export default function PortalProfilePage() {
       setProfile(payload);
       setForm({
         display_name: payload.display_name ?? '',
-        locale: payload.locale ?? 'en',
         timezone: payload.timezone ?? 'Europe/Zagreb',
         phone: payload.phone ?? '',
       });
@@ -112,11 +108,6 @@ export default function PortalProfilePage() {
 
   const storedAvatarUrl = resolveAvatarUrl(profile?.avatar_url || '', coreApiBaseUrl);
   const currentAvatarUrl = pendingAvatarDataUrl || storedAvatarUrl;
-
-  const currentPlan = useMemo(
-    () => getPlanMetaFromTier(profile?.subscriptionTier ?? 'free'),
-    [profile?.subscriptionTier]
-  );
 
   function handleProfileFieldChange(field, value) {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -144,7 +135,6 @@ export default function PortalProfilePage() {
         method: 'PATCH',
         body: JSON.stringify({
           display_name: form.display_name,
-          locale: form.locale,
           timezone: form.timezone,
           phone: form.phone,
         }),
@@ -225,6 +215,32 @@ export default function PortalProfilePage() {
     }
   }
 
+  async function handleAvatarRemove() {
+    if (!coreApiBaseUrl) return;
+
+    setAvatarError('');
+    setIsSavingAvatar(true);
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/users/me/avatar`, {
+        method: 'DELETE',
+      });
+      const payload = await parseJsonSafe(response);
+
+      if (!response.ok) {
+        setAvatarError(extractErrorMessage(payload, 'Failed to remove avatar'));
+        return;
+      }
+
+      setProfile((prev) => (prev ? { ...prev, avatar_url: null } : prev));
+      auth.updateUser({ ...(auth.user || {}), avatar_url: null });
+    } catch {
+      setAvatarError('Failed to remove avatar');
+    } finally {
+      setIsSavingAvatar(false);
+    }
+  }
+
   async function handlePasswordChange(event) {
     event.preventDefault();
     if (!coreApiBaseUrl) return;
@@ -300,20 +316,6 @@ export default function PortalProfilePage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      <ProfileHeaderCard
-        profile={profile}
-        currentAvatarUrl={currentAvatarUrl}
-        pendingAvatarDataUrl={pendingAvatarDataUrl}
-        isSavingAvatar={isSavingAvatar}
-        avatarError={avatarError}
-        onFileChange={handleAvatarFileChange}
-        onUpload={() => {
-          void handleAvatarUpload();
-        }}
-        onResetSelection={handleAvatarSelectionReset}
-        currentPlanLabel={currentPlan.label}
-      />
-
       <div className={styles.profileMainGrid}>
         <ProfileAccountSection
           profile={profile}
@@ -323,6 +325,18 @@ export default function PortalProfilePage() {
           isSavingProfile={isSavingProfile}
           saveProfileError={saveProfileError}
           saveProfileMessage={saveProfileMessage}
+          currentAvatarUrl={currentAvatarUrl}
+          pendingAvatarDataUrl={pendingAvatarDataUrl}
+          isSavingAvatar={isSavingAvatar}
+          avatarError={avatarError}
+          onAvatarFileChange={handleAvatarFileChange}
+          onAvatarUpload={() => {
+            void handleAvatarUpload();
+          }}
+          onAvatarResetSelection={handleAvatarSelectionReset}
+          onAvatarRemove={() => {
+            void handleAvatarRemove();
+          }}
         />
 
         <ProfileSecuritySection onOpenChangePassword={openPasswordModal} />
