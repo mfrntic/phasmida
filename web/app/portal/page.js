@@ -19,6 +19,7 @@ import CareLogPanel from './components/CareLogPanel';
 import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
 import TerrariumSwitcher from './components/TerrariumSwitcher';
+import VideoStreamCard from './components/VideoStreamCard';
 import Spinner from './components/Spinner';
 import RgbLightPanel from './devices/[id]/components/RgbLightPanel';
 import { isOnline, relativeTime } from './biosystems/utils';
@@ -107,6 +108,8 @@ function buildTargets(biosystem) {
 }
 
 export default function PortalHomePage() {
+  const forceCameraPreviewMode = true;
+
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
@@ -313,6 +316,11 @@ export default function PortalHomePage() {
     [activeBiosystem, devicesByBiosystem]
   );
 
+  const activeCameraDevice = useMemo(
+    () => activeAttachedDevices.find((d) => isOnline(d.last_seen_at)) || activeAttachedDevices[0] || null,
+    [activeAttachedDevices]
+  );
+
   const activeIsOnline = activeAttachedDevices.some((d) => isOnline(d.last_seen_at));
   const activeTargets = useMemo(() => buildTargets(activeBiosystem), [activeBiosystem]);
 
@@ -497,6 +505,16 @@ export default function PortalHomePage() {
                 </div>
 
                 <div className={styles.colSide}>
+                  <VideoStreamCard
+                    deviceId={activeCameraDevice?.id ?? null}
+                    terrarium={{
+                      label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
+                      species: activeBiosystem?.species || '',
+                    }}
+                    authedFetch={authedFetch}
+                    coreApiBaseUrl={coreApiBaseUrl}
+                    previewMode={forceCameraPreviewMode}
+                  />
                   <AlertsPanel
                     alerts={alerts}
                     dismissingAlertId={dismissingAlertId}

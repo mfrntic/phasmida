@@ -155,10 +155,9 @@ async function ensureCollections (db, log) {
   } else {
     log.debug('Collection cameras already exists, skipping creation')
   }
-  await db.collection('cameras').createIndex({ apiKeyHash: 1 }, { unique: true })
   await db.collection('cameras').createIndex(
-    { pairingCode: 1 },
-    { unique: true, partialFilterExpression: { pairingCode: { $type: 'string' } } }
+    { apiKeyId: 1 },
+    { unique: true, partialFilterExpression: { apiKeyId: { $type: 'objectId' } } }
   )
   await db.collection('cameras').createIndex(
     { slug: 1 },

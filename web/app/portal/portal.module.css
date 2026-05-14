@@ -1293,6 +1293,13 @@
   opacity: 0.7;
 }
 
+.videoImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
 .videoBadge {
   position: absolute;
   top: 12px;

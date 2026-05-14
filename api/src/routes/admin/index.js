@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { deviceProvisionResponse, deviceAdminFullView } = require('../../schemas/device')
-const { cameraCreateResponse, cameraAdminListResponse, cameraAdminDetailItem } = require('../../schemas/camera')
+const { cameraAdminListResponse, cameraAdminDetailItem } = require('../../schemas/camera')
 const { adminUserDetail, adminUserListResponse } = require('../../schemas/user')
 const { buildAdminUserService, parseUserObjectId } = require('../../services/admin-user-service')
 const { buildAuthService } = require('../../services/auth-service')
@@ -534,79 +534,6 @@ async function adminRoutes (fastify) {
     }
 
     return { id: result._id, owner_id: null, claimed_at: null }
-  })
-
-  // POST /admin/cameras — create camera
-  fastify.post('/cameras', {
-    preHandler: adminGuard,
-    schema: {
-      tags: ['Admin'],
-      summary: 'Provision a new camera device',
-      description: 'Creates a camera record, generates a cryptographically random 64-hex-character API key, and produces an 8-character pairing code for the end user to claim the camera.',
-      security: [{ bearerUserAuth: [] }],
-      body: {
-        type: 'object',
-        required: ['name'],
-        additionalProperties: false,
-        properties: {
-          name: { type: 'string', minLength: 1, maxLength: 120 },
-          notes: { type: 'string', nullable: true, description: 'Internal notes about the camera.' }
-        }
-      },
-      response: {
-        201: {
-          description: 'Camera provisioned. The `apiKey` and `pairingCode` are returned in plain text only at creation time.',
-          ...cameraCreateResponse
-        }
-      }
-    }
-  }, async (request, reply) => {
-    const { name = null, notes = null } = request.body
-    const nameStr = String(name || '').trim()
-    if (!nameStr) {
-      return sendError(reply, 422, 'INVALID_CAMERA_NAME', 'Camera name is required')
-    }
-
-    const apiKey = crypto.randomBytes(32).toString('hex')
-    const apiKeyHash = await bcrypt.hash(apiKey, 12)
-    const pairingCode = generatePairingCode()
-    const now = new Date()
-
-    const doc = {
-      name: nameStr,
-      apiKeyHash,
-      pairingCode,
-      mac: null,
-      slug: null,
-      status: 'unclaimed',
-      ownerId: null,
-      linkedDeviceId: null,
-      createdAt: now,
-      updatedAt: now,
-      notes
-    }
-
-    let cameraDoc = null
-    try {
-      const result = await cameras().insertOne(doc)
-      cameraDoc = { _id: result.insertedId, ...doc }
-    } catch (error) {
-      throw error
-    }
-
-    if (!cameraDoc) {
-      return sendError(reply, 500, 'CAMERA_CREATE_FAILED', 'Unable to create camera')
-    }
-
-    reply.code(201)
-    return {
-      id: String(cameraDoc._id),
-      name: cameraDoc.name,
-      status: cameraDoc.status,
-      apiKey,
-      pairingCode,
-      createdAt: cameraDoc.createdAt
-    }
   })
 
   // GET /admin/cameras — list cameras

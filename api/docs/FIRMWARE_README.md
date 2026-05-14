@@ -233,15 +233,13 @@ Backend frame buffer
 
 ### Device Identity & Claiming
 
-Timer Camera F koristi **isti princip claimanja kao CoreS3**, ali s dodatnim MAC bind korakom:
+Timer Camera F koristi **isti model kao CoreS3**:
 
-1. Admin provisiona kameru preko `POST /admin/cameras` bez MAC adrese
-  - Backend vraća `id`, **plaintext `apiKey`** i `pairingCode` (shown once)
-  - Kamera u backendu ostaje u statusu `unclaimed`
-2. Korisnik claima kameru preko `POST /cameras/claim` s `pairingCode` i stvarnom MAC adresom uređaja
-  - Backend tada sprema MAC, derivira `slug = normalized MAC`, postavlja `ownerId`, `claimedAt` i status `offline`
-3. Firmware lokalno normalizira isti MAC i koristi taj slug za WS konekciju
-4. **Firmware i backend se poklapaju na slugu tek nakon claim koraka**
+1. Admin provisiona uređaj preko `POST /admin/devices` i dobije **plaintext `api_key`** + `pairing_code`
+2. Kamera koristi taj `api_key` za WS auth
+3. Na prvom uspješnom WS auth-u backend koristi `api_keys -> devices` mapping i automatski bootstrapa/refresha zapis u kolekciji `cameras`
+4. Korisnik uređaj claima kroz standardni `POST /devices/claim` (isti pairing flow kao CoreS3)
+5. Firmware lokalno normalizira MAC i koristi `slug = normalized MAC` za WS konekciju
 
 Primjer normalizacije:
 - MAC `AA:BB:CC:DD:EE:FF` → slug `aabbccddeeff`
@@ -259,18 +257,20 @@ gdje je `{slug}` normalizirana MAC adresa nakon uspješnog claim koraka (npr. `a
 - **Host:** `api.phasmida.eu`
 - **Port:** `443` (TLS standard)
 - **Path:** `/ws/camera/{slug}` gdje je `{slug}` normalizirana MAC adresa uređaja
-- **Query parameter:** `apiKey={key}` — plaintext camera apiKey koji je backend vratio pri `POST /admin/cameras`
+- **Query parameter:** `apiKey={key}` — plaintext device API key iz `POST /admin/devices`
 
 Ako kamera pokuša otvoriti WS prije claim koraka, backend će odbiti konekciju close codeom `4403`.
 
 #### Authentication
 
 Backend validira `apiKey` query parameter:
-1. Traži kameru po `slug` (normalizirana MAC adresa) u kolekciji `cameras`
-2. Čita `apiKeyHash` iz pronađene kamere
-3. Validira `bcrypt.compare(incomingApiKey, storedHash)`
-4. Ako auth ne prođe: zatvara WebSocket s close code `4401` (Unauthorized)
-5. Ako auth prođe: prihvaća konekciju i označava kameru `online` u bazi (polje `status: 'online'`)
+1. Traži aktivni ključ u `api_keys` kolekciji (`api_key`, `status: active`)
+2. Resolva vezani uređaj preko `devices.api_key_id`
+3. Provjerava/slobodno binda MAC (`slug`) na uređaj (isti anti-clone princip kao kod CoreS3)
+4. Upserta zapis u `cameras` kolekciji po `apiKeyId`
+5. Ako auth ne prođe: zatvara WebSocket s close code `4401` (Unauthorized)
+6. Ako uređaj još nije claiman: zatvara WebSocket s close code `4403` (Camera Not Claimed)
+7. Ako je auth i claim valjan: prihvaća konekciju i označava kameru `online`
 
 #### Connection Lifecycle
 

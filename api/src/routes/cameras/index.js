@@ -10,12 +10,6 @@ async function cameraRoutes (fastify) {
   const cameras = () => fastify.mongo.db.collection('cameras')
   const devices = () => fastify.mongo.db.collection('devices')
 
-  function normalizeCameraMac (value) {
-    if (typeof value !== 'string') return null
-    const normalized = value.replace(/[^a-fA-F0-9]/g, '').toLowerCase()
-    return normalized.length === 12 ? normalized : null
-  }
-
   async function getAccessibleLinkedCameraOrReply (rawCameraId, authUser, reply) {
     if (!ObjectId.isValid(rawCameraId)) {
       sendError(reply, 400, 'INVALID_CAMERA_ID', 'Invalid camera id')
@@ -48,114 +42,6 @@ async function cameraRoutes (fastify) {
 
     return camera
   }
-
-  // POST /cameras/claim — claim a camera by pairing code and MAC address
-  fastify.post('/claim', {
-    preHandler: fastify.verifyUserJwt,
-    schema: {
-      tags: ['Cameras'],
-      summary: 'Claim a camera using a pairing code and MAC address',
-      description: 'Atomically assigns ownership of an unclaimed camera to the authenticated user. Requires the pairing code and the MAC address of the camera.',
-      security: [{ bearerUserAuth: [] }],
-      body: {
-        type: 'object',
-        required: ['pairingCode', 'mac'],
-        additionalProperties: false,
-        properties: {
-          pairingCode: { type: 'string', minLength: 8, maxLength: 8, pattern: '^[A-Z2-9]{8}$', example: 'AB3DEFGH', description: '8-character uppercase alphanumeric pairing code.' },
-          mac: { type: 'string', minLength: 1, maxLength: 32, example: 'AA:BB:CC:DD:EE:FF', description: 'MAC address of the camera (any format).' }
-        }
-      },
-      response: {
-        200: {
-          description: 'Camera successfully claimed.',
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-            slug: { type: 'string' },
-            mac: { type: 'string' },
-            name: { type: 'string' },
-            status: { type: 'string' },
-            claimedAt: { type: 'string', format: 'date-time' }
-          }
-        }
-      }
-    }
-  }, async (request, reply) => {
-    const { pairingCode, mac } = request.body
-    const now = new Date()
-    const ownerId = request.authUser._id
-
-    const macNormalized = normalizeCameraMac(mac)
-    if (!macNormalized) {
-      return sendError(reply, 422, 'INVALID_MAC', 'Invalid MAC address format')
-    }
-
-    // Slug is the normalized MAC address (same principle as CoreS3)
-    const slug = macNormalized
-
-    // Check if MAC is already claimed by another camera
-    const existingWithMac = await cameras().findOne({ mac: macNormalized }, { projection: { _id: 1 } })
-    if (existingWithMac) {
-      return sendError(reply, 409, 'MAC_ALREADY_REGISTERED', 'Camera with this MAC address is already registered')
-    }
-
-    // Atomic claim: only succeeds if camera is unclaimed with matching pairing code
-    const claimed = await cameras().findOneAndUpdate(
-      { pairingCode, ownerId: null, status: 'unclaimed' },
-      { $set: { mac: macNormalized, slug, ownerId, status: 'offline', claimedAt: now, updatedAt: now } },
-      { returnDocument: 'after' }
-    )
-
-    if (claimed) {
-      return {
-        id: String(claimed._id),
-        slug: claimed.slug,
-        mac: claimed.mac,
-        name: claimed.name,
-        status: claimed.status,
-        claimedAt: now
-      }
-    }
-
-    // Determine why the claim failed
-    const existing = await cameras().findOne({ pairingCode })
-    if (!existing) {
-      return sendError(reply, 404, 'PAIRING_CODE_NOT_FOUND', 'Pairing code not found')
-    }
-
-    // Idempotent claim for the same account
-    if (existing.ownerId && existing.ownerId.toString() === ownerId.toString()) {
-      let owned = existing
-      if (!owned.claimedAt) {
-        const refreshed = await cameras().findOneAndUpdate(
-          { _id: existing._id, ownerId },
-          { $set: { claimedAt: now } },
-          { returnDocument: 'after' }
-        )
-        if (refreshed) owned = refreshed
-      }
-
-      return {
-        id: String(owned._id),
-        slug: owned.slug,
-        mac: owned.mac,
-        name: owned.name,
-        status: owned.status,
-        claimedAt: owned.claimedAt ?? now
-      }
-    }
-
-    if (existing.ownerId) {
-      return sendError(reply, 409, 'CAMERA_ALREADY_CLAIMED', 'Camera is claimed by another account')
-    }
-
-    if (existing.status !== 'unclaimed') {
-      return sendError(reply, 400, 'CAMERA_ALREADY_CLAIMED', 'Camera is already claimed and cannot be claimed again')
-    }
-
-    return sendError(reply, 409, 'CAMERA_ALREADY_CLAIMED', 'Camera is already claimed')
-  })
 
   fastify.post('/:id/stream-token', {
     preHandler: fastify.verifyUserJwt,

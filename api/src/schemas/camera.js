@@ -21,11 +21,6 @@ function pick (...keys) {
   return result
 }
 
-const cameraCreateResponse = {
-  type: 'object',
-  properties: pick('id', 'slug', 'name', 'mac', 'status', 'pairingCode', 'linkedDeviceId', 'ownerId', 'apiKey', 'claimedAt', 'createdAt', 'updatedAt')
-}
-
 const cameraAdminListItem = {
   type: 'object',
   properties: pick('id', 'slug', 'name', 'mac', 'status', 'pairingCode', 'linkedDeviceId', 'ownerId', 'claimedAt', 'createdAt', 'updatedAt')
@@ -58,7 +53,6 @@ const cameraStreamTokenResponse = {
 }
 
 module.exports = {
-  cameraCreateResponse,
   cameraAdminListItem,
   cameraAdminDetailItem,
   cameraAdminListResponse,

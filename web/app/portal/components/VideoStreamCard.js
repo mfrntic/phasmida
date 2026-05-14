@@ -1,22 +1,211 @@
 'use client';
 
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FiCamera, FiMaximize2, FiVideoOff } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-export default function VideoStreamCard({ terrarium }) {
-  const isLive = terrarium.status === 'online';
+async function parseJsonSafe(response) {
+  try { return await response.json(); } catch { return null; }
+}
+
+const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="%230f1a12"/><stop offset="100%" stop-color="%231b2f22"/></linearGradient></defs><rect width="1280" height="720" fill="url(%23g)"/><circle cx="250" cy="180" r="220" fill="%2336a66a" fill-opacity="0.16"/><circle cx="1030" cy="560" r="260" fill="%234990d6" fill-opacity="0.16"/><text x="640" y="365" font-family="Arial,sans-serif" font-size="52" fill="%23d8f2dd" text-anchor="middle">Live Camera Preview</text></svg>';
+
+export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false }) {
+  const refreshTimerRef = useRef(null);
+  const [linkedCamera, setLinkedCamera] = useState(undefined);
+  const [tokenData, setTokenData] = useState(null);
+  const activeCamera = useMemo(
+    () => (previewMode ? { id: 'preview-camera', status: 'online', name: 'Preview Camera' } : linkedCamera),
+    [linkedCamera, previewMode]
+  );
+
+  const clearTokenRefreshTimer = () => {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (previewMode) return undefined;
+
+    let cancelled = false;
+
+    const loadLinkedCamera = async () => {
+      if (!deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') {
+        if (!cancelled) {
+          setLinkedCamera(null);
+          setTokenData(null);
+        }
+        return;
+      }
+
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`);
+      if (!response.ok) {
+        if (!cancelled) {
+          setLinkedCamera(null);
+          setTokenData(null);
+        }
+        return;
+      }
+
+      const payload = await parseJsonSafe(response);
+      const camera = payload?.linkedCamera ?? null;
+      if (!cancelled) {
+        setLinkedCamera(camera);
+        if (!camera || camera.status !== 'online') {
+          setTokenData(null);
+        }
+      }
+    };
+
+    void loadLinkedCamera();
+    const interval = setInterval(() => {
+      void loadLinkedCamera();
+    }, 10000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [authedFetch, coreApiBaseUrl, deviceId, previewMode]);
+
+  useEffect(() => {
+    if (previewMode) return;
+
+    if (!activeCamera?.id || activeCamera.status !== 'online' || !coreApiBaseUrl || typeof authedFetch !== 'function') {
+      clearTokenRefreshTimer();
+      return;
+    }
+
+    let cancelled = false;
+
+    const requestStreamToken = async () => {
+      const response = await authedFetch(`${coreApiBaseUrl}/cameras/${activeCamera.id}/stream-token`, {
+        method: 'POST'
+      });
+
+      if (!response.ok) {
+        if (!cancelled) setTokenData(null);
+        return;
+      }
+
+      const payload = await parseJsonSafe(response);
+      if (!payload?.token || !payload?.expiresAt) {
+        if (!cancelled) setTokenData(null);
+        return;
+      }
+
+      if (!cancelled) setTokenData(payload);
+    };
+
+    void requestStreamToken();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeCamera, authedFetch, coreApiBaseUrl, previewMode]);
+
+  useEffect(() => {
+    if (previewMode) return;
+
+    clearTokenRefreshTimer();
+
+    if (!tokenData?.expiresAt || !activeCamera?.id || activeCamera.status !== 'online') return undefined;
+
+    const expiresAtMs = new Date(tokenData.expiresAt).getTime();
+    if (!Number.isFinite(expiresAtMs)) return undefined;
+
+    const refreshToken = async () => {
+      const response = await authedFetch(`${coreApiBaseUrl}/cameras/${activeCamera.id}/stream-token`, {
+        method: 'POST'
+      });
+
+      if (!response.ok) {
+        setTokenData(null);
+        return;
+      }
+
+      const payload = await parseJsonSafe(response);
+      if (!payload?.token || !payload?.expiresAt) {
+        setTokenData(null);
+        return;
+      }
+
+      setTokenData(payload);
+    };
+
+    const refreshInMs = Math.max(2000, expiresAtMs - Date.now() - 60000);
+    refreshTimerRef.current = setTimeout(() => {
+      void refreshToken();
+    }, refreshInMs);
+
+    return () => clearTokenRefreshTimer();
+  }, [activeCamera, authedFetch, coreApiBaseUrl, tokenData, previewMode]);
+
+  useEffect(() => {
+    return () => clearTokenRefreshTimer();
+  }, []);
+
+  const streamUrl = previewMode
+    ? PREVIEW_IMAGE
+    : tokenData?.token && coreApiBaseUrl
+    ? `${coreApiBaseUrl}/cameras/stream/${tokenData.token}`
+    : null;
+
+  const snapshotUrl = tokenData?.token && coreApiBaseUrl
+    ? `${coreApiBaseUrl}/cameras/snapshot/${tokenData.token}`
+    : null;
+
+  const isLive = activeCamera?.status === 'online' && Boolean(streamUrl);
+
+  const handleStreamError = async () => {
+    setTokenData(null);
+  };
+
+  const handleSnapshot = async () => {
+    if (previewMode || !snapshotUrl) return;
+
+    try {
+      const response = await fetch(snapshotUrl, { cache: 'no-store' });
+      if (!response.ok) return;
+
+      const blob = await response.blob();
+      const href = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = href;
+      anchor.download = `${terrarium?.label || 'biosystem'}-snapshot-${Date.now()}.jpg`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(href);
+    } catch {
+      // Keep UI stable if snapshot fails.
+    }
+  };
+
+  const handleFullscreen = () => {
+    if (!streamUrl) return;
+    window.open(streamUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  if (activeCamera === undefined) return null;
+  if (activeCamera === null) return null;
+
   return (
     <section className={styles.videoCard} aria-label="Live camera stream">
       <div className={styles.videoFrame}>
         {isLive ? (
           <>
-            <div className={styles.videoPlaceholder} aria-hidden="true">
-              <FiCamera />
-              <span>Camera preview</span>
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element -- MJPEG stream requires native img element */}
+            <img
+              className={styles.videoImage}
+              src={streamUrl}
+              alt={`Live stream for ${terrarium?.label || 'biosystem'}`}
+              onError={handleStreamError}
+            />
             <div className={styles.videoBadge}>
               <span className={styles.liveDot} aria-hidden="true" />
-              {terrarium.cameraStreamLabel}
+              Live stream
             </div>
           </>
         ) : (
@@ -26,18 +215,18 @@ export default function VideoStreamCard({ terrarium }) {
             <p className={styles.videoOfflineSub}>Reconnect device to resume the live feed.</p>
           </div>
         )}
-        <button type="button" className={styles.videoExpand} aria-label="Expand stream">
+        <button type="button" className={styles.videoExpand} aria-label="Expand stream" onClick={handleFullscreen}>
           <FiMaximize2 aria-hidden="true" />
         </button>
       </div>
       <footer className={styles.videoFoot}>
         <div>
-          <p className={styles.videoTitle}>{terrarium.label}</p>
-          <p className={styles.videoSub}>{terrarium.species}</p>
+          <p className={styles.videoTitle}>{terrarium?.label}</p>
+          <p className={styles.videoSub}>{terrarium?.species}</p>
         </div>
         <div className={styles.videoActions}>
-          <button type="button" className={styles.ghostButton} disabled={!isLive}>Snapshot</button>
-          <button type="button" className={styles.ghostButton} disabled={!isLive}>Fullscreen</button>
+          <button type="button" className={styles.ghostButton} disabled={!isLive || previewMode} onClick={handleSnapshot}>Snapshot</button>
+          <button type="button" className={styles.ghostButton} disabled={!isLive} onClick={handleFullscreen}>Fullscreen</button>
         </div>
       </footer>
     </section>
