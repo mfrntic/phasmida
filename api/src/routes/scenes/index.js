@@ -672,9 +672,18 @@ async function sceneRoutes (fastify) {
       return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
     }
 
-    const version = request.query.version || scene.activeVersion
+    let version = request.query.version || scene.activeVersion
     if (!version) {
-      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'No active scene version found')
+      const latestVersionDoc = await versionsCol().find(
+        { sceneId: scene._id },
+        { sort: { version: -1 }, projection: { version: 1 }, limit: 1 }
+      ).next()
+
+      version = latestVersionDoc?.version || null
+    }
+
+    if (!version) {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'No scene version found')
     }
 
     const effectiveDate = request.query.date || getDateInTimezone(new Date(), scene.timezone || 'UTC')

@@ -784,8 +784,9 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const compiledPlan = compiledBySceneId[sceneId] || null;
       const timezone = compiledPlan?.timezone || slot.timezone || scene?.timezone || 'UTC';
       const zoneNow = getSlotNowInTimezone(now, timezone);
-      const hasTimeline = normalizeSegments(compiledPlan?.segments).length > 0
-        || (Array.isArray(compiledPlan?.resolvedEvents) && compiledPlan.resolvedEvents.length > 0);
+      const normalizedSegments = normalizeSegments(compiledPlan?.segments);
+      const normalizedEvents = normalizeResolvedEvents(compiledPlan?.resolvedEvents);
+      const hasTimeline = normalizedSegments.length > 0 || normalizedEvents.length > 0;
       const activeNow = isActive && isSlotActiveAt(slot, now);
       const markerPercent = getSlotMarkerPercent(slot, timezone, now);
 
