@@ -13,6 +13,7 @@ import styles from '../portal.module.css';
  *   unitFactor – multiplier used to convert source value into displayed unit (default 1)
  *   target  – { min, max } optional range
  *   format  – number of decimal places (default 1), or a function (value) => string
+ *   variant – 'default' | 'compact' (default: 'default')
  */
 function MetricCard({
   icon: Icon = FiThermometer,
@@ -23,7 +24,9 @@ function MetricCard({
   unitFactor = 1,
   target,
   format = 1,
+  variant = 'default',
 }) {
+  const isCompact = variant === 'compact';
   const normalizedMetricKey = String(metricKey || label || '')
     .replace(/[\s_.-]+/g, '')
     .toLowerCase();
@@ -44,6 +47,7 @@ function MetricCard({
   const targetEnd = max != null ? Math.min(100, ((max - visualMin) / visualSpan) * 100) : 100;
   const cardStateClass = hasTargetRange && !inRange ? styles.metricAlert : styles.metricOk;
   const noRangeClass = hasTargetRange ? '' : styles.metricCardNoRange;
+  const variantClass = isCompact ? styles.metricCardCompact : '';
   const luxDescriptor = (() => {
     const isLuxMetric = normalizedUnit === 'lx' || normalizedMetricKey === 'light' || normalizedMetricKey === 'illuminance';
     if (!isLuxMetric || typeof scaledValue !== 'number') return null;
@@ -53,7 +57,7 @@ function MetricCard({
   })();
 
   return (
-    <article className={`${styles.metricCard} ${cardStateClass} ${noRangeClass}`}>
+    <article className={`${styles.metricCard} ${cardStateClass} ${noRangeClass} ${variantClass}`}>
       <header className={styles.metricHead}>
         <span className={styles.metricIcon}><Icon aria-hidden="true" /></span>
         <span className={styles.metricLabel}>{label}</span>
@@ -104,6 +108,7 @@ function areEqual(prev, next) {
     prev.unit === next.unit &&
     prev.unitFactor === next.unitFactor &&
     prev.format === next.format &&
+    prev.variant === next.variant &&
     (prev.target?.min ?? null) === (next.target?.min ?? null) &&
     (prev.target?.max ?? null) === (next.target?.max ?? null)
   );

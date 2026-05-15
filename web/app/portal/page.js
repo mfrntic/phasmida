@@ -37,6 +37,7 @@ const METRIC_ICONS = {
 };
 
 const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
+const PROBE_PRIORITY = ['enviii', 'envpro', 'soil', 'light'];
 
 function getMetricIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
@@ -63,6 +64,30 @@ function compareMetricKeys(a, b) {
   const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
   const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
   if (ra !== rb) return ra - rb;
+  return na.localeCompare(nb);
+}
+
+function normalizeProbeText(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[^a-z0-9]+/gi, '').toLowerCase();
+}
+
+function getProbePriority(reading) {
+  const probe = normalizeProbeText(reading?.probe || '');
+  const sensorType = normalizeProbeText(reading?.sensorType || '');
+  const merged = `${probe} ${sensorType}`;
+  for (let i = 0; i < PROBE_PRIORITY.length; i += 1) {
+    if (merged.includes(PROBE_PRIORITY[i])) return i;
+  }
+  return Number.MAX_SAFE_INTEGER;
+}
+
+function compareProbeReadings(a, b) {
+  const pa = getProbePriority(a);
+  const pb = getProbePriority(b);
+  if (pa !== pb) return pa - pb;
+  const na = String(a?.probe || a?.sensorType || '').toLowerCase();
+  const nb = String(b?.probe || b?.sensorType || '').toLowerCase();
   return na.localeCompare(nb);
 }
 
@@ -396,7 +421,7 @@ export default function PortalHomePage() {
                     <span className={`${styles.statusDot} ${activeIsOnline ? styles.statusOnline : styles.statusOffline}`} />
                     {activeIsOnline ? 'online' : 'offline'}
                   </span>
-                  <Link href={`/portal/biosystems/${activeBiosystem.id}`} className={styles.linkChip}>
+                  <Link href={`/portal/biosystems/${activeBiosystem.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
                     Biosystem detail <FiArrowRight aria-hidden="true" />
                   </Link>
                 </div>
@@ -431,7 +456,7 @@ export default function PortalHomePage() {
                                   </p>
                                 </div>
                               </div>
-                              <Link href={`/portal/devices/${device.id}`} className={styles.linkChip}>
+                              <Link href={`/portal/devices/${device.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
                                 Open device <FiArrowRight aria-hidden="true" />
                               </Link>
                             </header>
@@ -440,7 +465,10 @@ export default function PortalHomePage() {
                               <p className={styles.message}>No probe readings yet.</p>
                             ) : (
                               <div className={styles.probeStack}>
-                                {readings.filter((reading) => isOnline(reading?.timestamp)).map((reading, idx) => {
+                                {[...readings]
+                                  .filter((reading) => isOnline(reading?.timestamp))
+                                  .sort(compareProbeReadings)
+                                  .map((reading, idx) => {
                                   const m = extractNumericMeasurements(reading?.measurements);
                                   const measuredKeys = Object.keys(m).sort(compareMetricKeys);
                                   const measuredKeysLower = measuredKeys.map((k) => normalizeMetricKey(k));
@@ -468,7 +496,7 @@ export default function PortalHomePage() {
                                       {orderedKeys.length === 0 ? (
                                         <p className={styles.message}>No numeric readings.</p>
                                       ) : (
-                                        <div className={styles.biosystemMetricsRow}>
+                                        <div className={`${styles.biosystemMetricsRow} ${styles.biosystemMetricsRowCompact}`}>
                                           {orderedKeys.map((metric) => (
                                             <MetricCard
                                               key={metric}
@@ -480,6 +508,7 @@ export default function PortalHomePage() {
                                               unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
                                               target={activeTargets?.[metric.toLowerCase()]}
                                               format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
+                                              variant="compact"
                                             />
                                           ))}
                                         </div>
