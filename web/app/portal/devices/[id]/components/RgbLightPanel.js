@@ -762,11 +762,12 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
 
   const isSingleRow = scheduleSlots.length === 1;
   const canToggle = scenes.length > 0 && (scheduleSlots.length > 0 || isActive);
-  const requestedCompiledSceneCount = useMemo(() => {
-    return new Set(scheduleSlots.map((slot) => normalizeSceneId(slot.sceneId)).filter(Boolean)).size;
+  const requestedCompiledSceneIds = useMemo(() => {
+    return Array.from(new Set(scheduleSlots.map((slot) => normalizeSceneId(slot.sceneId)).filter(Boolean)));
   }, [scheduleSlots]);
+  const requestedCompiledSceneCount = requestedCompiledSceneIds.length;
   const hasAllCompiled = requestedCompiledSceneCount > 0
-    && Object.keys(compiledBySceneId).length >= requestedCompiledSceneCount;
+    && requestedCompiledSceneIds.every((sceneId) => Object.prototype.hasOwnProperty.call(compiledBySceneId, sceneId));
   const isCompiledLoading = requestedCompiledSceneCount > 0 && !hasAllCompiled;
 
   const timelineRows = useMemo(() => {
@@ -777,6 +778,9 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     return scheduleSlots.map((slot) => {
       const sceneId = normalizeSceneId(slot.sceneId);
       const scene = scenes.find((item) => String(item.id) === String(sceneId)) || null;
+      const isCompiledPending = sceneId
+        ? !Object.prototype.hasOwnProperty.call(compiledBySceneId, sceneId)
+        : false;
       const compiledPlan = compiledBySceneId[sceneId] || null;
       const timezone = compiledPlan?.timezone || slot.timezone || scene?.timezone || 'UTC';
       const zoneNow = getSlotNowInTimezone(now, timezone);
@@ -793,11 +797,12 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         activeNow,
         timezone: zoneNow.timezone,
         markerPercent,
-        gradient: hasTimeline
+        gradient: hasTimeline && !isCompiledPending
           ? buildSlotGradientForPlan(compiledPlan, slot)
           : 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)',
-        currentColor: hasTimeline ? colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) : '#3A4F58',
+        currentColor: hasTimeline && !isCompiledPending ? colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) : '#3A4F58',
         hasCompiled: Boolean(compiledPlan),
+        isCompiledPending,
       };
     });
   }, [clockTick, compiledBySceneId, isActive, scheduleSlots, scenes]);
@@ -870,7 +875,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
                         aria-hidden="true"
                       />
                       {row.currentColor}
-                      {!row.hasCompiled ? ' (fallback)' : ''}
+                      {row.isCompiledPending ? ' (loading)' : !row.hasCompiled ? ' (fallback)' : ''}
                     </span>
                   </div>
                 </div>

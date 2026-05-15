@@ -94,6 +94,84 @@ async function sceneRoutes (fastify) {
     return { compiledPlan, compileStatus, compileErrors }
   }
 
+  async function ensureCompiledPlan ({ scene, version, effectiveDate }) {
+    const existing = await compiledCol().findOne({
+      sceneId: scene._id,
+      sceneVersion: version,
+      effectiveDate
+    })
+
+    if (existing?.compiledPlan) {
+      return { compiledPlan: existing.compiledPlan, compileStatus: 'ok', compileErrors: [] }
+    }
+
+    const versionDoc = await versionsCol().findOne({
+      sceneId: scene._id,
+      version
+    })
+
+    if (!versionDoc) {
+      return { compiledPlan: null, compileStatus: 'missing_version', compileErrors: [] }
+    }
+
+    try {
+      const compiledPlan = compileFixedScene({
+        yamlSource: versionDoc.yamlSource,
+        sceneId: scene._id,
+        sceneVersion: version,
+        effectiveDate
+      })
+
+      await compiledCol().updateOne(
+        {
+          sceneId: scene._id,
+          sceneVersion: version,
+          effectiveDate
+        },
+        {
+          $set: {
+            sceneId: scene._id,
+            sceneVersion: version,
+            effectiveDate,
+            timezone: compiledPlan.timezone,
+            days: compiledPlan.days,
+            compiledPlan,
+            compileSourceHash: compiledPlan.sourceHash,
+            compiledAt: compiledPlan.compiledAt
+          }
+        },
+        { upsert: true }
+      )
+
+      await versionsCol().updateOne(
+        { _id: versionDoc._id },
+        {
+          $set: {
+            sourceHash: compiledPlan.sourceHash,
+            compileStatus: 'ok',
+            compileErrors: []
+          }
+        }
+      )
+
+      return { compiledPlan, compileStatus: 'ok', compileErrors: [] }
+    } catch (err) {
+      const compileErrors = [{ code: err.code || 'COMPILE_ERROR', message: err.message }]
+
+      await versionsCol().updateOne(
+        { _id: versionDoc._id },
+        {
+          $set: {
+            compileStatus: 'failed',
+            compileErrors
+          }
+        }
+      )
+
+      return { compiledPlan: null, compileStatus: 'failed', compileErrors }
+    }
+  }
+
   fastify.get('/', {
     preHandler: fastify.verifyUserJwt,
     schema: {
@@ -600,14 +678,21 @@ async function sceneRoutes (fastify) {
     }
 
     const effectiveDate = request.query.date || getDateInTimezone(new Date(), scene.timezone || 'UTC')
-
-    const compiled = await compiledCol().findOne({
-      sceneId: scene._id,
-      sceneVersion: version,
+    const { compiledPlan, compileStatus, compileErrors } = await ensureCompiledPlan({
+      scene,
+      version,
       effectiveDate
     })
 
-    if (!compiled) {
+    if (compileStatus === 'missing_version') {
+      return sendError(reply, 404, 'SCENE_VERSION_NOT_FOUND', 'Scene version not found')
+    }
+
+    if (compileStatus !== 'ok' || !compiledPlan) {
+      return sendError(reply, 409, 'SCENE_COMPILE_FAILED', compileErrors[0]?.message || 'Scene compile failed')
+    }
+
+    if (!compiledPlan) {
       return sendError(reply, 404, 'COMPILED_PLAN_NOT_FOUND', 'Compiled plan not found for selected date/version')
     }
 
@@ -615,7 +700,7 @@ async function sceneRoutes (fastify) {
       sceneId: scene._id,
       sceneVersion: version,
       effectiveDate,
-      compiledPlan: compiled.compiledPlan
+      compiledPlan
     }
   })
 

@@ -923,6 +923,13 @@
   margin: 0 0 4px;
 }
 
+.activeTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .activeSub {
   color: var(--portal-text-dim);
   font-size: 13px;
@@ -1043,6 +1050,30 @@
 .linkChip:hover {
   border-color: var(--portal-border-strong);
   background: var(--portal-nav-hover);
+}
+
+.dashboardInlineLoading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--portal-text-dim);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dashboardInlineLoading .spinnerWrap {
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  padding: 0;
+}
+
+.dashboardInlineLoading .spinner {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
 }
 
 /* main dash grid */

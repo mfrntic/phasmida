@@ -148,58 +148,91 @@ export default function PortalHomePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
-  const inFlightRef = useRef(false);
+  const inFlightRef = useRef(null);
 
   const loadOverview = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
-    if (inFlightRef.current) return;
-    inFlightRef.current = true;
-    try {
-      const [bsRes, devRes, alertsRes] = await Promise.all([
-        authedFetch(`${coreApiBaseUrl}/biosystem/`),
-        authedFetch(`${coreApiBaseUrl}/devices/`),
-        authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=20`),
-      ]);
-      const bsPayload = await parseJsonSafe(bsRes);
-      const devPayload = await parseJsonSafe(devRes);
-      const alertsPayload = await parseJsonSafe(alertsRes);
-      const bsList = bsRes.ok && Array.isArray(bsPayload) ? bsPayload : [];
-      const devList = devRes.ok && Array.isArray(devPayload) ? devPayload : [];
-      const alertsList = alertsRes.ok && alertsPayload?.alerts ? alertsPayload.alerts.map((a) => ({ ...a, id: a._id })) : [];
-      setBiosystems(bsList);
-      setDevices(devList);
-      setAlerts(alertsList);
+    if (inFlightRef.current) return inFlightRef.current;
 
-      const attached = devList.filter((d) => d.biosystem_id);
-      const entries = await Promise.all(
-        attached.map(async (d) => {
-          try {
-            const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`);
-            const p = await parseJsonSafe(r);
-            return [d.id, r.ok && Array.isArray(p) ? p : []];
-          } catch { return [d.id, []]; }
-        })
-      );
-      setLatestByDevice(Object.fromEntries(entries));
+    const run = async () => {
+      try {
+        const [bsRes, devRes, alertsRes] = await Promise.all([
+          authedFetch(`${coreApiBaseUrl}/biosystem/`),
+          authedFetch(`${coreApiBaseUrl}/devices/`),
+          authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=20`),
+        ]);
 
-      if (bsList.length > 0) {
-        setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : bsList[0].id);
+        const [bsPayload, devPayload, alertsPayload] = await Promise.all([
+          parseJsonSafe(bsRes),
+          parseJsonSafe(devRes),
+          parseJsonSafe(alertsRes),
+        ]);
+
+        const bsList = bsRes.ok && Array.isArray(bsPayload) ? bsPayload : null;
+        const devList = devRes.ok && Array.isArray(devPayload) ? devPayload : null;
+        const alertsList = alertsRes.ok && Array.isArray(alertsPayload?.alerts)
+          ? alertsPayload.alerts.map((a) => ({ ...a, id: a._id }))
+          : null;
+
+        if (bsList) {
+          setBiosystems(bsList);
+          if (bsList.length > 0) {
+            setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : bsList[0].id);
+          }
+        }
+
+        if (devList) {
+          setDevices(devList);
+
+          const attached = devList.filter((d) => d.biosystem_id);
+          const entries = await Promise.all(
+            attached.map(async (d) => {
+              try {
+                const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`);
+                const p = await parseJsonSafe(r);
+                return [d.id, r.ok && Array.isArray(p) ? p : []];
+              } catch { return [d.id, []]; }
+            })
+          );
+          setLatestByDevice(Object.fromEntries(entries));
+        }
+
+        if (alertsList) {
+          setAlerts(alertsList);
+        }
+
+        if (!bsRes.ok && !devRes.ok && !alertsRes.ok) {
+          setError('Failed to load dashboard');
+          return;
+        }
+
+        setError('');
+      } catch {
+        setError('Failed to load dashboard');
+      } finally {
+        inFlightRef.current = null;
       }
-      setError('');
-    } catch {
-      setError('Failed to load dashboard');
-    } finally {
-      inFlightRef.current = false;
-    }
+    };
+
+    inFlightRef.current = run();
+    return inFlightRef.current;
   }, [auth.user, authedFetch, coreApiBaseUrl]);
+
+  const refreshOverview = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      await loadOverview();
+    } finally {
+      setIsLoading(false);
+    }
+  }, [loadOverview]);
 
   useEffect(() => {
     if (!auth.user) return;
     queueMicrotask(() => {
-      setIsLoading(true);
-      void loadOverview().finally(() => setIsLoading(false));
+      void refreshOverview();
     });
-  }, [auth.user, loadOverview]);
+  }, [auth.user, refreshOverview]);
 
   // WebSocket for real-time updates
   const handleWsMessage = useCallback((message) => {
@@ -233,18 +266,18 @@ export default function PortalHomePage() {
       }
       case 'device_updated': {
         // If device state changed significantly, refresh
-        void loadOverview();
+        void refreshOverview();
         break;
       }
       case 'biosystem_updated': {
         // If biosystem changed, refresh
-        void loadOverview();
+        void refreshOverview();
         break;
       }
       default:
         break;
     }
-  }, [loadOverview]);
+  }, [refreshOverview]);
 
   usePortalWebSocket({
     enabled: !!auth.user && !!auth.token && biosystems.length > 0,
@@ -267,11 +300,11 @@ export default function PortalHomePage() {
     label: 'portal-home',
     run: useCallback(async () => {
       try {
-        await loadOverview();
+        await refreshOverview();
       } finally {
         // no-op
       }
-    }, [loadOverview]),
+    }, [refreshOverview]),
     refreshOnVisible: true,
   });
 
@@ -403,7 +436,15 @@ export default function PortalHomePage() {
             <>
               <section className={styles.activeHeader}>
                 <div>
-                  <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
+                  <div className={styles.activeTitleRow}>
+                    <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
+                    {isLoading ? (
+                      <div className={styles.dashboardInlineLoading} role="status" aria-live="polite">
+                        <Spinner />
+                        <span>Refreshing</span>
+                      </div>
+                    ) : null}
+                  </div>
                   <p className={styles.activeSub}>
                     {activeBiosystem.species ? (
                       <>
