@@ -21,7 +21,7 @@ import MetricCard from './components/MetricCard';
 import TerrariumSwitcher from './components/TerrariumSwitcher';
 import VideoStreamCard from './components/VideoStreamCard';
 import Spinner from './components/Spinner';
-import RgbLightPanel from './devices/[id]/components/RgbLightPanel';
+import RgbControlsPanel from './components/RgbControlsPanel';
 import { isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from './utils/telemetry';
@@ -490,18 +490,16 @@ export default function PortalHomePage() {
                               </div>
                             )}
 
-                            {device?.capabilities?.lighting?.rgbStatus === 'enabled' ? (
-                              <RgbLightPanel
-                                deviceId={device.id}
-                                authedFetch={authedFetch}
-                                coreApiBaseUrl={coreApiBaseUrl}
-                              />
-                            ) : null}
                           </article>
                         );
                       })}
                     </div>
                   )}
+                    <RgbControlsPanel
+                    devices={activeAttachedDevices}
+                    authedFetch={authedFetch}
+                    coreApiBaseUrl={coreApiBaseUrl}
+                  />
                 </div>
 
                 <div className={styles.colSide}>
@@ -520,6 +518,7 @@ export default function PortalHomePage() {
                     dismissingAlertId={dismissingAlertId}
                     onDismissAlert={dismissAlert}
                   />
+                
                   <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
                 </div>
               </div>

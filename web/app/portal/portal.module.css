@@ -6879,6 +6879,34 @@
   padding: 10px 12px;
 }
 
+.rgbPanelDeviceSelectLabel {
+  display: grid;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+}
+
+.rgbPanelDeviceSelect {
+  width: 100%;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  background: var(--portal-surface-soft);
+  color: var(--portal-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 10px;
+}
+
+.rgbPanelDeviceSelect:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 56%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 24%, transparent);
+}
+
 .rgbPanelSubheader {
   display: flex;
   align-items: center;
