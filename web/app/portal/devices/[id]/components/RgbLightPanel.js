@@ -12,6 +12,7 @@ const ALL_DAY_START = '00:00';
 const ALL_DAY_END = '23:59';
 const DAY_INDEX = new Map(ALL_DAYS.map((day, index) => [day, index]));
 const SLOT_GRADIENT_MIN_STEP = 5;
+const TIMELINE_FALLBACK_COLOR = '#3A4F58';
 
 function minuteFromHhMm(value) {
   const match = HH_MM_RE.exec(value || '');
@@ -46,10 +47,16 @@ function toHexColor(rgb) {
   return `#${r}${g}${b}`.toUpperCase();
 }
 
+function hexLuminance(hex) {
+  const parsed = parseHexColor(hex);
+  if (!parsed) return 0;
+  return (0.299 * parsed.r + 0.587 * parsed.g + 0.114 * parsed.b) / 255;
+}
+
 function interpolateHexColor(fromHex, toHex, t) {
   const from = parseHexColor(fromHex);
   const to = parseHexColor(toHex);
-  if (!from || !to) return '#000000';
+  if (!from || !to) return null;
   const clamped = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
   return toHexColor({
     r: from.r + (to.r - from.r) * clamped,
@@ -63,8 +70,9 @@ function normalizeResolvedEvents(resolvedEvents) {
 
   const byMinute = new Map();
   for (const event of resolvedEvents) {
-    const minute = Number(event?.resolvedMinute);
-    const color = String(event?.set?.color || '').toUpperCase();
+    // Support current compiler shape and legacy cached shapes.
+    const minute = Number(event?.resolvedMinute ?? event?.minute);
+    const color = String(event?.set?.color || event?.color || '').toUpperCase();
     if (!Number.isInteger(minute) || minute < 0 || minute > 1439) continue;
     if (!/^#[0-9A-F]{6}$/.test(color)) continue;
     byMinute.set(minute, color);
@@ -82,7 +90,8 @@ function normalizeSegments(segments) {
     .map((segment) => {
       const startMinute = Number(segment?.startMinute);
       const endMinute = Number(segment?.endMinute);
-      const color = String(segment?.state?.color || '').toUpperCase();
+      // Support current compiler shape and legacy cached shapes.
+      const color = String(segment?.state?.color || segment?.color || '').toUpperCase();
       if (!Number.isFinite(startMinute) || !Number.isFinite(endMinute)) return null;
       if (endMinute <= startMinute) return null;
       if (!/^#[0-9A-F]{6}$/.test(color)) return null;
@@ -144,7 +153,7 @@ function colorAtMinuteFromSegments(segments, minute) {
   if (spanMinutes <= 0) return active.state.color;
 
   const progress = Math.max(0, Math.min(1, (activeMinute - active.startMinute) / spanMinutes));
-  return interpolateHexColor(active.state.color, next.state.color, progress);
+  return interpolateHexColor(active.state.color, next.state.color, progress) || active.state.color;
 }
 
 function colorAtMinuteForPlan(compiledPlan, minute) {
@@ -160,7 +169,7 @@ function colorAtMinuteForPlan(compiledPlan, minute) {
 
 function colorAtMinute(resolvedEvents, minute) {
   const events = normalizeResolvedEvents(resolvedEvents);
-  if (events.length === 0) return '#000000';
+  if (events.length === 0) return null;
   if (events.length === 1) return events[0].color;
 
   const normalizedMinute = ((Math.floor(minute) % 1440) + 1440) % 1440;
@@ -175,11 +184,11 @@ function colorAtMinute(resolvedEvents, minute) {
       const span = endMinute - current.minute;
       if (span <= 0) return current.color;
       const progress = (targetMinute - current.minute) / span;
-      return interpolateHexColor(current.color, next.color, progress);
+      return interpolateHexColor(current.color, next.color, progress) || current.color;
     }
   }
 
-  return events[0].color;
+  return events[0]?.color || null;
 }
 
 function getSlotNowInTimezone(now, timezone) {
@@ -271,29 +280,34 @@ function getSlotMarkerPercent(slot, timezone, now) {
 
 function buildSlotGradientForPlan(compiledPlan, slot) {
   const duration = getSlotDurationMinutes(slot);
-  if (duration <= 0) return 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)';
+  if (duration <= 0) return { gradient: 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)', isAllOff: false };
 
   const startMinute = minuteFromHhMm(slot.startTime);
   const step = Math.max(SLOT_GRADIENT_MIN_STEP, Math.floor(duration / 60));
   const stops = [];
+  let visibleColorCount = 0;
 
   for (let offset = 0; offset <= duration; offset += step) {
     const sampleMinute = (startMinute + offset) % 1440;
     const color = colorAtMinuteForPlan(compiledPlan, sampleMinute);
+    if (color && hexLuminance(color) > 0.04) visibleColorCount += 1;
+    const stopColor = color || TIMELINE_FALLBACK_COLOR;
     const pct = ((offset / duration) * 100)
       .toFixed(3)
       .replace(/\.0+$/, '')
       .replace(/(\.\d*?)0+$/, '$1');
-    stops.push(`${color} ${pct}%`);
+    stops.push(`${stopColor} ${pct}%`);
   }
 
   if (stops.length === 0 || !stops[stops.length - 1].endsWith('100%')) {
     const endMinute = (startMinute + duration) % 1440;
     const endColor = colorAtMinuteForPlan(compiledPlan, endMinute);
-    stops.push(`${endColor} 100%`);
+    if (endColor && hexLuminance(endColor) > 0.04) visibleColorCount += 1;
+    stops.push(`${endColor || TIMELINE_FALLBACK_COLOR} 100%`);
   }
 
-  return `linear-gradient(90deg, ${stops.join(', ')})`;
+  const gradient = `linear-gradient(90deg, ${stops.join(', ')})`;
+  return { gradient, isAllOff: visibleColorCount === 0 };
 }
 
 function isSlotActiveNow(slot) {
@@ -525,14 +539,17 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!coreApiBaseUrl || scenes.length === 0 || scheduleSlots.length === 0) return;
+  // Stable key: sorted scene IDs joined — effect re-runs only when the scene ID set changes
+  const scheduleSlotSceneIdsKey = useMemo(() => {
+    return Array.from(new Set(
+      scheduleSlots.map((slot) => normalizeSceneId(slot.sceneId)).filter(Boolean)
+    )).sort().join(',');
+  }, [scheduleSlots]);
 
-    const requestedSceneIds = Array.from(new Set(
-      scheduleSlots
-        .map((slot) => normalizeSceneId(slot.sceneId))
-        .filter(Boolean)
-    ));
+  useEffect(() => {
+    if (!coreApiBaseUrl || scenes.length === 0 || !scheduleSlotSceneIdsKey) return;
+
+    const requestedSceneIds = scheduleSlotSceneIdsKey.split(',');
 
     if (requestedSceneIds.length === 0) return;
 
@@ -549,7 +566,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
           const payload = await response.json();
           const compiledPlan = payload?.compiledPlan;
           return [sceneId, compiledPlan && typeof compiledPlan === 'object' ? compiledPlan : null];
-        } catch {
+        } catch (error) {
           return [sceneId, null];
         }
       }));
@@ -559,7 +576,18 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const nextByScene = Object.fromEntries(entries);
       const missingCount = entries.filter(([, plan]) => !plan).length;
 
-      setCompiledBySceneId(nextByScene);
+      setCompiledBySceneId(prev => {
+        // Remove keys that are no longer requested, merge in new results
+        const cleaned = {};
+        for (const id of requestedSceneIds) {
+          if (Object.prototype.hasOwnProperty.call(nextByScene, id)) {
+            cleaned[id] = nextByScene[id];
+          } else if (Object.prototype.hasOwnProperty.call(prev, id)) {
+            cleaned[id] = prev[id];
+          }
+        }
+        return cleaned;
+      });
       setCompiledError(missingCount > 0 ? 'Some scene timelines are unavailable.' : '');
     };
 
@@ -568,7 +596,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     return () => {
       cancelled = true;
     };
-  }, [authedFetch, coreApiBaseUrl, scenes.length, scheduleSlots]);
+  }, [authedFetch, coreApiBaseUrl, scenes.length, scheduleSlotSceneIdsKey]);
 
   const persistSlot = useCallback(async (slotId, data) => {
     const response = await authedFetch(
@@ -789,6 +817,15 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const hasTimeline = normalizedSegments.length > 0 || normalizedEvents.length > 0;
       const activeNow = isActive && isSlotActiveAt(slot, now);
       const markerPercent = getSlotMarkerPercent(slot, timezone, now);
+      const { gradient, isAllOff } = hasTimeline && !isCompiledPending
+        ? buildSlotGradientForPlan(compiledPlan, slot)
+        : { gradient: 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)', isAllOff: false };
+      const sceneOffDuringSlot = hasTimeline && !isCompiledPending && isAllOff;
+      const displayGradient = sceneOffDuringSlot ? 'none' : gradient;
+      const markerOutOfSchedule = activeNow && hasTimeline && !isCompiledPending && !colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay);
+      const currentColor = hasTimeline && !isCompiledPending
+        ? (colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) || TIMELINE_FALLBACK_COLOR)
+        : TIMELINE_FALLBACK_COLOR;
 
       return {
         slotId: slot.slotId,
@@ -798,12 +835,13 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         activeNow,
         timezone: zoneNow.timezone,
         markerPercent,
-        gradient: hasTimeline && !isCompiledPending
-          ? buildSlotGradientForPlan(compiledPlan, slot)
-          : 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)',
-        currentColor: hasTimeline && !isCompiledPending ? colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) : '#3A4F58',
+        gradient: displayGradient,
+        currentColor,
+        currentTime: zoneNow.nowTime,
         hasCompiled: Boolean(compiledPlan),
         isCompiledPending,
+        sceneOffDuringSlot,
+        markerOutOfSchedule,
       };
     });
   }, [clockTick, compiledBySceneId, isActive, scheduleSlots, scenes]);
@@ -844,7 +882,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       <section className={styles.rgbTimelinePanel} aria-live="polite">
         <div className={styles.rgbTimelinePanelHead}>
           <p className={styles.rgbTimelineTitle}>Scene Timelines</p>
-          <p className={styles.rgbTimelineSubtitle}>24h interpolated preview for each configured scene</p>
+          <p className={styles.rgbTimelineSubtitle}>Interpolated lighting preview for each configured scene</p>
         </div>
 
         {isCompiledLoading && timelineRows.length === 0 ? (
@@ -855,28 +893,37 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
               {timelineRows.map((row) => (
                 <div
                   key={row.slotId}
-                  className={`${styles.rgbTimelineRow} ${row.activeNow ? styles.rgbTimelineRowActive : ''} ${!row.enabled ? styles.rgbTimelineRowDisabled : ''}`}
+                  className={`${styles.rgbTimelineRow} ${row.activeNow ? styles.rgbTimelineRowActive : ''} ${!row.enabled ? styles.rgbTimelineRowDisabled : ''} ${row.sceneOffDuringSlot ? styles.rgbTimelineRowOff : ''}`}
                 >
                   <div className={styles.rgbTimelineRowMeta}>
                     <span className={styles.rgbTimelineRowName}>{row.sceneName}</span>
                     <span className={styles.rgbTimelineRowRange}>{row.range}</span>
                   </div>
                   <div className={styles.rgbTimelineRowTrackWrap}>
-                    <div className={styles.rgbTimelineRowTrack} style={{ backgroundImage: row.gradient }} />
+                    <div className={styles.rgbTimelineRowTrack} style={{ backgroundImage: row.sceneOffDuringSlot ? undefined : row.gradient }} />
                     {row.activeNow ? (
-                      <div className={styles.rgbTimelineRowNowDot} style={{ left: `${row.markerPercent}%` }} />
+                      <div className={`${styles.rgbTimelineRowMarkerGroup} ${row.markerOutOfSchedule ? styles.rgbTimelineRowMarkerOutOfSchedule : ''}`} style={{ left: `${row.markerPercent}%` }}>
+                        <div className={styles.rgbTimelineRowMarker} />
+                        <span className={styles.rgbTimelineRowMarkerTime}>{row.currentTime}</span>
+                      </div>
                     ) : null}
                   </div>
                   <div className={styles.rgbTimelineRowFoot}>
                     <span>{row.timezone}</span>
                     <span className={styles.rgbTimelineReadoutItem}>
-                      <span
-                        className={styles.rgbTimelineColorSwatch}
-                        style={{ backgroundColor: row.currentColor }}
-                        aria-hidden="true"
-                      />
-                      {row.currentColor}
-                      {row.isCompiledPending ? ' (loading)' : !row.hasCompiled ? ' (fallback)' : ''}
+                      {row.sceneOffDuringSlot ? (
+                        <span style={{ fontSize: '9px', color: 'var(--portal-text-dim)' }}>Lights off during this slot</span>
+                      ) : (
+                        <>
+                          <span
+                            className={styles.rgbTimelineColorSwatch}
+                            style={{ backgroundColor: row.currentColor }}
+                            aria-hidden="true"
+                          />
+                          {row.currentColor}
+                          {row.isCompiledPending ? ' (loading)' : !row.hasCompiled ? ' (fallback)' : ''}
+                        </>
+                      )}
                     </span>
                   </div>
                 </div>

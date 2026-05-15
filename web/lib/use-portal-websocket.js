@@ -82,10 +82,10 @@ export function usePortalWebSocket({
       socketRef.current.onmessage = (event) => {
         try {
           const message = JSON.parse(event.data);
-          console.log('[PortalWS] Message received', {
-            type: message?.type || null,
-            hasPayload: Boolean(message?.payload)
-          });
+          // console.log('[PortalWS] Message received', {
+          //   type: message?.type || null,
+          //   hasPayload: Boolean(message?.payload)
+          // });
           onMessage?.(message);
         } catch (err) {
           console.warn('[PortalWS] Failed to parse message:', err);

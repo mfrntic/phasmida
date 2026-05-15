@@ -7499,39 +7499,67 @@
 
 .rgbTimelineRowTrackWrap {
   position: relative;
+  overflow: visible;
 }
 
 .rgbTimelineRowTrack {
   width: 100%;
-  height: 12px;
+  height: 18px;
   border-radius: 999px;
   border: 1px solid color-mix(in oklab, #ffffff 12%, var(--portal-border));
   overflow: hidden;
 }
 
-.rgbTimelineRowNowDot {
-  position: absolute;
-  top: -5px;
-  width: 12px;
-  height: 22px;
-  transform: translateX(-50%);
-  border-radius: 999px;
-  border: 2px solid #f4ffe2;
-  background: linear-gradient(180deg, #ffffff 0%, #dcff8d 55%, #c6f05d 100%);
-  box-shadow:
-    0 0 0 2px color-mix(in oklab, #d0f59f 34%, transparent),
-    0 0 14px color-mix(in oklab, #d0f59f 72%, transparent),
-    0 3px 8px rgba(0, 0, 0, 0.35);
-  transition: left 480ms linear;
+.rgbTimelineRowOff .rgbTimelineRowTrack {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    color-mix(in oklab, #666 20%, transparent) 4px,
+    color-mix(in oklab, #666 20%, transparent) 8px
+  ) !important;
+  border-color: color-mix(in oklab, #888 40%, var(--portal-border));
 }
 
-.rgbTimelineRowNowDot::after {
-  content: '';
+.rgbTimelineRowMarkerGroup {
   position: absolute;
-  inset: -4px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in oklab, #f2ffc5 72%, transparent);
-  opacity: 0.88;
+  top: -7px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  transition: left 480ms linear;
+  pointer-events: none;
+}
+
+.rgbTimelineRowMarkerTime {
+  font-size: 9px;
+  font-weight: 400;
+  color: #fff;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.38);
+  border-radius: 3px;
+  padding: 0px 3px;
+}
+
+.rgbTimelineRowMarker {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--portal-text-dim);
+  transition: border-color 200ms ease;
+}
+
+.rgbTimelineRowMarkerOutOfSchedule .rgbTimelineRowMarkerTime {
+  color: #ffaaaa;
+  -webkit-text-stroke: 0.5px rgba(0, 0, 0, 0.65);
+  paint-order: stroke fill;
+}
+
+.rgbTimelineRowMarkerOutOfSchedule .rgbTimelineRowMarker {
+  border-top-color: #ff6b6b;
 }
 
 .rgbTimelineRowFoot {
