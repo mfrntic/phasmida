@@ -826,6 +826,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const currentColor = hasTimeline && !isCompiledPending
         ? (colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) || TIMELINE_FALLBACK_COLOR)
         : TIMELINE_FALLBACK_COLOR;
+      const localTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
 
       return {
         slotId: slot.slotId,
@@ -837,7 +838,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         markerPercent,
         gradient: displayGradient,
         currentColor,
-        currentTime: zoneNow.nowTime,
+        currentTime: localTime,
         hasCompiled: Boolean(compiledPlan),
         isCompiledPending,
         sceneOffDuringSlot,

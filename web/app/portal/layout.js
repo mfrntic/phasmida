@@ -77,10 +77,18 @@ export default function PortalLayout({ children }) {
   return (
     <main className={styles.page}>
       <div className={styles.shell}>
+        {isSidebarOpen ? (
+          <div
+            className={styles.sidebarBackdrop}
+            onClick={() => setIsSidebarOpen(false)}
+            aria-hidden="true"
+          />
+        ) : null}
         <PortalSidebar
           pathname={pathname}
           isAdmin={isAdmin}
           isOpen={isSidebarOpen}
+          onClose={() => setIsSidebarOpen(false)}
         />
 
         <div className={`${styles.main} ${isSidebarOpen ? styles.mainWithSidebar : styles.mainWithoutSidebar}`}>

@@ -38,6 +38,10 @@
   transform: translate3d(calc(-100% - 18px), 0, 0);
 }
 
+.sidebarBackdrop {
+  display: none;
+}
+
 .sidebarHead {
   display: flex;
   align-items: center;
@@ -2563,6 +2567,14 @@
     height: 100dvh;
     border-right: 0;
     border-bottom: 0;
+  }
+
+  .sidebarBackdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgba(0, 0, 0, 0.45);
   }
 
   .mainWithSidebar,
