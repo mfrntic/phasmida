@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { FiChevronLeft, FiChevronRight, FiMenu, FiX } from 'react-icons/fi';
