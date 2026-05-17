@@ -64,7 +64,7 @@ export default function DeviceDetailsSection({
           </span>
         </label>
       </div>
-      <div style={{ marginBottom: 16 }}>
+      <div className={styles.deviceInfoCardRow}>
         <DeviceInfoCard device={device} displayName={displayName} />
       </div>
 

@@ -529,7 +529,7 @@ export default function PhysicalDeviceDetailPage() {
         // no-op
       }
     }, [loadData]),
-    refreshOnVisible: true,
+    refreshOnVisible: false,
   });
 
   useEffect(() => {

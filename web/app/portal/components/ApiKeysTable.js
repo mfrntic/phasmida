@@ -132,7 +132,8 @@ export default function ApiKeysTable({
 
   return (
     <>
-      <table className={styles.table} style={{ width: '100%' }}>
+      {/* Desktop table — hidden on ≤640px */}
+      <table className={`${styles.table} ${styles.deviceTableDesktop}`} style={{ width: '100%' }}>
       <thead>
         <tr>
           <th>API Key</th>
@@ -232,6 +233,67 @@ export default function ApiKeysTable({
         ))}
       </tbody>
       </table>
+
+      {/* Mobile card list — hidden on >640px */}
+      {!isLoading && items.length > 0 ? (
+        <ul className={`${styles.mobileCardList} ${styles.apiKeyMobileCards}`}>
+          {items.map((item) => (
+            <li key={item.id} className={styles.mobileCard}>
+              <div className={styles.mobileCardHeader}>
+                <div className={styles.mobileCardTitle}>
+                  <span className={styles.mobileCardMono} title={item.api_key || '—'}>
+                    {item.api_key ? `${item.api_key.slice(0, 12)}…` : '—'}
+                  </span>
+                  <button
+                    type="button"
+                    className={styles.tableMacCopyButton}
+                    disabled={!item.api_key}
+                    onClick={() => copyApiKey(item.api_key, `api-key-${item.id}`)}
+                    aria-label={copiedField === `api-key-${item.id}` ? 'Copied' : 'Copy API key'}
+                  >
+                    {copiedField === `api-key-${item.id}` ? <FiCheck aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
+                  </button>
+                </div>
+                <span className={styles.badge} data-status={item.status}>{item.status}</span>
+              </div>
+              {showOwner && (
+                <div className={styles.mobileCardRow}>
+                  <span className={styles.mobileCardLabel}>Owner</span>
+                  <span>{resolveOwner ? resolveOwner(item) : (item.owner_email || (item.owner_user_id ? item.owner_user_id : 'system'))}</span>
+                </div>
+              )}
+              <div className={styles.mobileCardRow}>
+                <span className={styles.mobileCardLabel}>Linked device</span>
+                {item.bound_device_id ? (
+                  <span>{item.bound_device_type || item.bound_device_label || 'Unknown device'}</span>
+                ) : (
+                  <span className={styles.mobileCardDim}>Waiting for link</span>
+                )}
+              </div>
+              <div className={styles.mobileCardFooter}>
+                <span className={styles.mobileCardDim}>{formatDate(item.created_at)}</span>
+                {hasAnyAction(item) ? (
+                  <button
+                    type="button"
+                    className={styles.actionMenuTriggerPlain}
+                    aria-label="Open actions menu"
+                    aria-expanded={openMenuId === item.id}
+                    onClick={() => toggleActionMenu(item.id)}
+                    ref={(element) => setTriggerRef(item.id, element)}
+                  >
+                    <FiMoreHorizontal aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {!isLoading && items.length === 0 ? (
+        <p className={`${styles.mobileCardList} ${styles.apiKeyMobileCards}`} style={{ textAlign: 'center', padding: '24px 0', opacity: 0.7 }}>
+          {emptyText}
+        </p>
+      ) : null}
 
       {menuItem ? (
         <div

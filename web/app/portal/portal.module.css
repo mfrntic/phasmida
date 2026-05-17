@@ -201,54 +201,61 @@
   height: 36px;
 }
 
-.topbarBrand {
+.toggleIconDesktop {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+
+.toggleIconMobile {
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.topbarBrand {
+  display: inline-flex;
+  align-items: baseline;
   gap: 10px;
   min-width: 0;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid color-mix(in oklab, var(--portal-accent) 18%, var(--portal-border));
-  border-radius: 999px;
-  background:
-    radial-gradient(circle at 10% 20%, rgba(77, 189, 136, 0.16), transparent 65%),
-    color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .topbarBrandMark {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--portal-card-bg) 72%, transparent);
-  border: 1px solid color-mix(in oklab, var(--portal-accent) 22%, var(--portal-border));
-  flex-shrink: 0;
+  display: none;
 }
 
 .topbarBrandImage {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
+  display: none;
 }
 
 .topbarBrandCopy {
-  display: grid;
-  gap: 1px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
 .topbarBrandTitle {
-  font-size: 13px;
+  font-family: var(--font-display);
+  font-size: 17px;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--portal-text);
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: color-mix(in oklab, var(--portal-text) 92%, var(--portal-accent));
+  white-space: nowrap;
 }
 
 .topbarBrandMeta {
   font-size: 11px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--portal-text-dim);
+  color: color-mix(in oklab, var(--portal-text-dim) 84%, var(--portal-accent));
+  white-space: nowrap;
+  opacity: 0.88;
 }
 
 .button {
@@ -400,7 +407,8 @@
   border: 1px solid var(--portal-border);
   border-radius: 14px;
   padding: clamp(16px, 2vw, 26px);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: auto;
 }
 
 .heading {
@@ -450,6 +458,103 @@
   border: 1px solid var(--portal-border);
   border-radius: 12px;
   background: var(--portal-surface-soft);
+}
+
+/* ============================================================
+   Responsive table / mobile card dual-mode
+   .deviceTableDesktop — visible by default, hidden at ≤640px
+   .mobileCardList     — hidden by default, visible at ≤640px
+   ============================================================ */
+
+.deviceTableDesktop {
+  /* Default: show. Hidden at ≤640px via media query. */
+}
+
+.mobileCardList {
+  display: none; /* shown at ≤640px */
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mobileCard {
+  border: 1px solid var(--portal-border);
+  border-radius: 12px;
+  background: var(--portal-surface-soft);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobileCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mobileCardTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 15px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCardRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.mobileCardFooter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  padding-top: 4px;
+  border-top: 1px solid var(--portal-border);
+  margin-top: 2px;
+}
+
+.mobileCardLabel {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--portal-text-dim);
+  flex-shrink: 0;
+}
+
+.mobileCardMono {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobileCardDim {
+  color: var(--portal-text-dim);
+  font-size: 12px;
+}
+
+/* Admin tables — sticky first column for horizontal scroll on mobile */
+.adminStickyTable td:first-child,
+.adminStickyTable th:first-child {
+  position: sticky;
+  left: 0;
+  background: var(--portal-surface-soft);
+  z-index: 2;
+  box-shadow: 2px 0 0 var(--portal-border);
 }
 
 .table {
@@ -792,6 +897,8 @@
   display: inline-flex;
   gap: 12px;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .heroStat {
@@ -2556,6 +2663,29 @@
 }
 
 @media (max-width: 980px) {
+  .page,
+  .shell,
+  .main {
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  .content {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .content > * {
+    min-width: 0;
+  }
+
+  .content img,
+  .content video,
+  .content canvas,
+  .content iframe {
+    max-width: 100%;
+  }
+
   .shell {
     display: block;
     min-height: auto;
@@ -2600,12 +2730,45 @@
   }
 
   .topbar {
-    flex-direction: column;
-    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
   }
 
   .topbarLead {
-    width: 100%;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .toggleIconDesktop {
+    display: none;
+  }
+
+  .toggleIconMobile {
+    display: inline-flex;
+  }
+
+  .topbarActions {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .topbarBrand {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .userNameText {
+    display: none;
+  }
+
+  .userMenuTrigger {
+    min-width: 36px;
+    padding: 0 8px;
+  }
+
+  .main {
+    padding: 12px 14px 16px;
+    gap: 10px;
   }
 
   .dashHero {
@@ -2613,8 +2776,18 @@
     align-items: flex-start;
   }
 
-  .heroStats { width: 100%; }
-  .heroStat { flex: 1; }
+  .heroStats {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .heroStat {
+    min-width: 0;
+    width: 100%;
+    padding: 10px 8px;
+  }
 
   .dashGrid {
     grid-template-columns: 1fr;
@@ -2640,6 +2813,22 @@
     align-items: stretch;
   }
 
+  .searchWrap {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+  }
+
+  .searchInput {
+    height: 38px;
+    padding: 0 12px 0 34px;
+    font-size: 13px;
+  }
+
+  .searchIcon {
+    left: 10px;
+  }
+
   .devicesToolbarSingleRow {
     flex-direction: row;
     align-items: center;
@@ -2648,6 +2837,118 @@
   .viewToggle { margin-left: 0; align-self: flex-end; }
 
   .deviceTiles { grid-template-columns: 1fr; }
+}
+
+/* ----------------------------------------------------------
+   Small screens (≤720px) — cards should fill full row width
+   ---------------------------------------------------------- */
+@media (max-width: 720px) {
+  .metricCard,
+  .metricCardCompact,
+  .miniCard,
+  .videoCard,
+  .chartCard,
+  .alertsCard,
+  .activityCard,
+  .attachedDeviceCard,
+  .deviceInfoCard,
+  .rgbActivationCard,
+  .rgbModuleCard,
+  .bottomStripCard,
+  .probeCard,
+  .deviceProbeCard,
+  .bsTargetCard,
+  .profileHeaderCard,
+  .profileSecurityCard,
+  .profilePlanCard {
+    width: 100%;
+    max-width: none;
+    justify-self: stretch;
+  }
+
+  .metricCardCompact {
+    min-height: unset;
+  }
+}
+
+/* ----------------------------------------------------------
+   Phones (≤640px) — switch tables to card list
+   ---------------------------------------------------------- */
+@media (max-width: 640px) {
+  .heroStats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .heroStat {
+    padding: 8px 6px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+
+  .heroStatLabel {
+    font-size: 9px;
+    letter-spacing: 0.045em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .heroStatValue {
+    font-size: 21px;
+  }
+
+  .deviceTableDesktop {
+    display: none;
+  }
+
+  .mobileCardList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .apiKeyMobileCards {
+    display: flex;
+  }
+}
+
+/* ----------------------------------------------------------
+   Small phones (≤480px) — topbar stays single row,
+   keep title and hide only metadata
+   ---------------------------------------------------------- */
+@media (max-width: 480px) {
+  .heroStats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .heroStat {
+    padding: 7px 5px;
+    border-radius: 9px;
+  }
+
+  .heroStatValue {
+    font-size: 19px;
+  }
+
+  .topbarBrandTitle {
+    font-size: 15px;
+    letter-spacing: 0.025em;
+  }
+
+  .topbarBrandMeta {
+    display: none;
+  }
+
+  .main {
+    padding: 8px 10px 12px;
+    gap: 8px;
+  }
+
+  .content {
+    padding: 14px 12px;
+  }
 }
 
 /* ============================================================
@@ -2919,6 +3220,10 @@
   overflow: hidden;
 }
 
+.deviceInfoCardRow {
+  margin-bottom: 16px;
+}
+
 .deviceInfoCard::before {
   content: '';
   position: absolute;
@@ -2941,6 +3246,14 @@
 }
 
 @media (max-width: 720px) {
+  .deviceInfoCardRow {
+    width: 100%;
+  }
+
+  .deviceInfoCard {
+    width: 100%;
+  }
+
   .deviceInfoGrid {
     grid-template-columns: 1fr;
   }

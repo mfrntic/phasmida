@@ -438,12 +438,6 @@ export default function PortalHomePage() {
                 <div>
                   <div className={styles.activeTitleRow}>
                     <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
-                    {isLoading ? (
-                      <div className={styles.dashboardInlineLoading} role="status" aria-live="polite">
-                        <Spinner />
-                        <span>Refreshing</span>
-                      </div>
-                    ) : null}
                   </div>
                   <p className={styles.activeSub}>
                     {activeBiosystem.species ? (

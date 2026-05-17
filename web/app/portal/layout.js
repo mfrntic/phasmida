@@ -1,10 +1,9 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { FiChevronLeft, FiChevronRight, FiMenu, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import PortalSidebar from './components/PortalSidebar';
 import PortalUserMenu from './components/PortalUserMenu';
@@ -19,6 +18,8 @@ export default function PortalLayout({ children }) {
   const auth = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
+    // On mobile, always start closed regardless of saved preference.
+    if (window.innerWidth < 980) return false;
     try {
       const stored = window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
       if (stored === '1') return true;
@@ -29,7 +30,7 @@ export default function PortalLayout({ children }) {
     return true;
   });
   const isHydrated = useSyncExternalStore(
-    () => () => {},
+    () => () => { },
     () => true,
     () => false
   );
@@ -47,6 +48,27 @@ export default function PortalLayout({ children }) {
       // Ignore storage write errors (private mode / restricted environment).
     }
   }, [isSidebarOpen]);
+
+  // Body scroll lock: prevent background scroll when sidebar is open on mobile.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const isMobile = window.innerWidth < 980;
+    if (isMobile && isSidebarOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => { document.body.style.overflow = ''; };
+  }, [isSidebarOpen]);
+
+  // Auto-close sidebar when viewport is resized to mobile width.
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 980) setIsSidebarOpen(false);
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   if (!isHydrated || auth.isLoading) {
     return (
@@ -102,25 +124,20 @@ export default function PortalLayout({ children }) {
                 title={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
                 aria-pressed={isSidebarOpen}
               >
-                {isSidebarOpen ? <FiChevronLeft size={16} aria-hidden="true" /> : <FiChevronRight size={16} aria-hidden="true" />}
+                <span className={styles.toggleIconDesktop} aria-hidden="true">
+                  {isSidebarOpen ? <FiChevronLeft size={16} /> : <FiChevronRight size={16} />}
+                </span>
+                <span className={styles.toggleIconMobile} aria-hidden="true">
+                  {isSidebarOpen ? <FiX size={16} /> : <FiMenu size={16} />}
+                </span>
               </button>
 
               <div className={styles.topbarBrand}>
-              <div className={styles.topbarBrandMark}>
-                <Image
-                  src="/phasmida_sticker_new.png"
-                  alt=""
-                  width={24}
-                  height={24}
-                  className={styles.topbarBrandImage}
-                  aria-hidden="true"
-                />
+                <div className={styles.topbarBrandCopy}>
+                  <span className={styles.topbarBrandTitle}>Phasmida Portal</span>
+                  <span className={styles.topbarBrandMeta}>{isAdmin ? 'Admin workspace' : 'Live terrarium workspace'}</span>
+                </div>
               </div>
-              <div className={styles.topbarBrandCopy}>
-                <span className={styles.topbarBrandTitle}>Phasmida Portal</span>
-                <span className={styles.topbarBrandMeta}>{isAdmin ? 'Admin workspace' : 'Live terrarium workspace'}</span>
-              </div>
-            </div>
             </div>
             <div className={styles.topbarActions}>
               <ThemeToggleIcon />
