@@ -9,6 +9,13 @@ function normalizeMetric (metric) {
   return normalized.length > 0 ? normalized : null
 }
 
+function normalizePrecision (precision) {
+  if (!Number.isFinite(precision)) return null
+  const normalized = Math.trunc(precision)
+  if (normalized < 0 || normalized > 10) return null
+  return normalized
+}
+
 function normalizeMeasurements (measurements) {
   const normalized = {}
 
@@ -33,11 +40,24 @@ function extractManagedTargets (targets) {
     managedTargets.set(metric, {
       metric,
       min: target.min,
-      max: target.max
+      max: target.max,
+      precision: normalizePrecision(target?.precision)
     })
   }
 
   return [...managedTargets.values()]
+}
+
+function formatValueForAlertDetail (value, precision) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return String(value)
+  const normalizedPrecision = normalizePrecision(precision)
+  if (normalizedPrecision == null) return String(value)
+  return value.toFixed(normalizedPrecision)
+}
+
+function buildViolationDetail (rule, value) {
+  const displayValue = formatValueForAlertDetail(value, rule?.precision)
+  return `${rule.metric} value ${displayValue} violates rule condition ${rule.condition}`
 }
 
 function buildTransporter (config) {
@@ -103,6 +123,29 @@ class AlertService {
   _rules () { return this.db.collection('alert_rules') }
   _alerts () { return this.db.collection('alerts') }
 
+  async _loadManagedTargetMetaForDevice (deviceId) {
+    const device = await this.db.collection('devices').findOne(
+      { _id: deviceId },
+      { projection: { biosystem_id: 1 } }
+    )
+    if (!device?.biosystem_id) return new Map()
+
+    const biosystem = await this.db.collection('bioactive_systems').findOne(
+      { _id: device.biosystem_id },
+      { projection: { targets: 1 } }
+    )
+
+    const out = new Map()
+    for (const target of Array.isArray(biosystem?.targets) ? biosystem.targets : []) {
+      const metric = normalizeMetric(target?.metric)
+      if (!metric) continue
+      out.set(metric, {
+        precision: normalizePrecision(target?.precision)
+      })
+    }
+    return out
+  }
+
   // ── Threshold evaluation ────────────────────────────────────────────────────
 
   async evaluateTelemetry (deviceId, userId, measurements) {
@@ -114,7 +157,30 @@ class AlertService {
 
       if (!rules.length) return
 
-      await Promise.all(rules.map(rule => this._evaluateRule({ ...rule, metric: normalizeMetric(rule.metric) }, deviceId, userId, normalizedMeasurements)))
+      const shouldHydrateManagedPrecision = rules.some(rule =>
+        rule.systemManaged === true && normalizePrecision(rule.precision) == null
+      )
+
+      const managedTargetMeta = shouldHydrateManagedPrecision
+        ? await this._loadManagedTargetMetaForDevice(deviceId)
+        : new Map()
+
+      const hydratedRules = rules.map((rule) => {
+        const metric = normalizeMetric(rule.metric)
+        const precision = normalizePrecision(rule.precision)
+        if (rule.systemManaged !== true || precision != null) {
+          return { ...rule, metric, precision }
+        }
+
+        const targetMeta = managedTargetMeta.get(metric)
+        return {
+          ...rule,
+          metric,
+          precision: normalizePrecision(targetMeta?.precision)
+        }
+      })
+
+      await Promise.all(hydratedRules.map(rule => this._evaluateRule(rule, deviceId, userId, normalizedMeasurements)))
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: evaluateTelemetry failed')
     }
@@ -141,6 +207,7 @@ class AlertService {
             cooldownMs: 900000,
             notifyEmail: false,
             enabled: true,
+            precision: target.precision,
             updatedAt: now
           },
           $setOnInsert: {
@@ -206,6 +273,7 @@ class AlertService {
   async _handleViolation (rule, deviceId, userId, measurements) {
     const now = new Date()
     const value = measurements[normalizeMetric(rule.metric)]
+    const detail = buildViolationDetail(rule, value)
 
     // Check if unresolved alert already exists for this rule
     const existing = await this._alerts().findOne({
@@ -220,7 +288,7 @@ class AlertService {
     if (existing) {
       await this._alerts().updateOne(
         { _id: existing._id },
-        { $set: { value, at: now } }
+        { $set: { value, at: now, detail } }
       )
       return
     }
@@ -244,7 +312,7 @@ class AlertService {
       severity: rule.severity,
       type: 'threshold-violation',
       title: `${rule.metric} threshold violated`,
-      detail: `${rule.metric} value ${value} violates rule condition ${rule.condition}`,
+      detail,
       metric: rule.metric,
       value,
       at: now,

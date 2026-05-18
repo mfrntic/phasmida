@@ -626,7 +626,7 @@ describe('HTTP telemetry alert parity', () => {
       payload: {
         label: 'HTTP Sync System',
         targets: [
-          { metric: 'Humidity', min: 60, max: 75 }
+          { metric: 'Humidity', min: 60, max: 75, precision: 3 }
         ]
       }
     })
@@ -723,5 +723,32 @@ describe('HTTP telemetry alert parity', () => {
       'expected normalized telemetry metric to trigger managed alert'
     )
     assert.ok(createdAlert)
+  })
+
+  test('managed rules format alert detail using biosystem target precision', async () => {
+    await app.mongo.db.collection('alerts').deleteMany({})
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/telemetry',
+      headers: { authorization: `Bearer ${deviceApiKey}` },
+      payload: {
+        apiVersion: 1,
+        macaddress: 'AA:BB:CC:DD:EE:FF',
+        sensorType: 'ENV',
+        timestampMs: Date.now() + 3000,
+        measurements: [
+          { metric: 'humidity', value: 80.12345, unit: '%' }
+        ]
+      }
+    })
+    assert.equal(res.statusCode, 201)
+
+    const createdAlert = await waitFor(
+      () => app.mongo.db.collection('alerts').findOne({ metric: 'humidity', resolvedAt: null }),
+      'expected managed alert with formatted value detail'
+    )
+    assert.equal(createdAlert.value, 80.12345)
+    assert.match(createdAlert.detail, /humidity value 80\.123 violates rule condition outside_range/)
   })
 })
