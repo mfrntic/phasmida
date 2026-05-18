@@ -460,6 +460,7 @@
 
 .deviceTableDesktop {
   /* Default: show. Hidden at ≤640px via media query. */
+  width: 100%;
 }
 
 .mobileCardList {
@@ -847,6 +848,9 @@
 .dashboard {
   display: grid;
   gap: 18px;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
 }
 
 .dashHero {
@@ -986,6 +990,7 @@
   align-items: center;
   gap: 16px;
   padding: 4px 4px 0;
+  min-width: 0;
 }
 
 .biosystemHeader {
@@ -1897,10 +1902,13 @@
 
 /* ── Probe tabs (sensor selector) ─────────────────────────── */
 .probeTabs {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: nowrap;
   gap: 2px;
   border-bottom: 2px solid var(--portal-border);
   margin-bottom: 20px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .probeTab {
@@ -1917,6 +1925,8 @@
   font-weight: 600;
   cursor: pointer;
   transition: color 0.15s, border-color 0.15s;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .probeTabLabel {
@@ -2771,6 +2781,40 @@
     align-items: flex-start;
   }
 
+  .probeTabs,
+  .probeTabsRowWrap,
+  .lightingTabsRow {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .probeTabs::-webkit-scrollbar,
+  .probeTabsRowWrap::-webkit-scrollbar,
+  .lightingTabsRow::-webkit-scrollbar {
+    display: none;
+  }
+
+  .probeTabsRowWrap {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .probeTabsRowWrap .probeTabs {
+    flex: 1 0 auto;
+    width: auto;
+  }
+
+  .tabRowLabel {
+    padding-bottom: 8px;
+    white-space: nowrap;
+  }
+
+  .lightingTabsRow {
+    gap: 10px;
+  }
+
   .devicesHero {
     flex-direction: column;
     align-items: flex-start;
@@ -2843,6 +2887,43 @@
    Phones (≤640px) — switch tables to card list
    ---------------------------------------------------------- */
 @media (max-width: 640px) {
+  .dashboard {
+    gap: 14px;
+  }
+
+  .activeHeader {
+    gap: 10px;
+  }
+
+  .biosystemHeader {
+    width: 100%;
+  }
+
+  .probeTabs,
+  .probeTabsRowWrap,
+  .lightingTabsRow {
+    width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .probeTabs {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .probeTab {
+    padding: 8px 12px 10px;
+    font-size: 12px;
+  }
+
+  .probeTabLabel {
+    white-space: nowrap;
+  }
+
+  .probeTabsRowWrap {
+    margin-bottom: 14px;
+  }
+
   .heroStats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
@@ -4016,6 +4097,7 @@
   width: 100%;
   border-bottom: 2px solid var(--portal-border);
   margin-bottom: 8px;
+  min-width: 0;
 }
 
 /* ── Probe tabs row wrapper (adds section label) ──────────── */
@@ -4025,6 +4107,7 @@
   width: 100%;
   border-bottom: 2px solid var(--portal-border);
   margin-bottom: 20px;
+  min-width: 0;
 }
 
 .probeTabsRowWrap .probeTabs {
