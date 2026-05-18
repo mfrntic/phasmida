@@ -1,6 +1,7 @@
 'use strict'
 
 const crypto = require('node:crypto')
+const { findOrAutoRegisterDevice } = require('../../services/device-bootstrap')
 
 const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -48,11 +49,29 @@ async function cameraWebsocketRoutes (fastify) {
   }
 
   async function findOrBootstrapCamera ({ slug, apiKey }) {
-    const keyEntry = await apiKeys().findOne({ api_key: apiKey, status: 'active' }, { projection: { _id: 1 } })
-    if (!keyEntry) return { ok: false, reason: 'invalid_or_inactive_api_key' }
+    const deviceLookup = await findOrAutoRegisterDevice({
+      devicesCollection: devices(),
+      apiKeysCollection: apiKeys(),
+      apiKey,
+      usernameSlug: slug,
+      logger: fastify.log,
+      defaultNotes: 'Auto-registered on first camera websocket connect'
+    })
 
-    const device = await devices().findOne({ api_key_id: keyEntry._id, status: 'active' })
-    if (!device) return { ok: false, reason: 'active_device_not_found_for_api_key' }
+    if (!deviceLookup.ok) {
+      return {
+        ok: false,
+        reason: deviceLookup.reason,
+        expectedSlug: deviceLookup.expectedSlug,
+        existingDeviceId: deviceLookup.existingDeviceId
+      }
+    }
+
+    const { device, keyEntry, autoRegistered } = deviceLookup
+
+    if (device.status !== 'active') {
+      return { ok: false, reason: 'device_not_active' }
+    }
 
     const boundSlug = normalizeMacToSlug(device.mac_address)
     if (boundSlug && boundSlug !== slug) {
@@ -103,7 +122,8 @@ async function cameraWebsocketRoutes (fastify) {
 
     return {
       ok: true,
-      camera
+      camera,
+      autoRegistered
     }
   }
 
@@ -157,7 +177,8 @@ async function cameraWebsocketRoutes (fastify) {
           slug,
           rejectReason: 'api_key_or_device_not_authorized',
           authFailureDetail: cameraLookup.reason,
-          expectedSlug: cameraLookup.expectedSlug || null
+          expectedSlug: cameraLookup.expectedSlug || null,
+          existingDeviceId: cameraLookup.existingDeviceId || null
         }, 'Camera websocket rejected after bootstrap lookup')
         closeSocket(4401, 'Unauthorized', 'api_key_or_device_not_authorized')
         return
@@ -181,7 +202,8 @@ async function cameraWebsocketRoutes (fastify) {
         event: 'camera_ws_accepted',
         slug: camera.slug,
         cameraId: String(camera._id),
-        cameraStatus: camera.status
+        cameraStatus: camera.status,
+        deviceAutoRegistered: Boolean(cameraLookup.autoRegistered)
       }, 'Camera websocket accepted')
 
       fastify.cameraRegistry.registerConnection(camera._id, socket)

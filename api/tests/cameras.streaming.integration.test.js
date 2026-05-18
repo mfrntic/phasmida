@@ -272,6 +272,58 @@ test('camera websocket rejects invalid api key with close code 4401', async () =
   assert.equal(closeCode, 4401)
 })
 
+test('camera websocket auto-registers a device for active user-created API key', async () => {
+  const ownerId = await createUser({ email: 'camera-stream-owner-auto-register@example.com', role: 'user' })
+  const apiKey = '1'.repeat(64)
+  const slug = '3c8a1fd7851c'
+  const now = new Date()
+
+  const keyInsert = await app.mongo.db.collection('api_keys').insertOne({
+    api_key: apiKey,
+    status: 'active',
+    label: 'Auto generated key',
+    device_type: null,
+    notes: null,
+    created_at: now,
+    created_by: 'user',
+    owner_user_id: ownerId,
+    bound_device_id: null,
+    revoked_at: null,
+    revoked_by: null
+  })
+
+  const ws = await connectCameraWs({ slug, apiKey })
+
+  const deviceReady = await waitFor(async () => {
+    const row = await app.mongo.db.collection('devices').findOne({ api_key_id: keyInsert.insertedId })
+    return Boolean(row)
+  }, { timeoutMs: 3000, intervalMs: 30 })
+  assert.equal(deviceReady, true, 'device auto-registration did not finish in time')
+
+  const device = await app.mongo.db.collection('devices').findOne({ api_key_id: keyInsert.insertedId })
+  assert.ok(device, 'device should be auto-registered from active API key')
+  assert.equal(String(device.owner_id), String(ownerId), 'auto-registered device should inherit owner from API key')
+  assert.equal(device.status, 'active')
+  assert.equal(device.mac_address, '3C:8A:1F:D7:85:1C')
+
+  const cameraReady = await waitFor(async () => {
+    const row = await app.mongo.db.collection('cameras').findOne({ apiKeyId: keyInsert.insertedId })
+    return Boolean(row)
+  }, { timeoutMs: 3000, intervalMs: 30 })
+  assert.equal(cameraReady, true, 'camera bootstrap did not finish in time')
+
+  const camera = await app.mongo.db.collection('cameras').findOne({ apiKeyId: keyInsert.insertedId })
+  assert.ok(camera, 'camera should be created/upserted on websocket connect')
+  assert.ok(['offline', 'online'].includes(camera.status), 'camera status should be initialized by websocket lifecycle')
+  assert.equal(String(camera.ownerId), String(ownerId))
+
+  const keyAfter = await app.mongo.db.collection('api_keys').findOne({ _id: keyInsert.insertedId })
+  assert.equal(String(keyAfter.bound_device_id), String(device._id), 'api key should be linked to auto-registered device')
+
+  await waitForCameraOnline(camera._id)
+  await waitForClose(ws)
+})
+
 test('valid websocket ingest enables stream token and snapshot', async () => {
   await createUser({ email: 'camera-stream-admin-success@example.com', role: 'admin' })
   await createUser({ email: 'camera-stream-owner-success@example.com', role: 'user' })
