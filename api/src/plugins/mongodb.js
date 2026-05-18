@@ -153,15 +153,15 @@ async function ensureCollections (db, log) {
   // For now, indexes on devices nested camera fields are managed here:
   await db.collection('devices').createIndex(
     { 'camera.slug': 1 },
-    { unique: true, sparse: true, partialFilterExpression: { 'camera.slug': { $type: 'string' } } }
+    { unique: true, partialFilterExpression: { 'camera.slug': { $type: 'string' } } }
   )
   await db.collection('devices').createIndex(
     { 'camera.mac': 1 },
-    { unique: true, sparse: true, partialFilterExpression: { 'camera.mac': { $type: 'string' } } }
+    { unique: true, partialFilterExpression: { 'camera.mac': { $type: 'string' } } }
   )
   await db.collection('devices').createIndex(
     { 'camera.api_key_id': 1 },
-    { unique: true, sparse: true, partialFilterExpression: { 'camera.api_key_id': { $type: 'objectId' } } }
+    { unique: true, partialFilterExpression: { 'camera.api_key_id': { $type: 'objectId' } } }
   )
   await db.collection('devices').createIndex(
     { 'camera.owner_id': 1 },
