@@ -1,11 +1,18 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiCamera, FiMaximize2, FiVideoOff } from 'react-icons/fi';
+import { FiMaximize2, FiVideoOff } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 async function parseJsonSafe(response) {
   try { return await response.json(); } catch { return null; }
+}
+
+function isDeviceRecentlySeen(lastSeenAt) {
+  if (!lastSeenAt) return false;
+  const timestamp = new Date(lastSeenAt).getTime();
+  if (!Number.isFinite(timestamp)) return false;
+  return Date.now() - timestamp < 5 * 60 * 1000;
 }
 
 const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="%230f1a12"/><stop offset="100%" stop-color="%231b2f22"/></linearGradient></defs><rect width="1280" height="720" fill="url(%23g)"/><circle cx="250" cy="180" r="220" fill="%2336a66a" fill-opacity="0.16"/><circle cx="1030" cy="560" r="260" fill="%234990d6" fill-opacity="0.16"/><text x="640" y="365" font-family="Arial,sans-serif" font-size="52" fill="%23d8f2dd" text-anchor="middle">Live Camera Preview</text></svg>';
@@ -13,11 +20,12 @@ const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/200
 export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false }) {
   const refreshTimerRef = useRef(null);
   const [cameraState, setCameraState] = useState('loading');
-  const [linkedCamera, setLinkedCamera] = useState(undefined);
+  const [cameraDevice, setCameraDevice] = useState(undefined);
   const [tokenData, setTokenData] = useState(null);
+  const [tokenRetryTick, setTokenRetryTick] = useState(0);
   const activeCamera = useMemo(
-    () => (previewMode ? { id: 'preview-camera', status: 'online', name: 'Preview Camera' } : linkedCamera),
-    [linkedCamera, previewMode]
+    () => (previewMode ? { id: 'preview-camera', status: 'online', name: 'Preview Camera' } : cameraDevice),
+    [cameraDevice, previewMode]
   );
 
   const clearTokenRefreshTimer = () => {
@@ -32,11 +40,11 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
 
     let cancelled = false;
 
-    const loadLinkedCamera = async () => {
+    const loadCameraDevice = async () => {
       if (!deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') {
         if (!cancelled) {
           setCameraState('missing-device');
-          setLinkedCamera(null);
+          setCameraDevice(null);
           setTokenData(null);
         }
         return;
@@ -46,26 +54,32 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       if (!response.ok) {
         if (!cancelled) {
           setCameraState('error');
-          setLinkedCamera(null);
+          setCameraDevice(null);
           setTokenData(null);
         }
         return;
       }
 
       const payload = await parseJsonSafe(response);
-      const camera = payload?.linkedCamera ?? null;
+      const camera = payload?.device_type === 'camera' && payload?.id
+        ? {
+            id: String(payload.id),
+            name: payload?.label || 'Camera',
+            status: isDeviceRecentlySeen(payload?.last_seen_at) ? 'online' : 'offline'
+          }
+        : null;
       if (!cancelled) {
-        setCameraState(camera ? 'ready' : 'unlinked');
-        setLinkedCamera(camera);
+        setCameraState(camera ? 'ready' : 'not-camera');
+        setCameraDevice(camera);
         if (!camera || camera.status !== 'online') {
           setTokenData(null);
         }
       }
     };
 
-    void loadLinkedCamera();
+    void loadCameraDevice();
     const interval = setInterval(() => {
-      void loadLinkedCamera();
+      void loadCameraDevice();
     }, 10000);
 
     return () => {
@@ -77,7 +91,7 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
   useEffect(() => {
     if (previewMode) return;
 
-    if (!activeCamera?.id || activeCamera.status !== 'online' || !coreApiBaseUrl || typeof authedFetch !== 'function') {
+    if (!activeCamera?.id || !coreApiBaseUrl || typeof authedFetch !== 'function') {
       clearTokenRefreshTimer();
       return;
     }
@@ -107,14 +121,14 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     return () => {
       cancelled = true;
     };
-  }, [activeCamera, authedFetch, coreApiBaseUrl, previewMode]);
+  }, [activeCamera?.id, authedFetch, coreApiBaseUrl, previewMode, tokenRetryTick]);
 
   useEffect(() => {
     if (previewMode) return;
 
     clearTokenRefreshTimer();
 
-    if (!tokenData?.expiresAt || !activeCamera?.id || activeCamera.status !== 'online') return undefined;
+    if (!tokenData?.expiresAt || !activeCamera?.id) return undefined;
 
     const expiresAtMs = new Date(tokenData.expiresAt).getTime();
     if (!Number.isFinite(expiresAtMs)) return undefined;
@@ -160,10 +174,11 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     ? `${coreApiBaseUrl}/cameras/snapshot/${tokenData.token}`
     : null;
 
-  const isLive = activeCamera?.status === 'online' && Boolean(streamUrl);
+  const isLive = Boolean(streamUrl);
 
   const handleStreamError = async () => {
     setTokenData(null);
+    setTokenRetryTick((value) => value + 1);
   };
 
   const handleSnapshot = async () => {
@@ -198,8 +213,8 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
 
   const offlineSecondaryMessage = cameraState === 'missing-device'
     ? 'No device is selected for this biosystem.'
-    : cameraState === 'unlinked'
-      ? 'No camera is linked to this device yet.'
+    : cameraState === 'not-camera'
+      ? 'Selected device is not a camera device.'
       : cameraState === 'error'
         ? 'Unable to load camera status right now.'
         : 'Reconnect device to resume the live feed.';

@@ -375,7 +375,14 @@ export default function PortalHomePage() {
   );
 
   const activeCameraDevice = useMemo(
-    () => activeAttachedDevices.find((d) => isOnline(d.last_seen_at)) || activeAttachedDevices[0] || null,
+    () => {
+      const cameraDevices = activeAttachedDevices.filter((d) => (d?.device_type || '').toLowerCase() === 'camera');
+      return cameraDevices.find((d) => isOnline(d.last_seen_at))
+        || cameraDevices[0]
+        || activeAttachedDevices.find((d) => isOnline(d.last_seen_at))
+        || activeAttachedDevices[0]
+        || null;
+    },
     [activeAttachedDevices]
   );
 
