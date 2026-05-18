@@ -204,6 +204,18 @@ async function cameraWebsocketRoutes (fastify) {
       }
 
       const camera = cameraLookup.camera
+      let lastSeenPersistedAtMs = 0
+
+      const persistLastSeenAt = async (force = false) => {
+        const nowMs = Date.now()
+        if (!force && nowMs - lastSeenPersistedAtMs < 30000) return
+        lastSeenPersistedAtMs = nowMs
+
+        await devices().updateOne(
+          { _id: camera._id },
+          { $set: { last_seen_at: new Date(nowMs) } }
+        )
+      }
 
       // Camera must be claimed before it can ingest
       if (camera.status === 'unclaimed') {
@@ -228,8 +240,9 @@ async function cameraWebsocketRoutes (fastify) {
       fastify.cameraRegistry.registerConnection(camera._id, socket)
       await devices().updateOne(
         { _id: camera._id },
-        { $set: { 'camera.status': 'online', 'camera.updated_at': new Date() } }
+        { $set: { 'camera.status': 'online', 'camera.updated_at': new Date(), last_seen_at: new Date() } }
       )
+      lastSeenPersistedAtMs = Date.now()
 
       const markOffline = async () => {
         const disconnected = fastify.cameraRegistry.disconnectCamera(camera._id, socket)
@@ -243,6 +256,7 @@ async function cameraWebsocketRoutes (fastify) {
 
       socket.on('message', (message, isBinary) => {
         fastify.cameraRegistry.touchConnection(camera._id)
+        void persistLastSeenAt()
 
         if (!isBinary) return
 
@@ -257,10 +271,12 @@ async function cameraWebsocketRoutes (fastify) {
 
       socket.on('ping', () => {
         fastify.cameraRegistry.touchConnection(camera._id)
+        void persistLastSeenAt()
       })
 
       socket.on('pong', () => {
         fastify.cameraRegistry.touchConnection(camera._id)
+        void persistLastSeenAt()
       })
 
       socket.on('close', (code, reason) => {
