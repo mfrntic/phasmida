@@ -133,7 +133,7 @@ function buildTargets(biosystem) {
 }
 
 export default function PortalHomePage() {
-  const forceCameraPreviewMode = true;
+  const forceCameraPreviewMode = false;
 
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();

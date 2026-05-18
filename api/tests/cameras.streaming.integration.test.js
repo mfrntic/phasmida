@@ -100,12 +100,12 @@ async function createUnclaimedCamera (adminToken, { name }) {
   return response.json()
 }
 
-async function claimCamera (userToken, { pairingCode, mac }) {
+async function claimCamera (userToken, { pairingCode }) {
   const response = await app.inject({
     method: 'POST',
-    url: '/cameras/claim',
+    url: '/devices/claim',
     headers: { authorization: `Bearer ${userToken}` },
-    payload: { pairingCode, mac }
+    payload: { pairing_code: pairingCode }
   })
 
   assert.equal(response.statusCode, 200)
@@ -114,13 +114,15 @@ async function claimCamera (userToken, { pairingCode, mac }) {
 
 async function createClaimedCamera (adminToken, userToken, { name, mac }) {
   const unclaimed = await createUnclaimedCamera(adminToken, { name })
-  const claimed = await claimCamera(userToken, { pairingCode: unclaimed.pairingCode, mac })
+  const claimed = await claimCamera(userToken, { pairingCode: unclaimed.pairingCode })
+  const slug = mac ? mac.replace(/[^a-fA-F0-9]/g, '').toLowerCase() : null
 
   return {
     ...unclaimed,
     ...claimed,
     apiKey: unclaimed.apiKey,
-    pairingCode: unclaimed.pairingCode
+    pairingCode: unclaimed.pairingCode,
+    slug
   }
 }
 

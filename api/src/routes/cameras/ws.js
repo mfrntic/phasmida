@@ -6,7 +6,6 @@ const { findOrAutoRegisterDevice } = require('../../services/device-bootstrap')
 const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 async function cameraWebsocketRoutes (fastify) {
-  const cameras = () => fastify.mongo.db.collection('cameras')
   const devices = () => fastify.mongo.db.collection('devices')
   const apiKeys = () => fastify.mongo.db.collection('api_keys')
 
@@ -46,6 +45,16 @@ async function cameraWebsocketRoutes (fastify) {
       value += PAIRING_CODE_ALPHABET[crypto.randomInt(0, PAIRING_CODE_ALPHABET.length)]
     }
     return value
+  }
+
+  function toCameraView (device) {
+    const camera = device?.camera || null
+    if (!camera) return null
+    return {
+      _id: device._id,
+      slug: camera.slug || null,
+      status: camera.status || 'offline'
+    }
   }
 
   async function findOrBootstrapCamera ({ slug, apiKey }) {
@@ -94,30 +103,40 @@ async function cameraWebsocketRoutes (fastify) {
     }
 
     const desiredStatus = device.owner_id ? 'offline' : 'unclaimed'
-    const updateDoc = {
-      $set: {
-        slug,
-        mac: slug,
-        apiKeyId: keyEntry._id,
-        pairingCode: device.pairing_code || generatePairingCode(),
-        ownerId: device.owner_id || null,
-        claimedAt: device.claimed_at || null,
-        status: desiredStatus,
-        updatedAt: now
-      },
-      $setOnInsert: {
-        name: device.label || 'Camera',
-        linkedDeviceId: null,
-        createdAt: now
-      }
-    }
+    const pairingCode = device.pairing_code || generatePairingCode()
 
-    const camera = await cameras().findOneAndUpdate(
-      { apiKeyId: keyEntry._id },
-      updateDoc,
-      { upsert: true, returnDocument: 'after' }
+    await devices().updateOne(
+      { _id: device._id },
+      {
+        $set: {
+          pairing_code: pairingCode,
+          'camera.slug': slug,
+          'camera.mac': slug,
+          'camera.api_key_id': keyEntry._id,
+          'camera.pairing_code': pairingCode,
+          'camera.owner_id': device.owner_id || null,
+          'camera.claimed_at': device.claimed_at || null,
+          'camera.status': desiredStatus,
+          'camera.name': device.label || 'Camera',
+          'camera.updated_at': now
+        },
+        $setOnInsert: {
+          created_at: now
+        }
+      }
     )
 
+    await devices().updateOne(
+      { _id: device._id, 'camera.created_at': { $exists: false } },
+      { $set: { 'camera.created_at': now } }
+    )
+
+    const updatedDevice = await devices().findOne(
+      { _id: device._id },
+      { projection: { _id: 1, camera: 1 } }
+    )
+
+    const camera = toCameraView(updatedDevice)
     if (!camera) return { ok: false, reason: 'camera_upsert_failed' }
 
     return {
@@ -207,18 +226,18 @@ async function cameraWebsocketRoutes (fastify) {
       }, 'Camera websocket accepted')
 
       fastify.cameraRegistry.registerConnection(camera._id, socket)
-      await cameras().updateOne(
+      await devices().updateOne(
         { _id: camera._id },
-        { $set: { status: 'online', updatedAt: new Date() } }
+        { $set: { 'camera.status': 'online', 'camera.updated_at': new Date() } }
       )
 
       const markOffline = async () => {
         const disconnected = fastify.cameraRegistry.disconnectCamera(camera._id, socket)
         if (!disconnected) return
 
-        await cameras().updateOne(
+        await devices().updateOne(
           { _id: camera._id },
-          { $set: { status: 'offline', updatedAt: new Date() } }
+          { $set: { 'camera.status': 'offline', 'camera.updated_at': new Date() } }
         )
       }
 

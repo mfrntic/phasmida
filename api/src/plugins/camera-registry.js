@@ -25,9 +25,9 @@ module.exports = fp(
     const tokenTtlMs = Math.max(60000, Number(fastify.config.CAMERA_STREAM_TOKEN_TTL_MINUTES || 5) * 60000)
     const tokenCleanupMs = Math.max(1000, Number(fastify.config.CAMERA_STREAM_TOKEN_CLEANUP_MS || 60000))
 
-    await fastify.mongo.db.collection('cameras').updateMany(
-      { status: 'online' },
-      { $set: { status: 'offline', updatedAt: new Date() } }
+    await fastify.mongo.db.collection('devices').updateMany(
+      { 'camera.status': 'online' },
+      { $set: { 'camera.status': 'offline', 'camera.updated_at': new Date() } }
     )
 
     function getOrCreateEntry (cameraId) {

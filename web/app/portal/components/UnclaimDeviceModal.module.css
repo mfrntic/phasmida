@@ -1,0 +1,103 @@
+/* Unclaim Device Modal — bespoke styles
+ * Built on top of PortalModalShell. Focus: clearly communicate a destructive
+ * ownership action and distinguish it from the related Reset Hardware Binding.
+ */
+
+.unclaimModalShell {
+  width: min(100%, 520px);
+}
+
+@media (max-width: 760px) {
+  .unclaimModalShell {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}
+
+/* ─────────────────────────────────────────────
+   Primary destructive message
+   ───────────────────────────────────────────── */
+
+.unclaimLead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--portal-text);
+}
+
+.unclaimLead strong {
+  color: var(--portal-text);
+  font-weight: 700;
+}
+
+/* ─────────────────────────────────────────────
+   Consequences list — what unclaiming actually does
+   ───────────────────────────────────────────── */
+
+.unclaimConsequences {
+  list-style: none;
+  margin: 0;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in oklab, #e05a5a 28%, var(--portal-border));
+  background: color-mix(in oklab, #e05a5a 6%, var(--portal-surface-soft));
+}
+
+.unclaimConsequenceItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--portal-text);
+}
+
+.unclaimConsequenceIcon {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in oklab, #e05a5a 18%, transparent);
+  color: #e05a5a;
+  margin-top: 1px;
+}
+
+/* ─────────────────────────────────────────────
+   Info callout — clarify difference from Reset Hardware Binding
+   ───────────────────────────────────────────── */
+
+.unclaimInfoCallout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.unclaimInfoIcon {
+  flex-shrink: 0;
+  color: var(--portal-text-dim);
+  margin-top: 2px;
+}
+
+.unclaimInfoText {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--portal-text-dim);
+}
+
+.unclaimInfoText strong {
+  color: var(--portal-text);
+  font-weight: 600;
+}

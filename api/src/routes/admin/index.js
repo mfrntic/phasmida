@@ -4,8 +4,7 @@ const crypto = require('node:crypto')
 const bcrypt = require('bcryptjs')
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
-const { deviceProvisionResponse, deviceAdminFullView } = require('../../schemas/device')
-const { cameraAdminListResponse, cameraAdminDetailItem } = require('../../schemas/camera')
+const { deviceProvisionResponse, deviceAdminFullView, cameraAdminListResponse, cameraAdminResponse } = require('../../schemas/device')
 const { adminUserDetail, adminUserListResponse } = require('../../schemas/user')
 const { buildAdminUserService, parseUserObjectId } = require('../../services/admin-user-service')
 const { buildAuthService } = require('../../services/auth-service')
@@ -16,7 +15,6 @@ const { PLAN_IDS, normalizePlanId } = require('../../services/plan-catalog')
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
   const apiKeys = () => fastify.mongo.db.collection('api_keys')
-  const cameras = () => fastify.mongo.db.collection('cameras')
   const users = () => fastify.mongo.db.collection('users')
   const scenes = () => fastify.mongo.db.collection('scenes')
   const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
@@ -28,6 +26,7 @@ async function adminRoutes (fastify) {
   function escapeRegex (value) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   }
+
 
   function serializeScene (scene) {
     return {
@@ -50,19 +49,19 @@ async function adminRoutes (fastify) {
     return normalized.length === 12 ? normalized : null
   }
 
-  function serializeCamera (camera) {
+  function serializeCamera (device) {
+    const camera = device?.camera || {}
     return {
-      id: String(camera._id),
-      slug: camera.slug,
-      name: camera.name,
-      mac: camera.mac,
-      status: camera.status,
-      pairingCode: camera.pairingCode,
-      linkedDeviceId: camera.linkedDeviceId ? String(camera.linkedDeviceId) : null,
-      ownerId: camera.ownerId ? String(camera.ownerId) : null,
-      claimedAt: camera.claimedAt,
-      createdAt: camera.createdAt,
-      updatedAt: camera.updatedAt
+      id: String(device._id),
+      slug: camera.slug || null,
+      name: camera.name || device.label || 'Camera',
+      mac: camera.mac || normalizeCameraMac(device.mac_address),
+      status: camera.status || 'offline',
+      pairingCode: camera.pairing_code || device.pairing_code || null,
+      ownerId: device.owner_id ? String(device.owner_id) : null,
+      claimedAt: device.claimed_at || null,
+      createdAt: camera.created_at || device.created_at || null,
+      updatedAt: camera.updated_at || device.last_seen_at || device.created_at || null
     }
   }
 
@@ -536,6 +535,122 @@ async function adminRoutes (fastify) {
     return { id: result._id, owner_id: null, claimed_at: null }
   })
 
+  // POST /admin/cameras — provision camera capability on a device record
+  fastify.post('/cameras', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Provision camera',
+      description: 'Creates a camera-capable device and returns plaintext apiKey/pairingCode only once.',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        required: ['name'],
+        additionalProperties: false,
+        properties: {
+          name: { type: 'string', minLength: 1, maxLength: 120 }
+        }
+      },
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            name: { type: 'string' },
+            status: { type: 'string' },
+            slug: { type: ['string', 'null'] },
+            mac: { type: ['string', 'null'] },
+            pairingCode: { type: 'string' },
+            apiKey: { type: 'string' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const { name } = request.body
+    const now = new Date()
+
+    const { doc: keyDoc, plain_api_key } = await apiKeyService.createKey({
+      user: null,
+      label: name,
+      deviceType: 'camera',
+      notes: 'Camera provisioned by admin',
+      createdBy: 'admin',
+      ownerUserId: null,
+      actorUserId: request.authUser._id,
+      bypassQuota: true
+    })
+
+    const pairing_code = await generateUniquePairingCode(devices(), null)
+    if (!pairing_code) {
+      return sendError(reply, 500, 'PAIRING_CODE_GENERATION_FAILED', 'Unable to generate unique pairing code')
+    }
+
+    const cameraDevice = {
+      pairing_code,
+      status: 'active',
+      device_type: 'camera',
+      key_type: 'bundled',
+      mac_address: null,
+      bound_at: null,
+      owner_id: null,
+      claimed_at: null,
+      label: name,
+      notes: 'Camera provisioned by admin',
+      hide_inactive_units: true,
+      created_at: now,
+      last_seen_at: null,
+      biosystem_id: null,
+      capabilities: {
+        lighting: {
+          rgbStatus: 'unknown',
+          verifiedAt: null,
+          verifiedBy: null,
+          verificationMethod: null,
+          lastAttemptAt: null,
+          lastSessionId: null
+        }
+      },
+      api_key_id: keyDoc._id,
+      camera: {
+        slug: null,
+        mac: null,
+        api_key_id: keyDoc._id,
+        pairing_code,
+        owner_id: null,
+        claimed_at: null,
+        status: 'unclaimed',
+        name,
+        created_at: now,
+        updated_at: now
+      }
+    }
+
+    let result
+    try {
+      result = await devices().insertOne(cameraDevice)
+    } catch (err) {
+      await fastify.mongo.db.collection('api_keys').deleteOne({ _id: keyDoc._id })
+      throw err
+    }
+
+    await fastify.mongo.db.collection('api_keys').updateOne(
+      { _id: keyDoc._id },
+      { $set: { bound_device_id: result.insertedId } }
+    )
+
+    reply.code(201)
+    return {
+      id: String(result.insertedId),
+      name,
+      status: 'unclaimed',
+      slug: null,
+      mac: null,
+      pairingCode: pairing_code,
+      apiKey: plain_api_key
+    }
+  })
+
   // GET /admin/cameras — list cameras
   fastify.get('/cameras', {
     preHandler: adminGuard,
@@ -562,8 +677,8 @@ async function adminRoutes (fastify) {
     const skip = (page - 1) * limit
 
     const [data, total] = await Promise.all([
-      cameras().find({}).sort({ createdAt: -1 }).skip(skip).limit(limit).toArray(),
-      cameras().countDocuments({})
+      devices().find({ camera: { $exists: true } }).sort({ 'camera.created_at': -1, created_at: -1 }).skip(skip).limit(limit).toArray(),
+      devices().countDocuments({ camera: { $exists: true } })
     ])
 
     return {
@@ -592,7 +707,7 @@ async function adminRoutes (fastify) {
       response: {
         200: {
           description: 'Camera details.',
-          ...cameraAdminDetailItem
+          ...cameraAdminResponse
         }
       }
     }
@@ -604,41 +719,41 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const camera = await cameras().findOne({ _id: id })
-    if (!camera) {
+    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } })
+    if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
 
-    return serializeCamera(camera)
+    return serializeCamera(cameraDevice)
   })
 
-  // PATCH /admin/cameras/:id — link/unlink camera
+  // PATCH /admin/cameras/:id — update camera metadata (name, etc.)
   fastify.patch('/cameras/:id', {
     preHandler: adminGuard,
     schema: {
       tags: ['Admin'],
-      summary: 'Link or unlink a camera to a device',
-      description: 'Assigns or clears the linkedDeviceId for a camera. A device can be linked to at most one camera in V1.',
+      summary: 'Update camera metadata',
+      description: 'Updates camera capability metadata (name, status, etc.) on a device. Camera is always part of its parent device; there is no separate linking in this model.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
         required: ['id'],
         properties: {
-          id: { type: 'string', description: 'MongoDB ObjectId of the camera.' }
+          id: { type: 'string', description: 'MongoDB ObjectId of the device with camera capability.' }
         }
       },
       body: {
         type: 'object',
-        required: ['linkedDeviceId'],
         additionalProperties: false,
         properties: {
-          linkedDeviceId: { type: ['string', 'null'], description: 'Device ObjectId to link, or null to unlink.' }
+          name: { type: ['string', 'null'], description: 'Camera display name.' },
+          status: { type: ['string', 'null'], enum: ['unclaimed', 'offline', 'online', null], description: 'Camera status override (rare; normally automatic).' }
         }
       },
       response: {
         200: {
           description: 'Updated camera details.',
-          ...cameraAdminDetailItem
+          ...cameraAdminResponse
         }
       }
     }
@@ -650,76 +765,53 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const camera = await cameras().findOne({ _id: id })
-    if (!camera) {
+    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } })
+    if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
 
-    let linkedDeviceId = null
-    const updateDoc = {
-      $set: { updatedAt: new Date() }
-    }
-    if (request.body.linkedDeviceId !== null) {
-      linkedDeviceId = parseObjectId(request.body.linkedDeviceId, reply, {
-        statusCode: 422,
-        code: 'INVALID_LINKED_DEVICE_ID',
-        message: 'Invalid linked device id'
-      })
-      if (!linkedDeviceId) return
+    const now = new Date()
+    const updateSet = { 'camera.updated_at': now }
 
-      const linkedDevice = await devices().findOne({ _id: linkedDeviceId, status: 'active' }, { projection: { _id: 1 } })
-      if (!linkedDevice) {
-        return sendError(reply, 404, 'SENSOR_NOT_FOUND', 'Linked device not found')
-      }
-
-      const conflict = await cameras().findOne({ linkedDeviceId, _id: { $ne: id } }, { projection: { _id: 1 } })
-      if (conflict) {
-        return sendError(reply, 409, 'SENSOR_ALREADY_LINKED', 'Linked device already has a camera')
-      }
-
-      updateDoc.$set.linkedDeviceId = linkedDeviceId
-    } else {
-      updateDoc.$unset = { linkedDeviceId: '' }
+    if (request.body.name !== undefined) {
+      updateSet['camera.name'] = request.body.name || cameraDevice.camera?.name || 'Camera'
     }
 
-    try {
-      const updated = await cameras().findOneAndUpdate(
-        { _id: id },
-        updateDoc,
-        { returnDocument: 'after' }
-      )
-
-      if (!updated) {
-        return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
-      }
-
-      return serializeCamera(updated)
-    } catch (error) {
-      if (error?.code === 11000) {
-        return sendError(reply, 409, 'SENSOR_ALREADY_LINKED', 'Linked device already has a camera')
-      }
-      throw error
+    if (request.body.status !== undefined && request.body.status !== null) {
+      updateSet['camera.status'] = request.body.status
     }
+
+    const updated = await devices().findOneAndUpdate(
+      { _id: id },
+      { $set: updateSet },
+      { returnDocument: 'after' }
+    )
+
+    if (!updated) {
+      return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
+    }
+
+    return serializeCamera(updated)
   })
 
-  // DELETE /admin/cameras/:id — delete camera
+  // DELETE /admin/cameras/:id — disable camera capability
   fastify.delete('/cameras/:id', {
     preHandler: adminGuard,
     schema: {
       tags: ['Admin'],
-      summary: 'Delete a camera',
-      description: 'Deletes a camera only when it is not linked to a sensor device.',
+      summary: 'Disable camera capability on a device',
+      description: 'Disables the camera capability on a device by clearing the camera object. The device record itself remains. To fully remove, use device unclaim endpoint.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
         required: ['id'],
         properties: {
-          id: { type: 'string', description: 'MongoDB ObjectId of the camera.' }
+          id: { type: 'string', description: 'MongoDB ObjectId of the device with camera capability.' }
         }
       },
       response: {
         200: {
-          description: 'Delete operation result.',
+          description: 'Camera capability disabled.',
           type: 'object',
           properties: {
             success: { type: 'boolean', example: true },
@@ -736,16 +828,12 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const camera = await cameras().findOne({ _id: id }, { projection: { linkedDeviceId: 1 } })
-    if (!camera) {
+    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } }, { projection: { _id: 1 } })
+    if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
 
-    if (camera.linkedDeviceId) {
-      return sendError(reply, 409, 'CAMERA_LINKED', 'Camera must be unlinked before deletion')
-    }
-
-    await cameras().deleteOne({ _id: id })
+    await devices().updateOne({ _id: id }, { $unset: { camera: '' } })
     return { success: true, id: String(id) }
   })
 

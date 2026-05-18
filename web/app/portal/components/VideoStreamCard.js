@@ -12,6 +12,7 @@ const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/200
 
 export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false }) {
   const refreshTimerRef = useRef(null);
+  const [cameraState, setCameraState] = useState('loading');
   const [linkedCamera, setLinkedCamera] = useState(undefined);
   const [tokenData, setTokenData] = useState(null);
   const activeCamera = useMemo(
@@ -34,6 +35,7 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     const loadLinkedCamera = async () => {
       if (!deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') {
         if (!cancelled) {
+          setCameraState('missing-device');
           setLinkedCamera(null);
           setTokenData(null);
         }
@@ -43,6 +45,7 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}`);
       if (!response.ok) {
         if (!cancelled) {
+          setCameraState('error');
           setLinkedCamera(null);
           setTokenData(null);
         }
@@ -52,6 +55,7 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       const payload = await parseJsonSafe(response);
       const camera = payload?.linkedCamera ?? null;
       if (!cancelled) {
+        setCameraState(camera ? 'ready' : 'unlinked');
         setLinkedCamera(camera);
         if (!camera || camera.status !== 'online') {
           setTokenData(null);
@@ -188,8 +192,17 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     window.open(streamUrl, '_blank', 'noopener,noreferrer');
   };
 
-  if (activeCamera === undefined) return null;
-  if (activeCamera === null) return null;
+  const offlinePrimaryMessage = cameraState === 'loading'
+    ? 'Loading camera status...'
+    : 'Stream offline';
+
+  const offlineSecondaryMessage = cameraState === 'missing-device'
+    ? 'No device is selected for this biosystem.'
+    : cameraState === 'unlinked'
+      ? 'No camera is linked to this device yet.'
+      : cameraState === 'error'
+        ? 'Unable to load camera status right now.'
+        : 'Reconnect device to resume the live feed.';
 
   return (
     <section className={styles.videoCard} aria-label="Live camera stream">
@@ -211,8 +224,8 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
         ) : (
           <div className={styles.videoOffline} role="status">
             <FiVideoOff aria-hidden="true" />
-            <p>Stream offline</p>
-            <p className={styles.videoOfflineSub}>Reconnect device to resume the live feed.</p>
+            <p>{offlinePrimaryMessage}</p>
+            <p className={styles.videoOfflineSub}>{offlineSecondaryMessage}</p>
           </div>
         )}
         <button type="button" className={styles.videoExpand} aria-label="Expand stream" onClick={handleFullscreen}>

@@ -41,6 +41,8 @@ export default function PortalLayout({ children }) {
   }, [auth.isLoading, auth.isAuthenticated, pathname, router]);
 
   useEffect(() => {
+    // Keep desktop preference stable: mobile auto-close should not overwrite it.
+    if (window.innerWidth < 980) return;
     try {
       window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, isSidebarOpen ? '1' : '0');
     } catch {

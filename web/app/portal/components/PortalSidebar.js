@@ -11,6 +11,12 @@ function navClass(pathname, href) {
 }
 
 export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
+  const handleNavClick = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 980) {
+      onClose?.();
+    }
+  };
+
   const navItems = [
     { href: '/portal', label: 'Dashboard', icon: FiGrid },
     { href: '/portal/biosystems', label: 'My Biosystems', icon: FiFeather },
@@ -51,7 +57,7 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
       <nav className={styles.nav}>
         <p className={styles.navSection}>My Space</p>
         {navItems.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={onClose}>
+          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={handleNavClick}>
             <Icon aria-hidden="true" className={styles.navIcon} />
             <span className={styles.navText}>{label}</span>
           </Link>
@@ -59,7 +65,7 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
 
         {isAdmin ? <p className={styles.navSection}>Administration</p> : null}
         {isAdmin ? adminItems.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={onClose}>
+          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={handleNavClick}>
             <Icon aria-hidden="true" className={styles.navIcon} />
             <span className={styles.navText}>{label}</span>
           </Link>

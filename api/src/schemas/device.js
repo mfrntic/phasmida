@@ -6,6 +6,19 @@
  * all device-related endpoints (user and admin).
  */
 
+const cameraCapabilityFields = {
+  slug: { type: 'string', nullable: true, description: 'Stable public camera slug for streaming endpoints.' },
+  name: { type: 'string', description: 'Human-readable camera name.' },
+  mac: { type: 'string', nullable: true, description: 'Normalized camera MAC address (12 hex chars, no separators).' },
+  status: { type: 'string', enum: ['unclaimed', 'offline', 'online'], description: 'Camera claim and connectivity status.' },
+  pairing_code: { type: 'string', nullable: true, description: 'Short pairing code for device claim flow.' },
+  api_key_id: { type: 'string', nullable: true, description: 'Reference to the camera API key.' },
+  owner_id: { type: 'string', nullable: true, description: 'User who claimed the camera.' },
+  claimed_at: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp when camera was claimed.' },
+  created_at: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp when camera was provisioned.' },
+  updated_at: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp of last camera metadata update.' }
+}
+
 const deviceFields = {
   id: { type: 'string', description: 'MongoDB ObjectId.' },
   api_key: { type: 'string', description: 'Full device API key. Keep this secret.' },
@@ -21,6 +34,12 @@ const deviceFields = {
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
   hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: true },
+  camera: {
+    type: 'object',
+    nullable: true,
+    description: 'Camera capability if device has video streaming hardware.',
+    properties: cameraCapabilityFields
+  },
   capabilities: {
     type: 'object',
     nullable: true,
@@ -71,16 +90,51 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at'),
-    linkedCamera: {
-      type: 'object',
-      nullable: true,
-      properties: {
-        id: { type: 'string', description: 'MongoDB ObjectId of the linked camera.' },
-        name: { type: 'string', description: 'Human-readable camera name.' },
-        status: { type: 'string', enum: ['offline', 'online'], description: 'Current camera connectivity status.' }
-      }
-    }
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'camera', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+  }
+}
+
+/**
+ * Admin camera list/detail response — matches serializeCamera() contract
+ */
+const cameraAdminResponse = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', description: 'MongoDB ObjectId of the device with camera capability.' },
+    slug: { type: 'string', nullable: true, description: 'Stable public camera slug for streaming endpoints.' },
+    name: { type: 'string', description: 'Human-readable camera name.' },
+    mac: { type: 'string', nullable: true, description: 'Normalized camera MAC address.' },
+    status: { type: 'string', enum: ['unclaimed', 'offline', 'online'], description: 'Camera claim and connectivity status.' },
+    pairingCode: { type: 'string', nullable: true, description: 'Short pairing code used for claiming.' },
+    ownerId: { type: 'string', nullable: true, description: 'User ID who claimed the camera.' },
+    claimedAt: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp when camera was claimed.' },
+    createdAt: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp when camera was provisioned.' },
+    updatedAt: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp of last camera update.' }
+  }
+}
+
+const cameraAdminListResponse = {
+  type: 'object',
+  properties: {
+    data: {
+      type: 'array',
+      items: cameraAdminResponse
+    },
+    total: { type: 'integer', minimum: 0 },
+    page: { type: 'integer', minimum: 1 },
+    limit: { type: 'integer', minimum: 1 }
+  }
+}
+
+/**
+ * POST /cameras/stream-token — 200 response
+ * Short-lived token for MJPEG and snapshot URL authentication
+ */
+const cameraStreamTokenResponse = {
+  type: 'object',
+  properties: {
+    token: { type: 'string', description: 'Short-lived stream token used in MJPEG and snapshot URLs.' },
+    expiresAt: { type: 'string', format: 'date-time', description: 'UTC expiry timestamp for the issued token.' }
   }
 }
 
@@ -109,5 +163,9 @@ module.exports = {
   deviceListItem,
   deviceDetailItem,
   deviceProvisionResponse,
-  deviceAdminFullView
+  deviceAdminFullView,
+  cameraAdminResponse,
+  cameraAdminListResponse,
+  cameraStreamTokenResponse,
+  cameraCapabilityFields
 }

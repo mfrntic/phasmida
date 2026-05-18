@@ -148,31 +148,29 @@ async function ensureCollections (db, log) {
   await db.collection('api_key_audit_log').createIndex({ api_key_id: 1, at: -1 })
   await db.collection('api_key_audit_log').createIndex({ actor_user_id: 1, at: -1 })
 
-  const camerasExists = await db.listCollections({ name: 'cameras' }).toArray()
-  if (camerasExists.length === 0) {
-    await db.createCollection('cameras')
-    log.info('Created collection: cameras')
-  } else {
-    log.debug('Collection cameras already exists, skipping creation')
-  }
-  await db.collection('cameras').createIndex(
-    { apiKeyId: 1 },
-    { unique: true, partialFilterExpression: { apiKeyId: { $type: 'objectId' } } }
+  // DEPRECATED: cameras collection is now embedded in devices.camera
+  // Old cameras collection can be dropped after data migration is complete
+  // For now, indexes on devices nested camera fields are managed here:
+  await db.collection('devices').createIndex(
+    { 'camera.slug': 1 },
+    { unique: true, sparse: true, partialFilterExpression: { 'camera.slug': { $type: 'string' } } }
   )
-  await db.collection('cameras').createIndex(
-    { slug: 1 },
-    { unique: true, partialFilterExpression: { slug: { $type: 'string' } } }
+  await db.collection('devices').createIndex(
+    { 'camera.mac': 1 },
+    { unique: true, sparse: true, partialFilterExpression: { 'camera.mac': { $type: 'string' } } }
   )
-  await db.collection('cameras').createIndex(
-    { mac: 1 },
-    { unique: true, partialFilterExpression: { mac: { $type: 'string' } } }
+  await db.collection('devices').createIndex(
+    { 'camera.api_key_id': 1 },
+    { unique: true, sparse: true, partialFilterExpression: { 'camera.api_key_id': { $type: 'objectId' } } }
   )
-  await db.collection('cameras').createIndex(
-    { linkedDeviceId: 1 },
-    { unique: true, partialFilterExpression: { linkedDeviceId: { $type: 'objectId' } } }
+  await db.collection('devices').createIndex(
+    { 'camera.owner_id': 1 },
+    { sparse: true }
   )
-  await db.collection('cameras').createIndex({ ownerId: 1 })
-  await db.collection('cameras').createIndex({ createdAt: -1 })
+  await db.collection('devices').createIndex(
+    { 'camera.created_at': -1 },
+    { sparse: true }
+  )
 
   const backfillDeviceSettings = await db.collection('devices').updateMany(
     { hide_inactive_units: { $exists: false } },

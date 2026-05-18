@@ -242,6 +242,20 @@ async function deviceRoutes (fastify) {
     )
 
     if (claimed) {
+      // Sync embedded camera subdocument so all device types share the same ownership state.
+      if (claimed.camera) {
+        await col().updateOne(
+          { _id: claimed._id },
+          {
+            $set: {
+              'camera.owner_id': owner_id,
+              'camera.claimed_at': now,
+              'camera.status': 'offline',
+              'camera.updated_at': now
+            }
+          }
+        )
+      }
       try {
         await syncClaimedDeviceApiKey({ device: claimed, ownerId: owner_id, now })
       } catch (err) {
@@ -282,6 +296,21 @@ async function deviceRoutes (fastify) {
           { returnDocument: 'after' }
         )
         if (refreshed) owned = refreshed
+      }
+
+      // Sync embedded camera subdocument if ownership fields are still stale.
+      if (owned.camera && (!owned.camera.owner_id || owned.camera.status === 'unclaimed')) {
+        await col().updateOne(
+          { _id: owned._id },
+          {
+            $set: {
+              'camera.owner_id': owner_id,
+              'camera.claimed_at': owned.camera.claimed_at || now,
+              'camera.status': 'offline',
+              'camera.updated_at': now
+            }
+          }
+        )
       }
 
       try {
@@ -373,21 +402,17 @@ async function deviceRoutes (fastify) {
     if (!device) return
 
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
-    const linkedCamera = normalizedDevice._id
-      ? await fastify.mongo.db.collection('cameras').findOne(
-        { linkedDeviceId: normalizedDevice._id },
-        { projection: { name: 1, status: 1 } }
-      )
-      : null
+    const embeddedCamera = normalizedDevice.camera || null
+    const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(normalizedDevice._id)
     const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
 
     return {
       ...toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null),
-      linkedCamera: linkedCamera
+      linkedCamera: embeddedCamera
         ? {
-            id: String(linkedCamera._id),
-            name: linkedCamera.name,
-            status: linkedCamera.status
+            id: String(normalizedDevice._id),
+            name: embeddedCamera.name || normalizedDevice.label || 'Camera',
+            status: liveCameraStatus === 'online' ? 'online' : 'offline'
           }
         : null
     }

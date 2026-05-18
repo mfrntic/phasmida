@@ -17,6 +17,32 @@ function generatePairingCode () {
   return value
 }
 
+function buildDefaultLightingCapabilities () {
+  return {
+    rgbStatus: 'unknown',
+    verifiedAt: null,
+    verifiedBy: null,
+    verificationMethod: null,
+    lastAttemptAt: null,
+    lastSessionId: null
+  }
+}
+
+function buildCameraCapability ({ slug, pairingCode, apiKeyId, ownerId, claimedAt, label, now }) {
+  return {
+    slug,
+    mac: slug,
+    api_key_id: apiKeyId,
+    pairing_code: pairingCode,
+    owner_id: ownerId || null,
+    claimed_at: claimedAt || null,
+    status: ownerId ? 'offline' : 'unclaimed',
+    name: label || 'Camera',
+    created_at: now,
+    updated_at: now
+  }
+}
+
 async function findOrAutoRegisterDevice ({
   devicesCollection,
   apiKeysCollection,
@@ -61,21 +87,47 @@ async function findOrAutoRegisterDevice ({
   for (let attempt = 0; attempt < 8; attempt++) {
     const pairingCode = generatePairingCode()
     try {
-      const result = await devicesCollection.insertOne({
-        api_key_id: keyEntry._id,
+      const deviceType = keyEntry.device_type || defaultDeviceType
+      const keyType = keyEntry.key_type || 'bundled'
+      const ownerId = keyEntry.owner_user_id || null
+      const claimedAt = ownerId ? now : null
+      const isCameraDevice = String(deviceType).toLowerCase() === 'camera'
+
+      const doc = {
         pairing_code: pairingCode,
         status: 'active',
-        device_type: keyEntry.device_type || defaultDeviceType,
-        key_type: keyEntry.key_type || 'bundled',
+        device_type: deviceType,
+        key_type: keyType,
         mac_address: macAddress,
         bound_at: now,
-        owner_id: keyEntry.owner_user_id || null,
-        claimed_at: keyEntry.owner_user_id ? now : null,
+        owner_id: ownerId,
+        claimed_at: claimedAt,
         label: keyEntry.label ?? null,
         notes: keyEntry.notes ?? defaultNotes,
         hide_inactive_units: true,
         created_at: now,
-        last_seen_at: now
+        last_seen_at: now,
+        biosystem_id: null,
+        capabilities: {
+          lighting: buildDefaultLightingCapabilities()
+        },
+        api_key_id: keyEntry._id
+      }
+
+      if (isCameraDevice) {
+        doc.camera = buildCameraCapability({
+          slug: usernameSlug,
+          pairingCode,
+          apiKeyId: keyEntry._id,
+          ownerId,
+          claimedAt,
+          label: keyEntry.label ?? null,
+          now
+        })
+      }
+
+      const result = await devicesCollection.insertOne({
+        ...doc
       })
 
       await apiKeysCollection.updateOne(

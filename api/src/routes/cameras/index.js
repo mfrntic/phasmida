@@ -2,53 +2,44 @@
 
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
-const { cameraStreamTokenResponse } = require('../../schemas/camera')
+const { cameraStreamTokenResponse } = require('../../schemas/device')
 
 const MJPEG_BOUNDARY = 'phasmidaframe'
 
 async function cameraRoutes (fastify) {
-  const cameras = () => fastify.mongo.db.collection('cameras')
   const devices = () => fastify.mongo.db.collection('devices')
 
-  async function getAccessibleLinkedCameraOrReply (rawCameraId, authUser, reply) {
-    if (!ObjectId.isValid(rawCameraId)) {
+  async function getAccessibleCameraDeviceOrReply (rawDeviceId, authUser, reply) {
+    if (!ObjectId.isValid(rawDeviceId)) {
       sendError(reply, 400, 'INVALID_CAMERA_ID', 'Invalid camera id')
       return null
     }
 
-    const camera = await cameras().findOne({ _id: new ObjectId(rawCameraId) })
-    if (!camera) {
+    const device = await devices().findOne(
+      { _id: new ObjectId(rawDeviceId) },
+      { projection: { owner_id: 1, status: 1, camera: 1 } }
+    )
+    if (!device?.camera) {
       sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
       return null
     }
 
-    if (!camera.linkedDeviceId) {
-      sendError(reply, 403, 'UNAUTHORIZED', 'Camera is not linked to an accessible sensor')
-      return null
-    }
-
-    const linkedDevice = await devices().findOne({ _id: camera.linkedDeviceId }, { projection: { owner_id: 1, status: 1 } })
-    if (!linkedDevice) {
-      sendError(reply, 403, 'UNAUTHORIZED', 'Camera is not linked to an accessible sensor')
-      return null
-    }
-
     const isAdmin = authUser?.role === 'admin'
-    const isOwner = linkedDevice.owner_id && String(linkedDevice.owner_id) === String(authUser?._id)
-    if (!isAdmin && (!isOwner || linkedDevice.status === 'revoked')) {
+    const isOwner = device.owner_id && String(device.owner_id) === String(authUser?._id)
+    if (!isAdmin && (!isOwner || device.status === 'revoked')) {
       sendError(reply, 403, 'UNAUTHORIZED', 'You are not authorized to access this camera stream')
       return null
     }
 
-    return camera
+    return device
   }
 
   fastify.post('/:id/stream-token', {
     preHandler: fastify.verifyUserJwt,
     schema: {
       tags: ['Cameras'],
-      summary: 'Issue a short-lived stream token for a linked camera',
-      description: 'Returns a temporary token used by MJPEG and snapshot endpoints because img requests cannot send bearer headers.',
+      summary: 'Issue a short-lived stream token for a camera-capable device',
+      description: 'Returns a temporary token used by MJPEG and snapshot endpoints because img requests cannot send bearer headers. Requires ownership or admin access to the device.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -62,15 +53,15 @@ async function cameraRoutes (fastify) {
       }
     }
   }, async (request, reply) => {
-    const camera = await getAccessibleLinkedCameraOrReply(request.params.id, request.authUser, reply)
-    if (!camera) return
+    const device = await getAccessibleCameraDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
 
-    if (fastify.cameraRegistry.getCameraStatus(camera._id) !== 'online') {
+    if (fastify.cameraRegistry.getCameraStatus(device._id) !== 'online') {
       return sendError(reply, 503, 'CAMERA_OFFLINE', 'Camera is currently offline')
     }
 
     return fastify.cameraRegistry.issueStreamToken({
-      cameraId: camera._id,
+      cameraId: device._id,
       userId: request.authUser._id
     })
   })

@@ -4,6 +4,7 @@ import { FiWifiOff } from 'react-icons/fi';
 import ProbeTabs from '../../../components/ProbeTabs';
 import ProbeTabPanel from '../../../components/ProbeTabPanel';
 import SectionHeaderRow from '../../../components/SectionHeaderRow';
+import styles from '../../../portal.module.css';
 
 export default function DeviceTelemetrySection({
   visibleLatestReadings,
