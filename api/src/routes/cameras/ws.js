@@ -49,17 +49,23 @@ async function cameraWebsocketRoutes (fastify) {
 
   async function findOrBootstrapCamera ({ slug, apiKey }) {
     const keyEntry = await apiKeys().findOne({ api_key: apiKey, status: 'active' }, { projection: { _id: 1 } })
-    if (!keyEntry) return null
+    if (!keyEntry) return { ok: false, reason: 'invalid_or_inactive_api_key' }
 
     const device = await devices().findOne({ api_key_id: keyEntry._id, status: 'active' })
-    if (!device) return null
+    if (!device) return { ok: false, reason: 'active_device_not_found_for_api_key' }
 
     const boundSlug = normalizeMacToSlug(device.mac_address)
-    if (boundSlug && boundSlug !== slug) return null
+    if (boundSlug && boundSlug !== slug) {
+      return {
+        ok: false,
+        reason: 'slug_mismatch_with_bound_device_mac',
+        expectedSlug: boundSlug
+      }
+    }
 
     const now = new Date()
     const cameraMac = slugToDisplayUpper(slug)
-    if (!cameraMac) return null
+    if (!cameraMac) return { ok: false, reason: 'invalid_slug_format' }
 
     if (!device.mac_address) {
       await devices().updateOne(
@@ -93,7 +99,12 @@ async function cameraWebsocketRoutes (fastify) {
       { upsert: true, returnDocument: 'after' }
     )
 
-    return camera || null
+    if (!camera) return { ok: false, reason: 'camera_upsert_failed' }
+
+    return {
+      ok: true,
+      camera
+    }
   }
 
   fastify.get('/:slug', { websocket: true }, async (socket, request) => {
@@ -139,16 +150,20 @@ async function cameraWebsocketRoutes (fastify) {
         return
       }
 
-      const camera = await findOrBootstrapCamera({ slug, apiKey })
-      if (!camera) {
+      const cameraLookup = await findOrBootstrapCamera({ slug, apiKey })
+      if (!cameraLookup.ok) {
         logWsEvent(request, {
           event: 'camera_ws_rejected',
           slug,
-          rejectReason: 'api_key_or_device_not_authorized'
+          rejectReason: 'api_key_or_device_not_authorized',
+          authFailureDetail: cameraLookup.reason,
+          expectedSlug: cameraLookup.expectedSlug || null
         }, 'Camera websocket rejected after bootstrap lookup')
         closeSocket(4401, 'Unauthorized', 'api_key_or_device_not_authorized')
         return
       }
+
+      const camera = cameraLookup.camera
 
       // Camera must be claimed before it can ingest
       if (camera.status === 'unclaimed') {
