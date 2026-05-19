@@ -956,6 +956,7 @@ export default function PhysicalDeviceDetailPage() {
 
   const displayName = device.device_type;
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
+  const isCameraOnline = isCameraDevice && device?.camera?.status === 'online';
   const biosystemTitle = biosystem?.label || biosystem?.name || null;
   const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
     ? device.label.trim()
@@ -1054,7 +1055,7 @@ export default function PhysicalDeviceDetailPage() {
               deviceId={device?.id || null}
               authedFetch={authedFetch}
               coreApiBaseUrl={coreApiBaseUrl}
-              isOnline={isOnline(device?.last_seen_at)}
+              isOnline={isCameraOnline}
             />
           </div>
         </div>

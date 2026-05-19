@@ -402,19 +402,11 @@ async function deviceRoutes (fastify) {
     if (!device) return
 
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
-    const embeddedCamera = normalizedDevice.camera || null
-    const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(normalizedDevice._id)
     const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
 
     return {
       ...toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null),
-      linkedCamera: embeddedCamera
-        ? {
-            id: String(normalizedDevice._id),
-            name: embeddedCamera.name || normalizedDevice.label || 'Camera',
-            status: liveCameraStatus === 'online' ? 'online' : 'offline'
-          }
-        : null
+      camera: normalizedDevice.camera || null,
     }
   })
 
@@ -759,11 +751,8 @@ async function deviceRoutes (fastify) {
       return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10')
     }
 
-    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
-      { device_id: device._id },
-      { projection: { online: 1 } }
-    )
-    if (!statusDoc?.online) {
+    const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(device._id)
+    if (liveCameraStatus !== 'online') {
       return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
     }
 
