@@ -1,6 +1,6 @@
 'use client';
 
-import { FiAlertTriangle, FiInfo, FiX, FiZap } from 'react-icons/fi';
+import { FiAlertTriangle, FiInfo, FiX, FiZap, FiTrash2 } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 const SEVERITY = {
@@ -20,12 +20,25 @@ function relativeTime(iso) {
   return `${days}d ago`;
 }
 
-export default function AlertsPanel({ alerts, dismissingAlertId, onDismissAlert }) {
+export default function AlertsPanel({ alerts, dismissingAlertId, onDismissAlert, onDismissAllAlerts }) {
   return (
     <section className={styles.alertsCard} aria-label="Recent alerts">
       <header className={styles.alertsHead}>
         <h3 className={styles.panelTitle}>Alerts &amp; Events</h3>
-        <span className={styles.alertsCount}>{alerts.length}</span>
+        <div className={styles.alertsHeaderRight}>
+          <span className={styles.alertsCount}>{alerts.length}</span>
+          {alerts.length > 0 && typeof onDismissAllAlerts === 'function' ? (
+            <button
+              type="button"
+              className={styles.alertsDismissAllButton}
+              onClick={onDismissAllAlerts}
+              aria-label="Dismiss all alerts"
+              title="Dismiss all"
+            >
+              <FiTrash2 aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
       </header>
       <ul className={styles.alertsList}>
         {alerts.map((alert) => {

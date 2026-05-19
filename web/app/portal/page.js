@@ -326,6 +326,26 @@ export default function PortalHomePage() {
     }
   }, [authedFetch, coreApiBaseUrl]);
 
+  const dismissAllAlerts = useCallback(async () => {
+    if (!coreApiBaseUrl || alerts.length === 0) return;
+    setDismissingAlertId('all');
+    try {
+      const deletionPromises = alerts.map((alert) =>
+        authedFetch(`${coreApiBaseUrl}/alerts/${alert.id}`, { method: 'DELETE' })
+      );
+      const responses = await Promise.all(deletionPromises);
+      const allOk = responses.every((r) => r.ok);
+      if (!allOk) {
+        throw new Error('Some alerts failed to dismiss');
+      }
+      setAlerts([]);
+    } catch (err) {
+      setError(err?.message || 'Failed to dismiss all alerts');
+    } finally {
+      setDismissingAlertId(null);
+    }
+  }, [authedFetch, coreApiBaseUrl, alerts]);
+
   const devicesByBiosystem = useMemo(() => {
     const map = {};
     devices.forEach((d) => {
@@ -588,6 +608,7 @@ export default function PortalHomePage() {
                     alerts={alerts}
                     dismissingAlertId={dismissingAlertId}
                     onDismissAlert={dismissAlert}
+                    onDismissAllAlerts={dismissAllAlerts}
                   />
                 
                   <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />

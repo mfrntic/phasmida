@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiClock, FiZap, FiDroplet, FiTrash2, FiHeart, FiFileText } from 'react-icons/fi';
+import { FiClock, FiPlus, FiDroplet, FiTrash2, FiHeart, FiFileText, FiX } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { relativeTime } from '../biosystems/utils';
@@ -29,6 +29,7 @@ export default function CareLogPanel({ biosystemId }) {
   const [entries, setEntries] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [deletingEntryId, setDeletingEntryId] = useState(null);
   const inFlightRef = useRef(false);
 
   const fetchEntries = useCallback(async () => {
@@ -60,11 +61,42 @@ export default function CareLogPanel({ biosystemId }) {
     setShowModal(false);
   }, []);
 
+  const handleDeleteEntry = useCallback(async (entryId) => {
+    if (!entryId || !coreApiBaseUrl || !biosystemId) return;
+    setDeletingEntryId(entryId);
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/care-log/${entryId}`, {
+        method: 'DELETE'
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        const message = payload?.error?.message || 'Failed to delete entry';
+        throw new Error(message);
+      }
+      setEntries((prev) => prev.filter((entry) => entry.id !== entryId));
+    } catch (err) {
+      console.error('Failed to delete care log entry:', err);
+    } finally {
+      setDeletingEntryId(null);
+    }
+  }, [authedFetch, coreApiBaseUrl, biosystemId]);
+
   return (
     <>
       <article className={styles.activityCard}>
         <header className={styles.alertsHead}>
           <p className={styles.panelTitle}><FiClock aria-hidden="true" /> Quick care log</p>
+          <button
+            type="button"
+            className={styles.careLogAddButton}
+            onClick={() => setShowModal(true)}
+            disabled={!biosystemId}
+            aria-label="Add care entry"
+            title="Add care entry"
+          >
+            <FiPlus aria-hidden="true" />
+            <span>ADD LOG ENTRY</span>
+          </button>
         </header>
 
         {isLoading ? (
@@ -103,20 +135,21 @@ export default function CareLogPanel({ biosystemId }) {
                   <span style={{ fontSize: '11px', opacity: 0.55, flexShrink: 0 }}>
                     {relativeTime(entry.occurred_at)}
                   </span>
+                  <button
+                    type="button"
+                    className={styles.timelineDeleteButton}
+                    onClick={() => handleDeleteEntry(entry.id)}
+                    disabled={deletingEntryId === entry.id}
+                    aria-label="Delete entry"
+                    title="Delete"
+                  >
+                    <FiX aria-hidden="true" />
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
-
-        <button
-          type="button"
-          className={styles.ghostButton}
-          onClick={() => setShowModal(true)}
-          disabled={!biosystemId}
-        >
-          <FiZap aria-hidden="true" /> Add care entry
-        </button>
       </article>
 
       {showModal && biosystemId ? (
