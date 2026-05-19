@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FiMaximize2, FiVideoOff } from 'react-icons/fi';
+import { FiMaximize2, FiVideoOff, FiCamera } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 async function parseJsonSafe(response) {
@@ -243,18 +243,19 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
             <p className={styles.videoOfflineSub}>{offlineSecondaryMessage}</p>
           </div>
         )}
-        <button type="button" className={styles.videoExpand} aria-label="Expand stream" onClick={handleFullscreen}>
-          <FiMaximize2 aria-hidden="true" />
-        </button>
+        <div className={styles.videoControls}>
+          <button type="button" className={styles.videoControl} title="Snapshot" disabled={!isLive || previewMode} onClick={handleSnapshot} aria-label="Take snapshot">
+            <FiCamera aria-hidden="true" />
+          </button>
+          <button type="button" className={styles.videoControl} title="Fullscreen" onClick={handleFullscreen} aria-label="Expand stream">
+            <FiMaximize2 aria-hidden="true" />
+          </button>
+        </div>
       </div>
       <footer className={styles.videoFoot}>
         <div>
           <p className={styles.videoTitle}>{terrarium?.label}</p>
           <p className={styles.videoSub}>{terrarium?.species}</p>
-        </div>
-        <div className={styles.videoActions}>
-          <button type="button" className={styles.ghostButton} disabled={!isLive || previewMode} onClick={handleSnapshot}>Snapshot</button>
-          <button type="button" className={styles.ghostButton} disabled={!isLive} onClick={handleFullscreen}>Fullscreen</button>
         </div>
       </footer>
     </section>
