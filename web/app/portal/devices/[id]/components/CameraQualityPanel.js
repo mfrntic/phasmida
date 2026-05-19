@@ -546,10 +546,16 @@ export default function CameraQualityPanel({
                       className={`${styles.cameraQualityFlagButton} ${enabled ? styles.cameraQualityFlagButtonOn : ''}`}
                       onClick={() => handleFlagToggle(flag.key)}
                       disabled={!canInteract || pending}
-                      aria-pressed={enabled}
+                      role="switch"
+                      aria-checked={enabled}
                     >
-                      <span>{flag.label}</span>
-                      <span className={styles.cameraQualityFlagState}>{enabled ? 'On' : 'Off'}</span>
+                      <span className={styles.cameraQualityFlagLabelWrap}>
+                        <span>{flag.label}</span>
+                        <span className={styles.cameraQualityFlagState}>{enabled ? 'On' : 'Off'}</span>
+                      </span>
+                      <span className={`${styles.cameraQualitySwitch} ${enabled ? styles.cameraQualitySwitchOn : ''}`} aria-hidden="true">
+                        <span className={styles.cameraQualitySwitchThumb} />
+                      </span>
                     </button>
                   );
                 })}

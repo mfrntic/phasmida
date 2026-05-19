@@ -50,17 +50,19 @@
   padding: 10px 12px;
   border-radius: 9px;
   border: 1px solid var(--portal-border);
-  background: color-mix(in oklab, var(--portal-surface) 88%, var(--portal-bg));
+  background: color-mix(in oklab, var(--portal-surface) 96%, white 4%);
   color: var(--portal-text);
   cursor: pointer;
   text-align: left;
   font-family: inherit;
-  transition: border-color 130ms ease, background 130ms ease;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 130ms ease, background 130ms ease, box-shadow 130ms ease;
 }
 
 .cameraQualityPreset:hover:not(:disabled) {
   border-color: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-border));
-  background: color-mix(in oklab, var(--portal-accent) 10%, var(--portal-surface));
+  background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .cameraQualityPreset:disabled {
@@ -70,7 +72,8 @@
 
 .cameraQualityPresetActive {
   border-color: color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
-  background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface));
+  background: color-mix(in oklab, var(--portal-accent) 16%, var(--portal-surface));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .cameraQualityPresetLabel {
@@ -222,16 +225,17 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   border: 1px solid var(--portal-border);
   border-radius: 8px;
-  padding: 8px 10px;
-  background: color-mix(in oklab, var(--portal-surface) 90%, var(--portal-bg));
+  padding: 10px 12px;
+  background: color-mix(in oklab, var(--portal-surface) 94%, var(--portal-bg));
   color: var(--portal-text);
   cursor: pointer;
   font-family: inherit;
   font-size: 11px;
   font-weight: 600;
+  transition: border-color 130ms ease, background 130ms ease;
 }
 
 .cameraQualityFlagButton:hover:not(:disabled) {
@@ -248,12 +252,50 @@
   background: color-mix(in oklab, var(--portal-accent) 10%, var(--portal-surface));
 }
 
+.cameraQualityFlagLabelWrap {
+  display: grid;
+  gap: 3px;
+  justify-items: start;
+  text-align: left;
+}
+
 .cameraQualityFlagState {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--portal-text-dim);
+}
+
+.cameraQualitySwitch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--portal-border) 78%, var(--portal-bg));
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: background 130ms ease;
+}
+
+.cameraQualitySwitchOn {
+  background: color-mix(in oklab, var(--portal-accent) 52%, var(--portal-surface));
+}
+
+.cameraQualitySwitchThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 130ms ease;
+}
+
+.cameraQualitySwitchOn .cameraQualitySwitchThumb {
+  transform: translateX(16px);
 }
 
 .cameraQualityScale {
