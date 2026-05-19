@@ -29,6 +29,32 @@ function normalizeLightingCapabilities (lighting) {
   }
 }
 
+function normalizeCameraQualityCapability (device) {
+  const quality = device?.capabilities?.camera?.quality || null
+  if (!quality || typeof quality !== 'object') return null
+  return quality
+}
+
+function normalizeCameraCapability (device) {
+  const camera = device?.capabilities?.camera
+  if (!camera || typeof camera !== 'object') return null
+
+  const quality = normalizeCameraQualityCapability(device)
+  return {
+    slug: camera.slug ?? null,
+    name: camera.name || device.label || 'Camera',
+    mac: camera.mac ?? normalizeMacToSlug(device.mac_address),
+    status: camera.status || 'offline',
+    pairing_code: camera.pairing_code ?? device.pairing_code ?? null,
+    api_key_id: camera.api_key_id ? String(camera.api_key_id) : (device.api_key_id ? String(device.api_key_id) : null),
+    owner_id: camera.owner_id ? String(camera.owner_id) : (device.owner_id ? String(device.owner_id) : null),
+    claimed_at: camera.claimed_at ?? device.claimed_at ?? null,
+    created_at: camera.created_at ?? device.created_at ?? null,
+    updated_at: camera.updated_at ?? device.last_seen_at ?? device.created_at ?? null,
+    ...(quality ? { quality } : {})
+  }
+}
+
 function isRgbSessionExpired (lighting, nowMs = Date.now()) {
   if (lighting.rgbStatus !== 'pending_verification') return false
   if (!lighting.lastSessionId || !lighting.lastAttemptAt) return false
@@ -67,6 +93,7 @@ async function maybeExpireRgbVerificationSession (collection, device) {
 
 function toListDeviceResponse (device, apiKey = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+  const camera = normalizeCameraCapability(device)
   return {
     id: device._id,
     api_key: apiKey,
@@ -81,6 +108,7 @@ function toListDeviceResponse (device, apiKey = null) {
     notes: device.notes,
     hide_inactive_units: device.hide_inactive_units ?? true,
     capabilities: {
+      ...(camera ? { camera } : {}),
       lighting: {
         rgbStatus: lighting.rgbStatus
       }
@@ -93,9 +121,11 @@ function toListDeviceResponse (device, apiKey = null) {
 
 function toDetailDeviceResponse (device, apiKey = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+  const camera = normalizeCameraCapability(device)
   return {
     ...toListDeviceResponse(device, apiKey),
     capabilities: {
+      ...(camera ? { camera } : {}),
       lighting: {
         rgbStatus: lighting.rgbStatus,
         verifiedAt: lighting.verifiedAt,
@@ -242,16 +272,15 @@ async function deviceRoutes (fastify) {
     )
 
     if (claimed) {
-      // Sync embedded camera subdocument so all device types share the same ownership state.
-      if (claimed.camera) {
+      if (claimed?.capabilities?.camera) {
         await col().updateOne(
           { _id: claimed._id },
           {
             $set: {
-              'camera.owner_id': owner_id,
-              'camera.claimed_at': now,
-              'camera.status': 'offline',
-              'camera.updated_at': now
+              'capabilities.camera.owner_id': owner_id,
+              'capabilities.camera.claimed_at': now,
+              'capabilities.camera.status': 'offline',
+              'capabilities.camera.updated_at': now
             }
           }
         )
@@ -298,16 +327,16 @@ async function deviceRoutes (fastify) {
         if (refreshed) owned = refreshed
       }
 
-      // Sync embedded camera subdocument if ownership fields are still stale.
-      if (owned.camera && (!owned.camera.owner_id || owned.camera.status === 'unclaimed')) {
+      const ownedCamera = owned?.capabilities?.camera
+      if (ownedCamera && (!ownedCamera.owner_id || ownedCamera.status === 'unclaimed')) {
         await col().updateOne(
           { _id: owned._id },
           {
             $set: {
-              'camera.owner_id': owner_id,
-              'camera.claimed_at': owned.camera.claimed_at || now,
-              'camera.status': 'offline',
-              'camera.updated_at': now
+              'capabilities.camera.owner_id': owner_id,
+              'capabilities.camera.claimed_at': ownedCamera.claimed_at || now,
+              'capabilities.camera.status': 'offline',
+              'capabilities.camera.updated_at': now
             }
           }
         )
@@ -404,10 +433,7 @@ async function deviceRoutes (fastify) {
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
     const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
 
-    return {
-      ...toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null),
-      camera: normalizedDevice.camera || null,
-    }
+    return toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null)
   })
 
   // POST /devices/:id/capabilities/rgb/verify — start soft hotplug verification
@@ -714,7 +740,15 @@ async function deviceRoutes (fastify) {
         additionalProperties: false,
         properties: {
           jpegQuality: { type: 'integer', minimum: 0, maximum: 63 },
-          frameSize: { type: 'integer', enum: [5, 8, 9, 10] }
+          frameSize: { type: 'integer', enum: [5, 8, 9, 10] },
+          sharpness: { type: 'integer', minimum: -2, maximum: 2 },
+          denoise: { type: 'integer', minimum: 0, maximum: 8 },
+          lenc: { type: 'integer', enum: [0, 1] },
+          rawGma: { type: 'integer', enum: [0, 1] },
+          aec2: { type: 'integer', enum: [0, 1] },
+          wpc: { type: 'integer', enum: [0, 1] },
+          bpc: { type: 'integer', enum: [0, 1] },
+          gainCeiling: { type: 'integer', minimum: 0, maximum: 6 }
         }
       },
       response: {
@@ -728,7 +762,15 @@ async function deviceRoutes (fastify) {
               type: 'object',
               properties: {
                 jpegQuality: { type: 'integer' },
-                frameSize: { type: 'integer' }
+                frameSize: { type: 'integer' },
+                sharpness: { type: 'integer' },
+                denoise: { type: 'integer' },
+                lenc: { type: 'integer' },
+                rawGma: { type: 'integer' },
+                aec2: { type: 'integer' },
+                wpc: { type: 'integer' },
+                bpc: { type: 'integer' },
+                gainCeiling: { type: 'integer' }
               }
             }
           }
@@ -743,12 +785,41 @@ async function deviceRoutes (fastify) {
       return sendError(reply, 400, 'NOT_A_CAMERA', 'Device is not a camera')
     }
 
-    const { jpegQuality, frameSize } = request.body
+    const {
+      jpegQuality,
+      frameSize,
+      sharpness,
+      denoise,
+      lenc,
+      rawGma,
+      aec2,
+      wpc,
+      bpc,
+      gainCeiling
+    } = request.body
     if (!Number.isInteger(jpegQuality) || jpegQuality < 0 || jpegQuality > 63) {
       return sendError(reply, 400, 'INVALID_JPEG_QUALITY', 'jpegQuality must be an integer in [0, 63]')
     }
     if (![5, 8, 9, 10].includes(frameSize)) {
       return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10')
+    }
+    if (sharpness != null && (!Number.isInteger(sharpness) || sharpness < -2 || sharpness > 2)) {
+      return sendError(reply, 400, 'INVALID_SHARPNESS', 'sharpness must be an integer in [-2, 2]')
+    }
+    if (denoise != null && (!Number.isInteger(denoise) || denoise < 0 || denoise > 8)) {
+      return sendError(reply, 400, 'INVALID_DENOISE', 'denoise must be an integer in [0, 8]')
+    }
+
+    const flagFields = { lenc, rawGma, aec2, wpc, bpc }
+    for (const [flagName, flagValue] of Object.entries(flagFields)) {
+      if (flagValue == null) continue
+      if (!Number.isInteger(flagValue) || (flagValue !== 0 && flagValue !== 1)) {
+        return sendError(reply, 400, 'INVALID_BOOLEAN_TUNING_FLAG', `${flagName} must be 0 or 1`)
+      }
+    }
+
+    if (gainCeiling != null && (!Number.isInteger(gainCeiling) || gainCeiling < 0 || gainCeiling > 6)) {
+      return sendError(reply, 400, 'INVALID_GAIN_CEILING', 'gainCeiling must be an integer in [0, 6]')
     }
 
     const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(device._id)
@@ -763,7 +834,18 @@ async function deviceRoutes (fastify) {
 
     const now = new Date()
     const cmdId = randomUUID()
-    const params = { jpegQuality, frameSize }
+    const params = {
+      jpegQuality,
+      frameSize,
+      ...(sharpness != null && { sharpness }),
+      ...(denoise != null && { denoise }),
+      ...(lenc != null && { lenc }),
+      ...(rawGma != null && { rawGma }),
+      ...(aec2 != null && { aec2 }),
+      ...(wpc != null && { wpc }),
+      ...(bpc != null && { bpc }),
+      ...(gainCeiling != null && { gainCeiling })
+    }
 
     await fastify.mongo.db.collection('command_log').updateOne(
       { cmdId },
@@ -800,7 +882,7 @@ async function deviceRoutes (fastify) {
     try {
       await col().updateOne(
         { _id: device._id },
-        { $set: { 'camera.quality': { jpegQuality, frameSize, requestedAt: now } } }
+        { $set: { 'capabilities.camera.quality': { ...params, requestedAt: now } } }
       )
     } catch (err) {
       fastify.log.warn({ err, device_id: device._id }, 'Failed to persist camera quality on device doc')

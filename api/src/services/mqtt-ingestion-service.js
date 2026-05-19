@@ -402,6 +402,48 @@ class MqttIngestionService {
       { $set: set },
       { upsert: true }
     )
+
+    const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
+    const hasCoreQuality = result && typeof result === 'object'
+      && Number.isFinite(result.jpegQuality)
+      && Number.isFinite(result.frameSize)
+    if (ackOk && hasCoreQuality) {
+      const nextQuality = {
+        jpegQuality: Math.max(0, Math.min(63, Math.round(result.jpegQuality))),
+        frameSize: [5, 8, 9, 10].includes(Number(result.frameSize))
+          ? Number(result.frameSize)
+          : 9,
+        appliedAt: ts ? new Date(ts) : new Date()
+      }
+
+      if (Number.isFinite(result.sharpness)) {
+        nextQuality.sharpness = Math.max(-2, Math.min(2, Math.round(result.sharpness)))
+      }
+      if (Number.isFinite(result.denoise)) {
+        nextQuality.denoise = Math.max(0, Math.min(8, Math.round(result.denoise)))
+      }
+
+      const flags = ['lenc', 'rawGma', 'aec2', 'wpc', 'bpc']
+      for (const flag of flags) {
+        if (result[flag] === 0 || result[flag] === 1) {
+          nextQuality[flag] = result[flag]
+        }
+      }
+
+      if (Number.isFinite(result.gainCeiling)) {
+        nextQuality.gainCeiling = Math.max(0, Math.min(6, Math.round(result.gainCeiling)))
+      }
+
+      try {
+        await this.db.collection('devices').updateOne(
+          { _id: deviceDoc._id },
+          { $set: { 'capabilities.camera.quality': nextQuality } }
+        )
+      } catch (err) {
+        this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync camera quality from cmd/ack result')
+      }
+    }
+
     this.log.debug({ device_id: deviceDoc._id, cmdId, ackStatus }, 'mqtt cmd/ack stored')
   }
 }

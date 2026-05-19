@@ -50,7 +50,7 @@
   padding: 10px 12px;
   border-radius: 9px;
   border: 1px solid var(--portal-border);
-  background: var(--portal-surface);
+  background: color-mix(in oklab, var(--portal-surface) 88%, var(--portal-bg));
   color: var(--portal-text);
   cursor: pointer;
   text-align: left;
@@ -70,7 +70,7 @@
 
 .cameraQualityPresetActive {
   border-color: color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
-  background: color-mix(in oklab, var(--portal-accent) 16%, var(--portal-surface));
+  background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface));
 }
 
 .cameraQualityPresetLabel {
@@ -131,12 +131,7 @@
   width: 100%;
   height: 4px;
   border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    color-mix(in oklab, #35b77d 55%, transparent) 0%,
-    color-mix(in oklab, #e0a84f 55%, transparent) 55%,
-    color-mix(in oklab, #d97171 60%, transparent) 100%
-  );
+  background: color-mix(in oklab, var(--portal-border) 85%, var(--portal-bg));
   outline: none;
   cursor: pointer;
 }
@@ -152,9 +147,9 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--portal-text);
-  border: 2px solid var(--portal-surface);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  background: color-mix(in oklab, var(--portal-accent) 42%, var(--portal-text));
+  border: 2px solid color-mix(in oklab, var(--portal-surface) 82%, var(--portal-bg));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
   cursor: pointer;
 }
 
@@ -162,9 +157,103 @@
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: var(--portal-text);
-  border: 2px solid var(--portal-surface);
+  background: color-mix(in oklab, var(--portal-accent) 42%, var(--portal-text));
+  border: 2px solid color-mix(in oklab, var(--portal-surface) 82%, var(--portal-bg));
   cursor: pointer;
+}
+
+.cameraQualityAdvancedToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: color-mix(in oklab, var(--portal-surface) 92%, var(--portal-bg));
+  color: var(--portal-text);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.cameraQualityAdvancedToggle:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-border));
+}
+
+.cameraQualityAdvancedToggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraQualityAdvancedToggleState {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.cameraQualityAdvancedBody {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--portal-border);
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--portal-surface-soft) 75%, var(--portal-bg));
+}
+
+.cameraQualityAdvancedGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cameraQualityFlagGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cameraQualityFlagButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--portal-border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: color-mix(in oklab, var(--portal-surface) 90%, var(--portal-bg));
+  color: var(--portal-text);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cameraQualityFlagButton:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-border));
+}
+
+.cameraQualityFlagButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraQualityFlagButtonOn {
+  border-color: color-mix(in oklab, var(--portal-accent) 58%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 10%, var(--portal-surface));
+}
+
+.cameraQualityFlagState {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
 }
 
 .cameraQualityScale {
@@ -273,9 +362,9 @@
   gap: 6px;
   padding: 6px 14px;
   border-radius: 7px;
-  border: 1px solid color-mix(in oklab, var(--portal-accent) 48%, var(--portal-border));
-  background: color-mix(in oklab, var(--portal-accent) 18%, var(--portal-surface));
-  color: color-mix(in oklab, var(--portal-accent) 78%, #ffffff 16%);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface));
+  color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
@@ -286,7 +375,7 @@
 }
 
 .cameraQualityApplyBtn:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--portal-accent) 24%, var(--portal-surface));
+  background: color-mix(in oklab, var(--portal-accent) 18%, var(--portal-surface));
   border-color: color-mix(in oklab, var(--portal-accent) 66%, var(--portal-border));
 }
 
@@ -331,7 +420,15 @@
     grid-template-columns: 1fr;
   }
 
+  .cameraQualityAdvancedGrid {
+    grid-template-columns: 1fr;
+  }
+
   .cameraQualityFrameOptions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cameraQualityFlagGrid {
+    grid-template-columns: 1fr;
   }
 }

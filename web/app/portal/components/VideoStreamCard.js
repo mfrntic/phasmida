@@ -17,8 +17,9 @@ function isDeviceRecentlySeen(lastSeenAt) {
 
 const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="%230f1a12"/><stop offset="100%" stop-color="%231b2f22"/></linearGradient></defs><rect width="1280" height="720" fill="url(%23g)"/><circle cx="250" cy="180" r="220" fill="%2336a66a" fill-opacity="0.16"/><circle cx="1030" cy="560" r="260" fill="%234990d6" fill-opacity="0.16"/><text x="640" y="365" font-family="Arial,sans-serif" font-size="52" fill="%23d8f2dd" text-anchor="middle">Live Camera Preview</text></svg>';
 
-export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false }) {
+export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false, refreshSignal = 0 }) {
   const refreshTimerRef = useRef(null);
+  const retryTimerRef = useRef(null);
   const [cameraState, setCameraState] = useState('loading');
   const [cameraDevice, setCameraDevice] = useState(undefined);
   const [tokenData, setTokenData] = useState(null);
@@ -32,6 +33,13 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     if (refreshTimerRef.current) {
       clearTimeout(refreshTimerRef.current);
       refreshTimerRef.current = null;
+    }
+  };
+
+  const clearRetryTimer = () => {
+    if (retryTimerRef.current) {
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
     }
   };
 
@@ -61,11 +69,15 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       }
 
       const payload = await parseJsonSafe(response);
+      const capabilityStatus = payload?.capabilities?.camera?.status;
+      const derivedStatus = capabilityStatus === 'online' || capabilityStatus === 'offline' || capabilityStatus === 'unclaimed'
+        ? capabilityStatus
+        : (isDeviceRecentlySeen(payload?.last_seen_at) ? 'online' : 'offline');
       const camera = payload?.device_type === 'camera' && payload?.id
         ? {
             id: String(payload.id),
             name: payload?.label || 'Camera',
-            status: isDeviceRecentlySeen(payload?.last_seen_at) ? 'online' : 'offline'
+            status: derivedStatus
           }
         : null;
       if (!cancelled) {
@@ -91,12 +103,14 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
   useEffect(() => {
     if (previewMode) return;
 
-    if (!activeCamera?.id || !coreApiBaseUrl || typeof authedFetch !== 'function') {
+    if (!activeCamera?.id || activeCamera?.status !== 'online' || !coreApiBaseUrl || typeof authedFetch !== 'function') {
       clearTokenRefreshTimer();
+      clearRetryTimer();
       return;
     }
 
     let cancelled = false;
+    clearRetryTimer();
 
     const requestStreamToken = async () => {
       const response = await authedFetch(`${coreApiBaseUrl}/cameras/${activeCamera.id}/stream-token`, {
@@ -104,13 +118,23 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       });
 
       if (!response.ok) {
-        if (!cancelled) setTokenData(null);
+        if (!cancelled) {
+          setTokenData(null);
+          retryTimerRef.current = setTimeout(() => {
+            setTokenRetryTick((value) => value + 1);
+          }, 2500);
+        }
         return;
       }
 
       const payload = await parseJsonSafe(response);
       if (!payload?.token || !payload?.expiresAt) {
-        if (!cancelled) setTokenData(null);
+        if (!cancelled) {
+          setTokenData(null);
+          retryTimerRef.current = setTimeout(() => {
+            setTokenRetryTick((value) => value + 1);
+          }, 2500);
+        }
         return;
       }
 
@@ -120,8 +144,17 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     void requestStreamToken();
     return () => {
       cancelled = true;
+      clearRetryTimer();
     };
-  }, [activeCamera?.id, authedFetch, coreApiBaseUrl, previewMode, tokenRetryTick]);
+  }, [activeCamera?.id, activeCamera?.status, authedFetch, coreApiBaseUrl, previewMode, tokenRetryTick]);
+
+  useEffect(() => {
+    if (previewMode || !refreshSignal) return;
+    const timeoutId = setTimeout(() => {
+      setTokenRetryTick((value) => value + 1);
+    }, 0);
+    return () => clearTimeout(timeoutId);
+  }, [previewMode, refreshSignal]);
 
   useEffect(() => {
     if (previewMode) return;
@@ -161,7 +194,10 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
   }, [activeCamera, authedFetch, coreApiBaseUrl, tokenData, previewMode]);
 
   useEffect(() => {
-    return () => clearTokenRefreshTimer();
+    return () => {
+      clearTokenRefreshTimer();
+      clearRetryTimer();
+    };
   }, []);
 
   const streamUrl = previewMode

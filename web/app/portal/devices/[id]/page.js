@@ -16,14 +16,12 @@ import UnbindDeviceModal from '../../components/UnbindDeviceModal';
 import UnclaimDeviceModal from '../../components/UnclaimDeviceModal';
 import UnassignDeviceModal from '../../components/UnassignDeviceModal';
 import RgbVerificationModal from '../../components/RgbVerificationModal';
-import VideoStreamCard from '../../components/VideoStreamCard';
 import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
-import CameraQualityPanel from './components/CameraQualityPanel';
-import cameraStyles from './components/CameraQualityPanel.module.css';
+import CameraDeviceSection from './components/CameraDeviceSection';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
@@ -956,7 +954,9 @@ export default function PhysicalDeviceDetailPage() {
 
   const displayName = device.device_type;
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
-  const isCameraOnline = isCameraDevice && device?.camera?.status === 'online';
+  const capabilityCameraStatus = device?.capabilities?.camera?.status;
+  const isCameraOnline = isCameraDevice
+    && (capabilityCameraStatus === 'online' || (capabilityCameraStatus == null && online));
   const biosystemTitle = biosystem?.label || biosystem?.name || null;
   const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
     ? device.label.trim()
@@ -1038,27 +1038,14 @@ export default function PhysicalDeviceDetailPage() {
       />
 
       {isCameraDevice ? (
-        <div className={cameraStyles.cameraDetailGrid}>
-          <div className={cameraStyles.deviceDetailVideoWrap}>
-            <VideoStreamCard
-              deviceId={device?.id || null}
-              terrarium={{
-                label: biosystem?.label || biosystem?.name || titleLabel || 'Biosystem',
-                species: biosystem?.species || ''
-              }}
-              authedFetch={authedFetch}
-              coreApiBaseUrl={coreApiBaseUrl}
-            />
-          </div>
-          <div className={cameraStyles.cameraDetailQualityWrap}>
-            <CameraQualityPanel
-              deviceId={device?.id || null}
-              authedFetch={authedFetch}
-              coreApiBaseUrl={coreApiBaseUrl}
-              isOnline={isCameraOnline}
-            />
-          </div>
-        </div>
+        <CameraDeviceSection
+          deviceId={device?.id || null}
+          biosystem={biosystem}
+          titleLabel={titleLabel}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          isCameraOnline={isCameraOnline}
+        />
       ) : null}
 
       {showClaimModal ? (

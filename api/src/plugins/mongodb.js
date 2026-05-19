@@ -148,27 +148,25 @@ async function ensureCollections (db, log) {
   await db.collection('api_key_audit_log').createIndex({ api_key_id: 1, at: -1 })
   await db.collection('api_key_audit_log').createIndex({ actor_user_id: 1, at: -1 })
 
-  // DEPRECATED: cameras collection is now embedded in devices.camera
-  // Old cameras collection can be dropped after data migration is complete
-  // For now, indexes on devices nested camera fields are managed here:
+  // Camera capability data is stored under devices.capabilities.camera.
   await db.collection('devices').createIndex(
-    { 'camera.slug': 1 },
-    { unique: true, partialFilterExpression: { 'camera.slug': { $type: 'string' } } }
+    { 'capabilities.camera.slug': 1 },
+    { unique: true, partialFilterExpression: { 'capabilities.camera.slug': { $type: 'string' } } }
   )
   await db.collection('devices').createIndex(
-    { 'camera.mac': 1 },
-    { unique: true, partialFilterExpression: { 'camera.mac': { $type: 'string' } } }
+    { 'capabilities.camera.mac': 1 },
+    { unique: true, partialFilterExpression: { 'capabilities.camera.mac': { $type: 'string' } } }
   )
   await db.collection('devices').createIndex(
-    { 'camera.api_key_id': 1 },
-    { unique: true, partialFilterExpression: { 'camera.api_key_id': { $type: 'objectId' } } }
+    { 'capabilities.camera.api_key_id': 1 },
+    { unique: true, partialFilterExpression: { 'capabilities.camera.api_key_id': { $type: 'objectId' } } }
   )
   await db.collection('devices').createIndex(
-    { 'camera.owner_id': 1 },
+    { 'capabilities.camera.owner_id': 1 },
     { sparse: true }
   )
   await db.collection('devices').createIndex(
-    { 'camera.created_at': -1 },
+    { 'capabilities.camera.created_at': -1 },
     { sparse: true }
   )
 

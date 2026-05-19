@@ -115,7 +115,7 @@ async function findOrAutoRegisterDevice ({
       }
 
       if (isCameraDevice) {
-        doc.camera = buildCameraCapability({
+        doc.capabilities.camera = buildCameraCapability({
           slug: usernameSlug,
           pairingCode,
           apiKeyId: keyEntry._id,

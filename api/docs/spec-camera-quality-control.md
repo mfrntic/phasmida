@@ -57,7 +57,15 @@ The mechanism follows the same command-response pattern as other cloud-driven co
   "type": "set-camera-quality",
   "params": {
     "jpegQuality": 12,
-    "frameSize": 9
+    "frameSize": 9,
+    "sharpness": 2,
+    "denoise": 0,
+    "lenc": 1,
+    "rawGma": 1,
+    "aec2": 1,
+    "wpc": 1,
+    "bpc": 1,
+    "gainCeiling": 3
   }
 }
 ```
@@ -70,6 +78,21 @@ The mechanism follows the same command-response pattern as other cloud-driven co
 | `type` | string | Must be `"set-camera-quality"` |
 | `params.jpegQuality` | int | JPEG quality 0–63, where lower = better quality, larger file |
 | `params.frameSize` | int | Frame size enum: 5, 8, 9, or 10 (see table below) |
+
+#### Optional Tuning Fields
+
+| Field | Type | Range | Description |
+|-------|------|-------|-------------|
+| `params.sharpness` | int | -2..2 | OV3660 sharpness level |
+| `params.denoise` | int | 0..8 | OV3660 denoise level |
+| `params.lenc` | int | 0 or 1 | Lens correction enable flag |
+| `params.rawGma` | int | 0 or 1 | Raw gamma enable flag |
+| `params.aec2` | int | 0 or 1 | Secondary exposure control enable flag |
+| `params.wpc` | int | 0 or 1 | White pixel correction enable flag |
+| `params.bpc` | int | 0 or 1 | Black pixel correction enable flag |
+| `params.gainCeiling` | int | 0..6 | `gainceiling_t` enum value |
+
+If optional fields are omitted, firmware keeps previously persisted NVS values for those fields.
 
 #### Current Firmware Notes
 
@@ -156,6 +179,14 @@ Important: these numeric values follow the actual `esp32-camera` enum mapping us
   "result": {
     "jpegQuality": 12,
     "frameSize": 9,
+    "sharpness": 2,
+    "denoise": 0,
+    "lenc": 1,
+    "rawGma": 1,
+    "aec2": 1,
+    "wpc": 1,
+    "bpc": 1,
+    "gainCeiling": 3,
     "appliedAt": 1778145601000
   }
 }
@@ -196,7 +227,11 @@ Important: these numeric values follow the actual `esp32-camera` enum mapping us
 | Code | Meaning | Action |
 |------|---------|--------|
 | `invalid_jpeg_quality` | jpegQuality outside 0–63 range | Validate input before sending |
-| `invalid_frame_size` | frameSize not in {4, 5, 8, 13} | Use valid preset or educate user |
+| `invalid_frame_size` | frameSize not in {5, 8, 9, 10} | Use valid preset or educate user |
+| `invalid_sharpness` | sharpness outside -2..2 | Validate slider range before sending |
+| `invalid_denoise` | denoise outside 0..8 | Validate denoise preset before sending |
+| `invalid_boolean_tuning_flag` | one of lenc/rawGma/aec2/wpc/bpc is not 0 or 1 | Ensure boolean flags are encoded as 0/1 |
+| `invalid_gain_ceiling` | gainCeiling outside 0..6 | Use valid gain ceiling enum |
 | `unsupported_command` | Unknown command type sent | Backend bug, check command router |
 
 ---
@@ -276,6 +311,14 @@ STREAMING
 
   - `jpegQuality = 12`
   - `frameSize = 9` (SVGA)
+  - `sharpness = 2`
+  - `denoise = 0`
+  - `lenc = 1`
+  - `rawGma = 1`
+  - `aec2 = 1`
+  - `wpc = 1`
+  - `bpc = 1`
+  - `gainCeiling = 3` (`GAINCEILING_16X`)
 
   This protects the deployed camera from getting stuck in a null-frame loop after an overly aggressive command.
 
@@ -290,7 +333,15 @@ Settings are **persisted in ESP32 NVS (non-volatile storage)**:
 ```cpp
 // Key names (firmware internal):
 "jpeg_quality"  → uint8_t (0–63)
-"frame_size"    → uint8_t (4, 5, 8, or 13)
+"frame_size"    → uint8_t (5, 8, 9, or 10)
+"sharpness"     → int8_t (-2..2)
+"denoise"       → uint8_t (0..8)
+"lenc"          → uint8_t (0/1)
+"raw_gma"       → uint8_t (0/1)
+"aec2"          → uint8_t (0/1)
+"wpc"           → uint8_t (0/1)
+"bpc"           → uint8_t (0/1)
+"gain_ceil"     → uint8_t (0..6)
 ```
 
 **Behavior:**
@@ -298,6 +349,14 @@ Settings are **persisted in ESP32 NVS (non-volatile storage)**:
 - Factory defaults apply if keys missing:
   - `jpegQuality` = 12
   - `frameSize` = 9 (SVGA)
+  - `sharpness` = 2
+  - `denoise` = 0
+  - `lenc` = 1
+  - `rawGma` = 1
+  - `aec2` = 1
+  - `wpc` = 1
+  - `bpc` = 1
+  - `gainCeiling` = 3
 - Firmware may overwrite invalid or unstable runtime settings with safe defaults after failed warmup
 
 ---
@@ -555,7 +614,9 @@ async function pollForAck(msgId, timeoutMs = 10000) {
 - [ ] Valid `set-camera-quality` command is accepted and ACK'd
 - [ ] Invalid `jpegQuality` is rejected with error code
 - [ ] Invalid `frameSize` is rejected with error code
+- [ ] Invalid tuning values (`sharpness`, `denoise`, boolean flags, `gainCeiling`) are rejected with specific error code
 - [ ] Settings persist in NVS across reboot
+- [ ] Optional tuning fields persist in NVS across reboot
 - [ ] WebSocket reconnects within 1 second after command
 - [ ] First frame after command uses new quality
 - [ ] If requested quality cannot capture any frame, firmware falls back to safe defaults
@@ -708,6 +769,14 @@ async function pollForAck(msgId, timeoutMs = 10000) {
 - Documented backend identity for command dispatch (`phasmida` + `MQTT_BACKEND_PASSWORD`)
 - Documented runtime camera reinitialization and warmup validation
 - Documented automatic fallback to safe defaults when requested settings produce no frames
+
+### v1.2 (2026-05-19)
+
+- Added optional OV3660 tuning fields to `set-camera-quality` payload: `sharpness`, `denoise`, `lenc`, `rawGma`, `aec2`, `wpc`, `bpc`, `gainCeiling`
+- Updated success ACK schema to include full applied tuning state
+- Added new reject error codes for tuning validation failures
+- Corrected persisted `frame_size` value set to `{5, 8, 9, 10}`
+- Expanded NVS persistence section with new tuning keys and defaults
 
 ---
 

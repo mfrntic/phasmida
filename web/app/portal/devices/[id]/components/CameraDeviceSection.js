@@ -1,0 +1,45 @@
+'use client';
+
+import { useState } from 'react';
+import VideoStreamCard from '../../../components/VideoStreamCard';
+import CameraQualityPanel from './CameraQualityPanel';
+import styles from './CameraQualityPanel.module.css';
+
+export default function CameraDeviceSection({
+  deviceId,
+  biosystem,
+  titleLabel,
+  authedFetch,
+  coreApiBaseUrl,
+  isCameraOnline,
+}) {
+  const [streamRefreshSignal, setStreamRefreshSignal] = useState(0);
+
+  return (
+    <div className={styles.cameraDetailGrid}>
+      <div className={styles.deviceDetailVideoWrap}>
+        <VideoStreamCard
+          deviceId={deviceId}
+          refreshSignal={streamRefreshSignal}
+          terrarium={{
+            label: biosystem?.label || biosystem?.name || titleLabel || 'Biosystem',
+            species: biosystem?.species || '',
+          }}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+        />
+      </div>
+      <div className={styles.cameraDetailQualityWrap}>
+        <CameraQualityPanel
+          deviceId={deviceId}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          isOnline={isCameraOnline}
+          onApplied={() => {
+            setStreamRefreshSignal((prev) => prev + 1);
+          }}
+        />
+      </div>
+    </div>
+  );
+}

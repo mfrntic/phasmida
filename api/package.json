@@ -7,7 +7,8 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --test",
-    "bootstrap:admin": "node scripts/bootstrap-admin.js"
+    "bootstrap:admin": "node scripts/bootstrap-admin.js",
+    "migrate:camera-capability-model": "node scripts/migrate-camera-capability-model.js"
   },
   "engines": {
     "node": ">=20.0.0"

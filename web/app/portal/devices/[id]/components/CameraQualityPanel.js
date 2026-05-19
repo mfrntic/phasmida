@@ -1,7 +1,16 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiCheckCircle, FiAlertCircle, FiSliders, FiZap, FiActivity, FiWifi } from 'react-icons/fi';
+import {
+  FiCheckCircle,
+  FiAlertCircle,
+  FiSliders,
+  FiZap,
+  FiActivity,
+  FiWifi,
+  FiChevronDown,
+  FiChevronUp
+} from 'react-icons/fi';
 import styles from './CameraQualityPanel.module.css';
 import SectionHeaderRow from '../../../components/SectionHeaderRow';
 import Spinner from '../../../components/Spinner';
@@ -40,13 +49,57 @@ const QUALITY_PRESETS = [
   }
 ];
 
-const DEFAULT_QUALITY = { jpegQuality: 12, frameSize: 9 };
+const ADVANCED_DEFAULTS = {
+  sharpness: 2,
+  denoise: 0,
+  lenc: 1,
+  rawGma: 1,
+  aec2: 1,
+  wpc: 1,
+  bpc: 1,
+  gainCeiling: 3
+};
+
+const DEFAULT_QUALITY = {
+  jpegQuality: 12,
+  frameSize: 9,
+  ...ADVANCED_DEFAULTS
+};
+
 const ACK_POLL_INTERVAL_MS = 600;
 const ACK_TIMEOUT_MS = 12000;
+
+const FLAG_OPTIONS = [
+  { key: 'lenc', label: 'Lens Correction' },
+  { key: 'rawGma', label: 'Raw Gamma' },
+  { key: 'aec2', label: 'AEC2' },
+  { key: 'wpc', label: 'White Pixel Corr.' },
+  { key: 'bpc', label: 'Black Pixel Corr.' }
+];
 
 function clampQuality(value) {
   if (!Number.isFinite(value)) return DEFAULT_QUALITY.jpegQuality;
   return Math.max(0, Math.min(63, Math.round(value)));
+}
+
+function clampSharpness(value) {
+  if (!Number.isFinite(value)) return DEFAULT_QUALITY.sharpness;
+  return Math.max(-2, Math.min(2, Math.round(value)));
+}
+
+function clampDenoise(value) {
+  if (!Number.isFinite(value)) return DEFAULT_QUALITY.denoise;
+  return Math.max(0, Math.min(8, Math.round(value)));
+}
+
+function clampGainCeiling(value) {
+  if (!Number.isFinite(value)) return DEFAULT_QUALITY.gainCeiling;
+  return Math.max(0, Math.min(6, Math.round(value)));
+}
+
+function normalizeFlag(value, fallback) {
+  if (value === 0 || value === 1) return value;
+  return fallback;
 }
 
 function normalizeFrameSize(value) {
@@ -54,6 +107,36 @@ function normalizeFrameSize(value) {
   return FRAME_SIZE_OPTIONS.some((opt) => opt.value === numeric)
     ? numeric
     : DEFAULT_QUALITY.frameSize;
+}
+
+function normalizeQualityPayload(raw, fallback = DEFAULT_QUALITY) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  return {
+    jpegQuality: clampQuality(source.jpegQuality ?? fallback.jpegQuality),
+    frameSize: normalizeFrameSize(source.frameSize ?? fallback.frameSize),
+    sharpness: clampSharpness(source.sharpness ?? fallback.sharpness),
+    denoise: clampDenoise(source.denoise ?? fallback.denoise),
+    lenc: normalizeFlag(source.lenc, fallback.lenc),
+    rawGma: normalizeFlag(source.rawGma, fallback.rawGma),
+    aec2: normalizeFlag(source.aec2, fallback.aec2),
+    wpc: normalizeFlag(source.wpc, fallback.wpc),
+    bpc: normalizeFlag(source.bpc, fallback.bpc),
+    gainCeiling: clampGainCeiling(source.gainCeiling ?? fallback.gainCeiling)
+  };
+}
+
+function areQualityEqual(a, b) {
+  if (!a || !b) return false;
+  return a.jpegQuality === b.jpegQuality
+    && a.frameSize === b.frameSize
+    && a.sharpness === b.sharpness
+    && a.denoise === b.denoise
+    && a.lenc === b.lenc
+    && a.rawGma === b.rawGma
+    && a.aec2 === b.aec2
+    && a.wpc === b.wpc
+    && a.bpc === b.bpc
+    && a.gainCeiling === b.gainCeiling;
 }
 
 function matchPresetKey(jpegQuality, frameSize) {
@@ -67,16 +150,22 @@ function formatFrameSize(frameSize) {
   return FRAME_SIZE_OPTIONS.find((opt) => opt.value === frameSize)?.label || `#${frameSize}`;
 }
 
+function formatQualitySummary(quality) {
+  if (!quality) return '';
+  return `Q${quality.jpegQuality} · ${formatFrameSize(quality.frameSize)} · S${quality.sharpness} · D${quality.denoise} · G${quality.gainCeiling}`;
+}
+
 export default function CameraQualityPanel({
   deviceId,
   authedFetch,
   coreApiBaseUrl,
-  isOnline = true
+  isOnline = true,
+  onApplied
 }) {
   const [hydrating, setHydrating] = useState(true);
-  const [jpegQuality, setJpegQuality] = useState(DEFAULT_QUALITY.jpegQuality);
-  const [frameSize, setFrameSize] = useState(DEFAULT_QUALITY.frameSize);
+  const [draftQuality, setDraftQuality] = useState(DEFAULT_QUALITY);
   const [appliedQuality, setAppliedQuality] = useState(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -108,13 +197,11 @@ export default function CameraQualityPanel({
           return;
         }
         const payload = await response.json().catch(() => null);
-        const quality = payload?.camera?.quality;
-        if (!cancelled && quality && Number.isFinite(quality.jpegQuality) && quality.frameSize) {
-          const jq = clampQuality(quality.jpegQuality);
-          const fs = normalizeFrameSize(quality.frameSize);
-          setJpegQuality(jq);
-          setFrameSize(fs);
-          setAppliedQuality({ jpegQuality: jq, frameSize: fs });
+        const quality = payload?.capabilities?.camera?.quality || payload?.camera?.quality;
+        if (!cancelled && quality && Number.isFinite(quality.jpegQuality) && quality.frameSize != null) {
+          const normalized = normalizeQualityPayload(quality);
+          setDraftQuality(normalized);
+          setAppliedQuality(normalized);
         }
       } catch {
         // ignore hydration errors
@@ -129,31 +216,50 @@ export default function CameraQualityPanel({
   }, [authedFetch, coreApiBaseUrl, deviceId]);
 
   const activePresetKey = useMemo(
-    () => matchPresetKey(jpegQuality, frameSize),
-    [jpegQuality, frameSize]
+    () => matchPresetKey(draftQuality.jpegQuality, draftQuality.frameSize),
+    [draftQuality.frameSize, draftQuality.jpegQuality]
   );
 
   const isDirty = !appliedQuality
-    || appliedQuality.jpegQuality !== jpegQuality
-    || appliedQuality.frameSize !== frameSize;
+    || !areQualityEqual(appliedQuality, draftQuality);
 
   const handlePresetClick = (preset) => {
     if (pending) return;
-    setJpegQuality(preset.jpegQuality);
-    setFrameSize(preset.frameSize);
+    setDraftQuality((prev) => ({
+      ...prev,
+      jpegQuality: preset.jpegQuality,
+      frameSize: preset.frameSize
+    }));
     setError('');
     setNotice('');
   };
 
   const handleSliderChange = (event) => {
-    setJpegQuality(clampQuality(Number(event.target.value)));
+    const nextValue = clampQuality(Number(event.target.value));
+    setDraftQuality((prev) => ({ ...prev, jpegQuality: nextValue }));
     setError('');
     setNotice('');
   };
 
   const handleFrameSizeClick = (value) => {
     if (pending) return;
-    setFrameSize(normalizeFrameSize(value));
+    const nextValue = normalizeFrameSize(value);
+    setDraftQuality((prev) => ({ ...prev, frameSize: nextValue }));
+    setError('');
+    setNotice('');
+  };
+
+  const handleAdvancedRangeChange = (key, nextValue) => {
+    setDraftQuality((prev) => ({ ...prev, [key]: nextValue }));
+    setError('');
+    setNotice('');
+  };
+
+  const handleFlagToggle = (key) => {
+    setDraftQuality((prev) => ({
+      ...prev,
+      [key]: prev[key] === 1 ? 0 : 1
+    }));
     setError('');
     setNotice('');
   };
@@ -183,8 +289,21 @@ export default function CameraQualityPanel({
         clearPolling();
         setPending(false);
         if (ackStatus === 'ok' || ackStatus === 'success') {
-          setAppliedQuality(requestedParams);
-          setNotice('Camera updated successfully');
+          const hasResult = result?.result && typeof result.result === 'object';
+          const applied = hasResult
+            ? normalizeQualityPayload(result.result, requestedParams)
+            : requestedParams;
+
+          setAppliedQuality(applied);
+          setDraftQuality(applied);
+          if (!areQualityEqual(applied, requestedParams)) {
+            setNotice(`Applied with fallback: ${formatQualitySummary(applied)}`);
+          } else {
+            setNotice(`Camera updated: ${formatQualitySummary(applied)}`);
+          }
+          if (typeof onApplied === 'function') {
+            onApplied({ requested: requestedParams, applied, ack: result });
+          }
           setError('');
         } else {
           setError(result?.error?.message || `Camera did not acknowledge (status: ${ackStatus})`);
@@ -204,7 +323,7 @@ export default function CameraQualityPanel({
     };
 
     pollTimerRef.current = setTimeout(() => { void tick(); }, ACK_POLL_INTERVAL_MS);
-  }, [clearPolling, pollAckStatus]);
+  }, [clearPolling, onApplied, pollAckStatus]);
 
   const handleApply = useCallback(async () => {
     if (pending || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') return;
@@ -213,7 +332,7 @@ export default function CameraQualityPanel({
     setError('');
     setNotice('');
 
-    const requestedParams = { jpegQuality, frameSize };
+    const requestedParams = normalizeQualityPayload(draftQuality, DEFAULT_QUALITY);
 
     try {
       const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/commands/set-camera-quality`, {
@@ -243,7 +362,7 @@ export default function CameraQualityPanel({
       setPending(false);
       setError(err?.message || 'Failed to dispatch command');
     }
-  }, [authedFetch, coreApiBaseUrl, deviceId, frameSize, jpegQuality, pending, scheduleAckPoll]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, draftQuality, pending, scheduleAckPoll]);
 
   const canInteract = isOnline && !hydrating;
 
@@ -295,9 +414,9 @@ export default function CameraQualityPanel({
               JPEG Quality
             </label>
             <span className={styles.cameraQualityValue}>
-              {jpegQuality}
+              {draftQuality.jpegQuality}
               <span className={styles.cameraQualityValueHint}>
-                {jpegQuality <= 10 ? 'best' : jpegQuality <= 20 ? 'good' : 'compressed'}
+                {draftQuality.jpegQuality <= 10 ? 'best' : draftQuality.jpegQuality <= 20 ? 'good' : 'compressed'}
               </span>
             </span>
           </div>
@@ -307,7 +426,7 @@ export default function CameraQualityPanel({
             min={0}
             max={63}
             step={1}
-            value={jpegQuality}
+            value={draftQuality.jpegQuality}
             onChange={handleSliderChange}
             disabled={!canInteract || pending}
             className={styles.cameraQualitySlider}
@@ -322,11 +441,11 @@ export default function CameraQualityPanel({
         <div className={styles.cameraQualityControlGroup}>
           <div className={styles.cameraQualityControlHead}>
             <span className={styles.cameraQualityLabel}>Frame Size</span>
-            <span className={styles.cameraQualityValue}>{formatFrameSize(frameSize)}</span>
+            <span className={styles.cameraQualityValue}>{formatFrameSize(draftQuality.frameSize)}</span>
           </div>
           <div className={styles.cameraQualityFrameOptions} role="group" aria-label="Frame size">
             {FRAME_SIZE_OPTIONS.map((option) => {
-              const isActive = option.value === frameSize;
+              const isActive = option.value === draftQuality.frameSize;
               return (
                 <button
                   key={option.value}
@@ -344,6 +463,101 @@ export default function CameraQualityPanel({
           </div>
         </div>
 
+        <div className={styles.cameraQualityControlGroup}>
+          <button
+            type="button"
+            className={styles.cameraQualityAdvancedToggle}
+            onClick={() => setShowAdvanced((prev) => !prev)}
+            disabled={!canInteract || pending}
+            aria-expanded={showAdvanced}
+          >
+            <span className={styles.cameraQualityLabel}>Advanced tuning</span>
+            <span className={styles.cameraQualityAdvancedToggleState}>
+              {showAdvanced ? 'Hide' : 'Show'}
+              {showAdvanced ? <FiChevronUp size={12} aria-hidden="true" /> : <FiChevronDown size={12} aria-hidden="true" />}
+            </span>
+          </button>
+
+          {showAdvanced ? (
+            <div className={styles.cameraQualityAdvancedBody}>
+              <div className={styles.cameraQualityAdvancedGrid}>
+                <div className={styles.cameraQualityControlGroup}>
+                  <div className={styles.cameraQualityControlHead}>
+                    <span className={styles.cameraQualityLabel}>Sharpness</span>
+                    <span className={styles.cameraQualityValue}>{draftQuality.sharpness}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-2}
+                    max={2}
+                    step={1}
+                    value={draftQuality.sharpness}
+                    onChange={(event) => handleAdvancedRangeChange('sharpness', clampSharpness(Number(event.target.value)))}
+                    disabled={!canInteract || pending}
+                    className={styles.cameraQualitySlider}
+                    aria-label="Sharpness"
+                  />
+                </div>
+
+                <div className={styles.cameraQualityControlGroup}>
+                  <div className={styles.cameraQualityControlHead}>
+                    <span className={styles.cameraQualityLabel}>Denoise</span>
+                    <span className={styles.cameraQualityValue}>{draftQuality.denoise}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={8}
+                    step={1}
+                    value={draftQuality.denoise}
+                    onChange={(event) => handleAdvancedRangeChange('denoise', clampDenoise(Number(event.target.value)))}
+                    disabled={!canInteract || pending}
+                    className={styles.cameraQualitySlider}
+                    aria-label="Denoise"
+                  />
+                </div>
+
+                <div className={styles.cameraQualityControlGroup}>
+                  <div className={styles.cameraQualityControlHead}>
+                    <span className={styles.cameraQualityLabel}>Gain Ceiling</span>
+                    <span className={styles.cameraQualityValue}>{draftQuality.gainCeiling}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={6}
+                    step={1}
+                    value={draftQuality.gainCeiling}
+                    onChange={(event) => handleAdvancedRangeChange('gainCeiling', clampGainCeiling(Number(event.target.value)))}
+                    disabled={!canInteract || pending}
+                    className={styles.cameraQualitySlider}
+                    aria-label="Gain ceiling"
+                  />
+                </div>
+              </div>
+
+              <div className={styles.cameraQualityFlagGrid}>
+                {FLAG_OPTIONS.map((flag) => {
+                  const enabled = draftQuality[flag.key] === 1;
+                  return (
+                    <button
+                      key={flag.key}
+                      type="button"
+                      className={`${styles.cameraQualityFlagButton} ${enabled ? styles.cameraQualityFlagButtonOn : ''}`}
+                      onClick={() => handleFlagToggle(flag.key)}
+                      disabled={!canInteract || pending}
+                      aria-pressed={enabled}
+                    >
+                      <span>{flag.label}</span>
+                      <span className={styles.cameraQualityFlagState}>{enabled ? 'On' : 'Off'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </div>
+
         <div className={styles.cameraQualityFooter}>
           <div className={styles.cameraQualityStatus} aria-live="polite">
             {error ? (
@@ -358,7 +572,7 @@ export default function CameraQualityPanel({
               </span>
             ) : appliedQuality ? (
               <span className={styles.cameraQualityStatusMuted}>
-                Current: Q{appliedQuality.jpegQuality} · {formatFrameSize(appliedQuality.frameSize)}
+                Current: {formatQualitySummary(appliedQuality)}
               </span>
             ) : hydrating ? (
               <span className={styles.cameraQualityStatusMuted}>Loading current settings…</span>

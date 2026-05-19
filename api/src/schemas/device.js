@@ -19,6 +19,21 @@ const cameraCapabilityFields = {
   updated_at: { type: 'string', format: 'date-time', nullable: true, description: 'Timestamp of last camera metadata update.' }
 }
 
+const cameraQualityFields = {
+  jpegQuality: { type: 'integer', minimum: 0, maximum: 63, nullable: true },
+  frameSize: { type: 'integer', enum: [5, 8, 9, 10], nullable: true },
+  sharpness: { type: 'integer', minimum: -2, maximum: 2, nullable: true },
+  denoise: { type: 'integer', minimum: 0, maximum: 8, nullable: true },
+  lenc: { type: 'integer', enum: [0, 1], nullable: true },
+  rawGma: { type: 'integer', enum: [0, 1], nullable: true },
+  aec2: { type: 'integer', enum: [0, 1], nullable: true },
+  wpc: { type: 'integer', enum: [0, 1], nullable: true },
+  bpc: { type: 'integer', enum: [0, 1], nullable: true },
+  gainCeiling: { type: 'integer', minimum: 0, maximum: 6, nullable: true },
+  requestedAt: { type: 'string', format: 'date-time', nullable: true },
+  appliedAt: { type: 'string', format: 'date-time', nullable: true }
+}
+
 const deviceFields = {
   id: { type: 'string', description: 'MongoDB ObjectId.' },
   api_key: { type: 'string', description: 'Full device API key. Keep this secret.' },
@@ -34,16 +49,23 @@ const deviceFields = {
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
   hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: true },
-  camera: {
-    type: 'object',
-    nullable: true,
-    description: 'Camera capability if device has video streaming hardware.',
-    properties: cameraCapabilityFields
-  },
   capabilities: {
     type: 'object',
     nullable: true,
     properties: {
+      camera: {
+        type: 'object',
+        nullable: true,
+        properties: {
+          ...cameraCapabilityFields,
+          quality: {
+            type: 'object',
+            nullable: true,
+            description: 'Latest requested/applied camera quality and tuning values.',
+            properties: cameraQualityFields
+          }
+        }
+      },
       lighting: {
         type: 'object',
         nullable: true,
@@ -90,7 +112,7 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'camera', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
   }
 }
 

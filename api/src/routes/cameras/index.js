@@ -17,9 +17,9 @@ async function cameraRoutes (fastify) {
 
     const device = await devices().findOne(
       { _id: new ObjectId(rawDeviceId) },
-      { projection: { owner_id: 1, status: 1, camera: 1 } }
+      { projection: { owner_id: 1, status: 1, 'capabilities.camera': 1 } }
     )
-    if (!device?.camera) {
+    if (!device?.capabilities?.camera) {
       sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
       return null
     }

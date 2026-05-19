@@ -48,7 +48,7 @@ async function cameraWebsocketRoutes (fastify) {
   }
 
   function toCameraView (device) {
-    const camera = device?.camera || null
+    const camera = device?.capabilities?.camera || null
     if (!camera) return null
     return {
       _id: device._id,
@@ -110,15 +110,15 @@ async function cameraWebsocketRoutes (fastify) {
       {
         $set: {
           pairing_code: pairingCode,
-          'camera.slug': slug,
-          'camera.mac': slug,
-          'camera.api_key_id': keyEntry._id,
-          'camera.pairing_code': pairingCode,
-          'camera.owner_id': device.owner_id || null,
-          'camera.claimed_at': device.claimed_at || null,
-          'camera.status': desiredStatus,
-          'camera.name': device.label || 'Camera',
-          'camera.updated_at': now
+          'capabilities.camera.slug': slug,
+          'capabilities.camera.mac': slug,
+          'capabilities.camera.api_key_id': keyEntry._id,
+          'capabilities.camera.pairing_code': pairingCode,
+          'capabilities.camera.owner_id': device.owner_id || null,
+          'capabilities.camera.claimed_at': device.claimed_at || null,
+          'capabilities.camera.status': desiredStatus,
+          'capabilities.camera.name': device.label || 'Camera',
+          'capabilities.camera.updated_at': now
         },
         $setOnInsert: {
           created_at: now
@@ -127,13 +127,13 @@ async function cameraWebsocketRoutes (fastify) {
     )
 
     await devices().updateOne(
-      { _id: device._id, 'camera.created_at': { $exists: false } },
-      { $set: { 'camera.created_at': now } }
+      { _id: device._id, 'capabilities.camera.created_at': { $exists: false } },
+      { $set: { 'capabilities.camera.created_at': now } }
     )
 
     const updatedDevice = await devices().findOne(
       { _id: device._id },
-      { projection: { _id: 1, camera: 1 } }
+      { projection: { _id: 1, 'capabilities.camera': 1 } }
     )
 
     const camera = toCameraView(updatedDevice)
@@ -240,7 +240,7 @@ async function cameraWebsocketRoutes (fastify) {
       fastify.cameraRegistry.registerConnection(camera._id, socket)
       await devices().updateOne(
         { _id: camera._id },
-        { $set: { 'camera.status': 'online', 'camera.updated_at': new Date(), last_seen_at: new Date() } }
+        { $set: { 'capabilities.camera.status': 'online', 'capabilities.camera.updated_at': new Date(), last_seen_at: new Date() } }
       )
       lastSeenPersistedAtMs = Date.now()
 
@@ -250,7 +250,7 @@ async function cameraWebsocketRoutes (fastify) {
 
         await devices().updateOne(
           { _id: camera._id },
-          { $set: { 'camera.status': 'offline', 'camera.updated_at': new Date() } }
+          { $set: { 'capabilities.camera.status': 'offline', 'capabilities.camera.updated_at': new Date() } }
         )
       }
 

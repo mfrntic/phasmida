@@ -50,7 +50,7 @@ async function adminRoutes (fastify) {
   }
 
   function serializeCamera (device) {
-    const camera = device?.camera || {}
+    const camera = device?.capabilities?.camera || {}
     return {
       id: String(device._id),
       slug: camera.slug || null,
@@ -602,6 +602,18 @@ async function adminRoutes (fastify) {
       last_seen_at: null,
       biosystem_id: null,
       capabilities: {
+        camera: {
+          slug: null,
+          mac: null,
+          api_key_id: keyDoc._id,
+          pairing_code,
+          owner_id: null,
+          claimed_at: null,
+          status: 'unclaimed',
+          name,
+          created_at: now,
+          updated_at: now
+        },
         lighting: {
           rgbStatus: 'unknown',
           verifiedAt: null,
@@ -611,19 +623,7 @@ async function adminRoutes (fastify) {
           lastSessionId: null
         }
       },
-      api_key_id: keyDoc._id,
-      camera: {
-        slug: null,
-        mac: null,
-        api_key_id: keyDoc._id,
-        pairing_code,
-        owner_id: null,
-        claimed_at: null,
-        status: 'unclaimed',
-        name,
-        created_at: now,
-        updated_at: now
-      }
+      api_key_id: keyDoc._id
     }
 
     let result
@@ -677,8 +677,8 @@ async function adminRoutes (fastify) {
     const skip = (page - 1) * limit
 
     const [data, total] = await Promise.all([
-      devices().find({ camera: { $exists: true } }).sort({ 'camera.created_at': -1, created_at: -1 }).skip(skip).limit(limit).toArray(),
-      devices().countDocuments({ camera: { $exists: true } })
+      devices().find({ 'capabilities.camera': { $exists: true } }).sort({ 'capabilities.camera.created_at': -1, created_at: -1 }).skip(skip).limit(limit).toArray(),
+      devices().countDocuments({ 'capabilities.camera': { $exists: true } })
     ])
 
     return {
@@ -719,7 +719,7 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } })
+    const cameraDevice = await devices().findOne({ _id: id, 'capabilities.camera': { $exists: true } })
     if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
@@ -765,20 +765,20 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } })
+    const cameraDevice = await devices().findOne({ _id: id, 'capabilities.camera': { $exists: true } })
     if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
 
     const now = new Date()
-    const updateSet = { 'camera.updated_at': now }
+    const updateSet = { 'capabilities.camera.updated_at': now }
 
     if (request.body.name !== undefined) {
-      updateSet['camera.name'] = request.body.name || cameraDevice.camera?.name || 'Camera'
+      updateSet['capabilities.camera.name'] = request.body.name || cameraDevice.capabilities?.camera?.name || 'Camera'
     }
 
     if (request.body.status !== undefined && request.body.status !== null) {
-      updateSet['camera.status'] = request.body.status
+      updateSet['capabilities.camera.status'] = request.body.status
     }
 
     const updated = await devices().findOneAndUpdate(
@@ -828,12 +828,12 @@ async function adminRoutes (fastify) {
     })
     if (!id) return
 
-    const cameraDevice = await devices().findOne({ _id: id, camera: { $exists: true } }, { projection: { _id: 1 } })
+    const cameraDevice = await devices().findOne({ _id: id, 'capabilities.camera': { $exists: true } }, { projection: { _id: 1 } })
     if (!cameraDevice) {
       return sendError(reply, 404, 'CAMERA_NOT_FOUND', 'Camera not found')
     }
 
-    await devices().updateOne({ _id: id }, { $unset: { camera: '' } })
+    await devices().updateOne({ _id: id }, { $unset: { 'capabilities.camera': '' } })
     return { success: true, id: String(id) }
   })
 
