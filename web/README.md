@@ -165,3 +165,14 @@ web/
 | [`../api/README.md`](../api/README.md) | Core API — auth, uređaji, MQTT, telemetrija |
 | [`../api/docs/FIRMWARE_README.md`](../api/docs/FIRMWARE_README.md) | M5Stack firmware arhitektura i build upute |
 | [`../api/docs/MQTT-PROTOCOL-v1.md`](../api/docs/MQTT-PROTOCOL-v1.md) | MQTT protokol v1 — topici, payloadi, ACL pravila |
+
+
+
+SMTP_HOST=smtp.monachus-informatika.hr
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=phasmida@monachus-informatika.hr
+SMTP_PASS=fh0wk1ryoe3QhC5$
+EMAIL_FROM=phasmida@monachus-informatika.hr
+CONTACT_SUPPORT_EMAIL=support@phasmida.eu
+ 

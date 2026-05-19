@@ -16,6 +16,7 @@ import UnbindDeviceModal from '../../components/UnbindDeviceModal';
 import UnclaimDeviceModal from '../../components/UnclaimDeviceModal';
 import UnassignDeviceModal from '../../components/UnassignDeviceModal';
 import RgbVerificationModal from '../../components/RgbVerificationModal';
+import VideoStreamCard from '../../components/VideoStreamCard';
 import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
@@ -952,6 +953,7 @@ export default function PhysicalDeviceDetailPage() {
   }
 
   const displayName = device.device_type;
+  const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
   const biosystemTitle = biosystem?.label || biosystem?.name || null;
   const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
     ? device.label.trim()
@@ -1028,7 +1030,21 @@ export default function PhysicalDeviceDetailPage() {
           void handleResetRgbCapability();
         }}
         isRgbResetting={isRgbResetting}
+        showHideInactiveToggle={!isCameraDevice}
+        showRgbModule={!isCameraDevice}
       />
+
+      {isCameraDevice ? (
+        <VideoStreamCard
+          deviceId={device?.id || null}
+          terrarium={{
+            label: biosystem?.label || biosystem?.name || titleLabel || 'Biosystem',
+            species: biosystem?.species || ''
+          }}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+        />
+      ) : null}
 
       {showClaimModal ? (
         <ClaimDeviceModal
@@ -1110,7 +1126,7 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      {rgbStatus === 'enabled' ? (
+      {!isCameraDevice && rgbStatus === 'enabled' ? (
         <LightingControlTabs
           deviceId={deviceId}
           authedFetch={authedFetch}
@@ -1126,24 +1142,26 @@ export default function PhysicalDeviceDetailPage() {
         />
       ) : null}
 
-      <DeviceTelemetrySection
-        visibleLatestReadings={visibleLatestReadings}
-        probeTabItems={probeTabItems}
-        activeProbeKey={activeProbeKey}
-        onProbeChange={setActiveProbeKey}
-        activeProbeEntry={activeProbeEntry}
-        activeProbeLastSeenAt={activeProbeLastSeenAt}
-        relativeTime={relativeTime}
-        formatAbsoluteTime={formatAbsoluteTime}
-        targets={targets}
-        telemetryByProbe={telemetryByProbe}
-        isLoadingChart={isLoadingChart}
-        range={range}
-        onRangeChange={setRange}
-        hideInactiveUnits={hideInactiveUnits}
-        latestReadingsCount={latestReadings.length}
-        online={online}
-      />
+      {!isCameraDevice ? (
+        <DeviceTelemetrySection
+          visibleLatestReadings={visibleLatestReadings}
+          probeTabItems={probeTabItems}
+          activeProbeKey={activeProbeKey}
+          onProbeChange={setActiveProbeKey}
+          activeProbeEntry={activeProbeEntry}
+          activeProbeLastSeenAt={activeProbeLastSeenAt}
+          relativeTime={relativeTime}
+          formatAbsoluteTime={formatAbsoluteTime}
+          targets={targets}
+          telemetryByProbe={telemetryByProbe}
+          isLoadingChart={isLoadingChart}
+          range={range}
+          onRangeChange={setRange}
+          hideInactiveUnits={hideInactiveUnits}
+          latestReadingsCount={latestReadings.length}
+          online={online}
+        />
+      ) : null}
     </div>
   );
 }

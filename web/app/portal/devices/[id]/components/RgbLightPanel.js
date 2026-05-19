@@ -328,6 +328,14 @@ function normalizeSceneId(sceneId) {
   return String(sceneId);
 }
 
+function extractApiErrorMessage(payload, fallback = 'Unknown error') {
+  const code = typeof payload?.error?.code === 'string' ? payload.error.code.trim() : '';
+  const messageFromError = typeof payload?.error?.message === 'string' ? payload.error.message.trim() : '';
+  const messageFromPayload = typeof payload?.message === 'string' ? payload.message.trim() : '';
+  const message = messageFromError || messageFromPayload || fallback;
+  return code ? `${code}: ${message}` : message;
+}
+
 function toSlotPayload(slot, overrides = {}) {
   return {
     sceneId: normalizeSceneId(slot.sceneId),
@@ -550,6 +558,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     if (!coreApiBaseUrl || scenes.length === 0 || !scheduleSlotSceneIdsKey) return;
 
     const requestedSceneIds = scheduleSlotSceneIdsKey.split(',');
+    const sceneNameById = new Map(scenes.map((scene) => [String(scene.id), scene.name || 'Scene']));
 
     if (requestedSceneIds.length === 0) return;
 
@@ -558,23 +567,30 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       setCompiledError('');
 
       const entries = await Promise.all(requestedSceneIds.map(async (sceneId) => {
+        const sceneName = sceneNameById.get(String(sceneId)) || 'Scene';
         try {
           const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/compiled`);
+          const payload = await response.json().catch(() => ({}));
           if (!response.ok) {
-            return [sceneId, null];
+            const details = extractApiErrorMessage(payload, `HTTP ${response.status}`);
+            return [sceneId, null, `${sceneName}: ${details}`];
           }
-          const payload = await response.json();
           const compiledPlan = payload?.compiledPlan;
-          return [sceneId, compiledPlan && typeof compiledPlan === 'object' ? compiledPlan : null];
+          if (compiledPlan && typeof compiledPlan === 'object') {
+            return [sceneId, compiledPlan, null];
+          }
+          return [sceneId, null, `${sceneName}: COMPILED_PLAN_MISSING: compiledPlan missing in response`];
         } catch (error) {
-          return [sceneId, null];
+          return [sceneId, null, `${sceneName}: NETWORK_ERROR: failed to fetch compiled plan`];
         }
       }));
 
       if (cancelled) return;
 
-      const nextByScene = Object.fromEntries(entries);
-      const missingCount = entries.filter(([, plan]) => !plan).length;
+      const nextByScene = Object.fromEntries(entries.map(([sceneId, plan]) => [sceneId, plan]));
+      const compileMessages = entries
+        .map(([, , errorMessage]) => errorMessage)
+        .filter((value) => typeof value === 'string' && value.length > 0);
 
       setCompiledBySceneId(prev => {
         // Remove keys that are no longer requested, merge in new results
@@ -588,7 +604,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         }
         return cleaned;
       });
-      setCompiledError(missingCount > 0 ? 'Some scene timelines are unavailable.' : '');
+      setCompiledError(compileMessages.length > 0 ? `Some scene timelines are unavailable: ${compileMessages.join(' | ')}` : '');
     };
 
     void fetchCompiled();

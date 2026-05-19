@@ -28,6 +28,8 @@ export default function DeviceDetailsSection({
   isRgbWithdrawing,
   onResetRgbCapability,
   isRgbResetting,
+  showHideInactiveToggle = true,
+  showRgbModule = true,
 }) {
   const hasDangerActions = isClaimed || canUnassign || canUnbind;
 
@@ -48,34 +50,38 @@ export default function DeviceDetailsSection({
           ) : null}
         </div>
 
-        <label className={styles.deviceHideInactiveToggle}>
-          <input
-            type="checkbox"
-            className={styles.deviceHideInactiveInput}
-            checked={hideInactiveUnits}
-            onChange={(event) => onHideInactiveToggle(event.target.checked)}
-            disabled={isHideInactiveMutating}
-          />
-          <span className={styles.deviceHideInactiveSwitch} aria-hidden="true">
-            <span className={styles.deviceHideInactiveThumb} />
-          </span>
-          <span className={styles.deviceHideInactiveTextWrap}>
-            <span className={styles.deviceHideInactiveLabel}>Hide Inactive Units</span>
-          </span>
-        </label>
+        {showHideInactiveToggle ? (
+          <label className={styles.deviceHideInactiveToggle}>
+            <input
+              type="checkbox"
+              className={styles.deviceHideInactiveInput}
+              checked={hideInactiveUnits}
+              onChange={(event) => onHideInactiveToggle(event.target.checked)}
+              disabled={isHideInactiveMutating}
+            />
+            <span className={styles.deviceHideInactiveSwitch} aria-hidden="true">
+              <span className={styles.deviceHideInactiveThumb} />
+            </span>
+            <span className={styles.deviceHideInactiveTextWrap}>
+              <span className={styles.deviceHideInactiveLabel}>Hide Inactive Units</span>
+            </span>
+          </label>
+        ) : null}
       </div>
       <div className={styles.deviceInfoCardRow}>
         <DeviceInfoCard device={device} displayName={displayName} />
       </div>
 
-      <RgbModuleCard
-        rgbStatus={rgbStatus}
-        onOpen={onOpenRgbModal}
-        onWithdraw={onWithdrawRgbVerification}
-        isWithdrawing={isRgbWithdrawing}
-        onReset={onResetRgbCapability}
-        isResetting={isRgbResetting}
-      />
+      {showRgbModule ? (
+        <RgbModuleCard
+          rgbStatus={rgbStatus}
+          onOpen={onOpenRgbModal}
+          onWithdraw={onWithdrawRgbVerification}
+          isWithdrawing={isRgbWithdrawing}
+          onReset={onResetRgbCapability}
+          isResetting={isRgbResetting}
+        />
+      ) : null}
 
       {hasDangerActions ? (
         <section className={styles.deviceDangerZone} aria-labelledby="device-danger-zone-title">

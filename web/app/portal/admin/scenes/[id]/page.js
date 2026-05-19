@@ -22,35 +22,48 @@ mode: fixed
 
 schedule:
   - at: "06:30"
-    set: { color: "#120B18", brightness: 2, fadeMs: 0 }
+    set: { color: "#120B18", brightness: 2 }
   - at: "06:40"
-    set: { color: "#2A1410", brightness: 7, fadeMs: 600000 }
+    set: { color: "#2A1410", brightness: 7 }
   - at: "06:50"
-    set: { color: "#5C2F18", brightness: 16, fadeMs: 600000 }
+    set: { color: "#5C2F18", brightness: 16 }
   - at: "07:00"
-    set: { color: "#A35A1F", brightness: 31, fadeMs: 600000 }
+    set: { color: "#A35A1F", brightness: 31 }
   - at: "07:10"
-    set: { color: "#FFD7A8", brightness: 52, fadeMs: 600000 }
+    set: { color: "#FFD7A8", brightness: 52 }
   - at: "07:20"
-    set: { color: "#FFF3D6", brightness: 74, fadeMs: 600000 }
+    set: { color: "#FFF3D6", brightness: 74 }
   - at: "09:00"
-    set: { color: "#FFF8EC", brightness: 86, fadeMs: 600000 }
+    set: { color: "#FFF8EC", brightness: 86 }
   - at: "18:30"
-    set: { color: "#FFD39A", brightness: 67, fadeMs: 600000 }
+    set: { color: "#FFD39A", brightness: 67 }
   - at: "18:40"
-    set: { color: "#FFB45C", brightness: 47, fadeMs: 600000 }
+    set: { color: "#FFB45C", brightness: 47 }
   - at: "18:50"
-    set: { color: "#9B4D1E", brightness: 28, fadeMs: 600000 }
+    set: { color: "#9B4D1E", brightness: 28 }
   - at: "19:00"
-    set: { color: "#4D2A3A", brightness: 10, fadeMs: 600000 }
+    set: { color: "#4D2A3A", brightness: 10 }
   - at: "22:30"
-    set: { color: "#1B2A56", brightness: 3, fadeMs: 600000 }
+    set: { color: "#1B2A56", brightness: 3 }
   - at: "23:30"
-    set: { color: "#000000", brightness: 0, fadeMs: 600000 }
+    set: { color: "#000000", brightness: 0 }
 `;
 
 const RUNTIME_POLL_INTERVAL_MS = 5000;
 const RUNTIME_POLL_COUNT = 6;
+
+function collectScheduleAtValues(yamlText) {
+  if (typeof yamlText !== 'string' || yamlText.length === 0) return [];
+
+  const values = [];
+  const lines = yamlText.split(/\r?\n/);
+  for (const line of lines) {
+    const match = line.match(/^\s*-\s*at:\s*(.+)$/);
+    if (!match) continue;
+    values.push(match[1]);
+  }
+  return values;
+}
 
 function targetDeviceStorageKey(sceneId) {
   return `scene-editor-target-device:${sceneId}`;
@@ -261,7 +274,18 @@ export default function PortalAdminSceneManagePage() {
       appendLog('ok', `Build ok — v${payload.version} compiled.`);
     } else {
       const firstError = payload?.compileErrors?.[0];
-      appendLog('error', `Compile failed v${payload?.version}: ${firstError?.message || 'unknown error'}`);
+      const errorMessage = firstError?.message || 'unknown error';
+      appendLog('error', `Compile failed v${payload?.version}: ${errorMessage}`);
+
+      const invalidAtMatch = /^schedule\[(\d+)\]\.at must be HH:mm$/.exec(errorMessage);
+      if (invalidAtMatch) {
+        const eventIndex = Number.parseInt(invalidAtMatch[1], 10);
+        const atValues = collectScheduleAtValues(yamlSource);
+        const rawAt = Number.isInteger(eventIndex) ? atValues[eventIndex] : undefined;
+        if (rawAt != null) {
+          appendLog('warn', `Detected raw schedule[${eventIndex}].at in editor: ${JSON.stringify(rawAt)}`);
+        }
+      }
     }
 
     setSavedYamlSource(yamlSource);
