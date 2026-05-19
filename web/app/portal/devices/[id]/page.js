@@ -22,6 +22,8 @@ import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
+import CameraQualityPanel from './components/CameraQualityPanel';
+import cameraStyles from './components/CameraQualityPanel.module.css';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
@@ -1035,15 +1037,27 @@ export default function PhysicalDeviceDetailPage() {
       />
 
       {isCameraDevice ? (
-        <VideoStreamCard
-          deviceId={device?.id || null}
-          terrarium={{
-            label: biosystem?.label || biosystem?.name || titleLabel || 'Biosystem',
-            species: biosystem?.species || ''
-          }}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-        />
+        <div className={cameraStyles.cameraDetailGrid}>
+          <div className={cameraStyles.deviceDetailVideoWrap}>
+            <VideoStreamCard
+              deviceId={device?.id || null}
+              terrarium={{
+                label: biosystem?.label || biosystem?.name || titleLabel || 'Biosystem',
+                species: biosystem?.species || ''
+              }}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+            />
+          </div>
+          <div className={cameraStyles.cameraDetailQualityWrap}>
+            <CameraQualityPanel
+              deviceId={device?.id || null}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+              isOnline={isOnline(device?.last_seen_at)}
+            />
+          </div>
+        </div>
       ) : null}
 
       {showClaimModal ? (

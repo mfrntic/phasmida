@@ -701,6 +701,170 @@ async function deviceRoutes (fastify) {
     }
   })
 
+  // POST /devices/:id/commands/set-camera-quality — adjust JPEG quality & frame size for a camera device
+  fastify.post('/:id/commands/set-camera-quality', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Adjust camera JPEG quality and frame size',
+      description: 'Dispatches a set-camera-quality command to an owned camera device. jpegQuality must be 0..63 (lower = better), frameSize must be one of 5 (QVGA), 8 (VGA), 9 (SVGA), 10 (XGA).',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the camera device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['jpegQuality', 'frameSize'],
+        additionalProperties: false,
+        properties: {
+          jpegQuality: { type: 'integer', minimum: 0, maximum: 63 },
+          frameSize: { type: 'integer', enum: [5, 8, 9, 10] }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                jpegQuality: { type: 'integer' },
+                frameSize: { type: 'integer' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (String(device.device_type || '').toLowerCase() !== 'camera') {
+      return sendError(reply, 400, 'NOT_A_CAMERA', 'Device is not a camera')
+    }
+
+    const { jpegQuality, frameSize } = request.body
+    if (!Number.isInteger(jpegQuality) || jpegQuality < 0 || jpegQuality > 63) {
+      return sendError(reply, 400, 'INVALID_JPEG_QUALITY', 'jpegQuality must be an integer in [0, 63]')
+    }
+    if (![5, 8, 9, 10].includes(frameSize)) {
+      return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const cmdId = randomUUID()
+    const params = { jpegQuality, frameSize }
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'set-camera-quality',
+          status: 'sent',
+          params,
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'set-camera-quality',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-camera-quality command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-camera-quality command')
+    }
+
+    // Best-effort: persist desired settings on the device document for UI hydration on next load.
+    try {
+      await col().updateOne(
+        { _id: device._id },
+        { $set: { 'camera.quality': { jpegQuality, frameSize, requestedAt: now } } }
+      )
+    } catch (err) {
+      fastify.log.warn({ err, device_id: device._id }, 'Failed to persist camera quality on device doc')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent',
+      params
+    }
+  })
+
+  // GET /devices/:id/commands/:cmdId — poll command ack/result status
+  fastify.get('/:id/commands/:cmdId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get status of a previously dispatched device command',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id', 'cmdId'],
+        properties: {
+          id: { type: 'string' },
+          cmdId: { type: 'string' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const entry = await fastify.mongo.db.collection('command_log').findOne(
+      { cmdId: request.params.cmdId, device_id: device._id }
+    )
+    if (!entry) {
+      return sendError(reply, 404, 'COMMAND_NOT_FOUND', 'Command not found')
+    }
+
+    return {
+      cmdId: entry.cmdId,
+      command_type: entry.command_type || null,
+      status: entry.ack_status || entry.status || 'sent',
+      issued_at: entry.issued_at || null,
+      acked_at: entry.acked_at || null,
+      params: entry.params || null,
+      result: entry.result ?? null,
+      error: entry.error ?? null
+    }
+  })
+
   // GET /devices/:id/scene-assignment — return current scene assignment for device
   fastify.get('/:id/scene-assignment', {
     preHandler: fastify.verifyUserJwt,

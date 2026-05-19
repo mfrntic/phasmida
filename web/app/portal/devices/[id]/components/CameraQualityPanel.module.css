@@ -1,0 +1,337 @@
+.cameraQualitySection {
+  margin-top: 14px;
+}
+
+.cameraQualityHeaderHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  color: var(--portal-text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cameraQualityBody {
+  display: grid;
+  gap: 14px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  background: var(--portal-surface-soft);
+}
+
+.cameraQualityError {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, #d97171 35%, var(--portal-border));
+  background: color-mix(in oklab, #d97171 10%, transparent);
+  color: #e89a9a;
+  font-size: 12px;
+}
+
+.cameraQualityPresets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cameraQualityPreset {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface);
+  color: var(--portal-text);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+
+.cameraQualityPreset:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 10%, var(--portal-surface));
+}
+
+.cameraQualityPreset:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraQualityPresetActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 16%, var(--portal-surface));
+}
+
+.cameraQualityPresetLabel {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cameraQualityPresetMeta {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.cameraQualityControlGroup {
+  display: grid;
+  gap: 6px;
+}
+
+.cameraQualityControlHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cameraQualityLabel {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.cameraQualityValue {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--portal-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.cameraQualityValueHint {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.cameraQualitySlider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    color-mix(in oklab, #35b77d 55%, transparent) 0%,
+    color-mix(in oklab, #e0a84f 55%, transparent) 55%,
+    color-mix(in oklab, #d97171 60%, transparent) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.cameraQualitySlider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cameraQualitySlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--portal-text);
+  border: 2px solid var(--portal-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.cameraQualitySlider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--portal-text);
+  border: 2px solid var(--portal-surface);
+  cursor: pointer;
+}
+
+.cameraQualityScale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  opacity: 0.75;
+}
+
+.cameraQualityFrameOptions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cameraQualityFrameOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface);
+  color: var(--portal-text);
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 130ms ease, background 130ms ease;
+}
+
+.cameraQualityFrameOption:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 34%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 8%, var(--portal-surface));
+}
+
+.cameraQualityFrameOption:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraQualityFrameOptionActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 14%, var(--portal-surface));
+}
+
+.cameraQualityFrameOptionLabel {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.cameraQualityFrameOptionDims {
+  font-size: 10px;
+  color: var(--portal-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.cameraQualityFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 6px;
+  border-top: 1px dashed var(--portal-border);
+  margin-top: 2px;
+}
+
+.cameraQualityStatus {
+  display: flex;
+  align-items: center;
+  min-height: 18px;
+  font-size: 12px;
+}
+
+.cameraQualityStatusMuted {
+  color: var(--portal-text-dim);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.cameraQualityStatusOk {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #35b77d;
+  font-weight: 600;
+}
+
+.cameraQualityStatusError {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d97171;
+  font-weight: 600;
+}
+
+.cameraQualityApplyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 48%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 18%, var(--portal-surface));
+  color: color-mix(in oklab, var(--portal-accent) 78%, #ffffff 16%);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease;
+}
+
+.cameraQualityApplyBtn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--portal-accent) 24%, var(--portal-surface));
+  border-color: color-mix(in oklab, var(--portal-accent) 66%, var(--portal-border));
+}
+
+.cameraQualityApplyBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.deviceDetailVideoWrap {
+  max-width: 560px;
+  margin-top: 16px;
+}
+
+.cameraDetailGrid {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.cameraDetailQualityWrap {
+  min-width: 0;
+}
+
+@media (min-width: 1320px) {
+  .cameraDetailGrid {
+    grid-template-columns: minmax(0, 560px) minmax(360px, 1fr);
+    align-items: start;
+    column-gap: 20px;
+  }
+
+  .deviceDetailVideoWrap {
+    margin-top: 0;
+  }
+
+  .cameraDetailQualityWrap .cameraQualitySection {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .cameraQualityPresets {
+    grid-template-columns: 1fr;
+  }
+
+  .cameraQualityFrameOptions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
