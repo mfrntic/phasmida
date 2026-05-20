@@ -145,6 +145,80 @@
   z-index: 10;
 }
 
+.viewModeTabs {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 15;
+  background: rgba(12, 16, 20, 0.88);
+  backdrop-filter: blur(8px);
+  border-radius: 10px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+}
+
+.viewModeTab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  transition: background 160ms ease, color 160ms ease;
+  cursor: pointer;
+}
+
+.viewModeTab:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.viewModeTab:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.viewModeTabActive {
+  background: color-mix(in oklab, var(--portal-accent) 82%, rgba(255, 255, 255, 0.2));
+  color: white;
+  font-weight: 600;
+}
+
+.viewModeTabActive:hover {
+  background: var(--portal-accent);
+  color: white;
+}
+
+.videoStreamWrapper {
+  width: 100%;
+}
+
+.videoStreamWrapper :global(.videoCard) {
+  border: none;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  height: auto;
+}
+
+.videoStreamWrapper :global(.videoFrame) {
+  min-height: 220px;
+  border-radius: 0;
+}
+
+.videoStreamWrapper :global(.videoFoot) {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .media {
     min-height: 178px;
@@ -174,5 +248,17 @@
   .errorMessage {
     font-size: 10px;
     padding: 6px 10px;
+  }
+
+  .viewModeTabs {
+    top: 8px;
+    left: 8px;
+    padding: 3px;
+  }
+
+  .viewModeTab {
+    font-size: 11px;
+    padding: 5px 10px;
+    gap: 4px;
   }
 }

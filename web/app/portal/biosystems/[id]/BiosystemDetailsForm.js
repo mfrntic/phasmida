@@ -79,7 +79,7 @@ function toNumberOrNull(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-export default function BiosystemDetailsForm({ biosystem, onSaved }) {
+export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice }) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
@@ -236,10 +236,12 @@ export default function BiosystemDetailsForm({ biosystem, onSaved }) {
       <div className={styles.bsBody}>
         <BiosystemHeroBanner
           biosystemId={biosystem?.id}
+          biosystem={biosystem}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
           heroImageUrl={biosystem?.hero_image_url}
           onUploadSuccess={handleHeroImageUpload}
+          cameraDevice={cameraDevice}
         />
 
         <div className={styles.probeTabs} role="tablist" aria-label="Biosystem detail tabs">

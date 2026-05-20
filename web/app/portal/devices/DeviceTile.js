@@ -1,62 +1,102 @@
 'use client';
 
 import Link from 'next/link';
-import { FiArrowRight } from 'react-icons/fi';
-import styles from '../portal.module.css';
+import { FiArrowRight, FiCamera, FiCpu, FiHardDrive } from 'react-icons/fi';
+import portalStyles from '../portal.module.css';
+import styles from './DeviceTile.module.css';
 
 export default function DeviceTile({ device, biosystemMap, isOnline, relativeTime }) {
   const online = isOnline(device.last_seen_at);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-  const displayName = device.device_type;
+  const displayName = formatDeviceType(device.device_type);
+  const { Icon: DeviceIcon, theme } = getDeviceIconAndTheme(device.device_type);
   const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
   return (
     <Link
       href={`/portal/devices/${device.id}`}
-      className={`${styles.physDeviceTile} ${online ? '' : styles.physDeviceTileOffline}`}
+      className={`${styles.tile} ${styles[`tile${theme}`]} ${online ? '' : styles.tileOffline}`}
     >
-      <header className={styles.physTileCover}>
-        <div>
-          <p className={styles.physTileLabel}>{device.label || displayName}</p>
-          {device.mac_address ? <p className={styles.physTileMac}>{device.mac_address}</p> : null}
-        </div>
-        <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
-          <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
-          {online ? 'Online' : 'Offline'}
-        </span>
-      </header>
-
-      <div className={styles.physTileBody}>
-        <div className={styles.physTileRow}>
-          <span className={styles.physTileRowLabel}>Label</span>
-          <span className={styles.physTileRowValue}>{device.label || '-'}</span>
-        </div>
-        <div className={styles.physTileRow}>
-          <span className={styles.physTileRowLabel}>Model</span>
-          <span className={styles.physTileRowValue}>{displayName}</span>
-        </div>
-        <div className={styles.physTileRow}>
-          <span className={styles.physTileRowLabel}>Biosystem</span>
-          <span className={styles.physTileRowValue}>
-            {biosystem ? biosystem.label : <em style={{ color: 'var(--portal-text-dim)' }}>Unclaimed</em>}
+      <header className={styles.cover}>
+        <div className={styles.headFull}>
+          <div className={styles.iconWrap} aria-hidden="true">
+            <DeviceIcon className={styles.icon} />
+          </div>
+          <div className={styles.titleStack}>
+            <p className={styles.label}>{device.label || displayName}</p>
+            <p className={styles.type}>{displayName}</p>
+          </div>
+          <span className={`${portalStyles.statusPill} ${online ? portalStyles.statusPillOnline : portalStyles.statusPillOffline}`}>
+            <span className={`${portalStyles.statusDot} ${online ? portalStyles.statusOnline : portalStyles.statusOffline}`} />
+            {online ? 'Online' : 'Offline'}
           </span>
         </div>
-        <div className={styles.physTileRow}>
-          <span className={styles.physTileRowLabel}>Key type</span>
-          <span className={styles.physTileRowValue}>{device.key_type}</span>
-        </div>
-        <div className={styles.physTileRow}>
-          <span className={styles.physTileRowLabel}>RGB</span>
-          <span className={styles.physTileRowValue}>{rgbStatus.replace(/_/g, ' ')}</span>
+        {device.mac_address ? (
+          <div className={styles.macRow}>
+            <span className={styles.mac}>{device.mac_address}</span>
+          </div>
+        ) : null}
+      </header>
+
+      <div className={styles.body}>
+        <div className={styles.grid}>
+          <div className={styles.gridItem}>
+            <span className={styles.gridLabel}>Biosystem</span>
+            <span className={styles.gridValue}>
+              {biosystem ? biosystem.label : <span className={styles.gridValueDim}>Unclaimed</span>}
+            </span>
+          </div>
+          <div className={styles.gridItem}>
+            <span className={styles.gridLabel}>Key</span>
+            <span className={styles.gridValue}>{device.key_type}</span>
+          </div>
+          <div className={styles.gridItem}>
+            <span className={styles.gridLabel}>RGB Status</span>
+            <span className={styles.gridValue}>{rgbStatus.replace(/_/g, ' ')}</span>
+          </div>
         </div>
       </div>
 
-      <footer className={styles.physTileFoot}>
+      <footer className={styles.footer}>
         <span>Last seen {relativeTime(device.last_seen_at)}</span>
-        <span className={styles.tileOpen}>
+        <span className={portalStyles.tileOpen}>
           Open <FiArrowRight aria-hidden="true" />
         </span>
       </footer>
     </Link>
   );
+}
+
+function getDeviceIconAndTheme(deviceType = '') {
+  const normalizedType = String(deviceType).toLowerCase().trim();
+
+  if (normalizedType.includes('camera')) {
+    return { Icon: FiCamera, theme: 'Camera' };
+  }
+
+  if (normalizedType.includes('core s3') || normalizedType.includes('core')) {
+    return { Icon: FiCpu, theme: 'Core' };
+  }
+
+  return { Icon: FiHardDrive, theme: 'Default' };
+}
+
+function formatDeviceType(deviceType = '') {
+  const normalizedType = String(deviceType).trim();
+
+  if (!normalizedType) {
+    return 'Unknown device';
+  }
+
+  return normalizedType
+    .split(/[_\s-]+/)
+    .filter(Boolean)
+    .map((segment) => {
+      if (segment.toLowerCase() === 's3') {
+        return 'S3';
+      }
+
+      return segment.charAt(0).toUpperCase() + segment.slice(1);
+    })
+    .join(' ');
 }

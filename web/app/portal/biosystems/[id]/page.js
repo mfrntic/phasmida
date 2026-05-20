@@ -529,6 +529,10 @@ export default function BiosystemDetailPage() {
 
   const visibleCombinedChartPoints = activeProbeEntries.length > 0 ? combinedChartPoints : [];
 
+  const cameraDevice = useMemo(() => {
+    return attachedDevices.find((device) => device?.device_type === 'camera');
+  }, [attachedDevices]);
+
   if (auth.isLoading || isLoading) {
     return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystem...</div>;
   }
@@ -605,6 +609,7 @@ export default function BiosystemDetailPage() {
       <BiosystemDetailsForm
         biosystem={biosystem}
         onSaved={(updated) => setBiosystem((prev) => ({ ...prev, ...updated }))}
+        cameraDevice={cameraDevice}
       />
 
       {attachedDevices

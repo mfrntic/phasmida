@@ -5,6 +5,7 @@ import Cropper from 'react-easy-crop';
 import { FiImage, FiUploadCloud, FiVideo, FiX } from 'react-icons/fi';
 import portalStyles from '../../portal.module.css';
 import PortalModalShell from '../../components/PortalModalShell';
+import VideoStreamCard from '../../components/VideoStreamCard';
 import styles from './BiosystemHeroBanner.module.css';
 import 'react-easy-crop/react-easy-crop.css';
 
@@ -72,10 +73,12 @@ function blobToBase64DataUrl(blob) {
 
 export default function BiosystemHeroBanner({
   biosystemId,
+  biosystem,
   authedFetch,
   coreApiBaseUrl,
   heroImageUrl,
   onUploadSuccess,
+  cameraDevice,
 }) {
   const fileInputRef = useRef(null);
   const [previewUrl, setPreviewUrl] = useState(heroImageUrl || '');
@@ -87,6 +90,10 @@ export default function BiosystemHeroBanner({
   const [isUploading, setIsUploading] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [viewMode, setViewMode] = useState('image');
+  const [videoRefreshSignal, setVideoRefreshSignal] = useState(0);
+
+  const hasCameraCapability = Boolean(cameraDevice);
 
   useEffect(() => {
     setPreviewUrl(heroImageUrl || '');
@@ -204,13 +211,41 @@ export default function BiosystemHeroBanner({
     }
   }, [previewUrl, biosystemId, authedFetch, coreApiBaseUrl, onUploadSuccess]);
 
+  const handleChangeViewMode = useCallback((mode) => {
+    setViewMode(mode);
+    if (mode === 'stream') {
+      setVideoRefreshSignal((prev) => prev + 1);
+    }
+  }, []);
+
   return (
     <>
       <section className={styles.banner} aria-label="Biosystem banner">
-        <div
-          className={`${styles.media} ${!previewUrl ? styles.mediaEmpty : ''}`}
-          style={previewUrl ? { backgroundImage: `url(${previewUrl})` } : undefined}
-        >
+        <div className={styles.viewModeTabs}>
+          <button
+            type="button"
+            className={`${styles.viewModeTab} ${viewMode === 'image' ? styles.viewModeTabActive : ''}`}
+            onClick={() => handleChangeViewMode('image')}
+          >
+            <FiImage aria-hidden="true" />
+            <span>Image</span>
+          </button>
+          <button
+            type="button"
+            className={`${styles.viewModeTab} ${viewMode === 'stream' ? styles.viewModeTabActive : ''}`}
+            onClick={() => handleChangeViewMode('stream')}
+            disabled={!hasCameraCapability}
+          >
+            <FiVideo aria-hidden="true" />
+            <span>Live stream</span>
+          </button>
+        </div>
+
+        {viewMode === 'image' ? (
+          <div
+            className={`${styles.media} ${!previewUrl ? styles.mediaEmpty : ''}`}
+            style={previewUrl ? { backgroundImage: `url(${previewUrl})` } : undefined}
+          >
           {!previewUrl ? (
             <div className={styles.emptyState}>
               <span className={styles.emptyIcon} aria-hidden="true"><FiImage /></span>
@@ -249,10 +284,6 @@ export default function BiosystemHeroBanner({
                 <span>{isRemoving ? 'Removing...' : 'Remove'}</span>
               </button>
             ) : null}
-            <button type="button" className={`${styles.overlayButton} ${styles.teaserButton}`} disabled aria-label="Video stream coming soon">
-              <FiVideo aria-hidden="true" />
-              <span>Video stream soon</span>
-            </button>
           </div>
 
           {uploadError && (
@@ -260,7 +291,29 @@ export default function BiosystemHeroBanner({
               {uploadError}
             </div>
           )}
-        </div>
+          </div>
+        ) : (
+          <div className={styles.videoStreamWrapper}>
+            {hasCameraCapability ? (
+              <VideoStreamCard
+                deviceId={cameraDevice.id}
+                terrarium={biosystem}
+                authedFetch={authedFetch}
+                coreApiBaseUrl={coreApiBaseUrl}
+                refreshSignal={videoRefreshSignal}
+              />
+            ) : (
+              <div className={styles.media}>
+                <div className={styles.emptyState}>
+                  <span className={styles.emptyIcon}>
+                    <FiVideo />
+                  </span>
+                  <p className={styles.instruction}>No camera device connected</p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <PortalModalShell
