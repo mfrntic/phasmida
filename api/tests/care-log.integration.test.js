@@ -273,6 +273,42 @@ test('DELETE /biosystem/:id/care-log/:entryId — deletes own entry, 204', async
   assert.equal(doc, null)
 })
 
+test('PATCH /biosystem/:id/care-log/:entryId — updates own entry, 200', async () => {
+  await createVerifiedUser('carelog8patch@test.com')
+  const token = await loginAs('carelog8patch@test.com')
+  const biosystemId = await createBiosystem(token)
+
+  const postRes = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemId}/care-log`,
+    headers: { authorization: `Bearer ${token}` },
+    payload: { tag: 'note', note: 'Original note' },
+  })
+  assert.equal(postRes.statusCode, 201)
+  const entryId = postRes.json().id
+
+  const updatedOccurredAt = new Date('2026-02-10T08:30:00.000Z').toISOString()
+  const patchRes = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${biosystemId}/care-log/${entryId}`,
+    headers: { authorization: `Bearer ${token}` },
+    payload: { tag: 'clean', note: 'Updated note', occurred_at: updatedOccurredAt },
+  })
+
+  assert.equal(patchRes.statusCode, 200)
+  const body = patchRes.json()
+  assert.equal(body.id, entryId)
+  assert.equal(body.tag, 'clean')
+  assert.equal(body.note, 'Updated note')
+  assert.equal(new Date(body.occurred_at).toISOString(), updatedOccurredAt)
+
+  const { ObjectId } = require('mongodb')
+  const doc = await app.mongo.db.collection('care_log').findOne({ _id: new ObjectId(entryId) })
+  assert.equal(doc.tag, 'clean')
+  assert.equal(doc.note, 'Updated note')
+  assert.equal(new Date(doc.occurred_at).toISOString(), updatedOccurredAt)
+})
+
 test('DELETE /biosystem/:id/care-log/:entryId — 404 for other user entry', async () => {
   await createVerifiedUser('carelog9a@test.com')
   await createVerifiedUser('carelog9b@test.com')

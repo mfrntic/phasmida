@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiClock, FiPlus, FiDroplet, FiTrash2, FiHeart, FiFileText, FiX } from 'react-icons/fi';
+import { FiClock, FiPlus, FiDroplet, FiTrash2, FiHeart, FiFileText, FiX, FiEdit2 } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { relativeTime } from '../biosystems/utils';
@@ -29,6 +29,7 @@ export default function CareLogPanel({ biosystemId }) {
   const [entries, setEntries] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
+  const [editingEntry, setEditingEntry] = useState(null);
   const [deletingEntryId, setDeletingEntryId] = useState(null);
   const inFlightRef = useRef(false);
 
@@ -56,9 +57,24 @@ export default function CareLogPanel({ biosystemId }) {
 
   const handleSuccess = useCallback((newEntry) => {
     if (newEntry && newEntry.id) {
-      setEntries((prev) => sortEntriesNewestFirst([newEntry, ...prev]).slice(0, PANEL_LIMIT));
+      setEntries((prev) => {
+        const withoutExisting = prev.filter((entry) => entry.id !== newEntry.id);
+        return sortEntriesNewestFirst([newEntry, ...withoutExisting]).slice(0, PANEL_LIMIT);
+      });
     }
+    setEditingEntry(null);
     setShowModal(false);
+  }, []);
+
+  const openCreateModal = useCallback(() => {
+    setEditingEntry(null);
+    setShowModal(true);
+  }, []);
+
+  const openEditModal = useCallback((entry) => {
+    if (!entry?.id) return;
+    setEditingEntry(entry);
+    setShowModal(true);
   }, []);
 
   const handleDeleteEntry = useCallback(async (entryId) => {
@@ -89,7 +105,7 @@ export default function CareLogPanel({ biosystemId }) {
           <button
             type="button"
             className={styles.careLogAddButton}
-            onClick={() => setShowModal(true)}
+            onClick={openCreateModal}
             disabled={!biosystemId}
             aria-label="Add care entry"
             title="Add care entry"
@@ -118,7 +134,12 @@ export default function CareLogPanel({ biosystemId }) {
               const meta = TAG_META[entry.tag] ?? TAG_META.note;
               const Icon = meta.icon;
               return (
-                <li key={entry.id} className={styles.timelineItem}>
+                <li
+                  key={entry.id}
+                  className={styles.timelineItem}
+                  onDoubleClick={() => openEditModal(entry)}
+                  title="Double click to edit"
+                >
                   <span className={styles.timelineDot} />
                   <Icon aria-hidden="true" style={{ flexShrink: 0 }} />
                   <span style={{ flex: 1 }}>
@@ -135,6 +156,15 @@ export default function CareLogPanel({ biosystemId }) {
                   <span style={{ fontSize: '11px', opacity: 0.55, flexShrink: 0 }}>
                     {relativeTime(entry.occurred_at)}
                   </span>
+                  <button
+                    type="button"
+                    className={styles.timelineDeleteButton}
+                    onClick={() => openEditModal(entry)}
+                    aria-label="Edit entry"
+                    title="Edit"
+                  >
+                    <FiEdit2 aria-hidden="true" />
+                  </button>
                   <button
                     type="button"
                     className={styles.timelineDeleteButton}
@@ -156,7 +186,11 @@ export default function CareLogPanel({ biosystemId }) {
         <AddCareEntryModal
           biosystemId={biosystemId}
           onSuccess={handleSuccess}
-          onClose={() => setShowModal(false)}
+          onClose={() => {
+            setShowModal(false);
+            setEditingEntry(null);
+          }}
+          initialEntry={editingEntry}
         />
       ) : null}
     </>

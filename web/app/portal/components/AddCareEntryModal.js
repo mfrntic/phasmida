@@ -18,16 +18,31 @@ const TAGS = [
 function nowLocalDatetime() {
   const now = new Date();
   now.setSeconds(0, 0);
-  return now.toISOString().slice(0, 16);
+  const timezoneOffsetMs = now.getTimezoneOffset() * 60 * 1000;
+  return new Date(now.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
 }
 
-export default function AddCareEntryModal({ biosystemId, onSuccess, onClose }) {
+function toLocalDatetime(isoString) {
+  if (!isoString) return nowLocalDatetime();
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return nowLocalDatetime();
+  parsed.setSeconds(0, 0);
+  const timezoneOffsetMs = parsed.getTimezoneOffset() * 60 * 1000;
+  return new Date(parsed.getTime() - timezoneOffsetMs).toISOString().slice(0, 16);
+}
+
+export default function AddCareEntryModal({ biosystemId, onSuccess, onClose, initialEntry = null }) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
+  const isEditMode = Boolean(initialEntry?.id);
 
-  const [selectedTag, setSelectedTag] = useState('feed');
-  const [note, setNote] = useState('');
-  const [occurredAt, setOccurredAt] = useState(nowLocalDatetime());
+  const [selectedTag, setSelectedTag] = useState(
+    initialEntry?.tag && TAGS.some((tag) => tag.value === initialEntry.tag)
+      ? initialEntry.tag
+      : 'feed'
+  );
+  const [note, setNote] = useState(initialEntry?.note ?? '');
+  const [occurredAt, setOccurredAt] = useState(toLocalDatetime(initialEntry?.occurred_at));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,8 +51,12 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose }) {
     setIsSubmitting(true);
     setError('');
     try {
-      const res = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/care-log`, {
-        method: 'POST',
+      const endpoint = isEditMode
+        ? `${coreApiBaseUrl}/biosystem/${biosystemId}/care-log/${initialEntry.id}`
+        : `${coreApiBaseUrl}/biosystem/${biosystemId}/care-log`;
+
+      const res = await authedFetch(endpoint, {
+        method: isEditMode ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           tag: selectedTag,
@@ -53,11 +72,11 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose }) {
       const entry = await res.json();
       onSuccess({ ...entry, id: entry.id });
     } catch {
-      setError('Network error — please try again');
+      setError(`Network error — failed to ${isEditMode ? 'update' : 'save'} entry`);
     } finally {
       setIsSubmitting(false);
     }
-  }, [authedFetch, coreApiBaseUrl, biosystemId, selectedTag, note, occurredAt, onSuccess]);
+  }, [authedFetch, coreApiBaseUrl, biosystemId, selectedTag, note, occurredAt, onSuccess, isEditMode, initialEntry?.id]);
 
   return (
     <div
@@ -77,7 +96,7 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose }) {
         }}
       >
         <header className={styles.alertsHead}>
-          <p className={styles.panelTitle}>Add care entry</p>
+          <p className={styles.panelTitle}>{isEditMode ? 'Edit care entry' : 'Add care entry'}</p>
           <button type="button" className={styles.ghostButton} onClick={onClose} aria-label="Close">
             <FiX aria-hidden="true" />
           </button>
@@ -160,7 +179,7 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose }) {
                 color: 'var(--portal-accent)',
               }}
             >
-              {isSubmitting ? 'Saving…' : 'Save entry'}
+              {isSubmitting ? (isEditMode ? 'Saving…' : 'Creating…') : (isEditMode ? 'Save changes' : 'Save entry')}
             </button>
           </div>
         </form>

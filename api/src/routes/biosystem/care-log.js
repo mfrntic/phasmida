@@ -124,6 +124,68 @@ async function careLogRoutes (fastify) {
     }
   })
 
+  // PATCH /biosystem/:id/care-log/:entryId
+  fastify.patch('/:entryId', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Update care log entry'
+    }
+  }, async (request, reply) => {
+    const owner_id = request.authUser._id
+    const biosystemId = await resolveBiosystem(request.params.id, owner_id, reply)
+    if (!biosystemId) return
+
+    if (!ObjectId.isValid(request.params.entryId)) {
+      return sendError(reply, 404, 'NOT_FOUND', 'Care log entry not found')
+    }
+
+    const { tag, note = null, occurred_at } = request.body || {}
+
+    if (!VALID_TAGS.includes(tag)) {
+      return sendError(reply, 400, 'INVALID_TAG', `tag must be one of: ${VALID_TAGS.join(', ')}`)
+    }
+
+    if (note !== null && note !== undefined) {
+      if (typeof note !== 'string') {
+        return sendError(reply, 400, 'INVALID_NOTE', 'note must be a string')
+      }
+      if (note.length > MAX_NOTE_LENGTH) {
+        return sendError(reply, 400, 'NOTE_TOO_LONG', `note must be at most ${MAX_NOTE_LENGTH} characters`)
+      }
+    }
+
+    const entryId = new ObjectId(request.params.entryId)
+    const existing = await careLog().findOne({ _id: entryId, owner_id, biosystem_id: biosystemId })
+    if (!existing) {
+      return sendError(reply, 404, 'NOT_FOUND', 'Care log entry not found')
+    }
+
+    let occurredAt = existing.occurred_at
+    if (occurred_at) {
+      const parsed = new Date(occurred_at)
+      if (!isNaN(parsed.getTime())) {
+        occurredAt = parsed
+      }
+    }
+
+    const updated = {
+      tag,
+      note: note ?? null,
+      occurred_at: occurredAt,
+      updated_at: new Date(),
+    }
+
+    await careLog().updateOne({ _id: entryId }, { $set: updated })
+
+    return {
+      id: entryId,
+      tag: updated.tag,
+      note: updated.note,
+      occurred_at: updated.occurred_at,
+    }
+  })
+
   // DELETE /biosystem/:id/care-log/:entryId
   fastify.delete('/:entryId', {
     preHandler: fastify.verifyUserJwt,
