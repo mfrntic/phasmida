@@ -8,13 +8,13 @@ export default function AboutSection() {
         <div className={styles.cardImage} style={{ minHeight: 320, backgroundImage: "url('/assets/images/founder.jpg')" }} />
         <div>
           <p className={styles.sectionLabel}>WHO WE ARE</p>
-          <h2 className={styles.sectionTitle}>A Software Studio. Run by Keepers.</h2>
+          <h2 className={styles.sectionTitle}>An enthusiast crew, not a corporation.</h2>
           <p className={styles.sectionBody}>
-            Phasmida is a small software company. We build Smart Cloud, write the firmware, design the hardware, and answer support emails ourselves. We keep terrariums and breed species - which is why we knew exactly what was missing.
+            Phasmida is a tiny passion project. We write the cloud, the firmware and the docs ourselves, in the evenings and weekends, between feedings and misting. We keep terrariums, we breed species, and we are building the tool we always wanted &mdash; in the open, with anyone who wants to join in.
           </p>
           <div style={{ marginTop: '24px' }}>
             <Button variant="ghostDark" size="md" href="/about">
-              Meet the studio
+              Meet the crew
             </Button>
           </div>
         </div>

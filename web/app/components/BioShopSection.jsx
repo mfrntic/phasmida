@@ -6,10 +6,10 @@ export default function BioShopSection({ bioProducts, homeDataAvailable }) {
     <section className={`${styles.section} ${styles.bioShopSection}`} id="bio-shop">
       <div className={styles.container}>
         <div className={styles.bioIntro}>
-          <p className={styles.sectionLabel}>BIO SUPPLIES</p>
-          <h2 className={styles.sectionTitle}>The Other Half of a Healthy Enclosure.</h2>
+          <p className={styles.sectionLabel}>BIO SUPPLIES — STUFF WE ACTUALLY USE</p>
+          <h2 className={styles.sectionTitle}>Sharing what works in our own terrariums.</h2>
           <p className={styles.sectionBody}>
-            We are building the shop alongside Smart Cloud because we want to make it easy to find the best supplies for your terrariums. We curate a selection of high-quality bio products that we trust and use ourselves - with more coming soon.
+            This is not a megastore — it is a small, honest selection of bio supplies we keep in our own enclosures. We add things slowly, only when we genuinely trust them. If you know a producer or supply we should try, write to us.
           </p>
         </div>
 
@@ -39,7 +39,7 @@ export default function BioShopSection({ bioProducts, homeDataAvailable }) {
 
         <div style={{ textAlign: 'center', marginTop: '40px' }}>
           <Button variant="primary" size="lg" href="/shop">
-            Open the shop
+            Have a look around
           </Button>
         </div>
       </div>

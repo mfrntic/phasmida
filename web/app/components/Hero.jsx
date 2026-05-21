@@ -1,14 +1,13 @@
 import Button from '@/app/components/Button';
-import ProtoModal from '@/app/components/ProtoModal';
 import styles from './Hero.module.css';
 
 export default function Hero({
   id = 'home',
-  eyebrow = 'SMART CLOUD — FOR SERIOUS KEEPERS',
-  title = 'One Smart Cloud. For Every Terrarium You Keep.',
-  subtitle = 'A software studio building the dashboard, alerts and history layer your collection deserves. Reachable from any browser or phone. Backed by our own hardware - because nobody else made it right.',
+  eyebrow = 'AN ENTHUSIAST PROJECT — A SMART CLOUD FOR EVERYONE',
+  title = 'A Smart Cloud Built by Keepers, Open to Everyone.',
+  subtitle = 'We are a small crew of terrarium nerds and developers building a friendly, open cloud for every keeper — hobbyist, breeder, classroom or tinkerer. Free API keys to get you started. All we ask is a hello.',
   primaryCta = { label: 'Explore Smart Cloud', href: '/smartcloud' },
-  secondaryCta = { label: 'Shop Bio & Smart Products', href: '/shop' },
+  secondaryCta = { label: 'Get a Free API Key', href: '/register' },
 }) {
   return (
     <section className={styles.hero} id={id}>
@@ -26,12 +25,9 @@ export default function Hero({
                 </Button>
               )}
               {secondaryCta && (
-                <ProtoModal
-                  label={secondaryCta.label}
-                  target={secondaryCta.target}
-                  variant="ghostLight"
-                  size="lg"
-                />
+                <Button variant="ghostLight" size="lg" href={secondaryCta.href}>
+                  {secondaryCta.label}
+                </Button>
               )}
             </div>
           )}

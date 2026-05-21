@@ -6,10 +6,10 @@ export default function WhyBuiltSection() {
     <section className={`${styles.section} ${styles.sectionAlt}`}>
       <div className={`${styles.container} ${styles.split}`}>
         <div>
-          <p className={styles.sectionLabel}>WHY WE BUILT THIS</p>
-          <h2 className={styles.sectionTitle}>Precise Readings. Live View. From Anywhere.</h2>
+          <p className={styles.sectionLabel}>WHY WE BUILD THIS</p>
+          <h2 className={styles.sectionTitle}>Built with passion, shared with everyone.</h2>
           <p className={styles.sectionBody}>
-            We wanted to know what is actually happening inside our bioactive setups &mdash; exact temperature, exact humidity &mdash; and see it from wherever we are. That is the whole idea. Smart Cloud makes it work.
+            We started Phasmida because we wanted to know what was really going on inside our own bioactive setups &mdash; exact temperature, exact humidity, from wherever we are. Then we thought: why keep it to ourselves? Smart Cloud is our love letter to the hobby, and you are invited in.
           </p>
           <div style={{ marginTop: '32px' }}>
             <Button variant="ghostDark" size="md" href="/smartcloud">

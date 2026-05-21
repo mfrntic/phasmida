@@ -27,10 +27,10 @@ export default function HardwareSection({ products, homeDataAvailable }) {
   return (
     <section className={`${styles.section} ${styles.sectionDark}`} id="shop">
       <div className={styles.container}>
-        <p className={styles.sectionLabel}>THE HARDWARE</p>
-        <h2 className={styles.sectionTitle}>Devices That Speak Smart Cloud Out of the Box.</h2>
+        <p className={styles.sectionLabel}>THE HARDWARE — BYOH FRIENDLY</p>
+        <h2 className={styles.sectionTitle}>Bring Your Own Hardware. Or Tinker With Ours.</h2>
         <p className={styles.sectionBody}>
-          We are a software studio first - but we make our own sensors and controllers because nobody else built them right for terrariums. Pre-release waitlist is open.
+          Smart Cloud is designed to play nicely with what you already have. We also tinker on our own sensors and controllers — sharing what we build, learning as we go. Nothing here is a finished product line; it is a workbench you are welcome to join.
         </p>
         {featuredProducts.length > 0 ? (
           <div className={styles.grid4}>
@@ -54,7 +54,7 @@ export default function HardwareSection({ products, homeDataAvailable }) {
         )}
         <div style={{ textAlign: 'center', marginTop: '40px' }}>
           <Button variant="ghostLight" size="lg" href="/shop">
-            See all devices
+            Peek at what we&apos;re tinkering with
           </Button>
         </div>
       </div>

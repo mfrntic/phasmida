@@ -34,7 +34,7 @@ export default function AudienceSection() {
     <section className={`${page.section} ${page.developersSection}`} id="who-it-is-for">
       <div className={page.container}>
         <p className={page.sectionLabel}>Who it&apos;s for</p>
-        <h2 className={page.sectionTitle}>Smart Cloud fits where you are.</h2>
+        <h2 className={page.sectionTitle}>A cloud for everyone who loves the hobby.</h2>
         <div className={s.grid}>
           {cards.map((card) => (
             <article className={s.card} key={card.tag}>

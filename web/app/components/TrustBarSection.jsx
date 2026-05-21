@@ -32,10 +32,10 @@ const IconChat = () => (
 );
 
 const defaultItems = [
-  { icon: <IconEU />, title: 'Made in the EU', body: 'Designed, assembled and shipped from within the EU.' },
-  { icon: <IconFirmware />, title: 'Phasmida firmware', body: 'Our own software. No third-party cloud lock-in.' },
-  { icon: <IconCheck />, title: 'Tested before shipping', body: 'Each device runs through our bench before it leaves.' },
-  { icon: <IconChat />, title: 'Talk to the makers', body: 'Support replies come from the people who built it.' },
+  { icon: <IconEU />, title: 'Built in the EU, by hand', body: 'Designed and tinkered on from a small workshop in the EU.' },
+  { icon: <IconFirmware />, title: 'Our own cloud & firmware', body: 'Open by design. No third-party lock-in, no dark patterns.' },
+  { icon: <IconCheck />, title: 'Free API keys to start', body: 'Hobbyists, students and partners welcome. Just say hi.' },
+  { icon: <IconChat />, title: 'Talk to the humans', body: 'Replies come from the people actually building it.' },
 ];
 
 export default function TrustBarSection({ items = defaultItems, interval = 5000 }) {
