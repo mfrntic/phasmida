@@ -38,17 +38,15 @@ export default function BlogPostDetail({ post, prevPost, nextPost }) {
 
         {(prevPost || nextPost) && (
           <nav className={styles.detailNav}>
-            <div className={styles.navTitle}>More Articles</div>
+            <div className={styles.navTitle}>Continue reading</div>
             <div className={styles.navGrid}>
               {prevPost && (
                 <Link href={`/blog/${prevPost.slug}`} className={styles.navCard}>
-                  <span className={styles.navCardLabel}>← Previous Article</span>
                   <span className={styles.navCardTitle}>{prevPost.title}</span>
                 </Link>
               )}
               {nextPost && (
                 <Link href={`/blog/${nextPost.slug}`} className={styles.navCard}>
-                  <span className={styles.navCardLabel}>Next Article →</span>
                   <span className={styles.navCardTitle}>{nextPost.title}</span>
                 </Link>
               )}

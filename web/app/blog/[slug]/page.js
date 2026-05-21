@@ -37,15 +37,32 @@ async function getRelatedPosts(post) {
 
     const data = await res.json();
     const allPosts = Array.isArray(data.data) ? data.data : [];
+    const publishedPosts = allPosts.filter((candidate) => {
+      if (!candidate || candidate._id === post._id) {
+        return false;
+      }
+
+      return candidate.published === true || candidate.status === 'published';
+    });
 
     // Sort by date descending
-    const sorted = allPosts.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+    const sorted = publishedPosts.sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
 
     // Find current post index
     const currentIndex = sorted.findIndex((p) => p._id === post._id);
 
     if (currentIndex === -1) {
-      return { prev: null, next: null };
+      const combined = [...publishedPosts, post].sort((a, b) => new Date(b.publishedAt) - new Date(a.publishedAt));
+      const combinedIndex = combined.findIndex((p) => p._id === post._id);
+
+      if (combinedIndex === -1) {
+        return { prev: null, next: null };
+      }
+
+      return {
+        prev: combinedIndex > 0 ? combined[combinedIndex - 1] : null,
+        next: combinedIndex < combined.length - 1 ? combined[combinedIndex + 1] : null,
+      };
     }
 
     return {

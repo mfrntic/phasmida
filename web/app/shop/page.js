@@ -3,6 +3,7 @@ import Footer from '@/app/components/Footer';
 import PageHero from '@/app/components/PageHero';
 import { getDatabase } from '@/lib/mongo';
 import ProductItem from './ProductItem';
+import ShopDisclaimer from './ShopDisclaimer';
 import styles from './page.module.css';
 
 export const metadata = {
@@ -41,6 +42,8 @@ export default async function ShopPage() {
       />
       <main className={styles.main}>
         <div className={styles.container}>
+          <ShopDisclaimer />
+
           {smartComponents.length > 0 && (
             <section className={styles.category}>
               <h2 className={styles.categoryTitle}>Smart Components</h2>

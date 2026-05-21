@@ -27,7 +27,7 @@ export default function ApiKeysTable({
   const [openMenuId, setOpenMenuId] = useState(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const menuRef = useRef(null);
-  const triggerRefs = useRef(new Map());
+  const openMenuTriggerRef = useRef(null);
 
   useEffect(() => {
     if (!openMenuId) {
@@ -35,7 +35,7 @@ export default function ApiKeysTable({
     }
 
     function handlePointerDown(event) {
-      const triggerElement = triggerRefs.current.get(openMenuId);
+      const triggerElement = openMenuTriggerRef.current;
       if (menuRef.current?.contains(event.target) || triggerElement?.contains(event.target)) {
         return;
       }
@@ -65,21 +65,13 @@ export default function ApiKeysTable({
     };
   }, [openMenuId]);
 
-  function setTriggerRef(itemId, element) {
-    if (!element) {
-      triggerRefs.current.delete(itemId);
-      return;
-    }
-    triggerRefs.current.set(itemId, element);
-  }
-
-  function toggleActionMenu(itemId) {
+  function toggleActionMenu(itemId, triggerElement) {
     if (openMenuId === itemId) {
+      openMenuTriggerRef.current = null;
       setOpenMenuId(null);
       return;
     }
 
-    const triggerElement = triggerRefs.current.get(itemId);
     if (!triggerElement) {
       return;
     }
@@ -96,6 +88,7 @@ export default function ApiKeysTable({
       top: rect.bottom + 6,
       left,
     });
+    openMenuTriggerRef.current = triggerElement;
     setOpenMenuId(itemId);
   }
 
@@ -223,8 +216,7 @@ export default function ApiKeysTable({
                 aria-label="Open actions menu"
                 aria-expanded={openMenuId === item.id}
                 disabled={!hasAnyAction(item)}
-                onClick={() => toggleActionMenu(item.id)}
-                ref={(element) => setTriggerRef(item.id, element)}
+                onClick={(event) => toggleActionMenu(item.id, event.currentTarget)}
               >
                 <FiMoreHorizontal aria-hidden="true" />
               </button>
@@ -278,8 +270,7 @@ export default function ApiKeysTable({
                     className={styles.actionMenuTriggerPlain}
                     aria-label="Open actions menu"
                     aria-expanded={openMenuId === item.id}
-                    onClick={() => toggleActionMenu(item.id)}
-                    ref={(element) => setTriggerRef(item.id, element)}
+                    onClick={(event) => toggleActionMenu(item.id, event.currentTarget)}
                   >
                     <FiMoreHorizontal aria-hidden="true" />
                   </button>

@@ -8,13 +8,29 @@ export default function BlogPageContent({ initialPosts, categories }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
 
+  const availableCategories = useMemo(() => {
+    const slugsInPosts = new Set(
+      (Array.isArray(initialPosts) ? initialPosts : [])
+        .map((post) => String(post?.category || '').trim())
+        .filter(Boolean)
+    );
+
+    return (Array.isArray(categories) ? categories : []).filter((category) => slugsInPosts.has(category.slug));
+  }, [initialPosts, categories]);
+
+  const showCategoryTabs = availableCategories.length > 1;
+  const safeActiveCategory =
+    activeCategory !== 'all' && !availableCategories.some((category) => category.slug === activeCategory)
+      ? 'all'
+      : activeCategory;
+
   // Filter posts based on search and category
   const filteredPosts = useMemo(() => {
     let filtered = initialPosts;
 
     // Filter by category
-    if (activeCategory !== 'all') {
-      filtered = filtered.filter((post) => post.category === activeCategory);
+    if (safeActiveCategory !== 'all') {
+      filtered = filtered.filter((post) => post.category === safeActiveCategory);
     }
 
     // Filter by search query
@@ -29,7 +45,7 @@ export default function BlogPageContent({ initialPosts, categories }) {
     }
 
     return filtered;
-  }, [initialPosts, searchQuery, activeCategory]);
+  }, [initialPosts, searchQuery, safeActiveCategory]);
 
   const hasResults = filteredPosts.length > 0;
 
@@ -49,32 +65,34 @@ export default function BlogPageContent({ initialPosts, categories }) {
       </div>
 
       {/* Category Tabs */}
-      <div className={styles.categoryTabs}>
-        <button
-          className={`${styles.categoryTab} ${activeCategory === 'all' ? styles.active : ''} ${styles.categoryTabAll}`}
-          onClick={() => setActiveCategory('all')}
-        >
-          All articles
-        </button>
-        {categories.map((cat) => (
+      {showCategoryTabs && (
+        <div className={styles.categoryTabs}>
           <button
-            key={cat.slug}
-            className={`${styles.categoryTab} ${activeCategory === cat.slug ? styles.active : ''}`}
-            onClick={() => setActiveCategory(cat.slug)}
+            className={`${styles.categoryTab} ${safeActiveCategory === 'all' ? styles.active : ''} ${styles.categoryTabAll}`}
+            onClick={() => setActiveCategory('all')}
           >
-            {cat.name}
+            All articles
           </button>
-        ))}
-      </div>
+          {availableCategories.map((cat) => (
+            <button
+              key={cat.slug}
+              className={`${styles.categoryTab} ${safeActiveCategory === cat.slug ? styles.active : ''}`}
+              onClick={() => setActiveCategory(cat.slug)}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* All Posts Grid */}
       <section className={styles.allPostsSection}>
-        {searchQuery || activeCategory !== 'all' ? (
+        {searchQuery || safeActiveCategory !== 'all' ? (
           <> 
             <h2 className={styles.allPostsTitle}>
               {searchQuery
                 ? `Search results for "${searchQuery}"`
-                : categories.find((c) => c.slug === activeCategory)?.name || 'Articles'}
+                : availableCategories.find((c) => c.slug === safeActiveCategory)?.name || 'Articles'}
             </h2>
           </>
         ) : (
