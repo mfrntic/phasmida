@@ -1,5 +1,6 @@
 import { Cinzel } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
+import ClarityInit from "@/app/components/ClarityInit";
 import "./globals.css";
 
 const cinzel = Cinzel({
@@ -16,6 +17,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={cinzel.variable}>
       <body>
+        <ClarityInit />
         <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
