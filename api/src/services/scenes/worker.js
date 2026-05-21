@@ -106,9 +106,10 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       for (const deviceIdStr of allDeviceIds) {
         const assignment = assignmentByDevice.get(deviceIdStr) || null
         const scheduleDoc = scheduleByDevice.get(deviceIdStr) || null
+        const hasEnabledScheduleSlots = Boolean(scheduleDoc?.slots?.some((slot) => slot?.enabled))
 
         // Resolve active slot (user schedule has priority over assignment)
-        const activeSlot = scheduleDoc ? await resolveActiveSlot(scheduleDoc, now) : null
+        const activeSlot = hasEnabledScheduleSlots ? await resolveActiveSlot(scheduleDoc, now) : null
 
         if (activeSlot) {
           // Use schedule slot — synthesize a virtual assignment-like object
@@ -121,6 +122,9 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             enabled: true
           }
           await processAssignment(virtualAssignment, now, activeSlot.slotId)
+        } else if (hasEnabledScheduleSlots) {
+          // Schedule exists but nothing is active now -> force device OFF.
+          await processScheduleOff(scheduleDoc.deviceId || assignment?.deviceId, now)
         } else if (assignment) {
           await processAssignment(assignment, now, null)
         }
@@ -360,6 +364,149 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
           lastTickAt: now,
           lastDesiredState: desired,
           lastSentState: desired,
+          lastCommandAt: now,
+          lastCmdId: cmdId,
+          lastError: null
+        }
+      },
+      { upsert: true }
+    )
+  }
+
+  async function processScheduleOff (deviceId, now) {
+    if (!deviceId) return
+
+    const runtimeCol = db.collection('scene_runtime')
+    const offState = {
+      color: '#000000',
+      brightness: 0,
+      fadeMs: 0
+    }
+
+    const runtime = await runtimeCol.findOne({ deviceId })
+    const statusDoc = await db.collection('device_status').findOne(
+      { device_id: deviceId },
+      { projection: { online: 1 } }
+    )
+    const online = statusDoc?.online === true
+
+    if (!online) {
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            activeSlotId: null,
+            lastTickAt: now,
+            lastDesiredState: offState,
+            lastError: null,
+            // Device is offline so keep dispatch markers cleared.
+            lastSentState: null,
+            lastCommandAt: null,
+            lastCmdId: null
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
+
+    const shouldSend = !sameState(runtime?.lastSentState, offState)
+    const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
+
+    if (!shouldSend && !shouldRefresh) {
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            activeSlotId: null,
+            lastTickAt: now,
+            lastDesiredState: offState,
+            lastError: null
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
+
+    const device = await db.collection('devices').findOne({ _id: deviceId }, { projection: { mac_address: 1 } })
+    const slug = normalizeMacToSlug(device?.mac_address)
+
+    if (!slug) {
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            activeSlotId: null,
+            lastTickAt: now,
+            lastDesiredState: offState,
+            lastError: 'DEVICE_SLUG_INVALID'
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
+
+    const cmdId = randomUUID()
+    const command = {
+      cmdId,
+      type: 'set-light',
+      issuedAt: now.getTime(),
+      ttlMs: 30000,
+      params: {
+        targetColor: '#000000',
+        brightness: 0,
+        fadeMs: 0,
+        holdMs: 0
+      }
+    }
+
+    await db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: deviceId,
+          cmdId,
+          command_type: 'set-light',
+          status: 'sent',
+          issued_at: now
+        }
+      },
+      { upsert: true }
+    )
+
+    try {
+      mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            activeSlotId: null,
+            lastTickAt: now,
+            lastDesiredState: offState,
+            lastError: `COMMAND_DISPATCH_FAILED: ${err.message}`
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
+
+    await runtimeCol.updateOne(
+      { deviceId },
+      {
+        $set: {
+          deviceId,
+          activeSlotId: null,
+          lastTickAt: now,
+          lastDesiredState: offState,
+          lastSentState: offState,
           lastCommandAt: now,
           lastCmdId: cmdId,
           lastError: null

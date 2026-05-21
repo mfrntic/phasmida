@@ -20,6 +20,98 @@ function minuteFromHhMm(value) {
   return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10);
 }
 
+function minuteToHhMm(minute) {
+  const safeMinute = ((Math.floor(Number(minute) || 0) % 1440) + 1440) % 1440;
+  const hour = Math.floor(safeMinute / 60);
+  const min = safeMinute % 60;
+  return `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function deriveSlotBoundsFromCompiledPlan(compiledPlan) {
+  const resolvedEvents = Array.isArray(compiledPlan?.resolvedEvents)
+    ? compiledPlan.resolvedEvents
+    : [];
+
+  // Prefer original YAML order using compiler event IDs (evt_0001, evt_0002...).
+  const yamlOrderedEvents = resolvedEvents
+    .map((event) => {
+      const idMatch = /^evt_(\d+)$/.exec(String(event?.eventId || ''));
+      if (!idMatch) return null;
+      return {
+        order: Number.parseInt(idMatch[1], 10),
+        rawTime: typeof event?.origin?.raw === 'string' ? event.origin.raw : null,
+        minute: Number(event?.resolvedMinute ?? event?.minute),
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.order - b.order);
+
+  if (yamlOrderedEvents.length > 0) {
+    const first = yamlOrderedEvents[0];
+    const last = yamlOrderedEvents[yamlOrderedEvents.length - 1];
+
+    const startTime = typeof first.rawTime === 'string' && HH_MM_RE.test(first.rawTime)
+      ? first.rawTime
+      : (Number.isFinite(first.minute) ? minuteToHhMm(first.minute) : null);
+    const endTime = typeof last.rawTime === 'string' && HH_MM_RE.test(last.rawTime)
+      ? last.rawTime
+      : (Number.isFinite(last.minute) ? minuteToHhMm(last.minute) : null);
+
+    if (startTime && endTime && startTime !== endTime) {
+      return { startTime, endTime };
+    }
+  }
+
+  // Legacy fallback if compiler metadata is unavailable.
+  const fallbackMinutes = resolvedEvents
+    .map((event) => Number(event?.resolvedMinute ?? event?.minute))
+    .filter((minute) => Number.isFinite(minute))
+    .map((minute) => ((Math.floor(minute) % 1440) + 1440) % 1440);
+
+  if (fallbackMinutes.length > 0) {
+    const startMinute = Math.min(...fallbackMinutes);
+    const endMinute = Math.max(...fallbackMinutes);
+
+    if (startMinute !== endMinute) {
+      return {
+        startTime: minuteToHhMm(startMinute),
+        endTime: minuteToHhMm(endMinute),
+      };
+    }
+  }
+
+  return null;
+}
+
+async function buildDefaultSlotBodyFromScene({ sceneId, authedFetch, coreApiBaseUrl }) {
+  const fallback = {
+    sceneId,
+    startTime: ALL_DAY_START,
+    endTime: ALL_DAY_END,
+    days: [...ALL_DAYS],
+    enabled: true,
+  };
+
+  const normalizedSceneId = normalizeSceneId(sceneId);
+  if (!normalizedSceneId || !coreApiBaseUrl) return fallback;
+
+  try {
+    const response = await authedFetch(`${coreApiBaseUrl}/scenes/${normalizedSceneId}/compiled`);
+    if (!response.ok) return fallback;
+
+    const payload = await response.json().catch(() => ({}));
+    const bounds = deriveSlotBoundsFromCompiledPlan(payload?.compiledPlan);
+    if (!bounds) return fallback;
+
+    return {
+      ...fallback,
+      ...bounds,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 function safeTimezone(timezone) {
   return typeof timezone === 'string' && timezone.trim().length > 0 ? timezone.trim() : 'UTC';
 }
@@ -499,13 +591,11 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
             : [];
 
           if (list.length > 0 && slots.length === 0) {
-            const defaultBody = {
+            const defaultBody = await buildDefaultSlotBodyFromScene({
               sceneId: list[0].id,
-              startTime: ALL_DAY_START,
-              endTime: ALL_DAY_END,
-              days: [...ALL_DAYS],
-              enabled: true,
-            };
+              authedFetch,
+              coreApiBaseUrl,
+            });
             const createDefaultResponse = await authedFetch(
               `${coreApiBaseUrl}/devices/${deviceId}/scene-schedule/slots`,
               {
@@ -612,7 +702,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     return () => {
       cancelled = true;
     };
-  }, [authedFetch, coreApiBaseUrl, scenes.length, scheduleSlotSceneIdsKey]);
+  }, [authedFetch, coreApiBaseUrl, scenes, scheduleSlotSceneIdsKey]);
 
   const persistSlot = useCallback(async (slotId, data) => {
     const response = await authedFetch(
@@ -679,19 +769,50 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     });
   }, [scenes, scheduleAutoSave]);
 
+  const handleSceneChange = useCallback(async (slotId, nextSceneId) => {
+    const normalizedSceneId = normalizeSceneId(nextSceneId);
+    if (!normalizedSceneId) return;
+
+    const scene = scenes.find((item) => String(item.id) === String(normalizedSceneId));
+    const patch = {
+      sceneId: normalizedSceneId,
+      ...(scene?.timezone ? { timezone: scene.timezone } : {}),
+    };
+
+    try {
+      const defaults = await buildDefaultSlotBodyFromScene({
+        sceneId: normalizedSceneId,
+        authedFetch,
+        coreApiBaseUrl,
+      });
+      updateRow(slotId, {
+        ...patch,
+        startTime: defaults.startTime,
+        endTime: defaults.endTime,
+      });
+    } catch {
+      updateRow(slotId, patch);
+    }
+  }, [authedFetch, coreApiBaseUrl, scenes, updateRow]);
+
   const handleAddRow = useCallback(async () => {
     if (scenes.length === 0) return;
     setScheduleError('');
     setPendingRowId('__new__');
     try {
-      // Default new row: first scene, all-day, all days, enabled.
-      const body = {
-        sceneId: scenes[0].id,
-        startTime: ALL_DAY_START,
-        endTime: ALL_DAY_END,
-        days: [...ALL_DAYS],
-        enabled: true,
-      };
+      const usedSceneIds = new Set(scheduleSlots.map((slot) => normalizeSceneId(slot.sceneId)));
+      const preferredScene = scenes.find((scene) => !usedSceneIds.has(normalizeSceneId(scene.id))) || scenes[0];
+      const sceneId = normalizeSceneId(preferredScene?.id);
+      if (!sceneId) {
+        setScheduleError('No active scenes available');
+        return;
+      }
+
+      const body = await buildDefaultSlotBodyFromScene({
+        sceneId,
+        authedFetch,
+        coreApiBaseUrl,
+      });
       const response = await authedFetch(
         `${coreApiBaseUrl}/devices/${deviceId}/scene-schedule/slots`,
         {
@@ -712,7 +833,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     } finally {
       setPendingRowId(null);
     }
-  }, [authedFetch, coreApiBaseUrl, deviceId, scenes]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, scenes, scheduleSlots]);
 
   const handleDeleteRow = useCallback(async (slotId) => {
     if (scheduleSlots.length <= 1) return;
@@ -962,7 +1083,6 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
           <ul className={styles.rgbSceneList}>
             {scheduleSlots.map(slot => {
               const activeNow = isActive && isSlotActiveNow(slot);
-              const timesDisabled = isSingleRow;
               return (
                 <li
                   key={slot.slotId}
@@ -971,7 +1091,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
                   <select
                     className={styles.rgbSceneRowSelect}
                     value={String(slot.sceneId ?? scenes[0]?.id ?? '')}
-                    onChange={(e) => updateRow(slot.slotId, { sceneId: e.target.value })}
+                    onChange={(e) => { void handleSceneChange(slot.slotId, e.target.value); }}
                     disabled={pendingRowId === slot.slotId}
                     aria-label="Scene"
                   >
@@ -980,30 +1100,24 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
                     ))}
                   </select>
 
-                  {timesDisabled ? (
-                    <span className={styles.rgbSceneRowAlways} aria-label="All day">All day</span>
-                  ) : (
-                    <>
-                      <input
-                        type="time"
-                        className={styles.rgbSceneRowTime}
-                        value={slot.startTime}
-                        onChange={(e) => updateRow(slot.slotId, { startTime: e.target.value })}
-                        disabled={pendingRowId === slot.slotId}
-                        aria-label="From"
-                      />
-                      <input
-                        type="time"
-                        className={styles.rgbSceneRowTime}
-                        value={slot.endTime}
-                        onChange={(e) => updateRow(slot.slotId, { endTime: e.target.value })}
-                        disabled={pendingRowId === slot.slotId}
-                        aria-label="Until"
-                      />
-                    </>
-                  )}
-
-                  {timesDisabled ? <span /> : null /* keep grid alignment */}
+                  <>
+                    <input
+                      type="time"
+                      className={styles.rgbSceneRowTime}
+                      value={slot.startTime}
+                      onChange={(e) => updateRow(slot.slotId, { startTime: e.target.value })}
+                      disabled={pendingRowId === slot.slotId}
+                      aria-label="From"
+                    />
+                    <input
+                      type="time"
+                      className={styles.rgbSceneRowTime}
+                      value={slot.endTime}
+                      onChange={(e) => updateRow(slot.slotId, { endTime: e.target.value })}
+                      disabled={pendingRowId === slot.slotId}
+                      aria-label="Until"
+                    />
+                  </>
 
                   <button
                     type="button"
