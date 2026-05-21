@@ -20,6 +20,7 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
   const navItems = [
     { href: '/portal', label: 'Dashboard', icon: FiGrid },
     { href: '/portal/biosystems', label: 'My Biosystems', icon: FiFeather },
+    { href: '/portal/gallery', label: 'Gallery', icon: FiGrid },
     { href: '/portal/devices', label: 'My Devices', icon: FiMonitor },
     { href: '/portal/profile', label: 'My Profile', icon: FiUser },
     { href: '/portal/api-keys', label: 'API Keys', icon: FiKey },

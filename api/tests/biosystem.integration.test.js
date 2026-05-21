@@ -475,6 +475,125 @@ test('DELETE /biosystem/:id/hero-image removes hero image', async () => {
   assert.equal(get.json().hero_image_url, null)
 })
 
+test('PATCH /biosystem/:id can enable public sharing with stable slug', async () => {
+  await createVerifiedUser('biosystem-share-owner@example.com', 'user')
+  const userToken = await loginAs('biosystem-share-owner@example.com')
+
+  const create = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Shared Forest Terrarium' }
+  })
+  assert.equal(create.statusCode, 201)
+  const biosystemId = create.json().id
+
+  const enablePublic = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      is_public: true,
+      public_author_name: 'Forest Keeper'
+    }
+  })
+
+  assert.equal(enablePublic.statusCode, 200)
+  const updated = enablePublic.json()
+  assert.equal(updated.is_public, true)
+  assert.ok(updated.public_slug)
+  assert.equal(updated.public_author_name, 'Forest Keeper')
+  assert.ok(updated.shared_at)
+
+  const disablePublic = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { is_public: false }
+  })
+  assert.equal(disablePublic.statusCode, 200)
+  assert.equal(disablePublic.json().is_public, false)
+  assert.equal(disablePublic.json().shared_at, null)
+  assert.equal(disablePublic.json().public_slug, updated.public_slug)
+
+  const reEnable = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${biosystemId}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { is_public: true }
+  })
+  assert.equal(reEnable.statusCode, 200)
+  assert.equal(reEnable.json().public_slug, updated.public_slug)
+})
+
+test('GET /biosystem/gallery and /biosystem/gallery/:slug require auth and expose only public biosystems', async () => {
+  await createVerifiedUser('biosystem-gallery-user-a@example.com', 'user')
+  await createVerifiedUser('biosystem-gallery-user-b@example.com', 'user')
+
+  const userAToken = await loginAs('biosystem-gallery-user-a@example.com')
+  const userBToken = await loginAs('biosystem-gallery-user-b@example.com')
+
+  const publicCreate = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userAToken}` },
+    payload: { label: 'Open Canopy', description: 'Public setup' }
+  })
+  const privateCreate = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userBToken}` },
+    payload: { label: 'Private Moss' }
+  })
+
+  assert.equal(publicCreate.statusCode, 201)
+  assert.equal(privateCreate.statusCode, 201)
+
+  const makePublic = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${publicCreate.json().id}`,
+    headers: { authorization: `Bearer ${userAToken}` },
+    payload: { is_public: true, public_author_name: 'Author A' }
+  })
+  assert.equal(makePublic.statusCode, 200)
+  const publicSlug = makePublic.json().public_slug
+
+  const noAuthList = await app.inject({
+    method: 'GET',
+    url: '/biosystem/gallery'
+  })
+  assert.equal(noAuthList.statusCode, 401)
+
+  const listPublic = await app.inject({
+    method: 'GET',
+    url: '/biosystem/gallery',
+    headers: { authorization: `Bearer ${userAToken}` }
+  })
+  assert.equal(listPublic.statusCode, 200)
+
+  const listPayload = listPublic.json()
+  assert.ok(Array.isArray(listPayload.items))
+  const found = listPayload.items.find(item => item.public_slug === publicSlug)
+  assert.ok(found)
+  assert.equal(found.label, 'Open Canopy')
+
+  const detailPublic = await app.inject({
+    method: 'GET',
+    url: `/biosystem/gallery/${publicSlug}`,
+    headers: { authorization: `Bearer ${userAToken}` }
+  })
+  assert.equal(detailPublic.statusCode, 200)
+  assert.equal(detailPublic.json().label, 'Open Canopy')
+  assert.equal(detailPublic.json().public_author_name, 'Author A')
+
+  const privateBySlug = await app.inject({
+    method: 'GET',
+    url: '/biosystem/gallery/private-moss',
+    headers: { authorization: `Bearer ${userAToken}` }
+  })
+  assert.equal(privateBySlug.statusCode, 404)
+})
+
 test('/biosystem routes require JWT authentication', async () => {
   const noAuthList = await app.inject({ method: 'GET', url: '/biosystem' })
   assert.equal(noAuthList.statusCode, 401)

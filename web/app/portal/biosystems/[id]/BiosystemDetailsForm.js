@@ -60,6 +60,8 @@ function buildInitialState(biosystem) {
     speciesList: parseSpecies(biosystem?.species),
     biosystem_type: biosystem?.biosystem_type || '',
     description: biosystem?.description || '',
+    is_public: biosystem?.is_public === true,
+    public_author_name: biosystem?.public_author_name || '',
     targets: Array.isArray(biosystem?.targets)
       ? biosystem.targets.map((t) => ({
         metric: t.metric ?? '',
@@ -196,6 +198,8 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
       species: speciesArrayToString(speciesList) || null,
       biosystem_type: form.biosystem_type || null,
       description: form.description.trim() || null,
+      is_public: form.is_public === true,
+      public_author_name: form.public_author_name.trim() || null,
       targets: cleanedTargets,
     };
 
@@ -230,6 +234,10 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
   const availablePresets = TARGET_PRESETS.filter(
     (p) => !form.targets.some((t) => t.metric === p.metric)
   );
+
+  const publicUrl = biosystem?.public_slug && typeof window !== 'undefined'
+    ? `${window.location.origin}/portal/gallery/${biosystem.public_slug}`
+    : '';
 
   return (
     <form onSubmit={handleSubmit} className={`${styles.bsForm} ${styles.bsFormFlushTop}`}>
@@ -341,6 +349,50 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
                 placeholder="Optional notes about substrate, plants, location…"
               />
             </div>
+
+            <div className={styles.bsField}>
+              <label className={styles.bsLabel} htmlFor="bs-public-toggle">Public Gallery Sharing</label>
+              <label className={styles.deviceHideInactiveLabel} htmlFor="bs-public-toggle">
+                <input
+                  id="bs-public-toggle"
+                  type="checkbox"
+                  className={styles.deviceHideInactiveInput}
+                  checked={form.is_public}
+                  onChange={(e) => setField('is_public', e.target.checked)}
+                />
+                <span className={styles.deviceHideInactiveSwitch} aria-hidden="true">
+                  <span className={styles.deviceHideInactiveThumb} />
+                </span>
+                <span>Allow everyone to view this biosystem in Gallery (read-only)</span>
+              </label>
+              <span className={styles.bsHint}>Only owner can change data. Public visitors can only view details.</span>
+            </div>
+
+            <div className={styles.bsField}>
+              <label className={styles.bsLabel} htmlFor="bs-public-author">Public author name</label>
+              <input
+                id="bs-public-author"
+                type="text"
+                className={styles.bsInput}
+                value={form.public_author_name}
+                onChange={(e) => setField('public_author_name', e.target.value)}
+                maxLength={120}
+                placeholder="e.g. Maja's Rainforest Terrarium"
+              />
+            </div>
+
+            {form.is_public ? (
+              <div className={styles.bsField}>
+                <label className={styles.bsLabel}>Public link</label>
+                <input
+                  type="text"
+                  className={styles.bsInput}
+                  value={publicUrl || 'Link will be available after saving.'}
+                  readOnly
+                />
+                <span className={styles.bsHint}>Save changes to create/update your stable gallery link.</span>
+              </div>
+            ) : null}
           </>
         ) : (
           <TargetRangesField

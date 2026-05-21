@@ -36,6 +36,10 @@ const biosystemFields = {
   biosystem_type: { type: 'string', nullable: true, description: 'Optional system classification.' },
   description: { type: 'string', nullable: true, description: 'Optional notes for this system.' },
   hero_image_url: { type: 'string', nullable: true, description: 'Azure Blob Storage URL for hero banner image.' },
+  is_public: { type: 'boolean', description: 'Whether the biosystem is visible in public gallery.' },
+  public_slug: { type: 'string', nullable: true, description: 'Stable public slug used for gallery detail URL.' },
+  public_author_name: { type: 'string', nullable: true, description: 'Public display author for gallery cards and detail.' },
+  shared_at: { type: 'string', nullable: true, format: 'date-time' },
   created_at: { type: 'string', format: 'date-time' },
   updated_at: { type: 'string', format: 'date-time' },
   device_count: { type: 'integer', minimum: 0 }
@@ -49,22 +53,34 @@ function pick (...keys) {
 
 const biosystemListItem = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'device_count', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'is_public', 'public_slug', 'public_author_name', 'shared_at', 'device_count', 'created_at', 'updated_at')
 }
 
 const biosystemDetail = {
   type: 'object',
-  properties: pick('id', 'owner_id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'device_count', 'created_at', 'updated_at')
+  properties: pick('id', 'owner_id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'is_public', 'public_slug', 'public_author_name', 'shared_at', 'device_count', 'created_at', 'updated_at')
 }
 
 const biosystemMutationResponse = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'is_public', 'public_slug', 'public_author_name', 'shared_at', 'created_at', 'updated_at')
+}
+
+const biosystemPublicListItem = {
+  type: 'object',
+  properties: pick('id', 'public_slug', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'public_author_name', 'shared_at', 'device_count', 'created_at', 'updated_at')
+}
+
+const biosystemPublicDetail = {
+  type: 'object',
+  properties: pick('id', 'public_slug', 'label', 'name', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'public_author_name', 'shared_at', 'device_count', 'created_at', 'updated_at')
 }
 
 module.exports = {
   biosystemListItem,
   biosystemDetail,
-  biosystemMutationResponse
+  biosystemMutationResponse,
+  biosystemPublicListItem,
+  biosystemPublicDetail
 }
 

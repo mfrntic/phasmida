@@ -2,13 +2,20 @@
 
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
-const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = require('../../schemas/biosystem')
+const {
+  biosystemListItem,
+  biosystemDetail,
+  biosystemMutationResponse,
+  biosystemPublicListItem,
+  biosystemPublicDetail
+} = require('../../schemas/biosystem')
 const portalUpdates = require('../../services/portal-updates')
 const crypto = require('node:crypto')
 
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
+  const users = () => fastify.mongo.db.collection('users')
   const alertService = fastify.alertService
   const {
     deleteBlobIfExists,
@@ -159,6 +166,10 @@ async function biosystemRoutes (fastify) {
       targets,
       biosystem_type,
       description,
+      is_public: false,
+      public_slug: null,
+      public_author_name: null,
+      shared_at: null,
       created_at: now,
       updated_at: now
     }
@@ -184,6 +195,10 @@ async function biosystemRoutes (fastify) {
       biosystem_type,
       description,
       hero_image_url: null,
+      is_public: false,
+      public_slug: null,
+      public_author_name: null,
+      shared_at: null,
       created_at: now,
       updated_at: now
     }
@@ -219,10 +234,139 @@ async function biosystemRoutes (fastify) {
       biosystem_type: d.biosystem_type ?? null,
       description: d.description ?? null,
       hero_image_url: d.hero_image_url ?? null,
+      is_public: d.is_public === true,
+      public_slug: d.public_slug ?? null,
+      public_author_name: d.public_author_name ?? null,
+      shared_at: d.shared_at ?? null,
       device_count: counts.get(String(d._id)) ?? 0,
       created_at: d.created_at,
       updated_at: d.updated_at
     }))
+  })
+
+  fastify.get('/gallery', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'List public biosystems for portal gallery',
+      security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          limit: { type: 'integer', minimum: 1, maximum: 50, default: 24 },
+          offset: { type: 'integer', minimum: 0, default: 0 }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            items: {
+              type: 'array',
+              items: biosystemPublicListItem
+            },
+            total: { type: 'integer', minimum: 0 },
+            limit: { type: 'integer', minimum: 1 },
+            offset: { type: 'integer', minimum: 0 }
+          }
+        }
+      }
+    }
+  }, async (request) => {
+    const limit = Number.isFinite(request.query.limit) ? request.query.limit : 24
+    const offset = Number.isFinite(request.query.offset) ? request.query.offset : 0
+
+    const filter = { is_public: true, public_slug: { $type: 'string' } }
+
+    const [docs, total] = await Promise.all([
+      systems().find(filter).sort({ updated_at: -1 }).skip(offset).limit(limit).toArray(),
+      systems().countDocuments(filter)
+    ])
+
+    const biosystemIds = docs.map(d => d._id)
+    const counts = await deviceCountsByBiosystemAnyOwner(devices(), biosystemIds)
+
+    const ownerIds = [...new Set(docs.map(d => String(d.owner_id)))]
+    const ownerDocs = ownerIds.length > 0
+      ? await users().find({ _id: { $in: ownerIds.map(id => new ObjectId(id)) } }, { projection: { _id: 1, email: 1 } }).toArray()
+      : []
+    const ownerEmailById = new Map(ownerDocs.map(user => [String(user._id), user.email]))
+
+    const items = docs.map(d => ({
+      id: d._id,
+      public_slug: d.public_slug,
+      label: d.label ?? d.name,
+      name: d.label ?? d.name,
+      species: d.species ?? null,
+      targets: d.targets ?? null,
+      biosystem_type: d.biosystem_type ?? null,
+      description: d.description ?? null,
+      hero_image_url: d.hero_image_url ?? null,
+      public_author_name: d.public_author_name ?? ownerDisplayNameFromEmail(ownerEmailById.get(String(d.owner_id))),
+      shared_at: d.shared_at ?? null,
+      device_count: counts.get(String(d._id)) ?? 0,
+      created_at: d.created_at,
+      updated_at: d.updated_at
+    }))
+
+    return {
+      items,
+      total,
+      limit,
+      offset
+    }
+  })
+
+  fastify.get('/gallery/:slug', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Get one public biosystem by slug for portal gallery',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['slug'],
+        properties: {
+          slug: { type: 'string', minLength: 1, maxLength: 140 }
+        }
+      },
+      response: {
+        200: {
+          description: 'Public biosystem detail.',
+          ...biosystemPublicDetail
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const slug = String(request.params.slug || '').trim().toLowerCase()
+    const biosystem = await systems().findOne({ public_slug: slug, is_public: true })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const [device_count, owner] = await Promise.all([
+      devices().countDocuments({ biosystem_id: biosystem._id }),
+      users().findOne({ _id: biosystem.owner_id }, { projection: { email: 1 } })
+    ])
+
+    return {
+      id: biosystem._id,
+      public_slug: biosystem.public_slug,
+      label: biosystem.label ?? biosystem.name,
+      name: biosystem.label ?? biosystem.name,
+      species: biosystem.species ?? null,
+      targets: biosystem.targets ?? null,
+      biosystem_type: biosystem.biosystem_type ?? null,
+      description: biosystem.description ?? null,
+      hero_image_url: biosystem.hero_image_url ?? null,
+      public_author_name: biosystem.public_author_name ?? ownerDisplayNameFromEmail(owner?.email),
+      shared_at: biosystem.shared_at ?? null,
+      device_count,
+      created_at: biosystem.created_at,
+      updated_at: biosystem.updated_at
+    }
   })
 
   fastify.get('/:id', {
@@ -268,6 +412,10 @@ async function biosystemRoutes (fastify) {
       biosystem_type: biosystem.biosystem_type ?? null,
       description: biosystem.description ?? null,
       hero_image_url: biosystem.hero_image_url ?? null,
+      is_public: biosystem.is_public === true,
+      public_slug: biosystem.public_slug ?? null,
+      public_author_name: biosystem.public_author_name ?? null,
+      shared_at: biosystem.shared_at ?? null,
       device_count,
       created_at: biosystem.created_at,
       updated_at: biosystem.updated_at
@@ -312,7 +460,9 @@ async function biosystemRoutes (fastify) {
             }
           },
           biosystem_type: { type: 'string', minLength: 1, maxLength: 80, nullable: true },
-          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true }
+          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true },
+          is_public: { type: 'boolean' },
+          public_author_name: { type: 'string', minLength: 1, maxLength: 120, nullable: true }
         }
       },
       response: {
@@ -347,9 +497,31 @@ async function biosystemRoutes (fastify) {
     if (Object.prototype.hasOwnProperty.call(request.body, 'description')) {
       updates.description = request.body.description
     }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'public_author_name')) {
+      updates.public_author_name = request.body.public_author_name
+    }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'is_public')) {
+      updates.is_public = request.body.is_public === true
+    }
 
     if (Object.keys(updates).length === 0) {
       return sendError(reply, 400, 'EMPTY_UPDATE', 'Provide at least one field to update')
+    }
+
+    if (updates.is_public === true) {
+      const existing = await systems().findOne(
+        { _id: biosystemId, owner_id },
+        { projection: { _id: 1, public_slug: 1, label: 1 } }
+      )
+      if (!existing) {
+        return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+      }
+      updates.public_slug = existing.public_slug || await createUniquePublicSlug(systems(), existing.label)
+      updates.shared_at = new Date()
+    }
+
+    if (updates.is_public === false) {
+      updates.shared_at = null
     }
 
     updates.updated_at = new Date()
@@ -382,6 +554,10 @@ async function biosystemRoutes (fastify) {
       biosystem_type: result.biosystem_type ?? null,
       description: result.description ?? null,
       hero_image_url: result.hero_image_url ?? null,
+      is_public: result.is_public === true,
+      public_slug: result.public_slug ?? null,
+      public_author_name: result.public_author_name ?? null,
+      shared_at: result.shared_at ?? null,
       created_at: result.created_at,
       updated_at: result.updated_at
     }
@@ -764,6 +940,52 @@ async function deviceCountsByBiosystem (devicesCollection, owner_id, biosystemId
   }
 
   return counts
+}
+
+async function deviceCountsByBiosystemAnyOwner (devicesCollection, biosystemIds) {
+  if (biosystemIds.length === 0) {
+    return new Map()
+  }
+
+  const grouped = await devicesCollection.aggregate([
+    { $match: { biosystem_id: { $in: biosystemIds } } },
+    { $group: { _id: '$biosystem_id', count: { $sum: 1 } } }
+  ]).toArray()
+
+  const counts = new Map()
+  for (const row of grouped) {
+    counts.set(String(row._id), row.count)
+  }
+
+  return counts
+}
+
+function slugifyLabel (value) {
+  const slug = String(value || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 96)
+  return slug || 'biosystem'
+}
+
+async function createUniquePublicSlug (systemsCollection, label) {
+  const base = slugifyLabel(label)
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const suffix = attempt === 0 ? '' : `-${crypto.randomBytes(2).toString('hex')}`
+    const candidate = `${base}${suffix}`
+    const exists = await systemsCollection.findOne({ public_slug: candidate }, { projection: { _id: 1 } })
+    if (!exists) return candidate
+  }
+  return `${base}-${crypto.randomBytes(4).toString('hex')}`
+}
+
+function ownerDisplayNameFromEmail (email) {
+  const localPart = String(email || '').split('@')[0].trim()
+  if (!localPart) return 'Community Member'
+  return localPart.slice(0, 64)
 }
 
 async function syncManagedRulesForBiosystemDevices (alertService, devicesCollection, biosystemId, owner_id, targets) {

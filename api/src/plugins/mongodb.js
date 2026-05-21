@@ -269,6 +269,19 @@ async function ensureCollections (db, log) {
 
   await ensureCollection(db, log, 'bioactive_systems')
   await db.collection('bioactive_systems').createIndex({ owner_id: 1, updated_at: -1 })
+  await db.collection('bioactive_systems').createIndex(
+    { is_public: 1, updated_at: -1 },
+    { partialFilterExpression: { is_public: true } }
+  )
+  await db.collection('bioactive_systems').createIndex(
+    { public_slug: 1 },
+    {
+      unique: true,
+      partialFilterExpression: {
+        public_slug: { $type: 'string' }
+      }
+    }
+  )
 
   await ensureCollection(db, log, 'alert_rules')
   await db.collection('alert_rules').createIndex({ userId: 1 })
