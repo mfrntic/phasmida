@@ -501,6 +501,7 @@ export default function PortalHomePage() {
                       {activeAttachedDevices.map((device) => {
                         const readings = latestByDevice[device.id] || [];
                         const dOnline = isOnline(device.last_seen_at);
+                        const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
                         const targetKeys = Object.keys(activeTargets);
                         return (
                           <article key={device.id} className={styles.deviceProbeCard}>
@@ -524,7 +525,7 @@ export default function PortalHomePage() {
                             </header>
 
                             {readings.length === 0 ? (
-                              <p className={styles.message}>No probe readings yet.</p>
+                              isCameraDevice ? null : <p className={styles.message}>No probe readings yet.</p>
                             ) : (
                               <div className={styles.probeStack}>
                                 {[...readings]
