@@ -17,9 +17,6 @@ const DEFAULT_INTERESTS = [
     { key: 'topic:general', label: 'General Phasmida updates' },
 ];
 
-const FUNDING_GOAL = 250;
-const FUNDING_NOW = 73;
-
 const FAQ_ITEMS = [
     {
         q: 'Is this a real purchase?',
@@ -63,6 +60,7 @@ export default function WaitlistExperience({
     queryProduct,
     querySource,
     queryTier,
+    waitlistStats,
 }) {
     const isProductLanding = Boolean(product) || queryInterest.startsWith('product:');
 
@@ -183,7 +181,10 @@ export default function WaitlistExperience({
         }));
     }
 
-    const fundingPct = Math.min(100, Math.round((FUNDING_NOW / FUNDING_GOAL) * 100));
+    const totalBackers = Number(waitlistStats?.totalBackers) || 0;
+    const firstBatchReservations = Number(waitlistStats?.firstBatchReservations) || 0;
+    const founderReservations = Number(waitlistStats?.founderReservations) || 0;
+    const tierCount = Number(waitlistStats?.tierCount) || WAITLIST_TIERS.length;
     const heroEyebrow = isProductLanding
         ? 'FOUNDERS PROGRAM · EARLY ACCESS'
         : 'PHASMIDA WAITLIST';
@@ -205,32 +206,24 @@ export default function WaitlistExperience({
 
                     <div className={styles.heroMeta}>
                         <div className={styles.metaCell}>
-                            <span className={styles.metaValue}>{FUNDING_NOW}</span>
+                            <span className={styles.metaValue}>{totalBackers}</span>
                             <span className={styles.metaLabel}>backers so far</span>
                         </div>
                         <div className={styles.metaDivider} aria-hidden="true" />
                         <div className={styles.metaCell}>
-                            <span className={styles.metaValue}>{fundingPct}%</span>
-                            <span className={styles.metaLabel}>of first batch funded</span>
+                            <span className={styles.metaValue}>{firstBatchReservations}</span>
+                            <span className={styles.metaLabel}>first-batch reservations</span>
                         </div>
                         <div className={styles.metaDivider} aria-hidden="true" />
                         <div className={styles.metaCell}>
-                            <span className={styles.metaValue}>3</span>
-                            <span className={styles.metaLabel}>tiers · 100 founder slots</span>
+                            <span className={styles.metaValue}>{tierCount}</span>
+                            <span className={styles.metaLabel}>
+                                tiers · {founderReservations} founder reservations
+                            </span>
                         </div>
                     </div>
-
-                    <div
-                        className={styles.fundingBar}
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={fundingPct}
-                    >
-                        <div className={styles.fundingFill} style={{ width: `${fundingPct}%` }} />
-                    </div>
                     <p className={styles.fundingCaption}>
-                        {FUNDING_NOW} of {FUNDING_GOAL} first-batch reservations claimed
+                        {firstBatchReservations} first-batch reservations claimed
                     </p>
                 </div>
             </section>

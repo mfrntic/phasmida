@@ -1,6 +1,7 @@
 ﻿import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import { getDatabase } from '@/lib/mongo';
+import { WAITLIST_TIERS, normalizeInterestKey } from '@/lib/waitlist';
 import { ObjectId } from 'mongodb';
 import WaitlistExperience from './WaitlistExperience';
 
@@ -79,6 +80,59 @@ async function loadProductSafe(productRef) {
   }
 }
 
+async function loadWaitlistStats({ product, queryProduct }) {
+  try {
+    const db = await getDatabase();
+    const collection = db.collection('web.waitlist_entries');
+
+    const resolvedProductRef = String(product?.sku || queryProduct || '').trim();
+    const normalizedProductInterest = resolvedProductRef
+      ? normalizeInterestKey(`product:${resolvedProductRef.toLowerCase()}`)
+      : null;
+
+    const matchStage = normalizedProductInterest
+      ? { interestKey: normalizedProductInterest }
+      : {};
+
+    const [aggregated] = await collection
+      .aggregate([
+        { $match: matchStage },
+        {
+          $group: {
+            _id: null,
+            totalBackers: { $sum: 1 },
+            firstBatchReservations: {
+              $sum: {
+                $cond: [{ $in: ['$tier', ['founder', 'early-bird']] }, 1, 0],
+              },
+            },
+            founderReservations: {
+              $sum: {
+                $cond: [{ $eq: ['$tier', 'founder'] }, 1, 0],
+              },
+            },
+          },
+        },
+      ])
+      .toArray();
+
+    return {
+      totalBackers: aggregated?.totalBackers || 0,
+      firstBatchReservations: aggregated?.firstBatchReservations || 0,
+      founderReservations: aggregated?.founderReservations || 0,
+      tierCount: WAITLIST_TIERS.length,
+    };
+  } catch (error) {
+    console.error('[waitlist] failed to load stats', error);
+    return {
+      totalBackers: 0,
+      firstBatchReservations: 0,
+      founderReservations: 0,
+      tierCount: WAITLIST_TIERS.length,
+    };
+  }
+}
+
 export default async function WaitlistPage({ searchParams }) {
   const params = (await searchParams) || {};
   const queryProduct = typeof params.product === 'string' ? params.product : '';
@@ -88,6 +142,7 @@ export default async function WaitlistPage({ searchParams }) {
   const queryTier = typeof params.tier === 'string' ? params.tier : '';
 
   const product = await loadProductSafe(queryProduct);
+  const waitlistStats = await loadWaitlistStats({ product, queryProduct });
 
   return (
     <>
@@ -99,6 +154,7 @@ export default async function WaitlistPage({ searchParams }) {
         queryProduct={queryProduct}
         querySource={querySource}
         queryTier={queryTier}
+        waitlistStats={waitlistStats}
       />
       <Footer />
     </>
