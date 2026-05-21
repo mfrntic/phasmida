@@ -1,4 +1,13 @@
 /* ===== Pillars ===== */
+.topSection {
+  padding: 40px 0 96px;
+}
+
+.disclaimerFlush.disclaimerFlush {
+  margin-top: 0;
+  margin-bottom: 40px;
+}
+
 .pillarsGrid {
   margin-top: 32px;
   display: grid;
@@ -614,6 +623,14 @@
 }
 
 @media (max-width: 640px) {
+  .topSection {
+    padding: 28px 0 64px;
+  }
+
+  .disclaimerFlush.disclaimerFlush {
+    margin-bottom: 28px;
+  }
+
   .pillarsGrid,
   .stepsGrid,
   .accessPanel,

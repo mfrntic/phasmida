@@ -1,7 +1,7 @@
 .disclaimer {
   position: relative;
-  margin: 40px 0 8px;
-  padding: 32px;
+  margin: 20px 0 4px;
+  padding: 20px;
   border: 1px solid rgba(61, 90, 62, 0.18);
   border-radius: 20px;
   background:
@@ -32,7 +32,7 @@
 
 .disclaimerHeader {
   position: relative;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 
 .disclaimerBadge {
@@ -87,13 +87,13 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  gap: 12px;
 }
 
 .disclaimerItem {
   display: flex;
   gap: 12px;
-  padding: 16px;
+  padding: 12px;
   border-radius: 14px;
   background: rgba(255, 255, 255, 0.7);
   border: 1px solid rgba(31, 31, 26, 0.06);
@@ -144,8 +144,8 @@
 
 @media (max-width: 640px) {
   .disclaimer {
-    margin: 28px 0 4px;
-    padding: 22px;
+    margin: 14px 0 2px;
+    padding: 16px;
     border-radius: 16px;
   }
 
@@ -154,6 +154,6 @@
   }
 
   .disclaimerItem {
-    padding: 14px;
+    padding: 12px;
   }
 }

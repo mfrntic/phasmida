@@ -86,6 +86,8 @@
   font-size: 22px;
   letter-spacing: 0.1em;
   font-weight: 600;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .wordmarkImage {
@@ -228,7 +230,7 @@
   display: block;
   width: 24px;
   height: 2px;
-  background: var(--text-primary);
+  background: var(--surface);
   margin: 5px auto;
 }
 
@@ -899,7 +901,8 @@
 
 @media (max-width: 1279px) {
   .headerRow {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
   }
 
   .mainNav,
@@ -909,6 +912,9 @@
 
   .mobileMenuButton {
     display: block;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
   }
 
   .heroContent {
@@ -934,6 +940,21 @@
 @media (max-width: 767px) {
   .container {
     width: min(var(--container), calc(100% - 24px));
+  }
+
+  .headerRow {
+    gap: 10px;
+  }
+
+  .wordmark {
+    font-size: 18px;
+    gap: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .wordmarkImage {
+    width: 32px;
+    height: 32px;
   }
 
   .section {

@@ -4,6 +4,7 @@ import PageHero from '@/app/components/PageHero';
 import Button from '@/app/components/Button';
 import page from '../page.module.css';
 import s from './developers.module.css';
+import ShopDisclaimer from '../shop/ShopDisclaimer';
 
 export const metadata = {
   title: 'For Developers — Phasmida Exotics',
@@ -128,14 +129,19 @@ export default function DevelopersPage() {
     <div className={page.page}>
       <Header />
       <main>
-        <PageHero
+
+          <PageHero
           eyebrow="FOR DEVELOPERS"
           title="Build your own hardware. Plug it into Phasmida Cloud."
           imageUrl="/assets/images/hero03.jpg"
         />
 
-        <section className={`${page.section} ${page.sectionAlt}`}>
-          <div className={`${page.container} ${page.split}`}>
+        <section className={`${page.sectionAlt} ${s.topSection}`}>
+          <div className={page.container}>
+            <ShopDisclaimer className={s.disclaimerFlush} />
+
+            <div className={page.split}>
+            
             <div>
               <p className={page.sectionLabel}>OWN YOUR STACK</p>
               <h2 className={page.sectionTitle}>A clean BYOH path with an actual visual anchor.</h2>
@@ -175,6 +181,8 @@ export default function DevelopersPage() {
                   flow, one place to inspect telemetry and status once it is online.
                 </p>
               </div>
+            </div>
+
             </div>
           </div>
         </section>

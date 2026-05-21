@@ -1,8 +1,8 @@
 import styles from './ShopDisclaimer.module.css';
 
-export default function ShopDisclaimer() {
+export default function ShopDisclaimer({ className = '' }) {
   return (
-    <section className={styles.disclaimer} aria-label="Shop disclaimer">
+    <section className={`${styles.disclaimer} ${className}`.trim()} aria-label="Shop disclaimer">
       <div className={styles.disclaimerGlow} aria-hidden="true" />
       <div className={styles.disclaimerHeader}>
         <span className={styles.disclaimerBadge}>
