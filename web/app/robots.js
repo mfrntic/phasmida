@@ -10,7 +10,7 @@ export default function robots() {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/portal", "/api", "/login", "/register", "/verify-email"],
+      disallow: ["/portal", "/api", "/login", "/verify-email"],
     },
     sitemap: `${siteUrl}/sitemap.xml`,
   };
