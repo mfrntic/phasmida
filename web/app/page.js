@@ -10,6 +10,7 @@ import DevelopersSection from '@/app/components/DevelopersSection';
 import AboutSection from '@/app/components/AboutSection';
 import TrustBarSection from '@/app/components/TrustBarSection';
 import FinalCtaSection from '@/app/components/FinalCtaSection';
+import { communityLinks } from '@/app/components/navigation';
 import { getDatabase } from '@/lib/mongo';
 import styles from './page.module.css';
 
@@ -49,7 +50,14 @@ export default async function HomePage() {
       <Header />
 
       <main>
-        <Hero />
+        <Hero
+          secondaryCta={{
+            label: 'Join our Discord',
+            href: communityLinks.discord.href,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          }}
+        />
         <WhyBuiltSection />
         <AudienceSection />
         {/* <SmartCloudSection /> */}

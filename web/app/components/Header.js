@@ -4,13 +4,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiLogIn, FiUser } from 'react-icons/fi';
+import { FiMessageCircle, FiUser } from 'react-icons/fi';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
 import HeaderAuthControls from '@/app/components/HeaderAuthControls';
 import { useAuth } from '@/lib/use-auth';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
-import { navigationConfig } from '@/app/components/navigation';
+import { communityLinks, navigationConfig } from '@/app/components/navigation';
 import styles from '@/app/page.module.css';
 
 export default function Header() {
@@ -103,6 +103,17 @@ export default function Header() {
 
           <div className={styles.utility}>
             <Link href="/contact">Contact</Link>
+            <Button
+              href={communityLinks.discord.href}
+              variant="neutral"
+              size="sm"
+              icon={FiMessageCircle}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Join the Phasmida Discord community"
+            >
+              {communityLinks.discord.label}
+            </Button>
             <HeaderAuthControls
               showSignedInState={showSignedInState}
               coreApiAvailable={coreApiAvailable}
@@ -137,6 +148,17 @@ export default function Header() {
               Contact
             </Link>
           </div>
+          <Button
+            href={communityLinks.discord.href}
+            variant="neutral"
+            size="md"
+            fullWidth
+            icon={FiMessageCircle}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {communityLinks.discord.label}
+          </Button>
           {showSignedInState ? (
             <div className={styles.mobileUserMenu}>
               <div className={styles.mobileUserSummary}>
