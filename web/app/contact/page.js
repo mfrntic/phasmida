@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import { FaDiscord } from 'react-icons/fa6';
 import Button from '@/app/components/Button';
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import PageHero from '@/app/components/PageHero';
+import { communityLinks } from '@/app/components/navigation';
 import page from '../page.module.css';
 import s from './contact.module.css';
 
@@ -28,6 +30,7 @@ const contactChannels = [
     value: 'Monachus informatika d.o.o.',
     href: 'https://maps.google.com/?q=Ulica+Petra+Gregeca+4,+10000+Zagreb',
     note: 'Ulica Petra Gregeca 4, 10000 Zagreb, Croatia',
+    external: true,
   },
 ];
 
@@ -105,7 +108,36 @@ export default function ContactPage() {
           imageUrl="/assets/images/hero03.jpg"
         />
 
-        <section className={page.section}>
+        <section className={`${page.section} ${s.discordSection}`}>
+          <div className={page.container}>
+            <div className={s.discordPanel}>
+              <div className={s.discordContent}>
+                <p className={s.discordEyebrow}>COMMUNITY</p>
+                <h2 className={s.discordTitle}>Join our Discord for the fastest way to reach us.</h2>
+                <p className={s.discordLead}>
+                  More updates, direct contact, and the earliest community around Phasmida.
+                </p>
+              </div>
+              <div className={s.discordActions}>
+                <Button
+                  href={communityLinks.discord.href}
+                  variant="neutral"
+                  size="lg"
+                  fullWidth
+                  icon={FaDiscord}
+                  className={s.discordButton}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Join Discord
+                </Button>
+                <p className={s.discordNote}>We are building the community now. Early supporters matter.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className={`${page.section} ${s.contactSection}`}>
           <div className={page.container}>
             <div className={s.contactGrid}>
               <aside className={s.infoPanel}>
