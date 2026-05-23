@@ -1,4 +1,4 @@
-/* ===== Pillars ===== */
+/* ===== Intro ===== */
 .topSection {
   padding: 40px 0 96px;
 }
@@ -6,13 +6,6 @@
 .disclaimerFlush.disclaimerFlush {
   margin-top: 0;
   margin-bottom: 40px;
-}
-
-.pillarsGrid {
-  margin-top: 32px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
 }
 
 .introPoints {
@@ -67,50 +60,92 @@
   color: var(--text-secondary);
 }
 
-.pillarCard {
+/* ===== Hardware ===== */
+.hardwareGrid {
+  margin-top: 30px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.hardwareCard {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  padding: 26px 22px 22px;
+  padding: 24px 22px 20px;
   box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.pillarIcon {
+.hardwareIcon {
   color: var(--accent-forest);
   display: flex;
   align-items: center;
 }
 
-.pillarCard h3 {
-  font-size: 18px;
-  font-weight: 700;
+.hardwareBadge {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  border-radius: 999px;
+  background: rgba(61, 90, 62, 0.1);
+  color: var(--accent-forest);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+}
+
+.hardwareCard h3 {
   margin: 0;
+  font-size: 19px;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 
-.pillarCard p {
-  color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1.55;
+.hardwareCard p {
   margin: 0;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.65;
 }
 
-/* ===== Steps ===== */
-.stepsGrid {
-  margin-top: 30px;
+.hardwareCard ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 18px;
+  gap: 6px;
+}
+
+.hardwareCard li {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* ===== Install path ===== */
+.installLayout {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.stepsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .stepCard {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  padding: 24px 20px 20px;
+  padding: 22px 18px;
   box-shadow: var(--shadow-soft);
   display: flex;
   flex-direction: column;
@@ -134,7 +169,6 @@
 .stepCard h3 {
   margin: 0;
   font-size: 16px;
-  font-weight: 700;
   color: var(--text-primary);
 }
 
@@ -145,75 +179,70 @@
   color: var(--text-secondary);
 }
 
-/* ===== Developer access panel ===== */
-.accessPanel {
-  margin-top: 32px;
+/* ===== Release ===== */
+.releaseGrid {
+  margin-top: 28px;
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(260px, 0.95fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
-.accessIntro,
-.accessDetails {
+.releaseCard {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  padding: 26px 24px;
+  padding: 24px 20px;
   box-shadow: var(--shadow-soft);
 }
 
-.accessIntro {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.keyTag {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  border-radius: 999px;
-  background: rgba(61, 90, 62, 0.1);
+.releaseIcon {
   color: var(--accent-forest);
-  padding: 4px 10px;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  margin-bottom: 10px;
+  display: flex;
 }
 
-.accessIntro h3 {
+.releaseCard h3 {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 
-.accessIntro p {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.65;
-  color: var(--text-secondary);
-}
-
-.keyCtaWrap {
-  margin-top: 6px;
-}
-
-.keyDetails {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 8px;
-}
-
-.keyDetails li {
+.releaseCard p {
+  margin: 10px 0 0;
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--text-secondary);
 }
 
+.releaseLinks {
+  margin-top: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.releaseLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  background: rgba(61, 90, 62, 0.08);
+  border: 1px solid rgba(61, 90, 62, 0.2);
+  color: var(--accent-forest);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.releaseLink:hover {
+  background: rgba(61, 90, 62, 0.14);
+}
+
+/* ===== Contribution cards ===== */
 .keyTypesGrid {
   margin-top: 28px;
   display: grid;
@@ -248,7 +277,7 @@
 
 .keyTypeTitle {
   margin: 14px 0 10px;
-  font-size: 36px;
+  font-size: 30px;
   line-height: 1.2;
   color: var(--text-primary);
 }
@@ -277,6 +306,49 @@
   margin-top: 18px;
 }
 
+/* ===== Transparency ===== */
+.transparencyGrid {
+  margin-top: 26px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.transparencyCard {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-soft);
+  padding: 20px 18px;
+}
+
+.transparencyState {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: rgba(61, 90, 62, 0.1);
+  color: var(--accent-forest);
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.transparencyCard h3 {
+  margin: 10px 0 8px;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.transparencyCard p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ===== API bridge ===== */
 .apiLayoutSimple {
   margin-top: 28px;
   display: grid;
@@ -352,49 +424,9 @@
   color: var(--text-secondary);
 }
 
-/* ===== Swagger panel ===== */
-.swaggerPanel {
-  margin-top: 22px;
-  padding: 22px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface);
-  box-shadow: var(--shadow-soft);
-}
-
-.swaggerEyebrow {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-forest);
-}
-
-.swaggerTitle {
-  margin: 8px 0;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: var(--text-primary);
-}
-
-.swaggerBody {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: var(--text-secondary);
-}
-
-.swaggerActions {
-  margin-top: 14px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .swaggerPrimary,
-.swaggerSecondary {
+.swaggerSecondary,
+.finalLinkLight {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -404,7 +436,7 @@
   font-weight: 700;
   line-height: 1;
   text-decoration: none;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .swaggerPrimary {
@@ -427,7 +459,17 @@
   background: var(--bg-secondary);
 }
 
-/* ===== Code block ===== */
+.finalLinkLight {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  color: #fff;
+}
+
+.finalLinkLight:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
 .codeWrap {
   background: #1b1d1a;
   color: #efece6;
@@ -468,146 +510,16 @@
   line-height: 1.55;
 }
 
-/* ===== Lifecycle ===== */
-.lifecycleWrap {
-  margin-top: 30px;
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  padding: 28px;
-  box-shadow: var(--shadow-soft);
-}
-
-.lifecycleFlow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.lcNode {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 14px 20px;
-  border-radius: var(--radius-card);
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-secondary);
-  min-width: 150px;
-  text-align: center;
-}
-
-.lcNodeLabel {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.lcNodeSub {
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.lcActive {
-  border-color: var(--accent-forest);
-  background: rgba(61, 90, 62, 0.06);
-}
-
-.lcActive .lcNodeLabel {
-  color: var(--accent-forest);
-}
-
-.lcRevoked {
-  border-color: rgba(180, 60, 60, 0.35);
-  background: rgba(180, 60, 60, 0.04);
-}
-
-.lcRevoked .lcNodeLabel {
-  color: #b43c3c;
-}
-
-.lcUnbind {
-  border-color: var(--accent-stone);
-  background: rgba(184, 169, 138, 0.08);
-  margin-top: 16px;
-}
-
-.lcUnbind .lcNodeLabel {
-  color: #7a6b50;
-}
-
-.lcArrow {
-  padding: 0 10px;
-  color: var(--text-muted);
-  font-size: 18px;
-  flex-shrink: 0;
-}
-
-.lcUnbindRow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 4px;
-  padding-left: 60px;
-}
-
-.lcUnbindLine {
-  width: 2px;
-  height: 24px;
-  background: var(--accent-stone);
-  opacity: 0.5;
-  flex-shrink: 0;
-  margin-left: 58px;
-  align-self: flex-start;
-}
-
-.lcUnbindArrow {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--accent-forest);
-  white-space: nowrap;
-}
-
-.lifecycleNotes {
-  margin-top: 24px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.lcNote {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  padding: 20px 18px;
-  box-shadow: var(--shadow-soft);
-}
-
-.lcNote h3 {
-  margin: 0 0 8px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.lcNote p {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
 /* ===== Responsive ===== */
 @media (max-width: 1024px) {
-  .pillarsGrid,
-  .stepsGrid,
-  .accessPanel,
+  .hardwareGrid,
+  .releaseGrid,
   .keyTypesGrid,
-  .lifecycleNotes {
+  .transparencyGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .installLayout,
   .apiLayoutSimple {
     grid-template-columns: 1fr;
   }
@@ -631,39 +543,24 @@
     margin-bottom: 28px;
   }
 
-  .pillarsGrid,
+  .hardwareGrid,
   .stepsGrid,
-  .accessPanel,
+  .releaseGrid,
   .keyTypesGrid,
-  .lifecycleNotes {
+  .transparencyGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .releaseLinks {
+    display: grid;
     grid-template-columns: 1fr;
   }
 
   .keyTypeTitle {
-    font-size: 30px;
+    font-size: 28px;
   }
 
   .apiReferenceStrip {
     padding: 18px 18px 20px;
-  }
-
-  .lifecycleFlow,
-  .lcUnbindRow {
-    flex-direction: column;
-    align-items: stretch;
-    padding-left: 0;
-  }
-
-  .lcArrow,
-  .lcUnbindArrow {
-    align-self: center;
-  }
-
-  .lcUnbindLine {
-    display: none;
-  }
-
-  .lifecycleWrap {
-    padding: 22px 18px;
   }
 }
