@@ -12,6 +12,7 @@ const portalUpdates = require('../services/portal-updates')
  * 
  * Server sends:
  * - alert_dismissed: Alert was dismissed by user
+ * - alert_resolved: Alert was resolved by backend automation
  * - telemetry_update: New sensor readings for device
  * - care_log_added: New care log entry
  * - device_updated: Device state changed

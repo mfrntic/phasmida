@@ -238,12 +238,31 @@ export default function PortalHomePage() {
   const handleWsMessage = useCallback((message) => {
     if (!message || !message.type) return;
 
+    const matchesId = (a, b) => String(a || '') === String(b || '');
+
     switch (message.type) {
       case 'alert_dismissed': {
         const { alertId } = message.payload || {};
         if (alertId) {
           setAlerts((prev) => prev.filter((a) => a.id !== alertId && a._id !== alertId));
         }
+        break;
+      }
+      case 'alert_resolved': {
+        const { alertId, deviceId, type } = message.payload || {};
+        setAlerts((prev) => prev.filter((alert) => {
+          if (alertId && (matchesId(alert.id, alertId) || matchesId(alert._id, alertId))) {
+            return false;
+          }
+
+          if (type && type === 'device-offline' && deviceId) {
+            if (String(alert.type || '') === 'device-offline' && matchesId(alert.deviceId, deviceId)) {
+              return false;
+            }
+          }
+
+          return true;
+        }));
         break;
       }
       case 'telemetry_update': {

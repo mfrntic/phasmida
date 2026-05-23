@@ -210,10 +210,11 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     ? `${coreApiBaseUrl}/cameras/snapshot/${tokenData.token}`
     : null;
 
-  const isLive = Boolean(streamUrl);
+  const isLive = Boolean(streamUrl) && (previewMode || activeCamera?.status === 'online');
 
   const handleStreamError = async () => {
     setTokenData(null);
+    setCameraDevice((prev) => (prev ? { ...prev, status: 'offline' } : prev));
     setTokenRetryTick((value) => value + 1);
   };
 

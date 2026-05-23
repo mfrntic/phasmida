@@ -227,6 +227,12 @@ class MqttIngestionService {
     if (this._alertService && deviceDoc.owner_id) {
       if (online) {
         void this._alertService.resolveDeviceOfflineAlert(deviceDoc._id)
+        if (this._portalUpdates) {
+          this._portalUpdates.notifyAlertResolved(
+            String(deviceDoc.owner_id),
+            { deviceId: String(deviceDoc._id), type: 'device-offline' }
+          )
+        }
       } else if (reason === 'unexpected') {
         void this._alertService.createDeviceOfflineAlert(deviceDoc._id, deviceDoc.owner_id)
       }

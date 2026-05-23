@@ -4,6 +4,7 @@ const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const bcrypt = require('bcryptjs')
 const WebSocket = require('ws')
+const { ObjectId } = require('mongodb')
 const { MongoMemoryServer } = require('mongodb-memory-server')
 
 let mongod
@@ -481,6 +482,61 @@ test('camera disconnect flips stream token endpoint back to CAMERA_OFFLINE', asy
   assert.equal(tokenWhileOffline.json().error.code, 'CAMERA_OFFLINE')
 })
 
+test('camera unexpected disconnect creates offline alert and reconnect resolves it', async () => {
+  await createUser({ email: 'camera-stream-admin-alert-recovery@example.com', role: 'admin' })
+  await createUser({ email: 'camera-stream-owner-alert-recovery@example.com', role: 'user' })
+
+  const adminToken = await loginAs('camera-stream-admin-alert-recovery@example.com')
+  const ownerToken = await loginAs('camera-stream-owner-alert-recovery@example.com')
+
+  const camera = await createClaimedCamera(adminToken, ownerToken, {
+    name: 'Alert recovery camera',
+    mac: 'aa:bb:cc:dd:ef:21'
+  })
+
+  const ws = await connectCameraWs({ slug: camera.slug, apiKey: camera.apiKey })
+  await waitForCameraOnline(camera.id)
+
+  // Force an abrupt disconnect to simulate unexpected offline transition.
+  await new Promise(resolve => {
+    ws.once('close', () => resolve())
+    ws.terminate()
+  })
+  await waitForCameraOffline(camera.id)
+
+  const cameraObjectId = new ObjectId(camera.id)
+
+  const unresolvedCreated = await waitFor(async () => {
+    const unresolved = await app.mongo.db.collection('alerts').countDocuments({
+      deviceId: cameraObjectId,
+      type: 'device-offline',
+      resolvedAt: null
+    })
+    return unresolved >= 1
+  }, { timeoutMs: 3000, intervalMs: 30 })
+  assert.equal(unresolvedCreated, true)
+
+  const wsReconnect = await connectCameraWs({ slug: camera.slug, apiKey: camera.apiKey })
+  await waitForCameraOnline(camera.id)
+
+  const resolvedAfterReconnect = await waitFor(async () => {
+    const unresolved = await app.mongo.db.collection('alerts').countDocuments({
+      deviceId: cameraObjectId,
+      type: 'device-offline',
+      resolvedAt: null
+    })
+    const resolved = await app.mongo.db.collection('alerts').countDocuments({
+      deviceId: cameraObjectId,
+      type: 'device-offline',
+      resolvedAt: { $ne: null }
+    })
+    return unresolved === 0 && resolved >= 1
+  }, { timeoutMs: 3000, intervalMs: 30 })
+  assert.equal(resolvedAfterReconnect, true)
+
+  await waitForClose(wsReconnect)
+})
+
 test('snapshot endpoint returns 401 for invalid token', async () => {
   const snapshot = await app.inject({
     method: 'GET',
@@ -501,7 +557,7 @@ test('camera websocket rejects unclaimed camera with close code 4403', async () 
   // In real scenario, unclaimed cameras have no slug
   const testSlug = 'test-unclaimed-' + Date.now()
   await app.mongo.db.collection('cameras').updateOne(
-    { _id: new (require('mongodb').ObjectId)(camera.id) },
+    { _id: new ObjectId(camera.id) },
     { $set: { slug: testSlug } }
   )
 

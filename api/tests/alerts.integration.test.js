@@ -415,6 +415,54 @@ describe('Alert lifecycle', () => {
       assert.equal(a.resolvedAt, null)
     }
   })
+
+  test('GET /alerts?resolved=false auto-resolves stale device-offline alert when device is online', async () => {
+    const devicesCol = app.mongo.db.collection('devices')
+    const alertsCol = app.mongo.db.collection('alerts')
+    const deviceObjectId = new ObjectId(deviceId)
+    const userObjectId = new ObjectId(userId)
+
+    await devicesCol.updateOne(
+      { _id: deviceObjectId },
+      {
+        $set: {
+          last_seen_at: new Date(),
+          'capabilities.camera.status': 'online'
+        }
+      }
+    )
+
+    const inserted = await alertsCol.insertOne({
+      userId: userObjectId,
+      deviceId: deviceObjectId,
+      ruleId: null,
+      source: 'backend',
+      severity: 'critical',
+      type: 'device-offline',
+      title: 'Device went offline unexpectedly',
+      detail: 'Device disconnected with reason: unexpected',
+      metric: null,
+      value: null,
+      at: new Date(),
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false
+    })
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/alerts?resolved=false',
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+
+    assert.equal(res.statusCode, 200)
+    const { alerts } = res.json()
+    assert.equal(alerts.some(a => String(a._id) === String(inserted.insertedId)), false)
+
+    const updated = await alertsCol.findOne({ _id: inserted.insertedId })
+    assert.ok(updated?.resolvedAt)
+  })
 })
 
 // ─── AlertService unit-style via direct DB ─────────────────────────────────────

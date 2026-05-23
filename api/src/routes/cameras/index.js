@@ -5,6 +5,7 @@ const { sendError } = require('../../utils/http-errors')
 const { cameraStreamTokenResponse } = require('../../schemas/device')
 
 const MJPEG_BOUNDARY = 'phasmidaframe'
+const CAMERA_STREAM_IDLE_TIMEOUT_MS = 8000
 
 async function cameraRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
@@ -98,6 +99,7 @@ async function cameraRoutes (fastify) {
     })
 
     let lastFrameAt = 0
+    const streamIdleTimeoutMs = Math.max(5000, Number(fastify.config.CAMERA_STREAM_IDLE_TIMEOUT_MS || CAMERA_STREAM_IDLE_TIMEOUT_MS))
 
     const closeStream = () => {
       clearInterval(interval)
@@ -119,7 +121,15 @@ async function cameraRoutes (fastify) {
         return
       }
 
+      const nowMs = Date.now()
+      const lastSeenMs = state.lastSeenAt instanceof Date ? state.lastSeenAt.getTime() : 0
       const frameAt = state.frameAt instanceof Date ? state.frameAt.getTime() : 0
+
+      if ((lastSeenMs && nowMs - lastSeenMs > streamIdleTimeoutMs) || (frameAt && nowMs - frameAt > streamIdleTimeoutMs)) {
+        closeStream()
+        return
+      }
+
       if (!state.frame || frameAt <= lastFrameAt) return
 
       lastFrameAt = frameAt

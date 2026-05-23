@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto')
 const { findOrAutoRegisterDevice } = require('../../services/device-bootstrap')
+const portalUpdates = require('../../services/portal-updates')
 
 const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -53,7 +54,8 @@ async function cameraWebsocketRoutes (fastify) {
     return {
       _id: device._id,
       slug: camera.slug || null,
-      status: camera.status || 'offline'
+      status: camera.status || 'offline',
+      ownerId: device.owner_id || null
     }
   }
 
@@ -133,7 +135,7 @@ async function cameraWebsocketRoutes (fastify) {
 
     const updatedDevice = await devices().findOne(
       { _id: device._id },
-      { projection: { _id: 1, 'capabilities.camera': 1 } }
+      { projection: { _id: 1, owner_id: 1, 'capabilities.camera': 1 } }
     )
 
     const camera = toCameraView(updatedDevice)
@@ -238,20 +240,56 @@ async function cameraWebsocketRoutes (fastify) {
       }, 'Camera websocket accepted')
 
       fastify.cameraRegistry.registerConnection(camera._id, socket)
+      const connectedAt = new Date()
       await devices().updateOne(
         { _id: camera._id },
-        { $set: { 'capabilities.camera.status': 'online', 'capabilities.camera.updated_at': new Date(), last_seen_at: new Date() } }
+        { $set: { 'capabilities.camera.status': 'online', 'capabilities.camera.updated_at': connectedAt, last_seen_at: connectedAt } }
       )
       lastSeenPersistedAtMs = Date.now()
 
-      const markOffline = async () => {
+      if (camera.ownerId && fastify.alertService) {
+        void fastify.alertService.resolveDeviceOfflineAlert(camera._id)
+      }
+
+      if (camera.ownerId) {
+        const ownerId = String(camera.ownerId)
+        const cameraId = String(camera._id)
+
+        portalUpdates.notifyDeviceUpdated(ownerId, cameraId, {
+          id: cameraId,
+          last_seen_at: connectedAt,
+          online: true
+        })
+        portalUpdates.notifyAlertResolved(ownerId, { deviceId: cameraId, type: 'device-offline' })
+      }
+
+      const markOffline = async ({ unexpected = false } = {}) => {
         const disconnected = fastify.cameraRegistry.disconnectCamera(camera._id, socket)
-        if (!disconnected) return
+        if (!disconnected) return false
+
+        const offlineAt = new Date()
 
         await devices().updateOne(
           { _id: camera._id },
-          { $set: { 'capabilities.camera.status': 'offline', 'capabilities.camera.updated_at': new Date() } }
+          { $set: { 'capabilities.camera.status': 'offline', 'capabilities.camera.updated_at': offlineAt } }
         )
+
+        if (camera.ownerId) {
+          const ownerId = String(camera.ownerId)
+          const cameraId = String(camera._id)
+
+          if (unexpected && fastify.alertService) {
+            void fastify.alertService.createDeviceOfflineAlert(camera._id, camera.ownerId)
+          }
+
+          portalUpdates.notifyDeviceUpdated(ownerId, cameraId, {
+            id: cameraId,
+            last_seen_at: offlineAt,
+            online: false
+          })
+        }
+
+        return true
       }
 
       socket.on('message', (message, isBinary) => {
@@ -280,24 +318,26 @@ async function cameraWebsocketRoutes (fastify) {
       })
 
       socket.on('close', (code, reason) => {
+        const unexpectedDisconnect = !closeRequestedByServer && code !== 1000 && code !== 4000
         logWsEvent(request, {
           event: 'camera_ws_closed',
           slug: camera.slug,
           cameraId: String(camera._id),
           closeCode: code,
           closeReason: decodeCloseReason(reason),
+          unexpectedDisconnect,
           closeRequestedByServer,
           closeRequestedCode,
           closeRequestedReason
         }, 'Camera websocket closed')
-        markOffline().catch(error => {
+        markOffline({ unexpected: unexpectedDisconnect }).catch(error => {
           fastify.log.warn({ err: error, slug: camera.slug }, 'Failed to mark camera offline after websocket close')
         })
       })
 
       socket.on('error', error => {
         fastify.log.warn({ err: error, slug: camera.slug }, 'Camera websocket error')
-        markOffline().catch(markError => {
+        markOffline({ unexpected: true }).catch(markError => {
           fastify.log.warn({ err: markError, slug: camera.slug }, 'Failed to mark camera offline after websocket error')
         })
       })

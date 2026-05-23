@@ -40,6 +40,7 @@ export default function AlertsPanel({ alerts, dismissingAlertId, onDismissAlert,
           ) : null}
         </div>
       </header>
+      <p className={styles.alertsHint}>Offline alerti se automatski zatvaraju kad se uređaj ponovno spoji.</p>
       <ul className={styles.alertsList}>
         {alerts.map((alert) => {
           const meta = SEVERITY[alert.severity] || SEVERITY.info;

@@ -79,6 +79,22 @@ class PortalUpdates {
   }
 
   /**
+   * Notify that an alert was resolved by backend automation.
+   * Supports either direct alertId or a typed resolution key (type + deviceId).
+   * @param {string} userId - User ID who owns the alert
+   * @param {string|null} alertId - Alert ID when known
+   * @param {string|null} deviceId - Device ID for type-scoped resolution
+   * @param {string|null} type - Alert type, e.g. device-offline
+   */
+  notifyAlertResolved (userId, { alertId = null, deviceId = null, type = null } = {}) {
+    this.send(userId, {
+      type: 'alert_resolved',
+      payload: { alertId, deviceId, type },
+      timestamp: Date.now()
+    })
+  }
+
+  /**
    * Notify of new telemetry readings for a device.
    * Supports both legacy array payload and structured payload.
    * @param {string} userId - User ID who owns the device

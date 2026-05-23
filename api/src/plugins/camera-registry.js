@@ -24,6 +24,8 @@ module.exports = fp(
     const streamTokens = new Map()
     const tokenTtlMs = Math.max(60000, Number(fastify.config.CAMERA_STREAM_TOKEN_TTL_MINUTES || 5) * 60000)
     const tokenCleanupMs = Math.max(1000, Number(fastify.config.CAMERA_STREAM_TOKEN_CLEANUP_MS || 60000))
+    const connectionStaleMs = Math.max(5000, Number(fastify.config.CAMERA_CONNECTION_STALE_MS || 8000))
+    const connectionSweepMs = Math.max(1000, Number(fastify.config.CAMERA_CONNECTION_SWEEP_MS || 2000))
 
     await fastify.mongo.db.collection('devices').updateMany(
       { 'capabilities.camera.status': 'online' },
@@ -40,7 +42,8 @@ module.exports = fp(
           frame: null,
           frameAt: null,
           lastSeenAt: null,
-          ws: null
+          ws: null,
+          staleCloseRequestedAt: null
         }
         cameraStates.set(key, entry)
       }
@@ -53,6 +56,7 @@ module.exports = fp(
       entry.ws = ws
       entry.status = 'online'
       entry.lastSeenAt = new Date()
+      entry.staleCloseRequestedAt = null
 
       if (previous && previous !== ws) {
         try {
@@ -67,6 +71,7 @@ module.exports = fp(
       const entry = getOrCreateEntry(cameraId)
       entry.status = 'online'
       entry.lastSeenAt = new Date()
+      entry.staleCloseRequestedAt = null
       return cloneState(entry)
     }
 
@@ -77,6 +82,7 @@ module.exports = fp(
       entry.frameAt = now
       entry.lastSeenAt = now
       entry.status = 'online'
+      entry.staleCloseRequestedAt = null
       return cloneState(entry)
     }
 
@@ -88,6 +94,7 @@ module.exports = fp(
 
       entry.ws = null
       entry.status = 'offline'
+      entry.staleCloseRequestedAt = null
       return true
     }
 
@@ -141,8 +148,35 @@ module.exports = fp(
       }
     }
 
+    function disconnectStaleConnections () {
+      const nowMs = Date.now()
+      for (const entry of cameraStates.values()) {
+        if (!entry.ws) continue
+
+        const lastSeenMs = entry.lastSeenAt instanceof Date ? entry.lastSeenAt.getTime() : 0
+        if (!lastSeenMs || nowMs - lastSeenMs < connectionStaleMs) continue
+
+        // Avoid repeatedly terminating the same stale socket every sweep tick.
+        if (entry.staleCloseRequestedAt && (nowMs - entry.staleCloseRequestedAt.getTime()) < connectionSweepMs * 2) {
+          continue
+        }
+
+        entry.staleCloseRequestedAt = new Date(nowMs)
+        try {
+          if (typeof entry.ws.terminate === 'function') {
+            entry.ws.terminate()
+          } else {
+            entry.ws.close(4001, 'Camera heartbeat timeout')
+          }
+        } catch {}
+      }
+    }
+
     const tokenCleanupTimer = setInterval(cleanupExpiredTokens, tokenCleanupMs)
     if (typeof tokenCleanupTimer.unref === 'function') tokenCleanupTimer.unref()
+
+    const staleConnectionTimer = setInterval(disconnectStaleConnections, connectionSweepMs)
+    if (typeof staleConnectionTimer.unref === 'function') staleConnectionTimer.unref()
 
     fastify.decorate('cameraRegistry', {
       registerConnection,
@@ -158,6 +192,7 @@ module.exports = fp(
 
     fastify.addHook('onClose', async () => {
       clearInterval(tokenCleanupTimer)
+      clearInterval(staleConnectionTimer)
       for (const entry of cameraStates.values()) {
         if (entry.ws) {
           try {

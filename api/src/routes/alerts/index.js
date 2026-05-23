@@ -8,6 +8,7 @@ const portalUpdates = require('../../services/portal-updates')
 const MAX_SNOOZE_MS = 72 * 60 * 60 * 1000 // 72h
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
+const ONLINE_STALE_WINDOW_MS = 5 * 60 * 1000
 
 const VALID_CONDITIONS = ['above', 'below', 'outside_range']
 const VALID_SEVERITIES = ['warning', 'critical']
@@ -15,6 +16,8 @@ const VALID_SEVERITIES = ['warning', 'critical']
 async function alertRoutes (fastify) {
   const rulesCol = () => fastify.mongo.db.collection('alert_rules')
   const alertsCol = () => fastify.mongo.db.collection('alerts')
+  const devicesCol = () => fastify.mongo.db.collection('devices')
+  const deviceStatusCol = () => fastify.mongo.db.collection('device_status')
 
   // ── Ownership helper ────────────────────────────────────────────────────────
 
@@ -43,6 +46,83 @@ async function alertRoutes (fastify) {
     const query = { _id: new ObjectId(ruleId) }
     if (!isAdmin(request)) query.userId = request.authUser._id
     return rulesCol().findOne(query)
+  }
+
+  function isLikelyOnline ({ device, status, nowMs }) {
+    if (status && status.online === true) return true
+
+    const cameraStatus = device?.capabilities?.camera?.status
+    if (cameraStatus === 'online') return true
+
+    const lastSeenAt = device?.last_seen_at
+    if (!lastSeenAt) return false
+
+    const lastSeenMs = new Date(lastSeenAt).getTime()
+    if (Number.isNaN(lastSeenMs)) return false
+    return nowMs - lastSeenMs < ONLINE_STALE_WINDOW_MS
+  }
+
+  async function autoResolveStaleOfflineAlerts (alerts) {
+    if (!Array.isArray(alerts) || alerts.length === 0) return alerts
+
+    const candidates = alerts.filter((a) => a && a.type === 'device-offline' && a.resolvedAt === null && a.deviceId)
+    if (candidates.length === 0) return alerts
+
+    const deviceIdStrings = [...new Set(candidates.map(a => String(a.deviceId)))]
+    const deviceObjectIds = deviceIdStrings
+      .filter(id => ObjectId.isValid(id))
+      .map(id => new ObjectId(id))
+
+    if (deviceObjectIds.length === 0) return alerts
+
+    const [devices, statuses] = await Promise.all([
+      devicesCol().find(
+        { _id: { $in: deviceObjectIds } },
+        { projection: { _id: 1, last_seen_at: 1, 'capabilities.camera.status': 1 } }
+      ).toArray(),
+      deviceStatusCol().find(
+        { device_id: { $in: deviceObjectIds } },
+        { projection: { _id: 0, device_id: 1, online: 1 } }
+      ).toArray()
+    ])
+
+    const deviceById = new Map(devices.map(d => [String(d._id), d]))
+    const statusByDeviceId = new Map(statuses.map(s => [String(s.device_id), s]))
+    const nowMs = Date.now()
+
+    const toResolve = candidates.filter((alert) => {
+      const deviceId = String(alert.deviceId)
+      return isLikelyOnline({
+        device: deviceById.get(deviceId),
+        status: statusByDeviceId.get(deviceId),
+        nowMs
+      })
+    })
+
+    if (toResolve.length === 0) return alerts
+
+    const alertIds = toResolve
+      .map(a => String(a._id))
+      .filter(id => ObjectId.isValid(id))
+      .map(id => new ObjectId(id))
+
+    if (alertIds.length > 0) {
+      await alertsCol().updateMany(
+        { _id: { $in: alertIds }, resolvedAt: null },
+        { $set: { resolvedAt: new Date() } }
+      )
+    }
+
+    for (const alert of toResolve) {
+      if (!alert.userId) continue
+      portalUpdates.notifyAlertResolved(String(alert.userId), {
+        deviceId: String(alert.deviceId),
+        type: 'device-offline'
+      })
+    }
+
+    const resolvedAlertIdSet = new Set(toResolve.map(a => String(a._id)))
+    return alerts.filter(a => !resolvedAlertIdSet.has(String(a._id)))
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -258,11 +338,15 @@ async function alertRoutes (fastify) {
       query._id = { $lt: new ObjectId(before) }
     }
 
-    const alerts = await alertsCol()
+    let alerts = await alertsCol()
       .find(query)
       .sort({ at: -1, _id: -1 })
       .limit(limit + 1)
       .toArray()
+
+    if (resolved === 'false' || resolved === false) {
+      alerts = await autoResolveStaleOfflineAlerts(alerts)
+    }
 
     let nextCursor = null
     if (alerts.length > limit) {
