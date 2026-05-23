@@ -26,13 +26,6 @@ const IconCamera = () => (
   </svg>
 );
 
-const IconRgb = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="12" r="7" />
-    <path d="M12 5v7l4 2" />
-  </svg>
-);
-
 const IconTools = () => (
   <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M14.7 6.3a4 4 0 0 0-5.66 5.66l-6.3 6.3 2 2 6.3-6.3a4 4 0 0 0 5.66-5.66z" />
@@ -40,25 +33,9 @@ const IconTools = () => (
   </svg>
 );
 
-const IconRelease = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M6 3h9l3 3v15H6z" />
-    <path d="M15 3v3h3M9 12h6M9 16h6" />
-  </svg>
-);
-
-const IconCommunity = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="9" cy="8" r="2.5" />
-    <circle cx="16" cy="9" r="2" />
-    <path d="M4.5 17a4.5 4.5 0 0 1 9 0M13 17a3 3 0 0 1 6 0" />
-  </svg>
-);
-
 const introPoints = [
-  'Supported hardware starts with M5Stack CoreS3, Timer Camera F, and optional RGB modules.',
-  'Public firmware repository is live, with transparent progress and practical contribution paths.',
-  'One device API key per physical identity keeps claim flow and ownership strict by design.',
+  'Start with supported M5Stack hardware only: CoreS3 and Timer Camera F.',
+  'Use one device API key per physical identity and complete claim in Smart Cloud.',
 ];
 
 const hardwareTargets = [
@@ -74,14 +51,7 @@ const hardwareTargets = [
     label: 'CAMERA NODE',
     title: 'M5Stack Timer Camera F',
     body: 'Companion camera firmware for live terrarium visuals. Ships as a focused stream path that can evolve independently from sensor nodes.',
-    points: ['ESP32 camera path', 'WebSocket JPEG stream flow', 'Designed for paired deployment', 'Firmware branch actively evolving'],
-  },
-  {
-    icon: <IconRgb />,
-    label: 'OPTIONAL I/O',
-    title: 'RGB modules for local visual signaling',
-    body: 'Current release includes optional RGB controls on supported modules so hardware states can be visible directly on enclosure hardware.',
-    points: ['M5GO3 Bottom support', 'RGB Unit U003 support', 'Command-driven LED state', 'Can be disabled per build'],
+    points: ['ESP32 camera path', 'WebSocket JPEG stream flow', 'Designed for paired deployment'],
   },
 ];
 
@@ -89,100 +59,41 @@ const installSteps = [
   {
     num: '01',
     title: 'Get your API key',
-    body: 'Register once and request BYOH access. We issue the key manually so each device identity starts with a controlled enrollment path.',
+    body: 'Request BYOH access and receive one key for one device identity.',
   },
   {
     num: '02',
-    title: 'Clone firmware and configure secrets.local.h',
-    body: 'Use the public GitHub repository as source of truth. Keep API key and local Wi-Fi values in your local secrets file only.',
+    title: 'Clone and flash firmware',
+    body: 'Use the public repository README and flash over USB with PlatformIO.',
   },
   {
     num: '03',
-    title: 'Build and flash by environment',
-    body: 'Use PlatformIO target environments for CoreS3 or Timer Camera F. Initial setup and updates are currently USB-first.',
-  },
-  {
-    num: '04',
-    title: 'Provision, connect, and claim in Smart Cloud',
-    body: 'Bring the device online, publish first valid telemetry, then complete claim flow with pairing code so ownership is linked to your account.',
-  },
-  {
-    num: '05',
-    title: 'Contribute improvements back upstream',
-    body: 'When your integration is stable, open issues and PRs in firmware repo to help expand supported hardware and reliability.',
-  },
-];
-
-const releaseHighlights = [
-  {
-    icon: <IconRelease />,
-    title: 'Public firmware repository is now live',
-    body: 'The full firmware codebase moved to public GitHub, including README setup flow, contribution rules, and security reporting policy.',
-  },
-  {
-    icon: <IconTools />,
-    title: 'Early MVP / Preview with explicit constraints',
-    body: 'This release is intentionally transparent: USB-first updates, OTA planned, and active hardening around production security defaults.',
-  },
-  {
-    icon: <IconCommunity />,
-    title: 'Built to grow with contributors',
-    body: 'Core support is shipping, but we need community help for broader hardware coverage, test depth, and better installer ergonomics.',
+    title: 'Claim and monitor in Smart Cloud',
+    body: 'Connect device, complete pairing code claim, and verify telemetry flow.',
   },
 ];
 
 const protocolNotes = [
   'MQTT credentials: username = <mac_slug>, password = <api_key>, clientId = phasmida-<mac_slug>',
-  'MQTT topics: telemetry, status, events, and command subscribe on phasmida/<mac_slug>/*',
+  'MQTT topics: publish and subscribe under phasmida/<mac_slug>/*',
   'Claim flow: POST /devices/claim with an 8-character pairing code',
-  'Cloud read path: latest, range, and probe telemetry endpoints',
 ];
 
-const contributorTracks = [
+const contributionSteps = [
   {
-    label: 'HARDWARE ENABLEMENT',
-    title: 'Add or improve device support',
-    body: 'Expand board definitions, probe compatibility, and feature flags for more M5Stack-compatible modules and sensor combinations.',
-    points: [
-      'Board profile extensions',
-      'Probe drivers and validation',
-      'Command compatibility checks',
-      'Documentation updates for setup paths',
-    ],
-    cta: 'Open firmware issues',
-    href: 'https://github.com/mfrntic/phasmida-firmware/issues',
+    num: '01',
+    title: 'Pick one issue with hardware impact',
+    body: 'Start small. One board behavior, one probe bug, or one install pain point.',
   },
   {
-    label: 'RUNTIME RELIABILITY',
-    title: 'Harden connectivity and update workflows',
-    body: 'Help push firmware from early release to stronger production posture: reliability tests, better provisioning UX, and security hardening.',
-    points: [
-      'Connectivity resilience scenarios',
-      'Install and upgrade ergonomics',
-      'Validation for command safety',
-      'CI coverage and reproducible checks',
-    ],
-    cta: 'Read contribution guide',
-    href: 'https://github.com/mfrntic/phasmida-firmware/blob/main/CONTRIBUTING.md',
-    bundled: true,
-  },
-];
-
-const transparencyItems = [
-  {
-    state: 'WORKING NOW',
-    title: 'Multi-probe telemetry and command path',
-    body: 'Core telemetry publish, claim flow, and command handling are running in current public snapshot.',
+    num: '02',
+    title: 'Validate on real hardware',
+    body: 'Test your fix on CoreS3 or Timer Camera F and record exact validation steps.',
   },
   {
-    state: 'IN PROGRESS',
-    title: 'Security and transport hardening',
-    body: 'Protocol target is TLS-first transport profile. Public snapshot still includes transitional defaults while hardening work continues.',
-  },
-  {
-    state: 'NEXT',
-    title: 'Smoother update and install UX',
-    body: 'OTA and friendlier installer surfaces are planned. Right now, USB flashing is the canonical update path.',
+    num: '03',
+    title: 'Open focused PR with notes',
+    body: 'Keep PR scope tight and include what changed, why, and how you verified it.',
   },
 ];
 
@@ -206,9 +117,8 @@ export default function DevelopersPage() {
                 <p className={page.sectionLabel}>FIRMWARE-FIRST ONBOARDING</p>
                 <h2 className={page.sectionTitle}>Bring your own M5Stack setup and ship real telemetry.</h2>
                 <p className={page.sectionBody} style={{ maxWidth: 700 }}>
-                  Developers page now starts where real integrations start: firmware installation,
-                  hardware compatibility, and public contribution flow. API key access stays central,
-                  but this path is built around running firmware on actual hardware first.
+                  Start with firmware install on supported hardware. Then claim your device and ship
+                  telemetry into Smart Cloud. No long onboarding maze.
                 </p>
                 <div className={s.introPoints}>
                   {introPoints.map((point) => (
@@ -230,14 +140,6 @@ export default function DevelopersPage() {
                   >
                     Install firmware
                   </a>
-                  <a
-                    className={s.swaggerSecondary}
-                    href="https://github.com/mfrntic/phasmida-firmware/blob/main/CONTRIBUTING.md"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Contribute
-                  </a>
                 </div>
               </div>
 
@@ -247,11 +149,11 @@ export default function DevelopersPage() {
                   style={{ backgroundImage: "url('/assets/images/phasmida002_terrarium_diy.jpg')" }}
                 />
                 <div className={s.visualCardBody}>
-                  <p className={s.visualCardLabel}>Public release mode</p>
-                  <h3>Firmware is open on GitHub and actively expanding.</h3>
+                  <p className={s.visualCardLabel}>Public firmware release</p>
+                  <h3>Focused scope, clear setup, real hardware only.</h3>
                   <p>
-                    Start with CoreS3 and Timer Camera F, then help us push support for more real
-                    enclosures, modules, and installation workflows.
+                    CoreS3 and Timer Camera F are the current path. We are expanding hardware support
+                    with contributors in public.
                   </p>
                 </div>
               </div>
@@ -262,10 +164,10 @@ export default function DevelopersPage() {
         <section className={page.section}>
           <div className={page.container}>
             <p className={page.sectionLabel}>SUPPORTED HARDWARE</p>
-            <h2 className={page.sectionTitle}>Start with M5Stack hardware that is already validated.</h2>
+            <h2 className={page.sectionTitle}>Supported now: two stable targets.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 820, marginBottom: 0 }}>
-              Hardware scope is intentionally explicit. We are not pretending universal support yet:
-              this release focuses on the devices and modules we can validate continuously.
+              We are keeping the first release narrow on purpose so setup is predictable and easier to
+              support.
             </p>
             <div className={s.hardwareGrid}>
               {hardwareTargets.map((item) => (
@@ -288,10 +190,9 @@ export default function DevelopersPage() {
         <section className={`${page.section} ${page.sectionAlt}`}>
           <div className={page.container}>
             <p className={page.sectionLabel}>INSTALL PATH</p>
-            <h2 className={page.sectionTitle}>From fresh board to claimed cloud device in five steps.</h2>
+            <h2 className={page.sectionTitle}>Three steps from board to cloud.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 820 }}>
-              Public firmware release is USB-first right now. Follow this path as canonical until OTA
-              rollout lands in a later milestone.
+              Current release is USB-first. Treat README on GitHub as canonical installation guide.
             </p>
 
             <div className={s.installLayout}>
@@ -323,101 +224,62 @@ platformio run -e timer_camera_f`}</pre>
 
         <section className={page.section}>
           <div className={page.container}>
-            <p className={page.sectionLabel}>PUBLIC FIRMWARE RELEASE</p>
-            <h2 className={page.sectionTitle}>GitHub is now the primary source of truth for firmware work.</h2>
+            <p className={page.sectionLabel}>CONTRIBUTE</p>
+            <h2 className={page.sectionTitle}>Contribute in one evening, not one month.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 860 }}>
-              Repository is public with setup docs, contribution rules, and transparent issue flow.
-              Treat this as an early public release: working core paths are available today while
-              production hardening continues in open.
+              Firmware repo is public and ready for focused contributions. If you can test on real
+              hardware, you can ship useful improvements quickly.
             </p>
 
-            <div className={s.releaseGrid}>
-              {releaseHighlights.map((item) => (
-                <article className={s.releaseCard} key={item.title}>
-                  <div className={s.releaseIcon}>{item.icon}</div>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </article>
-              ))}
-            </div>
+            <div className={s.contribPanel}>
+              <div>
+                <div className={s.contribHead}>
+                  <div className={s.releaseIcon}><IconTools /></div>
+                  <h3>Fast contribution flow</h3>
+                </div>
+                <div className={s.contribSteps}>
+                  {contributionSteps.map((step) => (
+                    <article className={s.contribStepCard} key={step.title}>
+                      <span className={s.contribStepNum}>{step.num}</span>
+                      <h4>{step.title}</h4>
+                      <p>{step.body}</p>
+                    </article>
+                  ))}
+                </div>
+              </div>
 
-            <div className={s.releaseLinks}>
-              <a href="https://github.com/mfrntic/phasmida-firmware" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
-                Open repository
-              </a>
-              <a href="https://github.com/mfrntic/phasmida-firmware#readme" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
-                Read setup guide
-              </a>
-              <a href="https://github.com/mfrntic/phasmida-firmware/releases" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
-                Track releases
-              </a>
-              <a href="https://github.com/mfrntic/phasmida-firmware/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
-                Security policy
-              </a>
+              <aside className={s.contribNeed}>
+                <h3>Best first contributions</h3>
+                <ul className={s.contribList}>
+                  <li>Board support and probe compatibility</li>
+                  <li>Install reliability and update ergonomics</li>
+                  <li>Docs improvements and issue triage</li>
+                </ul>
+                <div className={s.releaseLinks}>
+                  <a href="https://github.com/mfrntic/phasmida-firmware/issues" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
+                    Open issues
+                  </a>
+                  <a href="https://github.com/mfrntic/phasmida-firmware/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
+                    Contribution guide
+                  </a>
+                  <a href="https://github.com/mfrntic/phasmida-firmware/pulls" target="_blank" rel="noopener noreferrer" className={s.releaseLink}>
+                    Submit PR
+                  </a>
+                </div>
+              </aside>
             </div>
-          </div>
-        </section>
-
-        <section className={`${page.section} ${page.sectionAlt}`}>
-          <div className={page.container}>
-            <p className={page.sectionLabel}>CONTRIBUTORS WANTED</p>
-            <h2 className={page.sectionTitle}>Help us scale hardware support and reliability faster.</h2>
-            <p className={page.sectionBody} style={{ maxWidth: 860 }}>
-              We are expanding support aggressively and need contributors who can test on real
-              hardware, tighten transport and provisioning flow, and submit precise PRs with
-              validation notes.
+            <p className={s.contribHint}>
+              Rule of thumb: one problem per PR and include hardware validation notes.
             </p>
-
-            <div className={s.keyTypesGrid}>
-              {contributorTracks.map((item) => (
-                <article className={`${s.keyTypeCard} ${item.bundled ? s.keyTypeCardBundled : ''}`} key={item.title}>
-                  <span className={s.keyTypeBadge}>{item.label}</span>
-                  <h3 className={s.keyTypeTitle}>{item.title}</h3>
-                  <p className={s.keyTypeBody}>{item.body}</p>
-                  <ul className={s.keyTypeList}>
-                    {item.points.map((point) => (
-                      <li key={point}>{point}</li>
-                    ))}
-                  </ul>
-                  <div className={s.keyTypeAction}>
-                    <a
-                      className={item.bundled ? s.swaggerPrimary : s.swaggerSecondary}
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {item.cta}
-                    </a>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className={page.section}>
-          <div className={page.container}>
-            <p className={page.sectionLabel}>RELEASE TRANSPARENCY</p>
-            <h2 className={page.sectionTitle}>What is stable today, what is actively being improved.</h2>
-            <div className={s.transparencyGrid}>
-              {transparencyItems.map((item) => (
-                <article className={s.transparencyCard} key={item.title}>
-                  <span className={s.transparencyState}>{item.state}</span>
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </article>
-              ))}
-            </div>
           </div>
         </section>
 
         <section className={`${page.section} ${page.sectionAlt}`}>
           <div className={page.container}>
             <p className={page.sectionLabel}>API BRIDGE</p>
-            <h2 className={page.sectionTitle}>After install, wire your device into Smart Cloud APIs.</h2>
+            <h2 className={page.sectionTitle}>After install, wire your device into Smart Cloud.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 760 }}>
-              Firmware install comes first. Once online, use the same backend surfaces for telemetry,
-              cloud read paths, and downstream automation integration.
+              Keep this simple: validate auth in Swagger and follow the three protocol rules below.
             </p>
 
             <div className={s.apiLayoutSimple}>
@@ -425,10 +287,9 @@ platformio run -e timer_camera_f`}</pre>
                 <div className={s.apiReferenceStrip}>
                   <div className={s.apiReferenceCopy}>
                     <p className={s.apiReferenceEyebrow}>API REFERENCE</p>
-                    <h3>Validate request models directly in live Swagger docs.</h3>
+                    <h3>Validate auth and payloads in live Swagger.</h3>
                     <p>
-                      Keep firmware and backend integration aligned by validating payload shapes and
-                      auth requirements against the live API reference.
+                      Keep integration aligned with current backend behavior and auth requirements.
                     </p>
                   </div>
                   <div className={s.apiReferenceActions}>
@@ -457,40 +318,6 @@ platformio run -e timer_camera_f`}</pre>
                   ))}
                 </ul>
               </div>
-
-              <div className={s.codeWrap}>
-                <p className={s.codeLabel}>HTTP telemetry ingest (device-auth)</p>
-                <pre>{`POST /telemetry
-Authorization: Bearer <api_key>
-Content-Type: application/json
-
-{
-  "apiVersion": 1,
-  "macaddress": "AA:BB:CC:DD:EE:FF",
-  "sensorType": "env-pro",
-  "timestampMs": 1760000000000,
-  "measurements": [
-    { "metric": "temperature", "value": 26.4, "unit": "C" },
-    { "metric": "humidity", "value": 78, "unit": "%" }
-  ]
-}`}</pre>
-                <div className={s.codeDivider} />
-                <p className={s.codeLabel}>MQTT device auth profile</p>
-                <pre>{`username: <mac_slug>
-password: <api_key>
-clientId: phasmida-<mac_slug>
-
-target profile: mqtts://phasmida.eu:8883
-current firmware snapshot may use: mqtt://phasmida.eu:1883
-
-publish: phasmida/<mac_slug>/telemetry
-publish: phasmida/<mac_slug>/status
-publish: phasmida/<mac_slug>/events`}</pre>
-                <p className={s.codeHint}>
-                  Always follow the latest repository docs for current transport defaults and hardening
-                  timeline.
-                </p>
-              </div>
             </div>
           </div>
         </section>
@@ -498,10 +325,9 @@ publish: phasmida/<mac_slug>/events`}</pre>
         <section className={page.ctaFinal}>
           <div className={page.container}>
             <p className={page.sectionLabel}>START BUILDING</p>
-            <h2 className={page.sectionTitle}>Install, claim, and improve the firmware with us.</h2>
+            <h2 className={page.sectionTitle}>Install firmware, then contribute what you improve.</h2>
             <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 18, marginBottom: 0 }}>
-              Primary onboarding is live today. Join as builder or contributor and help us widen
-              hardware support.
+              Keep it focused: one install path, one claim flow, one public repo for collaboration.
             </p>
             <div className={page.ctaRow}>
               <Button variant="primary" size="lg" href="/register">
@@ -514,14 +340,6 @@ publish: phasmida/<mac_slug>/events`}</pre>
                 rel="noopener noreferrer"
               >
                 Install firmware
-              </a>
-              <a
-                className={s.finalLinkLight}
-                href="https://github.com/mfrntic/phasmida-firmware/pulls"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open a PR
               </a>
             </div>
           </div>

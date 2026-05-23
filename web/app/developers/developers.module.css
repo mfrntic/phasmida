@@ -1,6 +1,6 @@
 /* ===== Intro ===== */
 .topSection {
-  padding: 40px 0 96px;
+  padding: 36px 0 72px;
 }
 
 .disclaimerFlush.disclaimerFlush {
@@ -9,9 +9,9 @@
 }
 
 .introPoints {
-  margin-top: 22px;
+  margin-top: 18px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
 .introPoint {
@@ -62,9 +62,9 @@
 
 /* ===== Hardware ===== */
 .hardwareGrid {
-  margin-top: 30px;
+  margin-top: 24px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -128,16 +128,16 @@
 
 /* ===== Install path ===== */
 .installLayout {
-  margin-top: 28px;
+  margin-top: 22px;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.82fr);
   gap: 24px;
   align-items: start;
 }
 
 .stepsGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 16px;
 }
 
@@ -179,39 +179,97 @@
   color: var(--text-secondary);
 }
 
-/* ===== Release ===== */
-.releaseGrid {
-  margin-top: 28px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.releaseCard {
+/* ===== Shared cards / links ===== */
+.contribPanel {
+  margin-top: 24px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-card);
-  padding: 24px 20px;
+  padding: 24px 22px;
   box-shadow: var(--shadow-soft);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 20px;
 }
 
 .releaseIcon {
   color: var(--accent-forest);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   display: flex;
 }
 
-.releaseCard h3 {
+.contribHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.contribHead h3 {
   margin: 0;
-  font-size: 18px;
-  line-height: 1.35;
+  font-size: 20px;
   color: var(--text-primary);
 }
 
-.releaseCard p {
-  margin: 10px 0 0;
+.contribSteps {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.contribStepCard {
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.72);
+  border-radius: var(--radius-card);
+  padding: 14px 14px 13px;
+}
+
+.contribStepNum {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: rgba(61, 90, 62, 0.1);
+  color: var(--accent-forest);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+
+.contribStepCard h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.contribStepCard p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.contribNeed {
+  border-left: 2px solid rgba(61, 90, 62, 0.18);
+  padding-left: 16px;
+}
+
+.contribNeed h3 {
+  margin: 2px 0 0;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.contribList {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.contribList li {
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -220,6 +278,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.contribHint {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
 }
 
 .releaseLink {
@@ -242,117 +306,11 @@
   background: rgba(61, 90, 62, 0.14);
 }
 
-/* ===== Contribution cards ===== */
-.keyTypesGrid {
-  margin-top: 28px;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 22px;
-}
-
-.keyTypeCard {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
-  padding: 26px 24px;
-}
-
-.keyTypeCardBundled {
-  border-color: rgba(61, 90, 62, 0.48);
-}
-
-.keyTypeBadge {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 8px;
-  background: rgba(61, 90, 62, 0.09);
-  color: var(--accent-forest);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-}
-
-.keyTypeTitle {
-  margin: 14px 0 10px;
-  font-size: 30px;
-  line-height: 1.2;
-  color: var(--text-primary);
-}
-
-.keyTypeBody {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--text-secondary);
-}
-
-.keyTypeList {
-  margin: 14px 0 0;
-  padding-left: 20px;
-  display: grid;
-  gap: 6px;
-}
-
-.keyTypeList li {
-  font-size: 14px;
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
-.keyTypeAction {
-  margin-top: 18px;
-}
-
-/* ===== Transparency ===== */
-.transparencyGrid {
-  margin-top: 26px;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.transparencyCard {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-soft);
-  padding: 20px 18px;
-}
-
-.transparencyState {
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  background: rgba(61, 90, 62, 0.1);
-  color: var(--accent-forest);
-  padding: 4px 10px;
-  font-size: 10.5px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-
-.transparencyCard h3 {
-  margin: 10px 0 8px;
-  font-size: 17px;
-  color: var(--text-primary);
-}
-
-.transparencyCard p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
 /* ===== API bridge ===== */
 .apiLayoutSimple {
   margin-top: 28px;
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  grid-template-columns: 1fr;
   gap: 24px;
   align-items: start;
 }
@@ -363,7 +321,7 @@
 }
 
 .apiReferenceStrip {
-  padding: 20px 22px;
+  padding: 18px 20px;
   border-left: 3px solid var(--accent-forest);
   background: var(--surface);
   border-radius: var(--radius-card);
@@ -512,16 +470,21 @@
 
 /* ===== Responsive ===== */
 @media (max-width: 1024px) {
-  .hardwareGrid,
-  .releaseGrid,
-  .keyTypesGrid,
-  .transparencyGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .installLayout,
+  .apiLayoutSimple,
+  .hardwareGrid {
+    grid-template-columns: 1fr;
   }
 
-  .installLayout,
-  .apiLayoutSimple {
+  .contribPanel {
     grid-template-columns: 1fr;
+  }
+
+  .contribNeed {
+    border-left: none;
+    border-top: 2px solid rgba(61, 90, 62, 0.18);
+    padding-left: 0;
+    padding-top: 14px;
   }
 
   .apiReferenceStrip {
@@ -544,10 +507,7 @@
   }
 
   .hardwareGrid,
-  .stepsGrid,
-  .releaseGrid,
-  .keyTypesGrid,
-  .transparencyGrid {
+  .stepsGrid {
     grid-template-columns: 1fr;
   }
 
@@ -556,11 +516,11 @@
     grid-template-columns: 1fr;
   }
 
-  .keyTypeTitle {
-    font-size: 28px;
-  }
-
   .apiReferenceStrip {
     padding: 18px 18px 20px;
+  }
+
+  .contribPanel {
+    padding: 18px 16px;
   }
 }
