@@ -5,7 +5,7 @@
 
 export const communityLinks = {
   discord: {
-    label: 'Join Discord',
+    label: 'Discord',
     href: 'https://discord.gg/grbpb8kGh',
   },
 };

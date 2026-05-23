@@ -4,7 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiMessageCircle, FiUser } from 'react-icons/fi';
+import { FiUser } from 'react-icons/fi';
+import { FaDiscord } from 'react-icons/fa6';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
 import HeaderAuthControls from '@/app/components/HeaderAuthControls';
@@ -105,9 +106,10 @@ export default function Header() {
             <Link href="/contact">Contact</Link>
             <Button
               href={communityLinks.discord.href}
-              variant="neutral"
-              size="sm"
-              icon={FiMessageCircle}
+              variant="ghostLight"
+              size="xs"
+              className={styles.discordCta}
+              icon={FaDiscord}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Join the Phasmida Discord community"
@@ -153,7 +155,7 @@ export default function Header() {
             variant="neutral"
             size="md"
             fullWidth
-            icon={FiMessageCircle}
+            icon={FaDiscord}
             target="_blank"
             rel="noopener noreferrer"
           >
