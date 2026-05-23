@@ -16,7 +16,7 @@ export const navigationConfig = [
   { label: 'Developers', href: '/developers' },
   { label: 'Blog', href: '/blog' },
   { label: 'Shop', href: '/shop' },
-  { label: 'Waitlist', href: '/waitlist' },
+  // { label: 'Waitlist', href: '/waitlist' },
   { label: 'About', href: '/about' },
 ];
 
