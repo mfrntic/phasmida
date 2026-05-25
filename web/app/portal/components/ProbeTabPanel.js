@@ -7,6 +7,7 @@ import styles from '../portal.module.css';
 import MetricCard from './MetricCard';
 import Spinner from './Spinner';
 import { SingleMetricTelemetryChart } from './TelemetryChart';
+import { toMetricLabel } from '../utils/metrics';
 
 const METRIC_ICONS = {
   temperature: FiThermometer,
@@ -17,14 +18,6 @@ const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 't
 
 function getIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
-}
-
-function toMetricLabel(metric) {
-  return metric
-    .replace(/[_.-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function normalizeMetricKey(metric) {

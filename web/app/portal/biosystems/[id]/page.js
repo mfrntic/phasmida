@@ -20,6 +20,7 @@ import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
+import { toMetricLabel } from '../../utils/metrics';
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1, targetPoints: 120 },
@@ -43,14 +44,6 @@ const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 't
 
 function getMetricIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
-}
-
-function toMetricLabel(metric) {
-  return String(metric || '')
-    .replace(/[_.-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function normalizeMetricKey(metric) {

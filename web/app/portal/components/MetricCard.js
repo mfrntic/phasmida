@@ -2,6 +2,7 @@
 
 import { memo } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiThermometer } from 'react-icons/fi';
+import { getMetricDescriptor } from '../utils/metrics';
 import styles from '../portal.module.css';
 
 /**
@@ -48,13 +49,7 @@ function MetricCard({
   const cardStateClass = hasTargetRange && !inRange ? styles.metricAlert : styles.metricOk;
   const noRangeClass = hasTargetRange ? '' : styles.metricCardNoRange;
   const variantClass = isCompact ? styles.metricCardCompact : '';
-  const luxDescriptor = (() => {
-    const isLuxMetric = normalizedUnit === 'lx' || normalizedMetricKey === 'light' || normalizedMetricKey === 'illuminance';
-    if (!isLuxMetric || typeof scaledValue !== 'number') return null;
-    if (scaledValue < 200) return 'LOW · < 200 lx';
-    if (scaledValue <= 2000) return 'MED · 200–2000 lx';
-    return 'HIGH · > 2000 lx';
-  })();
+  const metricDescriptor = getMetricDescriptor({ metricKey: normalizedMetricKey, unit: normalizedUnit, value: scaledValue });
 
   return (
     <article className={`${styles.metricCard} ${cardStateClass} ${noRangeClass} ${variantClass}`}>
@@ -77,8 +72,8 @@ function MetricCard({
             : scaledValue}
         <span className={styles.metricUnit}>{unit}</span>
       </p>
-      {luxDescriptor ? (
-        <p className={styles.metricDescriptor}>{luxDescriptor}</p>
+      {metricDescriptor ? (
+        <p className={styles.metricDescriptor}>{metricDescriptor}</p>
       ) : null}
       {hasTargetRange ? (
         <div className={styles.metricBar} aria-hidden="true">

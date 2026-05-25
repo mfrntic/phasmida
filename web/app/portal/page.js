@@ -25,6 +25,7 @@ import RgbControlsPanel from './components/RgbControlsPanel';
 import { isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from './utils/telemetry';
+import { toMetricLabel } from './utils/metrics';
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -41,14 +42,6 @@ const PROBE_PRIORITY = ['enviii', 'envpro', 'soil', 'light'];
 
 function getMetricIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
-}
-
-function toMetricLabel(metric) {
-  return String(metric || '')
-    .replace(/[_.-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function normalizeMetricKey(metric) {

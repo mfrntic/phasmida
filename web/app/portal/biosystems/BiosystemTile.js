@@ -6,13 +6,7 @@ import { MdOutlineSensors } from 'react-icons/md';
 import styles from '../portal.module.css';
 import { BIOSYSTEM_TYPE_LABELS } from './constants';
 import { relativeTime } from './utils';
-
-function metricLabel(metric) {
-  return (metric || '')
-    .replace(/[_.-]+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
+import { toMetricLabel } from '../utils/metrics';
 
 function numericOrNull(value) {
   const n = Number(value);
@@ -126,7 +120,7 @@ export default function BiosystemTile({ biosystem: bs }) {
           <div className={styles.biosystemTileTargetGrid}>
             {targets.map((t, i) => (
               <div key={`${t.metric}-${i}`} className={styles.biosystemTileMetric}>
-                <p className={styles.biosystemTileMetricLabel}>{metricLabel(t.metric)}</p>
+                <p className={styles.biosystemTileMetricLabel}>{toMetricLabel(t.metric)}</p>
                 {hasTargetRange(t) ? (
                   <p className={styles.biosystemTileTargetRange}>
                     {formatTargetValue(t.minScaled)}–{formatTargetValue(t.maxScaled)}

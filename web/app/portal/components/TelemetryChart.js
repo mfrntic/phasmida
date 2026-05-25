@@ -12,6 +12,7 @@ import {
   ResponsiveContainer
 } from 'recharts';
 import styles from '../portal.module.css';
+import { toMetricLabel } from '../utils/metrics';
 
 const METRIC_COLORS = {
   temperature: '#4dbd88',
@@ -45,14 +46,6 @@ function resolveTargetForMetric(targets, metricKey) {
   }
 
   return null;
-}
-
-function toMetricLabel(metric) {
-  return metric
-    .replace(/[_.-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
 function hasTargetRange(target) {
