@@ -541,3 +541,54 @@ test('GET /devices/:id/telemetry — no telemetry returns empty data', async () 
   assert.equal(result.data.length, 0)
   assert.equal(result.nextCursor, null)
 })
+
+test('GET /devices/:id/telemetry/aggregated — returns bucketed averages', async () => {
+  const fixtures = await setupFixtures()
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/devices/${fixtures.deviceAId}/telemetry/aggregated?targetPoints=200`,
+    headers: { authorization: `Bearer ${fixtures.user1Token}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const result = response.json()
+  assert(Array.isArray(result.data))
+  assert.equal(typeof result.bucketMs, 'number')
+  assert.equal(typeof result.targetPoints, 'number')
+  assert.equal(result.targetPoints, 200)
+
+  const envProPoints = result.data.filter(item => item.probe === 'ENV PRO')
+  assert.ok(envProPoints.length > 0)
+  assert.ok(envProPoints.some(item => typeof item.measurements.temperature === 'number'))
+})
+
+test('GET /devices/:id/telemetry/aggregated — probe filter limits series', async () => {
+  const fixtures = await setupFixtures()
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/devices/${fixtures.deviceAId}/telemetry/aggregated?probe=ENV%20PRO&targetPoints=120`,
+    headers: { authorization: `Bearer ${fixtures.user1Token}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const result = response.json()
+  assert(Array.isArray(result.data))
+  result.data.forEach((item) => {
+    assert.equal(item.probe, 'ENV PRO')
+  })
+})
+
+test('GET /devices/:id/telemetry/aggregated — invalid targetPoints returns 400', async () => {
+  const fixtures = await setupFixtures()
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/devices/${fixtures.deviceAId}/telemetry/aggregated?targetPoints=1`,
+    headers: { authorization: `Bearer ${fixtures.user1Token}` }
+  })
+
+  assert.equal(response.statusCode, 400)
+  assert.equal(response.json().error.code, 'INVALID_TARGET_POINTS')
+})

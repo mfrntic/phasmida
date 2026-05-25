@@ -11,6 +11,22 @@ const { ObjectId } = require('mongodb')
 function createTelemetryReadService (db, options = {}) {
   const col = () => db.collection('telemetry')
   const probeInactiveMinutes = normalizeProbeInactiveMinutes(options.probeInactiveMinutes)
+  const BUCKET_CANDIDATES_MS = [
+    1000,
+    5000,
+    10000,
+    30000,
+    60000,
+    5 * 60000,
+    10 * 60000,
+    15 * 60000,
+    30 * 60000,
+    60 * 60000,
+    3 * 60 * 60000,
+    6 * 60 * 60000,
+    12 * 60 * 60000,
+    24 * 60 * 60000
+  ]
 
   /**
    * listProbesForDevice(deviceId)
@@ -195,6 +211,127 @@ function createTelemetryReadService (db, options = {}) {
   }
 
   /**
+   * aggregateRange(deviceId, { from, to, probe, targetPoints, metrics })
+   * Returns chart-ready telemetry points bucketed in time with avg values.
+   */
+  async function aggregateRange (deviceId, options = {}) {
+    const {
+      from,
+      to,
+      probe,
+      targetPoints = 1000,
+      metrics
+    } = options
+
+    const now = new Date()
+    const fromDate = from ? new Date(from) : new Date(now.getTime() - 6 * 60 * 60 * 1000)
+    const toDate = to ? new Date(to) : now
+
+    const safeTargetPoints = Math.max(50, Math.min(Number(targetPoints) || 1000, 5000))
+    const bucketMs = resolveBucketMs(fromDate, toDate, safeTargetPoints, BUCKET_CANDIDATES_MS)
+    const selectedMetrics = normalizeMetrics(metrics)
+
+    const metricFilterConditions = [
+      { $not: { $in: ['$$entry.k', ['_id', 'timestamp', 'meta']] } },
+      { $in: [{ $type: '$$entry.v' }, ['double', 'int', 'long', 'decimal']] }
+    ]
+    if (selectedMetrics.length > 0) {
+      metricFilterConditions.push({ $in: ['$$entry.k', selectedMetrics] })
+    }
+
+    const matchFilter = {
+      'meta.device_id': deviceId,
+      timestamp: {
+        $gte: fromDate,
+        $lte: toDate
+      }
+    }
+
+    if (probe !== undefined && probe !== null && probe !== '') {
+      matchFilter['meta.probe'] = probe
+    } else if (probe === null || probe === '') {
+      matchFilter['meta.probe'] = null
+    }
+
+    const pipeline = [
+      { $match: matchFilter },
+      {
+        $project: {
+          probe: '$meta.probe',
+          bucket: {
+            $toDate: {
+              $multiply: [
+                {
+                  $floor: {
+                    $divide: [{ $toLong: '$timestamp' }, bucketMs]
+                  }
+                },
+                bucketMs
+              ]
+            }
+          },
+          metrics: {
+            $filter: {
+              input: { $objectToArray: '$$ROOT' },
+              as: 'entry',
+              cond: { $and: metricFilterConditions }
+            }
+          }
+        }
+      },
+      { $unwind: '$metrics' },
+      {
+        $group: {
+          _id: {
+            bucket: '$bucket',
+            probe: '$probe',
+            metric: '$metrics.k'
+          },
+          avg: { $avg: '$metrics.v' }
+        }
+      },
+      {
+        $group: {
+          _id: {
+            bucket: '$_id.bucket',
+            probe: '$_id.probe'
+          },
+          measurements: {
+            $push: {
+              k: '$_id.metric',
+              v: '$avg'
+            }
+          }
+        }
+      },
+      {
+        $project: {
+          _id: 0,
+          timestamp: '$_id.bucket',
+          probe: '$_id.probe',
+          measurements: { $arrayToObject: '$measurements' }
+        }
+      },
+      { $sort: { timestamp: 1, probe: 1 } }
+    ]
+
+    const docs = await col().aggregate(pipeline).toArray()
+    const data = docs.map((doc) => ({
+      timestamp: doc.timestamp?.toISOString?.() || doc.timestamp,
+      probe: doc.probe ?? null,
+      measurements: doc.measurements || {}
+    }))
+
+    return {
+      data,
+      bucketMs,
+      from: fromDate.toISOString(),
+      to: toDate.toISOString(),
+      targetPoints: safeTargetPoints
+    }
+  }
+
+  /**
    * transformLatestDoc(doc, includeUnits)
    * Converts a MongoDB document to a latest-per-probe response item.
    * Extracts measurements, hides mac_address, applies compact or expanded mode.
@@ -289,10 +426,25 @@ function createTelemetryReadService (db, options = {}) {
     return Number.isFinite(value) && value > 0 ? value : 10
   }
 
+  function normalizeMetrics (metrics) {
+    if (!Array.isArray(metrics)) return []
+    return metrics
+      .map((metric) => (typeof metric === 'string' ? metric.trim() : ''))
+      .filter(Boolean)
+  }
+
+  function resolveBucketMs (fromDate, toDate, targetPoints, candidates) {
+    const spanMs = Math.max(1000, toDate.getTime() - fromDate.getTime())
+    const rawBucketMs = Math.max(1000, Math.ceil(spanMs / Math.max(1, targetPoints)))
+    const candidate = candidates.find((value) => value >= rawBucketMs)
+    return candidate || rawBucketMs
+  }
+
   return {
     listProbesForDevice,
     getLatestPerProbe,
-    queryRange
+    queryRange,
+    aggregateRange
   }
 }
 

@@ -144,6 +144,36 @@ const rangeResponseExpanded = {
   required: ['data', 'nextCursor']
 }
 
+const aggregatedTelemetryRecord = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    timestamp: { type: 'string', format: 'date-time' },
+    probe: { type: ['string', 'null'] },
+    measurements: {
+      type: 'object',
+      additionalProperties: { type: 'number' }
+    }
+  },
+  required: ['timestamp', 'probe', 'measurements']
+}
+
+const aggregatedRangeResponse = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    data: {
+      type: 'array',
+      items: aggregatedTelemetryRecord
+    },
+    bucketMs: { type: 'integer' },
+    from: { type: 'string', format: 'date-time' },
+    to: { type: 'string', format: 'date-time' },
+    targetPoints: { type: 'integer' }
+  },
+  required: ['data', 'bucketMs', 'from', 'to', 'targetPoints']
+}
+
 const errorResponse = {
   type: 'object',
   additionalProperties: false,
@@ -171,5 +201,7 @@ module.exports = {
   telemetryRecordExpanded,
   rangeResponseCompact,
   rangeResponseExpanded,
+  aggregatedTelemetryRecord,
+  aggregatedRangeResponse,
   errorResponse
 }

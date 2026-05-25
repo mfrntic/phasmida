@@ -28,11 +28,11 @@ import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 
 
 const RANGES = [
-  { key: '1h', label: '1h', hours: 1 },
-  { key: '3h', label: '3h', hours: 3 },
-  { key: '6h', label: '6h', hours: 6 },
-  { key: '24h', label: '24h', hours: 24 },
-  { key: '7d', label: '7d', hours: 24 * 7 },
+  { key: '1h', label: '1h', hours: 1, targetPoints: 120 },
+  { key: '3h', label: '3h', hours: 3, targetPoints: 240 },
+  { key: '6h', label: '6h', hours: 6, targetPoints: 360 },
+  { key: '24h', label: '24h', hours: 24, targetPoints: 720 },
+  { key: '7d', label: '7d', hours: 24 * 7, targetPoints: 1000 },
 ];
 
 const DEFAULT_TARGETS = {
@@ -72,43 +72,6 @@ function extractNumericMeasurements(measurements) {
 
 function getRgbStatus(device) {
   return device?.capabilities?.lighting?.rgbStatus || 'unknown';
-}
-
-async function fetchAllTelemetryPages(authedFetch, baseUrl) {
-  const allRecords = [];
-  let cursor = null;
-  const seenCursors = new Set();
-  const maxPages = 100;
-  let pagesFetched = 0;
-
-  while (pagesFetched < maxPages) {
-    if (cursor) {
-      if (seenCursors.has(cursor)) break;
-      seenCursors.add(cursor);
-    }
-
-    const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
-    let r, p;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-    try {
-      r = await authedFetch(url, { signal: controller.signal });
-      p = await r.json();
-    } catch {
-      break;
-    } finally {
-      clearTimeout(timeoutId);
-    }
-    if (!r.ok || !Array.isArray(p?.data)) break;
-    allRecords.push(...p.data);
-    pagesFetched += 1;
-
-    const nextCursor = p.nextCursor ?? null;
-    if (!nextCursor || nextCursor === cursor) break;
-    cursor = nextCursor;
-  }
-
-  return allRecords;
 }
 
 function buildChartPoints(records) {
@@ -831,8 +794,10 @@ export default function PhysicalDeviceDetailPage() {
           const probeParam = probeEntry.probe != null
             ? `&probe=${encodeURIComponent(probeEntry.probe)}`
             : '';
-          const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000${probeParam}`;
-          const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+          const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry/aggregated?from=${encodeURIComponent(fromIso)}&targetPoints=${chartRangeConfig.targetPoints}${probeParam}`;
+          const response = await authedFetch(url);
+          const payload = await parseJsonSafe(response);
+          const records = response.ok && Array.isArray(payload?.data) ? payload.data : [];
           const data = buildChartPoints(records);
           return [probeKey, data];
         } catch {
@@ -842,7 +807,7 @@ export default function PhysicalDeviceDetailPage() {
     );
 
     return Object.fromEntries(entries);
-  }, [authedFetch, chartProbeEntries, coreApiBaseUrl, deviceId, getChartFromIso]);
+  }, [authedFetch, chartProbeEntries, chartRangeConfig.targetPoints, coreApiBaseUrl, deviceId, getChartFromIso]);
 
   const incrementalProbeTelemetry = useMemo(() => {
     if (latestReadings.length === 0) return null;

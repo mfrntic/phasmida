@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import RgbLightPanel from '../devices/[id]/components/RgbLightPanel';
 import styles from '../portal.module.css';
@@ -16,15 +16,6 @@ export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl 
   );
 
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
-
-  useEffect(() => {
-    if (rgbDevices.length === 0) {
-      setSelectedDeviceId('');
-      return;
-    }
-    if (rgbDevices.some((d) => d.id === selectedDeviceId)) return;
-    setSelectedDeviceId(rgbDevices[0].id);
-  }, [rgbDevices, selectedDeviceId]);
 
   const selectedDevice = useMemo(
     () => rgbDevices.find((d) => d.id === selectedDeviceId) || rgbDevices[0] || null,

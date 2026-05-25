@@ -22,11 +22,11 @@ import AssignDeviceModal from './AssignDeviceModal';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 
 const RANGES = [
-  { key: '1h', label: '1h', hours: 1 },
-  { key: '3h', label: '3h', hours: 3 },
-  { key: '6h', label: '6h', hours: 6 },
-  { key: '24h', label: '24h', hours: 24 },
-  { key: '7d', label: '7d', hours: 24 * 7 },
+  { key: '1h', label: '1h', hours: 1, targetPoints: 120 },
+  { key: '3h', label: '3h', hours: 3, targetPoints: 240 },
+  { key: '6h', label: '6h', hours: 6, targetPoints: 360 },
+  { key: '24h', label: '24h', hours: 24, targetPoints: 720 },
+  { key: '7d', label: '7d', hours: 24 * 7, targetPoints: 1000 },
 ];
 
 const DEFAULT_TARGETS = {
@@ -92,45 +92,6 @@ function extractNumericMeasurements(measurements) {
   }
 
   return result;
-}
-
-async function fetchAllTelemetryPages(authedFetch, baseUrl) {
-  const allRecords = [];
-  let cursor = null;
-  const seenCursors = new Set();
-  const maxPages = 100;
-  let pagesFetched = 0;
-
-  while (pagesFetched < maxPages) {
-    if (cursor) {
-      if (seenCursors.has(cursor)) break;
-      seenCursors.add(cursor);
-    }
-
-    const url = cursor ? `${baseUrl}&before=${encodeURIComponent(cursor)}` : baseUrl;
-    let response;
-    let payload;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-    try {
-      response = await authedFetch(url, { signal: controller.signal });
-      payload = await response.json();
-    } catch {
-      break;
-    } finally {
-      clearTimeout(timeoutId);
-    }
-
-    if (!response.ok || !Array.isArray(payload?.data)) break;
-    allRecords.push(...payload.data);
-    pagesFetched += 1;
-
-    const nextCursor = payload.nextCursor ?? null;
-    if (!nextCursor || nextCursor === cursor) break;
-    cursor = nextCursor;
-  }
-
-  return allRecords;
 }
 
 function buildChartPoints(records, allowedProbes) {
@@ -464,8 +425,10 @@ export default function BiosystemDetailPage() {
     const seriesList = await Promise.all(
       devicesWithActiveProbes.map(async ({ deviceId, activeProbeKeys }) => {
         try {
-          const baseUrl = `${coreApiBaseUrl}/devices/${deviceId}/telemetry?from=${encodeURIComponent(fromIso)}&limit=5000`;
-          const records = await fetchAllTelemetryPages(authedFetch, baseUrl);
+          const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry/aggregated?from=${encodeURIComponent(fromIso)}&targetPoints=${rangeConfig.targetPoints}`;
+          const response = await authedFetch(url);
+          const payload = await parseJsonSafe(response);
+          const records = response.ok && Array.isArray(payload?.data) ? payload.data : [];
           return buildChartPoints(records, new Set(activeProbeKeys));
         } catch {
           return [];
@@ -474,7 +437,7 @@ export default function BiosystemDetailPage() {
     );
 
     return buildCombinedChartPoints(seriesList);
-  }, [authedFetch, coreApiBaseUrl, devicesWithActiveProbes, getChartFromIso]);
+  }, [authedFetch, coreApiBaseUrl, devicesWithActiveProbes, getChartFromIso, rangeConfig.targetPoints]);
 
   const incrementalCombinedPoints = useMemo(() => {
     if (devicesWithActiveProbes.length === 0) return null;

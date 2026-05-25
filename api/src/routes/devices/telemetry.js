@@ -9,6 +9,7 @@ const {
   latestPerProbeItemExpanded,
   rangeResponseCompact,
   rangeResponseExpanded,
+  aggregatedRangeResponse,
   errorResponse
 } = require('../../schemas/telemetry')
 
@@ -17,6 +18,9 @@ const DEFAULT_RANGE_MS = 6 * ONE_DAY_MS
 const MAX_RANGE_MS = 30 * ONE_DAY_MS
 const DEFAULT_LIMIT = 500
 const MAX_LIMIT = 5000
+const DEFAULT_TARGET_POINTS = 1000
+const MIN_TARGET_POINTS = 50
+const MAX_TARGET_POINTS = 5000
 
 async function telemetryRoutes (fastify) {
   const col = () => fastify.mongo.db.collection('devices')
@@ -244,6 +248,106 @@ async function telemetryRoutes (fastify) {
       }
       if (err.message === 'INVALID_CURSOR') {
         return sendError(reply, 400, 'INVALID_CURSOR', 'Invalid cursor format or structure')
+      }
+      throw err
+    }
+  })
+
+  /**
+   * GET /devices/:id/telemetry/aggregated
+   * Time-range query with server-side bucketing for chart rendering.
+   */
+  fastify.get('/aggregated', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Telemetry'],
+      summary: 'Query aggregated telemetry in time range',
+      description: 'Returns telemetry aggregated into time buckets with average metric values for faster chart rendering over longer periods.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Device MongoDB ObjectId' }
+        }
+      },
+      querystring: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', format: 'date-time', description: 'Query start time (ISO 8601). Default: 6 hours ago.' },
+          to: { type: 'string', format: 'date-time', description: 'Query end time (ISO 8601). Default: now.' },
+          probe: { type: 'string', description: 'Optional probe name filter. Omit to get all probes.' },
+          metrics: {
+            type: 'string',
+            description: 'Optional comma-separated metric keys to include (e.g. temperature,humidity).'
+          },
+          targetPoints: {
+            type: 'integer',
+            minimum: MIN_TARGET_POINTS,
+            maximum: MAX_TARGET_POINTS,
+            default: DEFAULT_TARGET_POINTS,
+            description: `Target max number of chart points per series (default ${DEFAULT_TARGET_POINTS}).`
+          }
+        }
+      },
+      response: {
+        200: {
+          description: 'Aggregated telemetry records',
+          ...aggregatedRangeResponse
+        },
+        400: { description: 'Invalid parameters', ...errorResponse },
+        401: { description: 'Unauthorized', ...errorResponse },
+        404: { description: 'Device not found or not owned', ...errorResponse }
+      }
+    }
+  }, async (request, reply) => {
+    try {
+      const { id } = request.params
+      const { from, to, probe, targetPoints, metrics } = request.query
+      await verifyDeviceAccess(id, request.authUser)
+
+      const now = new Date()
+      const fromDate = from ? new Date(from) : new Date(now - DEFAULT_RANGE_MS)
+      const toDate = to ? new Date(to) : now
+
+      if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+        return sendError(reply, 400, 'INVALID_RANGE', 'Invalid date format in from/to. Use ISO 8601 format.')
+      }
+
+      if (fromDate > toDate) {
+        return sendError(reply, 400, 'INVALID_RANGE', 'from must be before to')
+      }
+
+      const rangeMsactual = toDate.getTime() - fromDate.getTime()
+      if (rangeMsactual > MAX_RANGE_MS) {
+        return sendError(reply, 400, 'RANGE_TOO_LARGE', `Time range exceeds maximum of 30 days (requested: ${Math.ceil(rangeMsactual / ONE_DAY_MS)} days)`)
+      }
+
+      const parsedTargetPoints = targetPoints === undefined
+        ? DEFAULT_TARGET_POINTS
+        : parseInt(targetPoints, 10)
+      if (isNaN(parsedTargetPoints) || parsedTargetPoints < MIN_TARGET_POINTS || parsedTargetPoints > MAX_TARGET_POINTS) {
+        return sendError(reply, 400, 'INVALID_TARGET_POINTS', `targetPoints must be between ${MIN_TARGET_POINTS} and ${MAX_TARGET_POINTS}`)
+      }
+
+      const metricsList = typeof metrics === 'string'
+        ? metrics.split(',').map((value) => value.trim()).filter(Boolean)
+        : []
+
+      const result = await service.aggregateRange(new ObjectId(id), {
+        from: fromDate.toISOString(),
+        to: toDate.toISOString(),
+        probe,
+        targetPoints: parsedTargetPoints,
+        metrics: metricsList
+      })
+
+      return result
+    } catch (err) {
+      if (err.message === 'INVALID_DEVICE_ID') {
+        return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+      }
+      if (err.message === 'DEVICE_NOT_FOUND') {
+        return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
       }
       throw err
     }
