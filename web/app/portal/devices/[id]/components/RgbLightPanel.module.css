@@ -548,19 +548,6 @@
   z-index: 2;
 }
 
-.rgbTimelineRowMarkerGroup::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -15px;
-  width: 1px;
-  height: 30px;
-  transform: translateX(-50%);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.12) 100%);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
-  opacity: 0.75;
-}
-
 .rgbTimelineRowMarkerTime {
   position: relative;
   z-index: 1;
@@ -626,10 +613,5 @@
   .rgbTimelineRowTrack {
     height: 24px;
     border-radius: 6px;
-  }
-
-  .rgbTimelineRowMarkerGroup::before {
-    top: -12px;
-    height: 24px;
   }
 }
