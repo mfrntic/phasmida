@@ -41,17 +41,68 @@ function isHiddenSoilAuxMetric(metric) {
   return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
 }
 
-// Downsample to at most maxPoints — picks midpoint of each bucket (fast, preserves shape)
+function getPrimaryMetricKey(points) {
+  const preferred = ['temperature', 'humidity', 'pressure', 'co2', 'iaq', 'tvoc', 'light', 'illuminance'];
+  for (const key of preferred) {
+    if (points.some((point) => typeof point?.[key] === 'number')) return key;
+  }
+
+  const sample = points.find((point) => point && typeof point === 'object');
+  if (!sample) return null;
+  return Object.keys(sample).find((key) => key !== 'timestamp' && typeof sample[key] === 'number') ?? null;
+}
+
+// Downsample to at most maxPoints while preserving local peaks in the primary metric.
 function downsample(points, maxPoints) {
   if (points.length <= maxPoints) return points;
-  const bucketSize = points.length / maxPoints;
-  const result = [];
-  for (let i = 0; i < maxPoints; i++) {
+
+  const metricKey = getPrimaryMetricKey(points);
+  if (!metricKey) {
+    const bucketSize = points.length / maxPoints;
+    const fallback = [];
+    for (let i = 0; i < maxPoints; i++) {
+      const start = Math.floor(i * bucketSize);
+      const end = Math.min(Math.floor((i + 1) * bucketSize), points.length);
+      fallback.push(points[Math.floor((start + end) / 2)]);
+    }
+    return fallback;
+  }
+
+  const bucketCount = Math.max(1, Math.floor(maxPoints / 2));
+  const bucketSize = points.length / bucketCount;
+  const selectedIndices = new Set([0, points.length - 1]);
+
+  for (let i = 0; i < bucketCount; i++) {
     const start = Math.floor(i * bucketSize);
     const end = Math.min(Math.floor((i + 1) * bucketSize), points.length);
-    result.push(points[Math.floor((start + end) / 2)]);
+    if (end <= start) continue;
+
+    let minIndex = start;
+    let maxIndex = start;
+    let minValue = Number.POSITIVE_INFINITY;
+    let maxValue = Number.NEGATIVE_INFINITY;
+
+    for (let j = start; j < end; j++) {
+      const value = points[j]?.[metricKey];
+      if (typeof value !== 'number') continue;
+      if (value < minValue) {
+        minValue = value;
+        minIndex = j;
+      }
+      if (value > maxValue) {
+        maxValue = value;
+        maxIndex = j;
+      }
+    }
+
+    selectedIndices.add(minIndex);
+    selectedIndices.add(maxIndex);
   }
-  return result;
+
+  return Array.from(selectedIndices)
+    .sort((a, b) => a - b)
+    .slice(0, maxPoints)
+    .map((index) => points[index]);
 }
 
 const RANGES = [

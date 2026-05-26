@@ -1,5 +1,7 @@
 'use client';
 
+import { memo, useMemo } from 'react';
+
 import {
   LineChart,
   Line,
@@ -76,35 +78,66 @@ function formatChartTime(value, withSeconds = false) {
   });
 }
 
+function formatMetricValue(value, precision, unit = '') {
+  const resolvedPrecision = Number.isInteger(precision) && precision >= 0 ? precision : 1;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return `${value}${unit}`;
+  return `${value.toFixed(resolvedPrecision)}${unit}`;
+}
+
 function toChartData(points) {
   return points.map((point) => ({
     ...point,
-    time: new Date(point.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    timestampMs: new Date(point.timestamp).getTime(),
   }));
 }
 
-export default function TelemetryChart({ points, targets, height = 320 }) {
+function TelemetryChart({ points, targets, height = 320 }) {
   const rawTempTarget = targets?.temperature;
   const rawHumidityTarget = targets?.humidity;
   const tempFactor = getUnitFactor(rawTempTarget);
   const humidityFactor = getUnitFactor(rawHumidityTarget);
+  const tempUnitFactor = Number.isFinite(rawTempTarget?.unitFactor) ? rawTempTarget.unitFactor : 1;
+  const humidityUnitFactor = Number.isFinite(rawHumidityTarget?.unitFactor) ? rawHumidityTarget.unitFactor : 1;
   const tempTarget = scaleTarget(rawTempTarget, tempFactor);
   const humidityTarget = scaleTarget(rawHumidityTarget, humidityFactor);
   const tempUnit = rawTempTarget?.unit ?? '°C';
   const humidityUnit = rawHumidityTarget?.unit ?? '%';
+  const tempPrecision = Number.isInteger(rawTempTarget?.precision) ? rawTempTarget.precision : 1;
+  const humidityPrecision = Number.isInteger(rawHumidityTarget?.precision) ? rawHumidityTarget.precision : 1;
 
-  const data = toChartData(points).map((point) => ({
-    ...point,
-    temperature: typeof point.temperature === 'number' ? point.temperature * tempFactor : point.temperature,
-    humidity: typeof point.humidity === 'number' ? point.humidity * humidityFactor : point.humidity,
-  }));
+  const data = useMemo(
+    () => toChartData(points)
+      .filter((point) => Number.isFinite(point.timestampMs))
+      .map((point) => ({
+        ...point,
+        temperature: typeof point.temperature === 'number' ? point.temperature * tempUnitFactor : point.temperature,
+        humidity: typeof point.humidity === 'number' ? point.humidity * humidityUnitFactor : point.humidity,
+      })),
+    [points, tempUnitFactor, humidityUnitFactor]
+  );
+
+  const xDomain = useMemo(() => {
+    if (data.length === 0) return ['auto', 'auto'];
+    const first = data[0]?.timestampMs;
+    const last = data[data.length - 1]?.timestampMs;
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return ['auto', 'auto'];
+    return [first, last];
+  }, [data]);
 
   return (
     <div className={styles.chartWrap}>
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={data} margin={{ top: 10, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--portal-grid)" />
-          <XAxis dataKey="time" stroke="var(--portal-text-dim)" tick={{ fontSize: 12 }} />
+          <XAxis
+            dataKey="timestampMs"
+            type="number"
+            domain={xDomain}
+            scale="time"
+            stroke="var(--portal-text-dim)"
+            tick={{ fontSize: 12 }}
+            tickFormatter={(value) => formatChartTime(value)}
+          />
           <YAxis
             yAxisId="temp"
             stroke="var(--portal-text-dim)"
@@ -152,52 +185,78 @@ export default function TelemetryChart({ points, targets, height = 320 }) {
               color: 'var(--portal-text)'
             }}
             formatter={(value, name) => {
-              if (name === `Temp (${tempUnit})`) return [`${value}${tempUnit}`, name];
-              if (name === `Humidity (${humidityUnit})`) return [`${value}${humidityUnit}`, name];
+              if (name === `Temp (${tempUnit})`) return [formatMetricValue(value, tempPrecision, tempUnit), name];
+              if (name === `Humidity (${humidityUnit})`) return [formatMetricValue(value, humidityPrecision, humidityUnit), name];
               return [value, name];
             }}
+            labelFormatter={(value) => formatChartTime(value, true)}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Line yAxisId="temp" type="monotone" dataKey="temperature" name={`Temp (${tempUnit})`} stroke="#4dbd88" strokeWidth={2.2} dot={false} isAnimationActive={false} />
-          <Line yAxisId="humidity" type="monotone" dataKey="humidity" name={`Humidity (${humidityUnit})`} stroke="#66a6ff" strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line yAxisId="temp" type="linear" dataKey="temperature" name={`Temp (${tempUnit})`} stroke="#4dbd88" strokeWidth={2.2} dot={false} isAnimationActive={false} />
+          <Line yAxisId="humidity" type="linear" dataKey="humidity" name={`Humidity (${humidityUnit})`} stroke="#66a6ff" strokeWidth={2.2} dot={false} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>
     </div>
   );
 }
 
-export function SingleMetricTelemetryChart({ points, targets, metricKey, height = 260 }) {
+export const SingleMetricTelemetryChart = memo(function SingleMetricTelemetryChart({ points, targets, metricKey, height = 260 }) {
   const color = getMetricColor(metricKey);
   const rawTarget = resolveTargetForMetric(targets, metricKey);
   const factor = getUnitFactor(rawTarget);
+  const unitFactor = Number.isFinite(rawTarget?.unitFactor) ? rawTarget.unitFactor : 1;
   const target = scaleTarget(rawTarget, factor);
   const unit = rawTarget?.unit ?? '';
+  const precision = Number.isInteger(rawTarget?.precision) ? rawTarget.precision : 1;
   const label = toMetricLabel(metricKey);
   const showTarget = hasTargetRange(target);
-  const data = toChartData(points).map((point) => ({
-    ...point,
-    [metricKey]: typeof point[metricKey] === 'number' ? point[metricKey] * factor : point[metricKey],
-  }));
+  const targetMin = target?.min;
+  const targetMax = target?.max;
+  const data = useMemo(
+    () => toChartData(points)
+      .filter((point) => Number.isFinite(point.timestampMs))
+      .map((point) => ({
+        ...point,
+        [metricKey]: typeof point[metricKey] === 'number' ? point[metricKey] * unitFactor : point[metricKey],
+      })),
+    [points, metricKey, unitFactor]
+  );
 
-  const yDomain = (() => {
+  const xDomain = useMemo(() => {
+    if (data.length === 0) return ['auto', 'auto'];
+    const first = data[0]?.timestampMs;
+    const last = data[data.length - 1]?.timestampMs;
+    if (!Number.isFinite(first) || !Number.isFinite(last)) return ['auto', 'auto'];
+    return [first, last];
+  }, [data]);
+
+  const yDomain = useMemo(() => {
     const values = data.map((d) => d[metricKey]).filter((v) => typeof v === 'number');
     if (values.length === 0) return ['auto', 'auto'];
     let lo = Math.min(...values);
     let hi = Math.max(...values);
     if (showTarget) {
-      lo = Math.min(lo, target.min);
-      hi = Math.max(hi, target.max);
+      lo = Math.min(lo, targetMin);
+      hi = Math.max(hi, targetMax);
     }
     const pad = (hi - lo) * 0.1 || 1;
     return [parseFloat((lo - pad).toFixed(2)), parseFloat((hi + pad).toFixed(2))];
-  })();
+  }, [data, metricKey, showTarget, targetMin, targetMax]);
 
   return (
     <div className={styles.chartWrap}>
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={data} margin={{ top: 10, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--portal-grid)" />
-          <XAxis dataKey="time" stroke="var(--portal-text-dim)" tick={{ fontSize: 12 }} />
+          <XAxis
+            dataKey="timestampMs"
+            type="number"
+            domain={xDomain}
+            scale="time"
+            stroke="var(--portal-text-dim)"
+            tick={{ fontSize: 12 }}
+            tickFormatter={(value) => formatChartTime(value)}
+          />
           <YAxis
             stroke="var(--portal-text-dim)"
             domain={yDomain}
@@ -228,11 +287,12 @@ export function SingleMetricTelemetryChart({ points, targets, metricKey, height 
               borderRadius: '10px',
               color: 'var(--portal-text)'
             }}
-            formatter={(value) => [`${value}${unit}`, label]}
+            formatter={(value) => [formatMetricValue(value, precision, unit), label]}
+            labelFormatter={(value) => formatChartTime(value, true)}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Line
-            type="monotone"
+            type="linear"
             dataKey={metricKey}
             name={`${label}${unit ? ` (${unit})` : ''}`}
             stroke={color}
@@ -244,4 +304,6 @@ export function SingleMetricTelemetryChart({ points, targets, metricKey, height 
       </ResponsiveContainer>
     </div>
   );
-}
+});
+
+export default memo(TelemetryChart);
