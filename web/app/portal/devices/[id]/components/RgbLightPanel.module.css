@@ -1,0 +1,635 @@
+.deviceModalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(10, 14, 18, 0.6);
+  backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 180ms ease;
+}
+
+.iconGhostButton {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text);
+  cursor: pointer;
+}
+
+.iconGhostButton:hover:not(:disabled) {
+  border-color: var(--portal-border-strong);
+  background: var(--portal-nav-hover);
+}
+
+.iconGhostButton:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.scheduleSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.scheduleSectionLabel {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-text-dim);
+  flex: 1;
+}
+
+.scheduleAddBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-accent);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease;
+}
+
+.scheduleAddBtn:hover {
+  background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+}
+
+.scheduleAddBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.scheduleEmpty {
+  margin: 0;
+  padding: 12px 14px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scheduleError {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #d97171;
+}
+
+.rgbBarToggle {
+  position: relative;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: var(--portal-border);
+  cursor: pointer;
+  transition: background 200ms ease, box-shadow 200ms ease;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px;
+}
+
+.rgbBarToggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rgbBarToggleOn {
+  background: var(--portal-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--portal-accent) 22%, transparent);
+}
+
+.rgbBarToggleThumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #fff;
+  transition: transform 200ms ease;
+  display: block;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.rgbBarToggleOn .rgbBarToggleThumb {
+  transform: translateX(16px);
+}
+
+.rgbBarInfoBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  padding: 0;
+  transition: color 130ms ease, background 130ms ease;
+}
+
+.rgbBarInfoBtn:hover {
+  color: var(--portal-text);
+  background: color-mix(in oklab, var(--portal-accent) 15%, transparent);
+}
+
+.rgbBarError {
+  font-size: 11px;
+  color: #d97171;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rgbInfoModal {
+  width: min(100%, 480px);
+  display: grid;
+  border-radius: 18px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+}
+
+.rgbInfoModalHeader {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.rgbInfoModalIconWrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--portal-accent);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 16%, transparent);
+}
+
+.rgbInfoModalTitleBlock {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.rgbInfoModalKicker {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.rgbInfoModalTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--portal-text);
+  line-height: 1.25;
+}
+
+.rgbInfoModalBody {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--portal-text);
+}
+
+.rgbInfoModalBody p {
+  margin: 0;
+}
+
+.rgbInfoSection {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.rgbInfoSectionTitle {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--portal-accent);
+}
+
+.rgbInfoList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.rgbSceneList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rgbSceneRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--portal-border);
+  transition: background 120ms ease;
+}
+
+.rgbSceneRow:last-child {
+  border-bottom: none;
+}
+
+.rgbSceneRow:hover {
+  background: color-mix(in oklab, var(--portal-accent) 5%, transparent);
+}
+
+.rgbSceneRowActive {
+  background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
+}
+
+.rgbSceneRowSelect {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  width: 100%;
+  background-color: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a0aec0' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  border: 1px solid var(--portal-border);
+  border-radius: 7px;
+  padding: 5px 28px 5px 10px;
+  color: var(--portal-text);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 150ms ease;
+}
+
+.rgbSceneRowSelect:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.rgbSceneRowTime {
+  width: 116px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
+  color: var(--portal-text);
+  font-size: 12px;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 150ms ease;
+}
+
+.rgbSceneRowTime:focus {
+  outline: none;
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.rgbSceneRowTime:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.rgbSceneRowDelete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  padding: 0;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease;
+}
+
+.rgbSceneRowDelete:hover:not(:disabled) {
+  color: #d97171;
+  background: color-mix(in oklab, #d97171 12%, transparent);
+  border-color: color-mix(in oklab, #d97171 30%, transparent);
+}
+
+.rgbSceneRowDelete:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.rgbSceneAddRow {
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px 12px;
+  border-top: 1px solid var(--portal-border);
+}
+
+.rgbTimelinePanel {
+  margin: 0 12px 10px;
+  padding: 8px 0 10px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.rgbTimelinePanelHead {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 9px;
+}
+
+.rgbTimelineTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--portal-text);
+}
+
+.rgbTimelineSubtitle {
+  margin: 0;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+}
+
+.rgbTimelineReadoutItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--portal-text);
+}
+
+.rgbTimelineReadoutItem strong {
+  color: color-mix(in oklab, var(--portal-text) 88%, #d8ebe6 12%);
+}
+
+.rgbTimelineColorSwatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in oklab, #ffffff 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #000000 20%, transparent);
+}
+
+.rgbTimelineLoading,
+.rgbTimelineEmpty {
+  margin: 0;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+}
+
+.rgbTimelineRows {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+}
+
+.rgbTimelineRow {
+  padding: 8px 10px;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 88%, transparent);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--portal-card-bg) 62%, transparent);
+}
+
+.rgbTimelineRowActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 48%, var(--portal-border));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--portal-accent) 18%, transparent);
+}
+
+.rgbTimelineRowDisabled {
+  opacity: 0.55;
+}
+
+.rgbTimelineRowMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.rgbTimelineRowName {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--portal-text);
+}
+
+.rgbTimelineRowRange {
+  font-size: 10px;
+  color: var(--portal-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.rgbTimelineRowTrackWrap {
+  position: relative;
+  overflow: visible;
+}
+
+.rgbTimelineRowTrack {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, #ffffff 24%, var(--portal-border));
+  background-color: color-mix(in oklab, var(--portal-card-bg) 68%, #0f1317 32%);
+  overflow: hidden;
+  box-shadow:
+    0 2px 8px color-mix(in oklab, #000000 14%, transparent),
+    inset 0 1px 0 color-mix(in oklab, #ffffff 13%, transparent),
+    inset 0 -2px 0 color-mix(in oklab, #000000 22%, transparent);
+  transition: background-image 260ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.rgbTimelineRowTrack::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 24%, rgba(255, 255, 255, 0.02) 52%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(120% 140% at 50% 120%, rgba(0, 0, 0, 0.24) 0%, rgba(0, 0, 0, 0) 56%);
+}
+
+.rgbTimelineRowTrack::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 0,
+    rgba(255, 255, 255, 0.04) 2px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(255, 255, 255, 0) 8px
+  );
+  opacity: 0.45;
+}
+
+.rgbTimelineRowOff .rgbTimelineRowTrack {
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent,
+    transparent 4px,
+    color-mix(in oklab, #666 20%, transparent) 4px,
+    color-mix(in oklab, #666 20%, transparent) 8px
+  ) !important;
+  border-color: color-mix(in oklab, #888 40%, var(--portal-border));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklab, #ffffff 6%, transparent),
+    inset 0 -1px 0 color-mix(in oklab, #000000 16%, transparent);
+}
+
+.rgbTimelineRowOff .rgbTimelineRowTrack::before,
+.rgbTimelineRowOff .rgbTimelineRowTrack::after {
+  opacity: 0.2;
+}
+
+.rgbTimelineRowMarkerGroup {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: left 480ms linear;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rgbTimelineRowMarkerGroup::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -15px;
+  width: 1px;
+  height: 30px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46) 0%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
+  opacity: 0.75;
+}
+
+.rgbTimelineRowMarkerTime {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  white-space: nowrap;
+  background: rgba(0, 0, 0, 0.48);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.rgbTimelineRowMarker {
+  position: absolute;
+  z-index: 1;
+  top: -16px;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--portal-text-dim);
+  transition: border-color 200ms ease;
+}
+
+.rgbTimelineRowMarkerOutOfSchedule .rgbTimelineRowMarkerTime {
+  color: #ffaaaa;
+  -webkit-text-stroke: 0.5px rgba(0, 0, 0, 0.65);
+  paint-order: stroke fill;
+}
+
+.rgbTimelineRowMarkerOutOfSchedule .rgbTimelineRowMarker {
+  border-top-color: #ff6b6b;
+}
+
+.rgbTimelineRowFoot {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--portal-text-dim);
+}
+
+@media (max-width: 640px) {
+  .rgbTimelinePanel {
+    margin: 0 8px 8px;
+    padding: 8px 0;
+  }
+
+  .rgbTimelineReadoutItem {
+    font-size: 10px;
+  }
+
+  .rgbTimelineRow {
+    padding: 7px 8px;
+  }
+
+  .rgbTimelineRowTrack {
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .rgbTimelineRowMarkerGroup::before {
+    top: -12px;
+    height: 24px;
+  }
+}

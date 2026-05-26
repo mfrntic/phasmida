@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiInfo, FiPlus, FiTrash2, FiX } from 'react-icons/fi';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import Spinner from '../../../components/Spinner';
-import styles from '../../../portal.module.css';
+import styles from './RgbLightPanel.module.css';
 
 const ALL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const HH_MM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
