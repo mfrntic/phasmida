@@ -104,18 +104,6 @@ export default function Header() {
 
           <div className={styles.utility}>
             <Link href="/contact">Contact</Link>
-            <Button
-              href={communityLinks.discord.href}
-              variant="ghostLight"
-              size="xs"
-              className={styles.discordCta}
-              icon={FaDiscord}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Join the Phasmida Discord community"
-            >
-              {communityLinks.discord.label}
-            </Button>
             <HeaderAuthControls
               showSignedInState={showSignedInState}
               coreApiAvailable={coreApiAvailable}
@@ -152,7 +140,7 @@ export default function Header() {
           </div>
           <Button
             href={communityLinks.discord.href}
-            variant="neutral"
+            variant="ghostDark"
             size="md"
             fullWidth
             icon={FaDiscord}

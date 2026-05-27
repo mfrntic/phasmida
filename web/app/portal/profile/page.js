@@ -342,8 +342,6 @@ export default function PortalProfilePage() {
         <ProfileSecuritySection onOpenChangePassword={openPasswordModal} />
       </div>
 
-      
-
       <ChangePasswordModal
         isOpen={isPasswordModalOpen}
         onClose={closePasswordModal}

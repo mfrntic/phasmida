@@ -135,24 +135,6 @@
   color: var(--text-primary);
 }
 
-.discordCta {
-  border-color: rgba(255, 255, 255, 0.28) !important;
-  background: rgba(255, 255, 255, 0.04) !important;
-  color: rgba(255, 255, 255, 0.94) !important;
-  font-size: 13px !important;
-  letter-spacing: 0.03em !important;
-  padding: 0 11px !important;
-}
-
-.discordCta:hover {
-  border-color: rgba(255, 255, 255, 0.5) !important;
-  background: rgba(255, 255, 255, 0.1) !important;
-}
-
-.discordCta svg {
-  opacity: 0.88;
-}
-
 .availabilityWrap {
   position: relative;
   display: inline-flex;
@@ -266,7 +248,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-control, 10px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.06);
   color: var(--surface);
@@ -305,7 +287,7 @@
   right: auto;
   min-width: 210px;
   padding: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-control, 10px);
   border: 1px solid rgba(28, 28, 26, 0.12);
   background: var(--surface);
   box-shadow: 0 16px 38px rgba(20, 20, 18, 0.18);

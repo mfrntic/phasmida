@@ -54,6 +54,7 @@ export default async function HomePage() {
           secondaryCta={{
             label: 'Join our Discord',
             href: communityLinks.discord.href,
+            iconName: 'discord',
             target: '_blank',
             rel: 'noopener noreferrer',
           }}

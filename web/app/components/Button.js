@@ -7,6 +7,19 @@ function cx(...classes) {
   return classes.filter(Boolean).join(' ');
 }
 
+const VARIANT_CLASS_NAMES = {
+  primary: styles.primary,
+  ghostDark: styles.ghostDark,
+  ghostLight: styles.ghostLight,
+  neutral: styles.neutral,
+  success: styles.success,
+  danger: styles.danger,
+};
+
+/**
+ * Available button variants:
+ * primary, ghostDark, ghostLight, neutral, success, danger.
+ */
 export default function Button({
   href,
   type = 'button',
@@ -15,13 +28,14 @@ export default function Button({
   fullWidth = false,
   icon: Icon,
   iconPosition = 'left',
+  iconClassName,
   className,
   children,
   ...props
 }) {
   const classNames = cx(
     styles.base,
-    styles[variant],
+    VARIANT_CLASS_NAMES[variant] || styles.primary,
     styles[size],
     fullWidth ? styles.fullWidth : null,
     className
@@ -29,9 +43,9 @@ export default function Button({
 
   const content = (
     <>
-      {Icon && iconPosition === 'left' ? <Icon aria-hidden="true" className={styles.icon} /> : null}
+      {Icon && iconPosition === 'left' ? <Icon aria-hidden="true" className={cx(styles.icon, iconClassName)} /> : null}
       <span>{children}</span>
-      {Icon && iconPosition === 'right' ? <Icon aria-hidden="true" className={styles.icon} /> : null}
+      {Icon && iconPosition === 'right' ? <Icon aria-hidden="true" className={cx(styles.icon, iconClassName)} /> : null}
     </>
   );
 

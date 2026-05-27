@@ -65,6 +65,11 @@
   gap: 16px;
 }
 
+.heroCtaIcon {
+  width: 1.18em;
+  height: 1.18em;
+}
+
 @media (max-width: 1024px) {
   .heroContent {
     margin-left: 0;
