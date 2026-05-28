@@ -447,7 +447,7 @@
 }
 
 .cameraDetailStreamControlWrap {
-  margin-top: 20px;
+  margin: 20px 0;
 }
 
 .cameraStreamSection {
@@ -491,8 +491,10 @@
 .cameraStreamActionBtn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 7px 14px;
+  height: 30px;
+  padding: 0 14px;
   border-radius: 7px;
   border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface-soft));
@@ -501,6 +503,8 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
   text-transform: uppercase;
   cursor: pointer;
   transition: background 130ms ease, border-color 130ms ease;
@@ -517,7 +521,32 @@
 }
 
 .cameraStreamFooter {
-  min-height: 18px;
+  min-height: 20px;
+  display: flex;
+  align-items: center;
+}
+
+.cameraStreamFeedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+.cameraStreamFeedbackOk {
+  color: color-mix(in oklab, #35b77d 80%, var(--portal-text-dim));
+}
+
+.cameraStreamFeedbackError {
+  color: color-mix(in oklab, #d97171 82%, var(--portal-text-dim));
+}
+
+.cameraStreamFeedbackMuted {
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  letter-spacing: 0.03em;
 }
 
 @media (min-width: 1320px) {

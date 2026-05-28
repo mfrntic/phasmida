@@ -170,7 +170,7 @@ export default function CameraStreamControlPanel({
           >
             {pendingAction ? (
               <>
-                <Spinner size={10} />
+                <Spinner size={8} />
                 <span>Sending…</span>
               </>
             ) : (
@@ -184,17 +184,17 @@ export default function CameraStreamControlPanel({
 
         <div className={styles.cameraStreamFooter} aria-live="polite">
           {error ? (
-            <span className={styles.cameraQualityStatusError}>
-              <FiAlertCircle size={13} aria-hidden="true" />
+            <span className={`${styles.cameraStreamFeedback} ${styles.cameraStreamFeedbackError}`}>
+              <FiAlertCircle size={12} aria-hidden="true" />
               <span>{error}</span>
             </span>
           ) : notice ? (
-            <span className={styles.cameraQualityStatusOk}>
-              <FiCheckCircle size={13} aria-hidden="true" />
+            <span className={`${styles.cameraStreamFeedback} ${styles.cameraStreamFeedbackOk}`}>
+              <FiCheckCircle size={12} aria-hidden="true" />
               <span>{notice}</span>
             </span>
           ) : (
-            <span className={styles.cameraQualityStatusMuted}>Use Start/Stop to control live camera stream runtime state.</span>
+            <span className={`${styles.cameraStreamFeedback} ${styles.cameraStreamFeedbackMuted}`}>Start or stop the live camera stream.</span>
           )}
         </div>
       </div>
