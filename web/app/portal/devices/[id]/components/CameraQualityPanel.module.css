@@ -526,6 +526,21 @@
   align-items: center;
 }
 
+@keyframes cameraStreamSpin {
+  to { transform: rotate(360deg); }
+}
+
+.cameraStreamSpinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid color-mix(in oklab, var(--portal-accent) 30%, transparent);
+  border-top-color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));
+  border-radius: 50%;
+  animation: cameraStreamSpin 0.65s linear infinite;
+}
+
 .cameraStreamFeedback {
   display: inline-flex;
   align-items: center;

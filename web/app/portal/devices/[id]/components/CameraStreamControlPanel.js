@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiAlertCircle, FiCheckCircle, FiPlay, FiSquare } from 'react-icons/fi';
 import SectionHeaderRow from '../../../components/SectionHeaderRow';
-import Spinner from '../../../components/Spinner';
 import styles from './CameraQualityPanel.module.css';
 
 const ACK_POLL_INTERVAL_MS = 600;
@@ -170,7 +169,7 @@ export default function CameraStreamControlPanel({
           >
             {pendingAction ? (
               <>
-                <Spinner size={8} />
+                <span className={styles.cameraStreamSpinner} aria-hidden="true" />
                 <span>Sending…</span>
               </>
             ) : (
