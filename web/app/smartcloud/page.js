@@ -388,8 +388,8 @@ export default async function SmartCloudPage() {
             Create your account.<br />Pair your first gadget. See it live.
           </h2>
           <p className={styles.sectionBody} style={{ maxWidth: '560px', margin: '0 auto 8px' }}>
-            Free account. No credit card. Every gadget purchase includes 12 months of Keeper plan
-            so you can experience the full platform before deciding to subscribe.
+            Register now and you are automatically in the Early Tester group.
+            Your Hobby plan is free forever, no card required.
           </p>
           <div className={styles.ctaRow}>
             <Button variant="primary" size="lg" href="/register">Create free account</Button>

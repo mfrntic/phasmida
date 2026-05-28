@@ -33,10 +33,10 @@ export default function PricingSection({ plans }) {
     <section className={styles.section}>
       <div className={styles.container}>
         <p className={styles.sectionLabel}>PLANS</p>
-        <h2 className={styles.sectionTitle}>Start free. Grow when you need more.</h2>
+        <h2 className={styles.sectionTitle}>Register now and unlock Hobby for free.</h2>
         <p className={styles.sectionBody}>
-          Every Phasmida gadget purchase includes a 12-month Keeper plan — free, no card required.
-          After that, stay free or subscribe.
+          Everyone who registers now is treated as an Early Tester and gets the Hobby plan
+          for free, forever. No card required.
         </p>
         <div className={styles.pricingGrid}>
           {plans.map((plan) => <PricingCard key={plan.name} plan={plan} />)}
