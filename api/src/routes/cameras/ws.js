@@ -289,7 +289,15 @@ async function cameraWebsocketRoutes (fastify) {
 
         await devices().updateOne(
           { _id: camera._id },
-          { $set: { 'capabilities.camera.status': 'offline', 'capabilities.camera.updated_at': offlineAt } }
+          {
+            $set: {
+              'capabilities.camera.status': 'offline',
+              'capabilities.camera.updated_at': offlineAt,
+              'capabilities.camera.stream.state': 'stopped',
+              'capabilities.camera.stream.updated_at': offlineAt,
+              'capabilities.camera.stream.source': 'ws_disconnect'
+            }
+          }
         )
 
         if (camera.ownerId) {
@@ -303,7 +311,12 @@ async function cameraWebsocketRoutes (fastify) {
           portalUpdates.notifyDeviceUpdated(ownerId, cameraId, {
             id: cameraId,
             last_seen_at: offlineAt,
-            online: false
+            online: false,
+            capabilities: {
+              camera: {
+                stream: { state: 'stopped', updated_at: offlineAt, source: 'ws_disconnect' }
+              }
+            }
           })
         }
 
