@@ -499,7 +499,9 @@ async function deviceRoutes (fastify) {
       { device_id: device._id },
       { projection: { online: 1 } }
     )
-    if (!statusDoc?.online) {
+    const persistedStreamState = device?.capabilities?.camera?.stream?.state || 'unknown'
+    const allowOfflineStart = persistedStreamState === 'stopped'
+    if (!statusDoc?.online && !allowOfflineStart) {
       return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
     }
 
