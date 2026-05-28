@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import VideoStreamCard from '../../../components/VideoStreamCard';
 import CameraQualityPanel from './CameraQualityPanel';
+import CameraStreamControlPanel from './CameraStreamControlPanel';
 import styles from './CameraQualityPanel.module.css';
 
 export default function CameraDeviceSection({
@@ -12,6 +13,7 @@ export default function CameraDeviceSection({
   authedFetch,
   coreApiBaseUrl,
   isCameraOnline,
+  cameraStreamState,
 }) {
   const [streamRefreshSignal, setStreamRefreshSignal] = useState(0);
 
@@ -30,6 +32,19 @@ export default function CameraDeviceSection({
         />
       </div>
       <div className={styles.cameraDetailQualityWrap}>
+        <div className={styles.cameraDetailStreamControlWrap}>
+          <CameraStreamControlPanel
+            deviceId={deviceId}
+            streamState={cameraStreamState}
+            authedFetch={authedFetch}
+            coreApiBaseUrl={coreApiBaseUrl}
+            isCameraOnline={isCameraOnline}
+            onApplied={() => {
+              setStreamRefreshSignal((prev) => prev + 1);
+            }}
+          />
+        </div>
+
         <CameraQualityPanel
           deviceId={deviceId}
           authedFetch={authedFetch}

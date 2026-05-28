@@ -395,6 +395,11 @@ class MqttIngestionService {
       return
     }
 
+    const commandEntry = await this.db.collection('command_log').findOne(
+      { cmdId },
+      { projection: { command_type: 1 } }
+    )
+
     const set = {
       device_id: deviceDoc._id,
       acked_at: ts ? new Date(ts) : new Date(),
@@ -409,11 +414,52 @@ class MqttIngestionService {
       { upsert: true }
     )
 
+    const commandType = commandEntry?.command_type || null
     const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
+
+    if (ackOk && (commandType === 'stream-start' || commandType === 'stream-stop')) {
+      const nextStreamState = commandType === 'stream-start' ? 'running' : 'stopped'
+      const streamUpdatedAt = ts ? new Date(ts) : new Date()
+
+      try {
+        await this.db.collection('devices').updateOne(
+          { _id: deviceDoc._id },
+          {
+            $set: {
+              'capabilities.camera.stream.state': nextStreamState,
+              'capabilities.camera.stream.updated_at': streamUpdatedAt,
+              'capabilities.camera.stream.source': 'cmd_ack'
+            }
+          }
+        )
+      } catch (err) {
+        this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync camera stream state from cmd/ack')
+      }
+
+      if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          {
+            id: String(deviceDoc._id),
+            capabilities: {
+              camera: {
+                stream: {
+                  state: nextStreamState,
+                  updated_at: streamUpdatedAt,
+                  source: 'cmd_ack'
+                }
+              }
+            }
+          }
+        )
+      }
+    }
+
     const hasCoreQuality = result && typeof result === 'object'
       && Number.isFinite(result.jpegQuality)
       && Number.isFinite(result.frameSize)
-    if (ackOk && hasCoreQuality) {
+    if (ackOk && commandType === 'set-camera-quality' && hasCoreQuality) {
       const nextQuality = {
         jpegQuality: Math.max(0, Math.min(63, Math.round(result.jpegQuality))),
         frameSize: [5, 8, 9, 10].includes(Number(result.frameSize))

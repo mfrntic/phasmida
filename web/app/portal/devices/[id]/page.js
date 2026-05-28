@@ -922,6 +922,14 @@ export default function PhysicalDeviceDetailPage() {
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
   const isCameraOnline = isCameraDevice
     && (capabilityCameraStatus === 'online' || (capabilityCameraStatus == null && online));
+  const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
+  const isKnownStreamState = capabilityCameraStreamState === 'running'
+    || capabilityCameraStreamState === 'stopped'
+    || capabilityCameraStreamState === 'unknown'
+    || capabilityCameraStreamState === 'error';
+  const cameraStreamState = isKnownStreamState
+    ? capabilityCameraStreamState
+    : (isCameraOnline ? 'running' : 'unknown');
   const biosystemTitle = biosystem?.label || biosystem?.name || null;
   const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
     ? device.label.trim()
@@ -1010,6 +1018,7 @@ export default function PhysicalDeviceDetailPage() {
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
           isCameraOnline={isCameraOnline}
+          cameraStreamState={cameraStreamState}
         />
       ) : null}
 

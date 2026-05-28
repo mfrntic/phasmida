@@ -243,7 +243,16 @@ async function cameraWebsocketRoutes (fastify) {
       const connectedAt = new Date()
       await devices().updateOne(
         { _id: camera._id },
-        { $set: { 'capabilities.camera.status': 'online', 'capabilities.camera.updated_at': connectedAt, last_seen_at: connectedAt } }
+        {
+          $set: {
+            'capabilities.camera.status': 'online',
+            'capabilities.camera.updated_at': connectedAt,
+            'capabilities.camera.stream.state': 'running',
+            'capabilities.camera.stream.updated_at': connectedAt,
+            'capabilities.camera.stream.source': 'ws_connect',
+            last_seen_at: connectedAt
+          }
+        }
       )
       lastSeenPersistedAtMs = Date.now()
 
@@ -258,7 +267,16 @@ async function cameraWebsocketRoutes (fastify) {
         portalUpdates.notifyDeviceUpdated(ownerId, cameraId, {
           id: cameraId,
           last_seen_at: connectedAt,
-          online: true
+          online: true,
+          capabilities: {
+            camera: {
+              stream: {
+                state: 'running',
+                updated_at: connectedAt,
+                source: 'ws_connect'
+              }
+            }
+          }
         })
         portalUpdates.notifyAlertResolved(ownerId, { deviceId: cameraId, type: 'device-offline' })
       }

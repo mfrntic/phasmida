@@ -35,11 +35,32 @@ function normalizeCameraQualityCapability (device) {
   return quality
 }
 
+function normalizeCameraStreamCapability (device) {
+  const stream = device?.capabilities?.camera?.stream
+  if (!stream || typeof stream !== 'object') {
+    return {
+      state: 'unknown',
+      updated_at: null,
+      source: null
+    }
+  }
+
+  const allowedStates = new Set(['running', 'stopped', 'unknown', 'error'])
+  const state = allowedStates.has(stream.state) ? stream.state : 'unknown'
+
+  return {
+    state,
+    updated_at: stream.updated_at ?? null,
+    source: stream.source ?? null
+  }
+}
+
 function normalizeCameraCapability (device) {
   const camera = device?.capabilities?.camera
   if (!camera || typeof camera !== 'object') return null
 
   const quality = normalizeCameraQualityCapability(device)
+  const stream = normalizeCameraStreamCapability(device)
   return {
     slug: camera.slug ?? null,
     name: camera.name || device.label || 'Camera',
@@ -51,6 +72,7 @@ function normalizeCameraCapability (device) {
     claimed_at: camera.claimed_at ?? device.claimed_at ?? null,
     created_at: camera.created_at ?? device.created_at ?? null,
     updated_at: camera.updated_at ?? device.last_seen_at ?? device.created_at ?? null,
+    stream,
     ...(quality ? { quality } : {})
   }
 }
@@ -894,6 +916,179 @@ async function deviceRoutes (fastify) {
       cmdId,
       status: 'sent',
       params
+    }
+  })
+
+  // POST /devices/:id/commands/stream-start — request camera stream start over MQTT
+  fastify.post('/:id/commands/stream-start', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Start camera stream',
+      description: 'Dispatches a stream-start command to an owned camera device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the camera device.' }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (String(device.device_type || '').toLowerCase() !== 'camera') {
+      return sendError(reply, 400, 'NOT_A_CAMERA', 'Device is not a camera')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const cmdId = randomUUID()
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'stream-start',
+          status: 'sent',
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'stream-start',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params: {}
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish stream-start command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch stream-start command')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent'
+    }
+  })
+
+  // POST /devices/:id/commands/stream-stop — request camera stream stop over MQTT
+  fastify.post('/:id/commands/stream-stop', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Stop camera stream',
+      description: 'Dispatches a stream-stop command to an owned camera device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the camera device.' }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (String(device.device_type || '').toLowerCase() !== 'camera') {
+      return sendError(reply, 400, 'NOT_A_CAMERA', 'Device is not a camera')
+    }
+
+    const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(device._id)
+    if (liveCameraStatus !== 'online') {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const cmdId = randomUUID()
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'stream-stop',
+          status: 'sent',
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'stream-stop',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params: {}
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish stream-stop command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch stream-stop command')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent'
     }
   })
 

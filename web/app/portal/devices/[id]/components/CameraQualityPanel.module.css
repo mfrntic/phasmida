@@ -446,6 +446,80 @@
   min-width: 0;
 }
 
+.cameraDetailStreamControlWrap {
+  margin-top: 20px;
+}
+
+.cameraStreamSection {
+  margin-top: 20px;
+}
+
+.cameraStreamStatusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 12px;
+  color: var(--portal-text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cameraStreamBody {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  background: var(--portal-surface-soft);
+}
+
+.cameraStreamHint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--portal-text-dim);
+}
+
+.cameraStreamActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cameraStreamActionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface-soft));
+  color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease;
+}
+
+.cameraStreamActionBtn:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--portal-accent) 18%, var(--portal-surface-soft));
+  border-color: color-mix(in oklab, var(--portal-accent) 66%, var(--portal-border));
+}
+
+.cameraStreamActionBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraStreamFooter {
+  min-height: 18px;
+}
+
 @media (min-width: 1320px) {
   .cameraDetailGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -460,6 +534,10 @@
   }
 
   .cameraDetailQualityWrap .cameraQualitySection {
+    margin-top: 0;
+  }
+
+  .cameraDetailQualityWrap .cameraStreamSection {
     margin-top: 0;
   }
 }
