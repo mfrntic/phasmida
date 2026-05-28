@@ -32,6 +32,26 @@ function fileToDataUrl(file) {
   });
 }
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const SUPPORTED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif']);
+
+function validateImageFile(file) {
+  if (!file) {
+    return 'No image file selected';
+  }
+
+  const mimeType = String(file.type || '').toLowerCase();
+  if (!SUPPORTED_IMAGE_TYPES.has(mimeType)) {
+    return 'Unsupported image format. Use PNG, JPG, WEBP or GIF.';
+  }
+
+  if (typeof file.size === 'number' && file.size > MAX_IMAGE_BYTES) {
+    return 'Image is too large (max 5MB)';
+  }
+
+  return null;
+}
+
 export default function PortalAdminProductCreatePage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -86,8 +106,15 @@ export default function PortalAdminProductCreatePage() {
   const handleUploadImage = useCallback(async (file) => {
     setIsUploading(true);
     setError('');
+    setNotice('');
 
     try {
+      const validationMessage = validateImageFile(file);
+      if (validationMessage) {
+        setError(validationMessage);
+        return null;
+      }
+
       const imageDataUrl = await fileToDataUrl(file);
       const response = await authedFetch('/api/v1/admin/products/images', {
         method: 'POST',
