@@ -388,7 +388,7 @@ test('GET /devices/:id — returns detailed owned device including RGB capabilit
 
   const adminToken = await loginAs('admin-device-detail@example.com')
   const userToken = await loginAs('user-device-detail@example.com')
-  const device = await issueDevice(adminToken)
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
 
   await app.inject({
     method: 'POST',
@@ -407,6 +407,7 @@ test('GET /devices/:id — returns detailed owned device including RGB capabilit
   assert.equal(response.json().id.toString(), device.id.toString())
   assert.equal(response.json().capabilities?.lighting?.rgbStatus, 'unknown')
   assert.equal(response.json().capabilities?.lighting?.lastSessionId, null)
+  assert.equal(response.json().capabilities?.camera?.orientation?.rotation, 180)
 })
 
 test('GET /devices/:id — lazily expires stale pending RGB verification session', async () => {
@@ -748,6 +749,149 @@ test('POST /devices/:id/commands/set-led — returns 404 for non-owner', async (
 
   assert.equal(response.statusCode, 404)
   assert.equal(response.json().error.code, 'DEVICE_NOT_FOUND')
+})
+
+test('POST /devices/:id/commands/set-camera-orientation — sends command for online owned camera', async () => {
+  await createVerifiedUser('admin-orientation-online@example.com', 'admin')
+  await createVerifiedUser('user-orientation-online@example.com', 'user')
+
+  const adminToken = await loginAs('admin-orientation-online@example.com')
+  const userToken = await loginAs('user-orientation-online@example.com')
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:55:66', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, true)
+  app.cameraRegistry.registerConnection(device.id, {
+    close () {},
+    terminate () {}
+  })
+  app.cameraRegistry.registerConnection(device.id, {
+    close () {},
+    terminate () {}
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-camera-orientation`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { rotation: 180 }
+  })
+
+  assert.equal(response.statusCode, 202)
+  assert.equal(response.json().status, 'sent')
+  assert.equal(response.json().params.rotation, 180)
+  assert.ok(response.json().cmdId)
+
+  const commandLog = await app.mongo.db.collection('command_log').findOne({ cmdId: response.json().cmdId })
+  assert.equal(commandLog.command_type, 'set-camera-orientation')
+})
+
+test('POST /devices/:id/commands/set-camera-orientation — rejects invalid rotation payload', async () => {
+  await createVerifiedUser('admin-orientation-invalid@example.com', 'admin')
+  await createVerifiedUser('user-orientation-invalid@example.com', 'user')
+
+  const adminToken = await loginAs('admin-orientation-invalid@example.com')
+  const userToken = await loginAs('user-orientation-invalid@example.com')
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-camera-orientation`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { rotation: 90 }
+  })
+
+  assert.equal(response.statusCode, 400)
+  assert.equal(response.json().error.code, 'INVALID_ROTATION')
+})
+
+test('POST /devices/:id/commands/set-camera-quality — accepts UXGA frameSize', async () => {
+  await createVerifiedUser('admin-quality-uxga@example.com', 'admin')
+  await createVerifiedUser('user-quality-uxga@example.com', 'user')
+
+  const adminToken = await loginAs('admin-quality-uxga@example.com')
+  const userToken = await loginAs('user-quality-uxga@example.com')
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  await app.mongo.db.collection('devices').updateOne(
+    { _id: new ObjectId(device.id) },
+    { $set: { mac_address: 'AA:BB:CC:DD:77:88', bound_at: new Date() } }
+  )
+  await upsertDeviceOnlineState(device.id, true)
+  app.cameraRegistry.registerConnection(device.id, {
+    close () {},
+    terminate () {}
+  })
+  app.cameraRegistry.registerConnection(device.id, {
+    close () {},
+    terminate () {}
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-camera-quality`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { jpegQuality: 6, frameSize: 13 }
+  })
+
+  assert.equal(response.statusCode, 202)
+  assert.equal(response.json().status, 'sent')
+  assert.equal(response.json().params.jpegQuality, 6)
+  assert.equal(response.json().params.frameSize, 13)
+  assert.ok(response.json().cmdId)
+
+  const commandLog = await app.mongo.db.collection('command_log').findOne({ cmdId: response.json().cmdId })
+  assert.equal(commandLog.command_type, 'set-camera-quality')
+})
+
+test('POST /devices/:id/commands/set-camera-quality — rejects unsupported frameSize', async () => {
+  await createVerifiedUser('admin-quality-invalid-frame@example.com', 'admin')
+  await createVerifiedUser('user-quality-invalid-frame@example.com', 'user')
+
+  const adminToken = await loginAs('admin-quality-invalid-frame@example.com')
+  const userToken = await loginAs('user-quality-invalid-frame@example.com')
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-camera-quality`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { jpegQuality: 12, frameSize: 11 }
+  })
+
+  assert.equal(response.statusCode, 400)
+  assert.match(response.json().message || '', /frameSize/)
 })
 
 test('PATCH /devices/:id — owner can persist hide_inactive_units', async () => {

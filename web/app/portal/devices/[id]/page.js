@@ -923,6 +923,7 @@ export default function PhysicalDeviceDetailPage() {
   const isCameraOnline = isCameraDevice
     && (capabilityCameraStatus === 'online' || (capabilityCameraStatus == null && online));
   const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
+  const capabilityCameraOrientation = device?.capabilities?.camera?.orientation;
   const isKnownStreamState = capabilityCameraStreamState === 'running'
     || capabilityCameraStreamState === 'stopped'
     || capabilityCameraStreamState === 'unknown'
@@ -1019,6 +1020,7 @@ export default function PhysicalDeviceDetailPage() {
           coreApiBaseUrl={coreApiBaseUrl}
           isCameraOnline={isCameraOnline}
           cameraStreamState={cameraStreamState}
+          cameraOrientation={capabilityCameraOrientation}
         />
       ) : null}
 

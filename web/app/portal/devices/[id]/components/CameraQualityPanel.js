@@ -5,6 +5,7 @@ import {
   FiCheckCircle,
   FiAlertCircle,
   FiSliders,
+  FiRotateCw,
   FiZap,
   FiActivity,
   FiWifi,
@@ -19,7 +20,9 @@ const FRAME_SIZE_OPTIONS = [
   { value: 5, label: 'QVGA', dims: '320×240' },
   { value: 8, label: 'VGA', dims: '640×480' },
   { value: 9, label: 'SVGA', dims: '800×600' },
-  { value: 10, label: 'XGA', dims: '1024×768' }
+  { value: 10, label: 'XGA', dims: '1024×768' },
+  { value: 12, label: 'SXGA', dims: '1280×1024' },
+  { value: 13, label: 'UXGA', dims: '1600×1200' }
 ];
 
 const QUALITY_PRESETS = [
@@ -61,8 +64,8 @@ const ADVANCED_DEFAULTS = {
 };
 
 const DEFAULT_QUALITY = {
-  jpegQuality: 12,
-  frameSize: 9,
+  jpegQuality: 8,
+  frameSize: 10,
   ...ADVANCED_DEFAULTS
 };
 
@@ -155,8 +158,19 @@ function formatQualitySummary(quality) {
   return `Q${quality.jpegQuality} · ${formatFrameSize(quality.frameSize)} · S${quality.sharpness} · D${quality.denoise} · G${quality.gainCeiling}`;
 }
 
+function normalizeOrientation(rawOrientation) {
+  const source = rawOrientation && typeof rawOrientation === 'object' ? rawOrientation : {};
+  if (source.rotation === 0 || source.rotation === 180) return source.rotation;
+  return source.vflip === 1 && source.hmirror === 1 ? 180 : 0;
+}
+
+function formatRotation(rotation) {
+  return rotation === 180 ? '180°' : '0°';
+}
+
 export default function CameraQualityPanel({
   deviceId,
+  orientation,
   authedFetch,
   coreApiBaseUrl,
   isOnline = true,
@@ -169,6 +183,8 @@ export default function CameraQualityPanel({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [draftRotation, setDraftRotation] = useState(normalizeOrientation(orientation));
+  const [appliedRotation, setAppliedRotation] = useState(normalizeOrientation(orientation));
 
   const pollTimerRef = useRef(null);
   const pollDeadlineRef = useRef(0);
@@ -198,10 +214,16 @@ export default function CameraQualityPanel({
         }
         const payload = await response.json().catch(() => null);
         const quality = payload?.capabilities?.camera?.quality || payload?.camera?.quality;
+        const nextOrientation = payload?.capabilities?.camera?.orientation || payload?.camera?.orientation || orientation;
         if (!cancelled && quality && Number.isFinite(quality.jpegQuality) && quality.frameSize != null) {
           const normalized = normalizeQualityPayload(quality);
           setDraftQuality(normalized);
           setAppliedQuality(normalized);
+        }
+        if (!cancelled) {
+          const normalizedRotation = normalizeOrientation(nextOrientation);
+          setDraftRotation(normalizedRotation);
+          setAppliedRotation(normalizedRotation);
         }
       } catch {
         // ignore hydration errors
@@ -213,14 +235,14 @@ export default function CameraQualityPanel({
     return () => {
       cancelled = true;
     };
-  }, [authedFetch, coreApiBaseUrl, deviceId]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, orientation]);
 
   const activePresetKey = useMemo(
     () => matchPresetKey(draftQuality.jpegQuality, draftQuality.frameSize),
     [draftQuality.frameSize, draftQuality.jpegQuality]
   );
 
-  const isDirty = !appliedQuality
+  const isQualityDirty = !appliedQuality
     || !areQualityEqual(appliedQuality, draftQuality);
 
   const handlePresetClick = (preset) => {
@@ -363,6 +385,77 @@ export default function CameraQualityPanel({
       setError(err?.message || 'Failed to dispatch command');
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, draftQuality, pending, scheduleAckPoll]);
+
+  const handleOrientationToggle = useCallback(async () => {
+    if (pending || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function' || !isOnline) return;
+
+    const requestedRotation = draftRotation === 180 ? 0 : 180;
+    setPending(true);
+    setError('');
+    setNotice('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/commands/set-camera-orientation`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rotation: requestedRotation })
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null);
+        const message = payload?.error?.message || payload?.message || `Request failed (${response.status})`;
+        setError(message);
+        setPending(false);
+        return;
+      }
+
+      const payload = await response.json().catch(() => null);
+      const cmdId = payload?.cmdId;
+      if (!cmdId) {
+        setPending(false);
+        setError('Orientation command dispatched but no command id returned');
+        return;
+      }
+
+      pollDeadlineRef.current = Date.now() + ACK_TIMEOUT_MS;
+      let ackResult = null;
+      while (Date.now() < pollDeadlineRef.current) {
+        ackResult = await pollAckStatus(cmdId);
+        const ackStatus = ackResult?.status;
+        if (ackStatus && ackStatus !== 'sent') break;
+        await new Promise((resolve) => {
+          pollTimerRef.current = setTimeout(resolve, ACK_POLL_INTERVAL_MS);
+        });
+      }
+      clearPolling();
+
+      const ackStatus = ackResult?.status;
+      if (!ackStatus || ackStatus === 'sent') {
+        setError('Timed out waiting for camera acknowledgement');
+        setPending(false);
+        return;
+      }
+
+      if (ackStatus === 'ok' || ackStatus === 'success') {
+        const applied = ackResult?.result?.rotation === 0 || ackResult?.result?.rotation === 180
+          ? ackResult.result.rotation
+          : requestedRotation;
+        setDraftRotation(applied);
+        setAppliedRotation(applied);
+        setNotice(`Camera orientation updated to ${formatRotation(applied)}.`);
+        setError('');
+        if (typeof onApplied === 'function') {
+          onApplied({ requested: { rotation: requestedRotation }, applied: { rotation: applied }, ack: ackResult });
+        }
+      } else {
+        setError(ackResult?.error?.message || `Camera did not acknowledge (status: ${ackStatus})`);
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to dispatch orientation command');
+    } finally {
+      setPending(false);
+    }
+  }, [authedFetch, clearPolling, coreApiBaseUrl, deviceId, draftRotation, isOnline, onApplied, pending, pollAckStatus]);
 
   const canInteract = isOnline && !hydrating;
 
@@ -537,6 +630,26 @@ export default function CameraQualityPanel({
               </div>
 
               <div className={styles.cameraQualityFlagGrid}>
+                <button
+                  type="button"
+                  className={`${styles.cameraQualityFlagButton} ${draftRotation === 180 ? styles.cameraQualityFlagButtonOn : ''}`}
+                  onClick={() => { void handleOrientationToggle(); }}
+                  disabled={!canInteract || pending}
+                  role="switch"
+                  aria-checked={draftRotation === 180}
+                >
+                  <span className={styles.cameraQualityFlagLabelWrap}>
+                    <span>
+                      <FiRotateCw size={12} aria-hidden="true" />
+                      {' '}Camera Orientation
+                    </span>
+                    <span className={styles.cameraQualityFlagState}>{formatRotation(draftRotation)}</span>
+                  </span>
+                  <span className={`${styles.cameraQualitySwitch} ${draftRotation === 180 ? styles.cameraQualitySwitchOn : ''}`} aria-hidden="true">
+                    <span className={styles.cameraQualitySwitchThumb} />
+                  </span>
+                </button>
+
                 {FLAG_OPTIONS.map((flag) => {
                   const enabled = draftQuality[flag.key] === 1;
                   return (
@@ -578,7 +691,7 @@ export default function CameraQualityPanel({
               </span>
             ) : appliedQuality ? (
               <span className={styles.cameraQualityStatusMuted}>
-                Current: {formatQualitySummary(appliedQuality)}
+                Current: {formatQualitySummary(appliedQuality)} · Rot {formatRotation(appliedRotation)}
               </span>
             ) : hydrating ? (
               <span className={styles.cameraQualityStatusMuted}>Loading current settings…</span>
@@ -591,7 +704,7 @@ export default function CameraQualityPanel({
             type="button"
             className={styles.cameraQualityApplyBtn}
             onClick={() => { void handleApply(); }}
-            disabled={!canInteract || pending || !isDirty}
+            disabled={!canInteract || pending || !isQualityDirty}
           >
             {pending ? (
               <>
@@ -599,7 +712,7 @@ export default function CameraQualityPanel({
                 <span>Applying…</span>
               </>
             ) : (
-              <span>{isDirty ? 'Apply' : 'Applied'}</span>
+              <span>{isQualityDirty ? 'Apply' : 'Applied'}</span>
             )}
           </button>
         </div>

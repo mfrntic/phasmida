@@ -34,6 +34,13 @@ const cameraQualityFields = {
   appliedAt: { type: 'string', format: 'date-time', nullable: true }
 }
 
+const cameraOrientationFields = {
+  rotation: { type: 'integer', enum: [0, 180], nullable: true },
+  vflip: { type: 'integer', enum: [0, 1], nullable: true },
+  hmirror: { type: 'integer', enum: [0, 1], nullable: true },
+  appliedAt: { type: 'string', format: 'date-time', nullable: true }
+}
+
 const deviceFields = {
   id: { type: 'string', description: 'MongoDB ObjectId.' },
   api_key: { type: 'string', description: 'Full device API key. Keep this secret.' },
@@ -58,6 +65,12 @@ const deviceFields = {
         nullable: true,
         properties: {
           ...cameraCapabilityFields,
+          orientation: {
+            type: 'object',
+            nullable: true,
+            description: 'Latest applied camera orientation settings.',
+            properties: cameraOrientationFields
+          },
           quality: {
             type: 'object',
             nullable: true,
@@ -189,5 +202,6 @@ module.exports = {
   cameraAdminResponse,
   cameraAdminListResponse,
   cameraStreamTokenResponse,
-  cameraCapabilityFields
+  cameraCapabilityFields,
+  cameraOrientationFields
 }

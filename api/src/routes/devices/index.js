@@ -35,6 +35,29 @@ function normalizeCameraQualityCapability (device) {
   return quality
 }
 
+function normalizeCameraOrientationCapability (device) {
+  const orientation = device?.capabilities?.camera?.orientation || null
+  if (!orientation || typeof orientation !== 'object') {
+    return {
+      rotation: 180,
+      vflip: 1,
+      hmirror: 1,
+      appliedAt: null
+    }
+  }
+
+  const rotation = orientation.rotation === 0 || orientation.rotation === 180
+    ? orientation.rotation
+    : (orientation.vflip === 1 && orientation.hmirror === 1 ? 180 : 0)
+
+  return {
+    rotation,
+    vflip: orientation.vflip === 1 ? 1 : 0,
+    hmirror: orientation.hmirror === 1 ? 1 : 0,
+    appliedAt: orientation.appliedAt ?? null
+  }
+}
+
 function normalizeCameraStreamCapability (device) {
   const stream = device?.capabilities?.camera?.stream
   if (!stream || typeof stream !== 'object') {
@@ -57,21 +80,26 @@ function normalizeCameraStreamCapability (device) {
 
 function normalizeCameraCapability (device) {
   const camera = device?.capabilities?.camera
-  if (!camera || typeof camera !== 'object') return null
+  const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera'
+  if ((!camera || typeof camera !== 'object') && !isCameraDevice) return null
+
+  const source = camera && typeof camera === 'object' ? camera : {}
 
   const quality = normalizeCameraQualityCapability(device)
+  const orientation = normalizeCameraOrientationCapability(device)
   const stream = normalizeCameraStreamCapability(device)
   return {
-    slug: camera.slug ?? null,
-    name: camera.name || device.label || 'Camera',
-    mac: camera.mac ?? normalizeMacToSlug(device.mac_address),
-    status: camera.status || 'offline',
-    pairing_code: camera.pairing_code ?? device.pairing_code ?? null,
-    api_key_id: camera.api_key_id ? String(camera.api_key_id) : (device.api_key_id ? String(device.api_key_id) : null),
-    owner_id: camera.owner_id ? String(camera.owner_id) : (device.owner_id ? String(device.owner_id) : null),
-    claimed_at: camera.claimed_at ?? device.claimed_at ?? null,
-    created_at: camera.created_at ?? device.created_at ?? null,
-    updated_at: camera.updated_at ?? device.last_seen_at ?? device.created_at ?? null,
+    slug: source.slug ?? null,
+    name: source.name || device.label || 'Camera',
+    mac: source.mac ?? normalizeMacToSlug(device.mac_address),
+    status: source.status || 'offline',
+    pairing_code: source.pairing_code ?? device.pairing_code ?? null,
+    api_key_id: source.api_key_id ? String(source.api_key_id) : (device.api_key_id ? String(device.api_key_id) : null),
+    owner_id: source.owner_id ? String(source.owner_id) : (device.owner_id ? String(device.owner_id) : null),
+    claimed_at: source.claimed_at ?? device.claimed_at ?? null,
+    created_at: source.created_at ?? device.created_at ?? null,
+    updated_at: source.updated_at ?? device.last_seen_at ?? device.created_at ?? null,
+    orientation,
     stream,
     ...(quality ? { quality } : {})
   }
@@ -749,7 +777,7 @@ async function deviceRoutes (fastify) {
     schema: {
       tags: ['Devices'],
       summary: 'Adjust camera JPEG quality and frame size',
-      description: 'Dispatches a set-camera-quality command to an owned camera device. jpegQuality must be 0..63 (lower = better), frameSize must be one of 5 (QVGA), 8 (VGA), 9 (SVGA), 10 (XGA).',
+      description: 'Dispatches a set-camera-quality command to an owned camera device. jpegQuality must be 0..63 (lower = better), frameSize must be one of 5 (QVGA), 8 (VGA), 9 (SVGA), 10 (XGA), 12 (SXGA), 13 (UXGA).',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -764,7 +792,7 @@ async function deviceRoutes (fastify) {
         additionalProperties: false,
         properties: {
           jpegQuality: { type: 'integer', minimum: 0, maximum: 63 },
-          frameSize: { type: 'integer', enum: [5, 8, 9, 10] },
+          frameSize: { type: 'integer', enum: [5, 8, 9, 10, 12, 13] },
           sharpness: { type: 'integer', minimum: -2, maximum: 2 },
           denoise: { type: 'integer', minimum: 0, maximum: 8 },
           lenc: { type: 'integer', enum: [0, 1] },
@@ -824,8 +852,8 @@ async function deviceRoutes (fastify) {
     if (!Number.isInteger(jpegQuality) || jpegQuality < 0 || jpegQuality > 63) {
       return sendError(reply, 400, 'INVALID_JPEG_QUALITY', 'jpegQuality must be an integer in [0, 63]')
     }
-    if (![5, 8, 9, 10].includes(frameSize)) {
-      return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10')
+    if (![5, 8, 9, 10, 12, 13].includes(frameSize)) {
+      return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10, 12, 13')
     }
     if (sharpness != null && (!Number.isInteger(sharpness) || sharpness < -2 || sharpness > 2)) {
       return sendError(reply, 400, 'INVALID_SHARPNESS', 'sharpness must be an integer in [-2, 2]')
@@ -910,6 +938,113 @@ async function deviceRoutes (fastify) {
       )
     } catch (err) {
       fastify.log.warn({ err, device_id: device._id }, 'Failed to persist camera quality on device doc')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent',
+      params
+    }
+  })
+
+  // POST /devices/:id/commands/set-camera-orientation — adjust the camera sensor orientation
+  fastify.post('/:id/commands/set-camera-orientation', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Adjust camera sensor orientation',
+      description: 'Dispatches a set-camera-orientation command to an owned camera device. rotation must be 0 or 180.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the camera device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['rotation'],
+        additionalProperties: false,
+        properties: {
+          rotation: { type: 'integer' }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                rotation: { type: 'integer' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    if (String(device.device_type || '').toLowerCase() !== 'camera') {
+      return sendError(reply, 400, 'NOT_A_CAMERA', 'Device is not a camera')
+    }
+
+    const { rotation } = request.body
+    if (rotation !== 0 && rotation !== 180) {
+      return sendError(reply, 400, 'INVALID_ROTATION', 'rotation must be 0 or 180')
+    }
+
+    const liveCameraStatus = fastify.cameraRegistry.getCameraStatus(device._id)
+    if (liveCameraStatus !== 'online') {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Camera is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const cmdId = randomUUID()
+    const params = { rotation }
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'set-camera-orientation',
+          status: 'sent',
+          params,
+          issued_at: now,
+          expires_at: new Date(now.getTime() + RGB_COMMAND_TTL_MS)
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'set-camera-orientation',
+      issuedAt: now.getTime(),
+      ttlMs: RGB_COMMAND_TTL_MS,
+      params
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-camera-orientation command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-camera-orientation command')
     }
 
     reply.code(202)

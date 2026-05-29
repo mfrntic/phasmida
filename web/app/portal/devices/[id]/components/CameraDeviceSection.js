@@ -14,6 +14,7 @@ export default function CameraDeviceSection({
   coreApiBaseUrl,
   isCameraOnline,
   cameraStreamState,
+  cameraOrientation,
 }) {
   const [streamRefreshSignal, setStreamRefreshSignal] = useState(0);
 
@@ -47,6 +48,7 @@ export default function CameraDeviceSection({
 
         <CameraQualityPanel
           deviceId={deviceId}
+          orientation={cameraOrientation}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
           isOnline={isCameraOnline}

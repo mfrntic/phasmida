@@ -378,4 +378,35 @@ describe('handleCmdAck', () => {
     await service.handleCmdAck(deviceDoc, 'bad')
     // no error thrown
   })
+
+  test('persists camera orientation ack result to device document', async () => {
+    const cmdId = 'cmd-orientation-' + Date.now()
+    await db.collection('command_log').insertOne({
+      device_id: DEVICE_ID,
+      cmdId,
+      command_type: 'set-camera-orientation',
+      status: 'sent',
+      issued_at: new Date()
+    })
+
+    const payload = JSON.stringify({
+      cmdId,
+      status: 'ok',
+      ts: '2026-04-30T10:20:00.000Z',
+      result: {
+        rotation: 180,
+        vflip: 1,
+        hmirror: 1,
+        appliedAt: 1778149200000
+      }
+    })
+
+    await service.handleCmdAck(deviceDoc, payload)
+
+    const updatedDevice = await db.collection('devices').findOne({ _id: DEVICE_ID })
+    assert.equal(updatedDevice.capabilities?.camera?.orientation?.rotation, 180)
+    assert.equal(updatedDevice.capabilities?.camera?.orientation?.vflip, 1)
+    assert.equal(updatedDevice.capabilities?.camera?.orientation?.hmirror, 1)
+    assert.ok(updatedDevice.capabilities?.camera?.orientation?.appliedAt)
+  })
 })

@@ -12,6 +12,20 @@ function normalizeRgbVerificationResult (rawResult) {
   return null
 }
 
+function normalizeCameraOrientationResult (result) {
+  if (!result || typeof result !== 'object') return null
+  const rotation = result.rotation === 0 || result.rotation === 180
+    ? result.rotation
+    : null
+  if (rotation == null) return null
+
+  return {
+    rotation,
+    vflip: result.vflip === 0 ? 0 : 1,
+    hmirror: result.hmirror === 0 ? 0 : 1
+  }
+}
+
 class MqttIngestionService {
   constructor (db, log, alertService, portalUpdates) {
     this.db = db
@@ -416,6 +430,40 @@ class MqttIngestionService {
 
     const commandType = commandEntry?.command_type || null
     const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
+
+    const normalizedOrientation = ackOk && commandType === 'set-camera-orientation'
+      ? normalizeCameraOrientationResult(result)
+      : null
+    if (normalizedOrientation) {
+      const nextOrientation = {
+        ...normalizedOrientation,
+        appliedAt: ts ? new Date(ts) : new Date()
+      }
+
+      try {
+        await this.db.collection('devices').updateOne(
+          { _id: deviceDoc._id },
+          { $set: { 'capabilities.camera.orientation': nextOrientation } }
+        )
+      } catch (err) {
+        this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync camera orientation from cmd/ack result')
+      }
+
+      if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          {
+            id: String(deviceDoc._id),
+            capabilities: {
+              camera: {
+                orientation: nextOrientation
+              }
+            }
+          }
+        )
+      }
+    }
 
     if (ackOk && (commandType === 'stream-start' || commandType === 'stream-stop')) {
       const nextStreamState = commandType === 'stream-start' ? 'running' : 'stopped'
