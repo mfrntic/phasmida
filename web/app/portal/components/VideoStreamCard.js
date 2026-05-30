@@ -16,10 +16,13 @@ function isDeviceRecentlySeen(lastSeenAt) {
 }
 
 const PREVIEW_IMAGE = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop offset="0%" stop-color="%230f1a12"/><stop offset="100%" stop-color="%231b2f22"/></linearGradient></defs><rect width="1280" height="720" fill="url(%23g)"/><circle cx="250" cy="180" r="220" fill="%2336a66a" fill-opacity="0.16"/><circle cx="1030" cy="560" r="260" fill="%234990d6" fill-opacity="0.16"/><text x="640" y="365" font-family="Arial,sans-serif" font-size="52" fill="%23d8f2dd" text-anchor="middle">Live Camera Preview</text></svg>';
+const TOKEN_RETRY_BASE_MS = 2500;
+const TOKEN_RETRY_MAX_MS = 30000;
 
 export default function VideoStreamCard({ deviceId, terrarium, authedFetch, coreApiBaseUrl, previewMode = false, refreshSignal = 0 }) {
   const refreshTimerRef = useRef(null);
   const retryTimerRef = useRef(null);
+  const retryDelayMsRef = useRef(TOKEN_RETRY_BASE_MS);
   const [cameraState, setCameraState] = useState('loading');
   const [cameraDevice, setCameraDevice] = useState(undefined);
   const [tokenData, setTokenData] = useState(null);
@@ -120,9 +123,10 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       if (!response.ok) {
         if (!cancelled) {
           setTokenData(null);
+          retryDelayMsRef.current = Math.min(retryDelayMsRef.current * 2, TOKEN_RETRY_MAX_MS);
           retryTimerRef.current = setTimeout(() => {
             setTokenRetryTick((value) => value + 1);
-          }, 2500);
+          }, retryDelayMsRef.current);
         }
         return;
       }
@@ -131,14 +135,18 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       if (!payload?.token || !payload?.expiresAt) {
         if (!cancelled) {
           setTokenData(null);
+          retryDelayMsRef.current = Math.min(retryDelayMsRef.current * 2, TOKEN_RETRY_MAX_MS);
           retryTimerRef.current = setTimeout(() => {
             setTokenRetryTick((value) => value + 1);
-          }, 2500);
+          }, retryDelayMsRef.current);
         }
         return;
       }
 
-      if (!cancelled) setTokenData(payload);
+      if (!cancelled) {
+        setTokenData(payload);
+        retryDelayMsRef.current = TOKEN_RETRY_BASE_MS;
+      }
     };
 
     void requestStreamToken();
@@ -151,8 +159,9 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
   useEffect(() => {
     if (previewMode || !refreshSignal) return;
     const timeoutId = setTimeout(() => {
+      retryDelayMsRef.current = TOKEN_RETRY_BASE_MS;
       setTokenRetryTick((value) => value + 1);
-    }, 0);
+    }, 1200);
     return () => clearTimeout(timeoutId);
   }, [previewMode, refreshSignal]);
 
@@ -214,7 +223,8 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
 
   const handleStreamError = async () => {
     setTokenData(null);
-    setCameraDevice((prev) => (prev ? { ...prev, status: 'offline' } : prev));
+    setCameraDevice((prev) => (prev ? { ...prev, status: 'reconnecting' } : prev));
+    retryDelayMsRef.current = TOKEN_RETRY_BASE_MS;
     setTokenRetryTick((value) => value + 1);
   };
 
@@ -244,7 +254,9 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
     window.open(streamUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const offlinePrimaryMessage = cameraState === 'loading'
+  const offlinePrimaryMessage = activeCamera?.status === 'reconnecting'
+    ? 'Reconnecting stream...'
+    : cameraState === 'loading'
     ? 'Loading camera status...'
     : 'Stream offline';
 
@@ -254,7 +266,9 @@ export default function VideoStreamCard({ deviceId, terrarium, authedFetch, core
       ? 'Selected device is not a camera device.'
       : cameraState === 'error'
         ? 'Unable to load camera status right now.'
-        : 'Reconnect device to resume the live feed.';
+        : activeCamera?.status === 'reconnecting'
+          ? 'Applying camera changes and reconnecting stream.'
+          : 'Reconnect device to resume the live feed.';
 
   return (
     <section className={styles.videoCard} aria-label="Live camera stream">

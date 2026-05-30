@@ -77,7 +77,7 @@ The mechanism follows the same command-response pattern as other cloud-driven co
 | `cmdId` | string | Unique command ID (e.g., ULID, UUID). Used for deduplication. |
 | `type` | string | Must be `"set-camera-quality"` |
 | `params.jpegQuality` | int | JPEG quality 0–63, where lower = better quality, larger file |
-| `params.frameSize` | int | Frame size enum: 5, 8, 9, or 10 (see table below) |
+| `params.frameSize` | int | Frame size enum: 5, 8, 9, 10, 12, or 13 (see table below) |
 
 #### Optional Tuning Fields
 
@@ -333,7 +333,7 @@ Settings are **persisted in ESP32 NVS (non-volatile storage)**:
 ```cpp
 // Key names (firmware internal):
 "jpeg_quality"  → uint8_t (0–63)
-"frame_size"    → uint8_t (5, 8, 9, or 10)
+"frame_size"    → uint8_t (5, 8, 9, 10, 12, or 13)
 "sharpness"     → int8_t (-2..2)
 "denoise"       → uint8_t (0..8)
 "lenc"          → uint8_t (0/1)
@@ -634,7 +634,7 @@ async function pollForAck(msgId, timeoutMs = 10000) {
 ### Frontend
 
 - [ ] Quality slider updates label correctly
-- [ ] Frame size selector shows all 4 options
+- [ ] Frame size selector shows all 6 options
 - [ ] Preset buttons send correct parameters
 - [ ] Spinner shows during command submission
 - [ ] Success message displays ACK result

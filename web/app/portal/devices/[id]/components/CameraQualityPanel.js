@@ -10,7 +10,8 @@ import {
   FiActivity,
   FiWifi,
   FiChevronDown,
-  FiChevronUp
+  FiChevronUp,
+  FiEdit3
 } from 'react-icons/fi';
 import styles from './CameraQualityPanel.module.css';
 import SectionHeaderRow from '../../../components/SectionHeaderRow';
@@ -32,7 +33,7 @@ const QUALITY_PRESETS = [
     icon: FiZap,
     description: 'Best image, more bandwidth',
     jpegQuality: 8,
-    frameSize: 10
+    frameSize: 12
   },
   {
     key: 'balanced',
@@ -52,6 +53,18 @@ const QUALITY_PRESETS = [
   }
 ];
 
+const FRAME_DELAY_PRESETS = [
+  { value: 0, label: 'Max FPS' },
+  { value: 200, label: '~5 FPS' },
+  { value: 500, label: '~2 FPS' },
+  { value: 1000, label: '~1 FPS' }
+];
+
+const FRAME_DELAY_MIN_BY_SIZE = {
+  12: 500,
+  13: 700
+};
+
 const ADVANCED_DEFAULTS = {
   sharpness: 2,
   denoise: 0,
@@ -65,7 +78,8 @@ const ADVANCED_DEFAULTS = {
 
 const DEFAULT_QUALITY = {
   jpegQuality: 8,
-  frameSize: 10,
+  frameSize: 12,
+  frameDelay: 0,
   ...ADVANCED_DEFAULTS
 };
 
@@ -100,6 +114,11 @@ function clampGainCeiling(value) {
   return Math.max(0, Math.min(6, Math.round(value)));
 }
 
+function clampFrameDelay(value) {
+  if (!Number.isFinite(value)) return DEFAULT_QUALITY.frameDelay;
+  return Math.max(0, Math.min(2000, Math.round(value)));
+}
+
 function normalizeFlag(value, fallback) {
   if (value === 0 || value === 1) return value;
   return fallback;
@@ -117,6 +136,7 @@ function normalizeQualityPayload(raw, fallback = DEFAULT_QUALITY) {
   return {
     jpegQuality: clampQuality(source.jpegQuality ?? fallback.jpegQuality),
     frameSize: normalizeFrameSize(source.frameSize ?? fallback.frameSize),
+    frameDelay: clampFrameDelay(source.frameDelay ?? fallback.frameDelay),
     sharpness: clampSharpness(source.sharpness ?? fallback.sharpness),
     denoise: clampDenoise(source.denoise ?? fallback.denoise),
     lenc: normalizeFlag(source.lenc, fallback.lenc),
@@ -132,6 +152,7 @@ function areQualityEqual(a, b) {
   if (!a || !b) return false;
   return a.jpegQuality === b.jpegQuality
     && a.frameSize === b.frameSize
+    && a.frameDelay === b.frameDelay
     && a.sharpness === b.sharpness
     && a.denoise === b.denoise
     && a.lenc === b.lenc
@@ -155,7 +176,7 @@ function formatFrameSize(frameSize) {
 
 function formatQualitySummary(quality) {
   if (!quality) return '';
-  return `Q${quality.jpegQuality} · ${formatFrameSize(quality.frameSize)} · S${quality.sharpness} · D${quality.denoise} · G${quality.gainCeiling}`;
+  return `Q${quality.jpegQuality} · ${formatFrameSize(quality.frameSize)} · FD${quality.frameDelay}ms · S${quality.sharpness} · D${quality.denoise} · G${quality.gainCeiling}`;
 }
 
 function normalizeOrientation(rawOrientation) {
@@ -166,6 +187,18 @@ function normalizeOrientation(rawOrientation) {
 
 function formatRotation(rotation) {
   return rotation === 180 ? '180°' : '0°';
+}
+
+function getRecommendedFrameDelay(frameSize) {
+  return FRAME_DELAY_MIN_BY_SIZE[frameSize] ?? 0;
+}
+
+function applyHighResStabilityGuard(quality) {
+  const recommendedDelay = getRecommendedFrameDelay(quality.frameSize);
+  return {
+    ...quality,
+    frameDelay: recommendedDelay > 0 ? Math.max(quality.frameDelay, recommendedDelay) : quality.frameDelay
+  };
 }
 
 export default function CameraQualityPanel({
@@ -180,14 +213,22 @@ export default function CameraQualityPanel({
   const [draftQuality, setDraftQuality] = useState(DEFAULT_QUALITY);
   const [appliedQuality, setAppliedQuality] = useState(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [offlineGraceActive, setOfflineGraceActive] = useState(false);
   const [draftRotation, setDraftRotation] = useState(normalizeOrientation(orientation));
   const [appliedRotation, setAppliedRotation] = useState(normalizeOrientation(orientation));
 
   const pollTimerRef = useRef(null);
   const pollDeadlineRef = useRef(0);
+  const offlineGraceTimerRef = useRef(null);
+  const isEditModeRef = useRef(false);
+
+  useEffect(() => {
+    isEditModeRef.current = isEditMode;
+  }, [isEditMode]);
 
   const clearPolling = useCallback(() => {
     if (pollTimerRef.current) {
@@ -196,7 +237,25 @@ export default function CameraQualityPanel({
     }
   }, []);
 
-  useEffect(() => () => clearPolling(), [clearPolling]);
+  const clearOfflineGraceTimer = useCallback(() => {
+    if (offlineGraceTimerRef.current) {
+      clearTimeout(offlineGraceTimerRef.current);
+      offlineGraceTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => {
+    clearPolling();
+    clearOfflineGraceTimer();
+  }, [clearOfflineGraceTimer, clearPolling]);
+
+  const startOfflineGrace = useCallback(() => {
+    setOfflineGraceActive(true);
+    clearOfflineGraceTimer();
+    offlineGraceTimerRef.current = setTimeout(() => {
+      setOfflineGraceActive(false);
+    }, 1500);
+  }, [clearOfflineGraceTimer]);
 
   // Hydrate current quality settings from device document
   useEffect(() => {
@@ -215,12 +274,12 @@ export default function CameraQualityPanel({
         const payload = await response.json().catch(() => null);
         const quality = payload?.capabilities?.camera?.quality || payload?.camera?.quality;
         const nextOrientation = payload?.capabilities?.camera?.orientation || payload?.camera?.orientation || orientation;
-        if (!cancelled && quality && Number.isFinite(quality.jpegQuality) && quality.frameSize != null) {
+        if (!cancelled && !isEditModeRef.current && quality && Number.isFinite(quality.jpegQuality) && quality.frameSize != null) {
           const normalized = normalizeQualityPayload(quality);
           setDraftQuality(normalized);
           setAppliedQuality(normalized);
         }
-        if (!cancelled) {
+        if (!cancelled && !isEditModeRef.current) {
           const normalizedRotation = normalizeOrientation(nextOrientation);
           setDraftRotation(normalizedRotation);
           setAppliedRotation(normalizedRotation);
@@ -247,13 +306,17 @@ export default function CameraQualityPanel({
 
   const handlePresetClick = (preset) => {
     if (pending) return;
-    setDraftQuality((prev) => ({
+    setDraftQuality((prev) => applyHighResStabilityGuard({
       ...prev,
       jpegQuality: preset.jpegQuality,
       frameSize: preset.frameSize
     }));
     setError('');
-    setNotice('');
+    if (preset.frameSize === 12 || preset.frameSize === 13) {
+      setNotice(`Auto-tuned for stability: minimum ${getRecommendedFrameDelay(preset.frameSize)}ms delay for ${formatFrameSize(preset.frameSize)}.`);
+    } else {
+      setNotice('');
+    }
   };
 
   const handleSliderChange = (event) => {
@@ -266,13 +329,25 @@ export default function CameraQualityPanel({
   const handleFrameSizeClick = (value) => {
     if (pending) return;
     const nextValue = normalizeFrameSize(value);
-    setDraftQuality((prev) => ({ ...prev, frameSize: nextValue }));
+    setDraftQuality((prev) => applyHighResStabilityGuard({ ...prev, frameSize: nextValue }));
     setError('');
-    setNotice('');
+    const recommendedDelay = getRecommendedFrameDelay(nextValue);
+    if (recommendedDelay > 0) {
+      setNotice(`Auto-tuned for stability: minimum ${recommendedDelay}ms delay for ${formatFrameSize(nextValue)}.`);
+    } else {
+      setNotice('');
+    }
   };
 
   const handleAdvancedRangeChange = (key, nextValue) => {
     setDraftQuality((prev) => ({ ...prev, [key]: nextValue }));
+    setError('');
+    setNotice('');
+  };
+
+  const handleFrameDelayPresetClick = (value) => {
+    const nextValue = clampFrameDelay(value);
+    setDraftQuality((prev) => ({ ...prev, frameDelay: nextValue }));
     setError('');
     setNotice('');
   };
@@ -285,6 +360,23 @@ export default function CameraQualityPanel({
     setError('');
     setNotice('');
   };
+
+  const handleEditToggle = useCallback(() => {
+    if (pending) return;
+
+    setIsEditMode((prev) => {
+      const next = !prev;
+      if (!next) {
+        if (appliedQuality) {
+          setDraftQuality(appliedQuality);
+        }
+        setDraftRotation(appliedRotation);
+        setError('');
+        setNotice('');
+      }
+      return next;
+    });
+  }, [appliedQuality, appliedRotation, pending]);
 
   const pollAckStatus = useCallback(async (cmdId) => {
     if (!cmdId || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') return null;
@@ -311,6 +403,9 @@ export default function CameraQualityPanel({
         clearPolling();
         setPending(false);
         if (ackStatus === 'ok' || ackStatus === 'success') {
+          if (isEditModeRef.current) {
+            return;
+          }
           const hasResult = result?.result && typeof result.result === 'object';
           const applied = hasResult
             ? normalizeQualityPayload(result.result, requestedParams)
@@ -350,11 +445,18 @@ export default function CameraQualityPanel({
   const handleApply = useCallback(async () => {
     if (pending || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') return;
 
+    setIsEditMode(false);
+    startOfflineGrace();
     setPending(true);
     setError('');
     setNotice('');
 
-    const requestedParams = normalizeQualityPayload(draftQuality, DEFAULT_QUALITY);
+    const normalizedDraft = normalizeQualityPayload(draftQuality, DEFAULT_QUALITY);
+    const requestedParams = applyHighResStabilityGuard(normalizedDraft);
+    if (!areQualityEqual(requestedParams, normalizedDraft)) {
+      setDraftQuality(requestedParams);
+      setNotice(`Stability guard adjusted values before apply: ${requestedParams.frameDelay}ms delay.`);
+    }
 
     try {
       const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/commands/set-camera-quality`, {
@@ -384,12 +486,13 @@ export default function CameraQualityPanel({
       setPending(false);
       setError(err?.message || 'Failed to dispatch command');
     }
-  }, [authedFetch, coreApiBaseUrl, deviceId, draftQuality, pending, scheduleAckPoll]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, draftQuality, pending, scheduleAckPoll, startOfflineGrace]);
 
   const handleOrientationToggle = useCallback(async () => {
     if (pending || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function' || !isOnline) return;
 
     const requestedRotation = draftRotation === 180 ? 0 : 180;
+    startOfflineGrace();
     setPending(true);
     setError('');
     setNotice('');
@@ -455,9 +558,11 @@ export default function CameraQualityPanel({
     } finally {
       setPending(false);
     }
-  }, [authedFetch, clearPolling, coreApiBaseUrl, deviceId, draftRotation, isOnline, onApplied, pending, pollAckStatus]);
+  }, [authedFetch, clearPolling, coreApiBaseUrl, deviceId, draftRotation, isOnline, onApplied, pending, pollAckStatus, startOfflineGrace]);
 
   const canInteract = isOnline && !hydrating;
+  const canEdit = canInteract && isEditMode;
+  const effectiveOnline = isOnline || pending || offlineGraceActive;
 
   return (
     <section className={styles.cameraQualitySection}>
@@ -466,13 +571,13 @@ export default function CameraQualityPanel({
         rightContent={(
           <span className={styles.cameraQualityHeaderHint}>
             <FiSliders size={12} aria-hidden="true" />
-            <span>{isOnline ? 'Live tuning' : 'Camera offline'}</span>
+            <span>{effectiveOnline ? 'Live tuning' : 'Camera offline'}</span>
           </span>
         )}
       />
 
       <div className={styles.cameraQualityBody}>
-        {!isOnline ? (
+        {!effectiveOnline ? (
           <p className={styles.cameraQualityError}>
             Camera is offline — quality changes cannot be applied right now.
           </p>
@@ -488,7 +593,7 @@ export default function CameraQualityPanel({
                 type="button"
                 className={`${styles.cameraQualityPreset} ${isActive ? styles.cameraQualityPresetActive : ''}`}
                 onClick={() => handlePresetClick(preset)}
-                disabled={!canInteract || pending}
+                disabled={!canEdit || pending}
                 aria-pressed={isActive}
               >
                 <Icon size={16} aria-hidden="true" />
@@ -521,7 +626,7 @@ export default function CameraQualityPanel({
             step={1}
             value={draftQuality.jpegQuality}
             onChange={handleSliderChange}
-            disabled={!canInteract || pending}
+            disabled={!canEdit || pending}
             className={styles.cameraQualitySlider}
             aria-label="JPEG quality (0 best, 63 worst)"
           />
@@ -545,7 +650,7 @@ export default function CameraQualityPanel({
                   type="button"
                   className={`${styles.cameraQualityFrameOption} ${isActive ? styles.cameraQualityFrameOptionActive : ''}`}
                   onClick={() => handleFrameSizeClick(option.value)}
-                  disabled={!canInteract || pending}
+                  disabled={!canEdit || pending}
                   aria-pressed={isActive}
                 >
                   <span className={styles.cameraQualityFrameOptionLabel}>{option.label}</span>
@@ -561,7 +666,7 @@ export default function CameraQualityPanel({
             type="button"
             className={styles.cameraQualityAdvancedToggle}
             onClick={() => setShowAdvanced((prev) => !prev)}
-            disabled={!canInteract || pending}
+            disabled={!canEdit || pending}
             aria-expanded={showAdvanced}
           >
             <span className={styles.cameraQualityLabel}>Advanced tuning</span>
@@ -573,6 +678,45 @@ export default function CameraQualityPanel({
 
           {showAdvanced ? (
             <div className={styles.cameraQualityAdvancedBody}>
+              <div className={styles.cameraQualityControlGroup}>
+                <div className={styles.cameraQualityControlHead}>
+                  <span className={styles.cameraQualityLabel}>Frame Delay</span>
+                  <span className={styles.cameraQualityValue}>{draftQuality.frameDelay}ms</span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={2000}
+                  step={50}
+                  value={draftQuality.frameDelay}
+                  onChange={(event) => handleAdvancedRangeChange('frameDelay', clampFrameDelay(Number(event.target.value)))}
+                  disabled={!canEdit || pending}
+                  className={styles.cameraQualitySlider}
+                  aria-label="Frame delay in milliseconds"
+                />
+                <div className={styles.cameraQualityScale} aria-hidden="true">
+                  <span>0ms · max fps</span>
+                  <span>2000ms · 0.5 fps</span>
+                </div>
+                <div className={styles.cameraQualityDelayPresetRow}>
+                  {FRAME_DELAY_PRESETS.map((preset) => {
+                    const isActive = draftQuality.frameDelay === preset.value;
+                    return (
+                      <button
+                        key={preset.value}
+                        type="button"
+                        className={`${styles.cameraQualityDelayPreset} ${isActive ? styles.cameraQualityDelayPresetActive : ''}`}
+                        onClick={() => handleFrameDelayPresetClick(preset.value)}
+                        disabled={!canEdit || pending}
+                        aria-pressed={isActive}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div className={styles.cameraQualityAdvancedGrid}>
                 <div className={styles.cameraQualityControlGroup}>
                   <div className={styles.cameraQualityControlHead}>
@@ -586,7 +730,7 @@ export default function CameraQualityPanel({
                     step={1}
                     value={draftQuality.sharpness}
                     onChange={(event) => handleAdvancedRangeChange('sharpness', clampSharpness(Number(event.target.value)))}
-                    disabled={!canInteract || pending}
+                    disabled={!canEdit || pending}
                     className={styles.cameraQualitySlider}
                     aria-label="Sharpness"
                   />
@@ -604,7 +748,7 @@ export default function CameraQualityPanel({
                     step={1}
                     value={draftQuality.denoise}
                     onChange={(event) => handleAdvancedRangeChange('denoise', clampDenoise(Number(event.target.value)))}
-                    disabled={!canInteract || pending}
+                    disabled={!canEdit || pending}
                     className={styles.cameraQualitySlider}
                     aria-label="Denoise"
                   />
@@ -622,7 +766,7 @@ export default function CameraQualityPanel({
                     step={1}
                     value={draftQuality.gainCeiling}
                     onChange={(event) => handleAdvancedRangeChange('gainCeiling', clampGainCeiling(Number(event.target.value)))}
-                    disabled={!canInteract || pending}
+                    disabled={!canEdit || pending}
                     className={styles.cameraQualitySlider}
                     aria-label="Gain ceiling"
                   />
@@ -634,7 +778,7 @@ export default function CameraQualityPanel({
                   type="button"
                   className={`${styles.cameraQualityFlagButton} ${draftRotation === 180 ? styles.cameraQualityFlagButtonOn : ''}`}
                   onClick={() => { void handleOrientationToggle(); }}
-                  disabled={!canInteract || pending}
+                  disabled={!canEdit || pending}
                   role="switch"
                   aria-checked={draftRotation === 180}
                 >
@@ -658,7 +802,7 @@ export default function CameraQualityPanel({
                       type="button"
                       className={`${styles.cameraQualityFlagButton} ${enabled ? styles.cameraQualityFlagButtonOn : ''}`}
                       onClick={() => handleFlagToggle(flag.key)}
-                      disabled={!canInteract || pending}
+                      disabled={!canEdit || pending}
                       role="switch"
                       aria-checked={enabled}
                     >
@@ -700,21 +844,34 @@ export default function CameraQualityPanel({
             )}
           </div>
 
-          <button
-            type="button"
-            className={styles.cameraQualityApplyBtn}
-            onClick={() => { void handleApply(); }}
-            disabled={!canInteract || pending || !isQualityDirty}
-          >
-            {pending ? (
-              <>
-                <Spinner size={10} />
-                <span>Applying…</span>
-              </>
-            ) : (
-              <span>{isQualityDirty ? 'Apply' : 'Applied'}</span>
-            )}
-          </button>
+          <div className={styles.cameraQualityFooterActions}>
+            <button
+              type="button"
+              className={`${styles.cameraQualityEditBtn} ${isEditMode ? styles.cameraQualityEditBtnActive : ''}`}
+              onClick={handleEditToggle}
+              disabled={!canInteract || pending}
+              aria-pressed={isEditMode}
+            >
+              <FiEdit3 size={12} aria-hidden="true" />
+              <span>{isEditMode ? 'Editing' : 'Edit'}</span>
+            </button>
+
+            <button
+              type="button"
+              className={styles.cameraQualityApplyBtn}
+              onClick={() => { void handleApply(); }}
+              disabled={!canEdit || pending || !isQualityDirty}
+            >
+              {pending ? (
+                <>
+                  <Spinner size={10} />
+                  <span>Applying…</span>
+                </>
+              ) : (
+                <span>{isQualityDirty ? 'Apply' : 'Applied'}</span>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </section>

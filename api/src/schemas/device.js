@@ -21,7 +21,8 @@ const cameraCapabilityFields = {
 
 const cameraQualityFields = {
   jpegQuality: { type: 'integer', minimum: 0, maximum: 63, nullable: true },
-  frameSize: { type: 'integer', enum: [5, 8, 9, 10], nullable: true },
+  frameSize: { type: 'integer', enum: [5, 8, 9, 10, 12, 13], nullable: true },
+  frameDelay: { type: 'integer', minimum: 0, maximum: 2000, nullable: true },
   sharpness: { type: 'integer', minimum: -2, maximum: 2, nullable: true },
   denoise: { type: 'integer', minimum: 0, maximum: 8, nullable: true },
   lenc: { type: 'integer', enum: [0, 1], nullable: true },

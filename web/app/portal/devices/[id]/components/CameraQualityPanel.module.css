@@ -318,6 +318,41 @@
   opacity: 0.75;
 }
 
+.cameraQualityDelayPresetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cameraQualityDelayPreset {
+  border: 1px solid color-mix(in oklab, var(--portal-border) 62%, var(--portal-text) 38%);
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: color-mix(in oklab, var(--portal-surface-soft) 70%, white 30%);
+  color: var(--portal-text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 130ms ease, background 130ms ease, color 130ms ease;
+}
+
+.cameraQualityDelayPreset:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 44%, var(--portal-border));
+}
+
+.cameraQualityDelayPreset:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.cameraQualityDelayPresetActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 14%, var(--portal-surface-soft));
+  color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));
+}
+
 .cameraQualityFrameOptions {
   display: flex;
   flex-wrap: nowrap;
@@ -412,6 +447,46 @@
   gap: 5px;
   color: #d97171;
   font-weight: 600;
+}
+
+.cameraQualityFooterActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cameraQualityEditBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 64%, var(--portal-text) 36%);
+  background: color-mix(in oklab, var(--portal-surface-soft) 74%, white 26%);
+  color: var(--portal-text-dim);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.cameraQualityEditBtn:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--portal-accent) 40%, var(--portal-border));
+  color: var(--portal-text);
+}
+
+.cameraQualityEditBtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cameraQualityEditBtnActive {
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 10%, var(--portal-surface-soft));
+  color: color-mix(in oklab, var(--portal-accent) 82%, var(--portal-text));
 }
 
 .cameraQualityApplyBtn {

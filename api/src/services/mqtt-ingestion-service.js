@@ -510,7 +510,7 @@ class MqttIngestionService {
     if (ackOk && commandType === 'set-camera-quality' && hasCoreQuality) {
       const nextQuality = {
         jpegQuality: Math.max(0, Math.min(63, Math.round(result.jpegQuality))),
-        frameSize: [5, 8, 9, 10].includes(Number(result.frameSize))
+        frameSize: [5, 8, 9, 10, 12, 13].includes(Number(result.frameSize))
           ? Number(result.frameSize)
           : 9,
         appliedAt: ts ? new Date(ts) : new Date()
@@ -521,6 +521,9 @@ class MqttIngestionService {
       }
       if (Number.isFinite(result.denoise)) {
         nextQuality.denoise = Math.max(0, Math.min(8, Math.round(result.denoise)))
+      }
+      if (Number.isFinite(result.frameDelay)) {
+        nextQuality.frameDelay = Math.max(0, Math.min(2000, Math.round(result.frameDelay)))
       }
 
       const flags = ['lenc', 'rawGma', 'aec2', 'wpc', 'bpc']

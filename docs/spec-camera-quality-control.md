@@ -1,4 +1,4 @@
----
+y---
 title: "Camera Quality Control — MQTT Command Specification"
 version: "1.1"
 date: "2026-05-19"
@@ -60,6 +60,7 @@ Current firmware now aims for a higher preferred quality profile by default, whi
   "params": {
     "jpegQuality": 12,
     "frameSize": 9,
+    "frameDelay": 500,
     "sharpness": 2,
     "denoise": 0,
     "lenc": 1,
@@ -79,7 +80,7 @@ Current firmware now aims for a higher preferred quality profile by default, whi
 | `cmdId` | string | Unique command ID (e.g., ULID, UUID). Used for deduplication. |
 | `type` | string | Must be `"set-camera-quality"` |
 | `params.jpegQuality` | int | JPEG quality 0–63, where lower = better quality, larger file |
-| `params.frameSize` | int | Frame size enum: 5, 8, 9, or 10 (see table below) |
+| `params.frameSize` | int | Frame size enum: 5, 8, 9, 10, 12, or 13 (see table below) |
 
 #### Optional Tuning Fields
 
@@ -93,6 +94,7 @@ Current firmware now aims for a higher preferred quality profile by default, whi
 | `params.wpc` | int | 0 or 1 | White pixel correction enable flag |
 | `params.bpc` | int | 0 or 1 | Black pixel correction enable flag |
 | `params.gainCeiling` | int | 0..6 | `gainceiling_t` enum value |
+| `params.frameDelay` | int | 0..2000 | Delay between frames in ms (0 = max FPS) |
 
 If optional fields are omitted, firmware keeps previously persisted NVS values for those fields.
 
@@ -195,6 +197,7 @@ Important: these numeric values follow the actual `esp32-camera` enum mapping us
   "result": {
     "jpegQuality": 12,
     "frameSize": 9,
+    "frameDelay": 500,
     "sharpness": 2,
     "denoise": 0,
     "lenc": 1,
@@ -233,7 +236,7 @@ Important: these numeric values follow the actual `esp32-camera` enum mapping us
   "ts": 1778145601000,
   "error": {
     "code": "invalid_frame_size",
-    "message": "frameSize must be one of: 5, 8, 9, 10"
+    "message": "frameSize must be one of: 5, 8, 9, 10, 12, 13"
   }
 }
 ```
@@ -335,6 +338,7 @@ STREAMING
   - `wpc = 1`
   - `bpc = 1`
   - `gainCeiling = 3` (`GAINCEILING_16X`)
+  - `frameDelay = 0` (max FPS)
 
   This protects the deployed camera from getting stuck in a null-frame loop after an overly aggressive command.
 
@@ -349,7 +353,8 @@ Settings are **persisted in ESP32 NVS (non-volatile storage)**:
 ```cpp
 // Key names (firmware internal):
 "jpeg_quality"  → uint8_t (0–63)
-"frame_size"    → uint8_t (5, 8, 9, or 10)
+"frame_size"    → uint8_t (5, 8, 9, 10, 12, or 13)
+"frame_delay"   → uint16_t (0..2000 ms)
 "sharpness"     → int8_t (-2..2)
 "denoise"       → uint8_t (0..8)
 "lenc"          → uint8_t (0/1)
@@ -373,6 +378,7 @@ Settings are **persisted in ESP32 NVS (non-volatile storage)**:
   - `wpc` = 1
   - `bpc` = 1
   - `gainCeiling` = 3
+  - `frameDelay` = 0
 - Firmware may overwrite invalid or unstable runtime settings with safe defaults after failed warmup
 
 ---
@@ -436,14 +442,18 @@ function sendSetCameraQuality(cameraSlug, jpegQuality, frameSize) {
 **Before sending command:**
 
 ```javascript
-function validateQualityParams(jpegQuality, frameSize) {
+function validateQualityParams(jpegQuality, frameSize, frameDelay = 0) {
   if (jpegQuality < 0 || jpegQuality > 63) {
     throw new Error("jpegQuality must be 0–63");
   }
   
-  const validFrameSizes = [5, 8, 9, 10];
+  const validFrameSizes = [5, 8, 9, 10, 12, 13];
   if (!validFrameSizes.includes(frameSize)) {
     throw new Error(`frameSize must be one of: ${validFrameSizes.join(", ")}`);
+  }
+
+  if (!Number.isInteger(frameDelay) || frameDelay < 0 || frameDelay > 2000) {
+    throw new Error("frameDelay must be 0–2000");
   }
 
   return true;
@@ -653,7 +663,7 @@ async function pollForAck(msgId, timeoutMs = 10000) {
 ### Frontend
 
 - [ ] Quality slider updates label correctly
-- [ ] Frame size selector shows all 4 options
+- [ ] Frame size selector shows all 6 options
 - [ ] Preset buttons send correct parameters
 - [ ] Spinner shows during command submission
 - [ ] Success message displays ACK result

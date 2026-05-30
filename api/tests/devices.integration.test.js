@@ -855,13 +855,14 @@ test('POST /devices/:id/commands/set-camera-quality — accepts UXGA frameSize',
     method: 'POST',
     url: `/devices/${device.id}/commands/set-camera-quality`,
     headers: { authorization: `Bearer ${userToken}` },
-    payload: { jpegQuality: 6, frameSize: 13 }
+    payload: { jpegQuality: 6, frameSize: 13, frameDelay: 700 }
   })
 
   assert.equal(response.statusCode, 202)
   assert.equal(response.json().status, 'sent')
   assert.equal(response.json().params.jpegQuality, 6)
   assert.equal(response.json().params.frameSize, 13)
+  assert.equal(response.json().params.frameDelay, 700)
   assert.ok(response.json().cmdId)
 
   const commandLog = await app.mongo.db.collection('command_log').findOne({ cmdId: response.json().cmdId })
@@ -892,6 +893,34 @@ test('POST /devices/:id/commands/set-camera-quality — rejects unsupported fram
 
   assert.equal(response.statusCode, 400)
   assert.match(response.json().message || '', /frameSize/)
+})
+
+test('POST /devices/:id/commands/set-camera-quality — rejects out-of-range frameDelay', async () => {
+  await createVerifiedUser('admin-quality-invalid-delay@example.com', 'admin')
+  await createVerifiedUser('user-quality-invalid-delay@example.com', 'user')
+
+  const adminToken = await loginAs('admin-quality-invalid-delay@example.com')
+  const userToken = await loginAs('user-quality-invalid-delay@example.com')
+  const device = await issueDevice(adminToken, { device_type: 'camera' })
+
+  await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: `/devices/${device.id}/commands/set-camera-quality`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { jpegQuality: 12, frameSize: 10, frameDelay: 2001 }
+  })
+
+  assert.equal(response.statusCode, 400)
+  const body = response.json()
+  const message = body?.error?.message || body?.message || ''
+  assert.match(message, /frameDelay/i)
 })
 
 test('PATCH /devices/:id — owner can persist hide_inactive_units', async () => {

@@ -793,6 +793,7 @@ async function deviceRoutes (fastify) {
         properties: {
           jpegQuality: { type: 'integer', minimum: 0, maximum: 63 },
           frameSize: { type: 'integer', enum: [5, 8, 9, 10, 12, 13] },
+          frameDelay: { type: 'integer', minimum: 0, maximum: 2000 },
           sharpness: { type: 'integer', minimum: -2, maximum: 2 },
           denoise: { type: 'integer', minimum: 0, maximum: 8 },
           lenc: { type: 'integer', enum: [0, 1] },
@@ -815,6 +816,7 @@ async function deviceRoutes (fastify) {
               properties: {
                 jpegQuality: { type: 'integer' },
                 frameSize: { type: 'integer' },
+                frameDelay: { type: 'integer' },
                 sharpness: { type: 'integer' },
                 denoise: { type: 'integer' },
                 lenc: { type: 'integer' },
@@ -840,6 +842,7 @@ async function deviceRoutes (fastify) {
     const {
       jpegQuality,
       frameSize,
+      frameDelay,
       sharpness,
       denoise,
       lenc,
@@ -854,6 +857,9 @@ async function deviceRoutes (fastify) {
     }
     if (![5, 8, 9, 10, 12, 13].includes(frameSize)) {
       return sendError(reply, 400, 'INVALID_FRAME_SIZE', 'frameSize must be one of 5, 8, 9, 10, 12, 13')
+    }
+    if (frameDelay != null && (!Number.isInteger(frameDelay) || frameDelay < 0 || frameDelay > 2000)) {
+      return sendError(reply, 400, 'INVALID_FRAME_DELAY', 'frameDelay must be an integer in [0, 2000]')
     }
     if (sharpness != null && (!Number.isInteger(sharpness) || sharpness < -2 || sharpness > 2)) {
       return sendError(reply, 400, 'INVALID_SHARPNESS', 'sharpness must be an integer in [-2, 2]')
@@ -889,6 +895,7 @@ async function deviceRoutes (fastify) {
     const params = {
       jpegQuality,
       frameSize,
+      ...(frameDelay != null && { frameDelay }),
       ...(sharpness != null && { sharpness }),
       ...(denoise != null && { denoise }),
       ...(lenc != null && { lenc }),
