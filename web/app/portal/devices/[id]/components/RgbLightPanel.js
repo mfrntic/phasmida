@@ -1020,6 +1020,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
     const now = new Date(clockTick);
 
     return scheduleSlots.map((slot) => {
+      const markerSlot = { ...slot, enabled: true };
       const sceneId = normalizeSceneId(slot.sceneId);
       const scene = scenes.find((item) => String(item.id) === String(sceneId)) || null;
       const isCompiledPending = sceneId
@@ -1031,14 +1032,15 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const normalizedSegments = normalizeSegments(compiledPlan?.segments);
       const normalizedEvents = normalizeResolvedEvents(compiledPlan?.resolvedEvents);
       const hasTimeline = normalizedSegments.length > 0 || normalizedEvents.length > 0;
-      const activeNow = isActive && isSlotActiveAt(slot, now);
-      const markerPercent = getSlotMarkerPercent(slot, timezone, now);
+      const slotActiveNow = isSlotActiveAt(markerSlot, now);
+      const activeNow = isActive && slotActiveNow;
+      const markerPercent = getSlotMarkerPercent(markerSlot, timezone, now);
       const { gradient, isAllOff } = hasTimeline && !isCompiledPending
         ? buildSlotGradientForPlan(compiledPlan, slot)
         : { gradient: 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)', isAllOff: false };
       const sceneOffDuringSlot = hasTimeline && !isCompiledPending && isAllOff;
       const displayGradient = sceneOffDuringSlot ? 'none' : gradient;
-      const markerOutOfSchedule = activeNow && hasTimeline && !isCompiledPending && !colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay);
+      const markerOutOfSchedule = slotActiveNow && hasTimeline && !isCompiledPending && !colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay);
       const currentColor = hasTimeline && !isCompiledPending
         ? (colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) || TIMELINE_FALLBACK_COLOR)
         : TIMELINE_FALLBACK_COLOR;
@@ -1050,6 +1052,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         range: formatSlotRange(slot),
         enabled: slot?.enabled !== false,
         activeNow,
+        slotActiveNow,
         timezone: zoneNow.timezone,
         markerPercent,
         gradient: displayGradient,
@@ -1093,28 +1096,6 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         </button>
       </div>
 
-      <div className={styles.brightnessSection}>
-        <div className={styles.brightnessHeader}>
-          <span className={styles.brightnessLabel}>Global brightness</span>
-          <span className={styles.brightnessValue}>{Math.round(brightnessMultiplier * 100)}%</span>
-        </div>
-        <div className={styles.brightnessSliderRow}>
-          <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
-          <input
-            type="range"
-            min={brightnessRange.min}
-            max={brightnessRange.max}
-            step="0.01"
-            value={brightnessMultiplier}
-            onChange={handleBrightnessChange}
-            className={styles.brightnessSlider}
-            aria-label="Global brightness multiplier"
-          />
-          <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
-          {isBrightnessSaving ? <Spinner size={10} /> : null}
-        </div>
-      </div>
-
       {scheduleError ? <p className={styles.scheduleError}>{scheduleError}</p> : null}
       {brightnessError ? <p className={styles.scheduleError}>{brightnessError}</p> : null}
       {requestedCompiledSceneCount > 0 && compiledError ? <p className={styles.scheduleError}>{compiledError}</p> : null}
@@ -1141,7 +1122,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
                   </div>
                   <div className={styles.rgbTimelineRowTrackWrap}>
                     <div className={styles.rgbTimelineRowTrack} style={{ backgroundImage: row.sceneOffDuringSlot ? undefined : row.gradient }} />
-                    {row.activeNow ? (
+                    {row.slotActiveNow ? (
                       <div className={`${styles.rgbTimelineRowMarkerGroup} ${row.markerOutOfSchedule ? styles.rgbTimelineRowMarkerOutOfSchedule : ''}`} style={{ left: `${row.markerPercent}%` }}>
                         <div className={styles.rgbTimelineRowMarker} />
                         <span className={styles.rgbTimelineRowMarkerTime}>{row.currentTime}</span>
@@ -1249,6 +1230,28 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
             </button>
           </div>
         ) : null}
+
+      <div className={styles.brightnessSection}>
+        <div className={styles.brightnessHeader}>
+          <span className={styles.brightnessLabel}>Global brightness</span>
+          <span className={styles.brightnessValue}>{Math.round(brightnessMultiplier * 100)}%</span>
+        </div>
+        <div className={styles.brightnessSliderRow}>
+          <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
+          <input
+            type="range"
+            min={brightnessRange.min}
+            max={brightnessRange.max}
+            step="0.01"
+            value={brightnessMultiplier}
+            onChange={handleBrightnessChange}
+            className={styles.brightnessSlider}
+            aria-label="Global brightness multiplier"
+          />
+          <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
+          {isBrightnessSaving ? <Spinner size={10} /> : null}
+        </div>
+      </div>
 
       {showInfo ? <RgbInfoModal onClose={() => setShowInfo(false)} /> : null}
     </>
