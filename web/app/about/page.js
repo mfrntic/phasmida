@@ -9,7 +9,7 @@ import s from './about.module.css';
 export const metadata = {
   title: 'About — Phasmida Exotics',
   description:
-    'Phasmida Exotics is a pioneering team bridging bioactive systems and IT — building hardware, software, and an open API for terrarium monitoring. New, open, and looking for partners.',
+    'Phasmida Exotics is a solo project bridging bioactive systems and IT — building hardware, software, and an open API for terrarium monitoring. New, open, and looking for partners.',
 };
 
 /* ---------- Inline icons ---------- */
@@ -188,7 +188,7 @@ export default function AboutPage() {
       <main>
         <PageHero
           eyebrow="ABOUT PHASMIDA EXOTICS"
-          title="Where bioactive systems meet IT."
+          title="Built by a lifelong keeper and software developer."
           imageUrl="/assets/images/hero04.jpg"
         />
 
@@ -198,9 +198,9 @@ export default function AboutPage() {
             <p className={page.sectionLabel}>WHAT WE DO</p>
             <h2 className={page.sectionTitle}>One platform. Hardware, software, API.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 720, marginBottom: 0 }}>
-              We bring the world of bioactive systems and terrarium keeping into modern IT — with our
-              own monitoring platform, our own engineered hardware, and an open API for anyone who
-              wants to build alongside us.
+              I bring the world of bioactive systems and terrarium keeping into modern IT — with my
+              own monitoring platform, my own engineered hardware, and an open API for anyone who
+              wants to build alongside me.
             </p>
             <div className={s.whatGrid}>
               {whatWeDo.map((item) => (
@@ -227,14 +227,14 @@ export default function AboutPage() {
               }}
             />
             <div>
-              <p className={page.sectionLabel}>WHO WE ARE</p>
-              <h2 className={page.sectionTitle}>Pioneers. New. Driven by love.</h2>
+              <p className={page.sectionLabel}>WHO I AM</p>
+              <h2 className={page.sectionTitle}>A solo builder, driven by love.</h2>
               <p className={page.sectionBody}>
-                Phasmida is a young, independent team standing at a crossroads few have explored —
+                Phasmida is a young, independent project standing at a crossroads few have explored —
                 where living bioactive systems meet sensors, software, and the cloud.
               </p>
               <p className={page.sectionBody} style={{ marginTop: 14 }}>
-                We are just getting started. Everything we ship is built from genuine love for the
+                I am just getting started. Everything I ship is built from genuine love for the
                 craft, hands-on experience with real enclosures, and a deep respect for engineering
                 quality. Small operation, big ambition, no shortcuts.
               </p>
@@ -274,12 +274,12 @@ export default function AboutPage() {
               <p className={page.sectionLabel}>OPEN FOR PARTNERS</p>
               <h2 className={page.sectionTitle}>Let&apos;s build the ecosystem together.</h2>
               <p className={page.sectionBody}>
-                We are new, openly so — and that is part of the invitation. We are actively looking
+                I am new, openly so — and that is part of the invitation. I am actively looking
                 for breeders, hardware makers, retailers, educators, and researchers who want to
                 co-shape what bioactive monitoring becomes.
               </p>
               <p className={page.sectionBody} style={{ marginTop: 14 }}>
-                If our direction resonates with yours, we want to talk.
+                If my direction resonates with yours, I want to talk.
               </p>
               <div style={{ marginTop: 22, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
                 <Button variant="primary" size="md" href="/contact">
