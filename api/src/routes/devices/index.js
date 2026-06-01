@@ -11,6 +11,19 @@ const RGB_CONFIRM_WINDOW_MS = 60000
 const RGB_PATTERN_DURATION_MS = 5000
 const RGB_SESSION_GRACE_MS = RGB_COMMAND_TTL_MS + 60000
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
+const LIGHTING_BRIGHTNESS_MULTIPLIER_MIN = 0.1
+const LIGHTING_BRIGHTNESS_MULTIPLIER_MAX = 2
+const LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT = 1
+
+function normalizeBrightnessMultiplier (value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT
+  }
+  if (value < LIGHTING_BRIGHTNESS_MULTIPLIER_MIN || value > LIGHTING_BRIGHTNESS_MULTIPLIER_MAX) {
+    return LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT
+  }
+  return Math.round(value * 100) / 100
+}
 
 function normalizeMacToSlug (macAddress) {
   if (typeof macAddress !== 'string') return null
@@ -21,6 +34,7 @@ function normalizeMacToSlug (macAddress) {
 function normalizeLightingCapabilities (lighting) {
   return {
     rgbStatus: lighting?.rgbStatus || 'unknown',
+    brightnessMultiplier: normalizeBrightnessMultiplier(lighting?.brightnessMultiplier),
     verifiedAt: lighting?.verifiedAt ?? null,
     verifiedBy: lighting?.verifiedBy ?? null,
     verificationMethod: lighting?.verificationMethod ?? null,
@@ -160,7 +174,8 @@ function toListDeviceResponse (device, apiKey = null) {
     capabilities: {
       ...(camera ? { camera } : {}),
       lighting: {
-        rgbStatus: lighting.rgbStatus
+        rgbStatus: lighting.rgbStatus,
+        brightnessMultiplier: lighting.brightnessMultiplier
       }
     },
     claimed_at: device.claimed_at,
@@ -178,6 +193,7 @@ function toDetailDeviceResponse (device, apiKey = null) {
       ...(camera ? { camera } : {}),
       lighting: {
         rgbStatus: lighting.rgbStatus,
+        brightnessMultiplier: lighting.brightnessMultiplier,
         verifiedAt: lighting.verifiedAt,
         verifiedBy: lighting.verifiedBy ? String(lighting.verifiedBy) : null,
         verificationMethod: lighting.verificationMethod,
@@ -484,6 +500,125 @@ async function deviceRoutes (fastify) {
     const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
 
     return toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null)
+  })
+
+  // GET /devices/:id/capabilities/lighting/settings — get lighting runtime settings for one device
+  fastify.get('/:id/capabilities/lighting/settings', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Get lighting settings',
+      description: 'Returns device-level lighting runtime settings such as global brightness multiplier.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX },
+            range: {
+              type: 'object',
+              properties: {
+                min: { type: 'number' },
+                max: { type: 'number' },
+                default: { type: 'number' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
+    return {
+      deviceId: device._id,
+      brightnessMultiplier: lighting.brightnessMultiplier,
+      range: {
+        min: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN,
+        max: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX,
+        default: LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT
+      }
+    }
+  })
+
+  // PATCH /devices/:id/capabilities/lighting/settings — update lighting runtime settings for one device
+  fastify.patch('/:id/capabilities/lighting/settings', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Update lighting settings',
+      description: 'Updates device-level lighting runtime settings such as global brightness multiplier.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['brightnessMultiplier'],
+        additionalProperties: false,
+        properties: {
+          brightnessMultiplier: {
+            type: 'number',
+            minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN,
+            maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX
+          }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const normalized = normalizeBrightnessMultiplier(request.body.brightnessMultiplier)
+
+    await col().updateOne(
+      { _id: device._id },
+      {
+        $set: {
+          'capabilities.lighting.brightnessMultiplier': normalized
+        }
+      }
+    )
+
+    broadcastDeviceUpdate(device.owner_id, device._id, {
+      capabilities: {
+        lighting: {
+          brightnessMultiplier: normalized
+        }
+      }
+    })
+
+    if (fastify.sceneWorker && typeof fastify.sceneWorker.trigger === 'function') {
+      await fastify.sceneWorker.trigger()
+    }
+
+    return {
+      deviceId: device._id,
+      brightnessMultiplier: normalized
+    }
   })
 
   // POST /devices/:id/capabilities/rgb/verify — start soft hotplug verification

@@ -20,6 +20,7 @@ function generatePairingCode () {
 function buildDefaultLightingCapabilities () {
   return {
     rgbStatus: 'unknown',
+    brightnessMultiplier: 1,
     verifiedAt: null,
     verifiedBy: null,
     verificationMethod: null,

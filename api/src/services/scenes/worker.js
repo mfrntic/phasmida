@@ -6,6 +6,24 @@ const { compileFixedScene, DAYS } = require('./compiler')
 
 const DEFAULT_TICK_MS = 20000
 const DEFAULT_REFRESH_BEFORE_MS = 10 * 60 * 1000
+const LIGHTING_BRIGHTNESS_MULTIPLIER_MIN = 0.1
+const LIGHTING_BRIGHTNESS_MULTIPLIER_MAX = 2
+const LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT = 1
+
+function normalizeBrightnessMultiplier (value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT
+  }
+  if (value < LIGHTING_BRIGHTNESS_MULTIPLIER_MIN || value > LIGHTING_BRIGHTNESS_MULTIPLIER_MAX) {
+    return LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT
+  }
+  return Math.round(value * 100) / 100
+}
+
+function applyBrightnessMultiplier (brightness, multiplier) {
+  const clampedBase = clampByte(Math.round(Number(brightness) || 0))
+  return clampByte(Math.round(clampedBase * normalizeBrightnessMultiplier(multiplier)))
+}
 
 function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_MS }) {
   let timer = null
@@ -206,6 +224,16 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     const runtime = await runtimeCol.findOne({ deviceId })
 
+    const device = await db.collection('devices').findOne(
+      { _id: deviceId },
+      { projection: { mac_address: 1, 'capabilities.lighting.brightnessMultiplier': 1 } }
+    )
+    const multiplier = normalizeBrightnessMultiplier(device?.capabilities?.lighting?.brightnessMultiplier)
+    const desiredEffective = {
+      ...desired,
+      brightness: applyBrightnessMultiplier(desired.brightness, multiplier)
+    }
+
     if (!online) {
       await runtimeCol.updateOne(
         { deviceId },
@@ -228,7 +256,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     // If active slot changed, force immediate re-send for the new scene
     const slotChanged = activeSlotId !== (runtime?.activeSlotId ?? null)
-    const shouldSend = slotChanged || !sameState(runtime?.lastSentState, desired)
+    const shouldSend = slotChanged || !sameState(runtime?.lastSentState, desiredEffective)
     const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
 
     if (!shouldSend && !shouldRefresh) {
@@ -243,6 +271,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             effectiveDate,
             lastTickAt: now,
             lastDesiredState: desired,
+            lastEffectiveDesiredState: desiredEffective,
             lastError: null
           }
         },
@@ -251,7 +280,6 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       return
     }
 
-    const device = await db.collection('devices').findOne({ _id: deviceId }, { projection: { mac_address: 1 } })
     const slug = normalizeMacToSlug(device?.mac_address)
     if (!slug) {
       await runtimeCol.updateOne(
@@ -265,6 +293,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             effectiveDate,
             lastTickAt: now,
             lastDesiredState: desired,
+            lastEffectiveDesiredState: desiredEffective,
             lastError: 'DEVICE_SLUG_INVALID'
           }
         },
@@ -296,7 +325,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       ttlMs: 30000,
       params: {
         targetColor: desired.color,
-        brightness: desired.brightness,
+        brightness: desiredEffective.brightness,
         fadeMs: desired.fadeMs,
         holdMs: 0
       }
@@ -323,7 +352,9 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     log.debug({
       deviceId: String(deviceId),
       color: desired.color,
-      brightness: desired.brightness,
+      brightnessBase: desired.brightness,
+      brightnessEffective: desiredEffective.brightness,
+      brightnessMultiplier: multiplier,
       minuteInZone: Math.round(minuteInZone * 10) / 10,
       cmdId,
       shouldRefresh: !shouldSend
@@ -343,6 +374,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             effectiveDate,
             lastTickAt: now,
             lastDesiredState: desired,
+            lastEffectiveDesiredState: desiredEffective,
             lastError: `COMMAND_DISPATCH_FAILED: ${err.message}`
           }
         },
@@ -363,7 +395,8 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
           activeSlotId,
           lastTickAt: now,
           lastDesiredState: desired,
-          lastSentState: desired,
+          lastEffectiveDesiredState: desiredEffective,
+          lastSentState: desiredEffective,
           lastCommandAt: now,
           lastCmdId: cmdId,
           lastError: null

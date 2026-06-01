@@ -85,6 +85,7 @@ const deviceFields = {
         nullable: true,
         properties: {
           rgbStatus: { type: 'string', enum: ['unknown', 'pending_verification', 'enabled', 'disabled', 'error'] },
+          brightnessMultiplier: { type: 'number', minimum: 0.1, maximum: 2, nullable: true },
           verifiedAt: { type: 'string', format: 'date-time', nullable: true },
           verifiedBy: { type: 'string', nullable: true },
           verificationMethod: { type: 'string', nullable: true },

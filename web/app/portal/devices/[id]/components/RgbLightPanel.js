@@ -13,6 +13,11 @@ const ALL_DAY_END = '23:59';
 const DAY_INDEX = new Map(ALL_DAYS.map((day, index) => [day, index]));
 const SLOT_GRADIENT_MIN_STEP = 5;
 const TIMELINE_FALLBACK_COLOR = '#3A4F58';
+const LIGHTING_MULTIPLIER_DEFAULT_RANGE = {
+  min: 0.1,
+  max: 2,
+  default: 1,
+};
 
 function minuteFromHhMm(value) {
   const match = HH_MM_RE.exec(value || '');
@@ -528,6 +533,10 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
   const [isActive, setIsActive] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [brightnessError, setBrightnessError] = useState('');
+  const [brightnessMultiplier, setBrightnessMultiplier] = useState(1);
+  const [brightnessRange, setBrightnessRange] = useState(LIGHTING_MULTIPLIER_DEFAULT_RANGE);
+  const [isBrightnessSaving, setIsBrightnessSaving] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
 
   const [scheduleSlots, setScheduleSlots] = useState([]);
@@ -537,6 +546,7 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
 
   const initialLoad = useRef(true);
   const debounceTimers = useRef(new Map());
+  const brightnessSaveTimer = useRef(null);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -555,10 +565,11 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       setIsScheduleLoading(true);
       setIsScenesLoading(true);
       try {
-        const [scenesResponse, assignmentResponse, scheduleResponse] = await Promise.all([
+        const [scenesResponse, assignmentResponse, scheduleResponse, lightingSettingsResponse] = await Promise.all([
           authedFetch(`${coreApiBaseUrl}/scenes?status=active`),
           authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/scene-assignment`),
           authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/scene-schedule`),
+          authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/capabilities/lighting/settings`),
         ]);
 
         const scenesPayload = await scenesResponse.json();
@@ -568,6 +579,23 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
           ? scenesPayload.data
           : Array.isArray(scenesPayload) ? scenesPayload : [];
         setScenes(list);
+
+        if (lightingSettingsResponse.ok) {
+          const lightingPayload = await lightingSettingsResponse.json().catch(() => ({}));
+          const serverMultiplier = Number(lightingPayload?.brightnessMultiplier);
+          if (Number.isFinite(serverMultiplier)) {
+            setBrightnessMultiplier(serverMultiplier);
+          }
+
+          const serverRange = lightingPayload?.range;
+          if (serverRange && Number.isFinite(Number(serverRange.min)) && Number.isFinite(Number(serverRange.max))) {
+            setBrightnessRange({
+              min: Number(serverRange.min),
+              max: Number(serverRange.max),
+              default: Number.isFinite(Number(serverRange.default)) ? Number(serverRange.default) : LIGHTING_MULTIPLIER_DEFAULT_RANGE.default,
+            });
+          }
+        }
 
         let assignmentEnabled = false;
         if (assignmentResponse.ok) {
@@ -633,9 +661,60 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       // Clear any pending debounce timers on unmount
       for (const t of timerMap.values()) clearTimeout(t);
       timerMap.clear();
+      if (brightnessSaveTimer.current) {
+        clearTimeout(brightnessSaveTimer.current);
+        brightnessSaveTimer.current = null;
+      }
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const saveBrightnessMultiplier = useCallback(async (value) => {
+    if (!coreApiBaseUrl) return;
+
+    setIsBrightnessSaving(true);
+    setBrightnessError('');
+    try {
+      const response = await authedFetch(
+        `${coreApiBaseUrl}/devices/${deviceId}/capabilities/lighting/settings`,
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ brightnessMultiplier: value }),
+        }
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setBrightnessError(extractApiErrorMessage(payload, 'Failed to update global brightness'));
+        return;
+      }
+      const persisted = Number(payload?.brightnessMultiplier);
+      if (Number.isFinite(persisted)) {
+        setBrightnessMultiplier(persisted);
+      }
+    } catch {
+      setBrightnessError('Communication error while updating global brightness');
+    } finally {
+      setIsBrightnessSaving(false);
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId]);
+
+  const scheduleBrightnessSave = useCallback((value) => {
+    if (brightnessSaveTimer.current) {
+      clearTimeout(brightnessSaveTimer.current);
+    }
+    brightnessSaveTimer.current = setTimeout(() => {
+      brightnessSaveTimer.current = null;
+      void saveBrightnessMultiplier(value);
+    }, 300);
+  }, [saveBrightnessMultiplier]);
+
+  const handleBrightnessChange = useCallback((event) => {
+    const next = Number.parseFloat(event.target.value);
+    if (!Number.isFinite(next)) return;
+    setBrightnessMultiplier(next);
+    scheduleBrightnessSave(next);
+  }, [scheduleBrightnessSave]);
 
   // Stable key: sorted scene IDs joined — effect re-runs only when the scene ID set changes
   const scheduleSlotSceneIdsKey = useMemo(() => {
@@ -1014,7 +1093,30 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         </button>
       </div>
 
+      <div className={styles.brightnessSection}>
+        <div className={styles.brightnessHeader}>
+          <span className={styles.brightnessLabel}>Global brightness</span>
+          <span className={styles.brightnessValue}>{Math.round(brightnessMultiplier * 100)}%</span>
+        </div>
+        <div className={styles.brightnessSliderRow}>
+          <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
+          <input
+            type="range"
+            min={brightnessRange.min}
+            max={brightnessRange.max}
+            step="0.01"
+            value={brightnessMultiplier}
+            onChange={handleBrightnessChange}
+            className={styles.brightnessSlider}
+            aria-label="Global brightness multiplier"
+          />
+          <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
+          {isBrightnessSaving ? <Spinner size={10} /> : null}
+        </div>
+      </div>
+
       {scheduleError ? <p className={styles.scheduleError}>{scheduleError}</p> : null}
+      {brightnessError ? <p className={styles.scheduleError}>{brightnessError}</p> : null}
       {requestedCompiledSceneCount > 0 && compiledError ? <p className={styles.scheduleError}>{compiledError}</p> : null}
 
       <section className={styles.rgbTimelinePanel} aria-live="polite">

@@ -119,6 +119,7 @@ async function adminRoutes (fastify) {
       capabilities: {
         lighting: {
           rgbStatus: 'unknown',
+          brightnessMultiplier: 1,
           verifiedAt: null,
           verifiedBy: null,
           verificationMethod: null,
@@ -616,6 +617,7 @@ async function adminRoutes (fastify) {
         },
         lighting: {
           rgbStatus: 'unknown',
+          brightnessMultiplier: 1,
           verifiedAt: null,
           verifiedBy: null,
           verificationMethod: null,
