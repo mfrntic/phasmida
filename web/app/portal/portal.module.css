@@ -6998,6 +6998,71 @@
   background: var(--portal-surface-soft);
 }
 
+.sceneEditorGradientPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px clamp(10px, 2vw, 18px) 7px;
+  border-bottom: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 66%, var(--portal-surface-soft));
+}
+
+.sceneEditorGradientPreviewHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--portal-text-dim);
+}
+
+.sceneEditorGradientPreviewBar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  overflow: visible;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 78%, #000);
+  background-color: #3A4F58;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, #fff 8%, transparent),
+    0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.sceneEditorGradientPreviewMarker {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 0;
+  transform: translateX(-50%);
+  border-left: 1px solid color-mix(in oklab, #ffffff 52%, var(--portal-accent));
+  opacity: 0.72;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.22));
+  pointer-events: none;
+}
+
+.sceneEditorGradientPreviewMarkerDot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: color-mix(in oklab, #ffffff 76%, var(--portal-accent));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16);
+}
+
+.sceneEditorGradientPreviewNowRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  color: var(--portal-text-dim);
+}
+
 /* Editor body */
 
 .sceneEditorBody {

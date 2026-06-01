@@ -51,6 +51,9 @@ schedule:
 
 const RUNTIME_POLL_INTERVAL_MS = 5000;
 const RUNTIME_POLL_COUNT = 6;
+const HH_MM_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const PREVIEW_SAMPLE_STEP_MINUTES = 12;
+const PREVIEW_FALLBACK_GRADIENT = 'linear-gradient(90deg, #314049 0%, #3A4F58 100%)';
 
 function collectScheduleAtValues(yamlText) {
   if (typeof yamlText !== 'string' || yamlText.length === 0) return [];
@@ -63,6 +66,232 @@ function collectScheduleAtValues(yamlText) {
     values.push(match[1]);
   }
   return values;
+}
+
+function minuteFromHhMm(value) {
+  const match = HH_MM_RE.exec(String(value || '').trim());
+  if (!match) return null;
+  return Number.parseInt(match[1], 10) * 60 + Number.parseInt(match[2], 10);
+}
+
+function minuteToHhMm(minute) {
+  const safeMinute = ((Math.floor(Number(minute) || 0) % 1440) + 1440) % 1440;
+  const hour = Math.floor(safeMinute / 60);
+  const min = safeMinute % 60;
+  return `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
+
+function getWindowDurationMinutes(startMinute, endMinute) {
+  if (!Number.isInteger(startMinute) || !Number.isInteger(endMinute)) return 1440;
+  if (startMinute === endMinute) return 1440;
+  return endMinute > startMinute
+    ? endMinute - startMinute
+    : (1440 - startMinute) + endMinute;
+}
+
+function safeTimezone(timezone) {
+  return typeof timezone === 'string' && timezone.trim().length > 0 ? timezone.trim() : 'UTC';
+}
+
+function getNowInTimezone(now, timezone) {
+  const resolvedTimezone = safeTimezone(timezone);
+
+  const tryBuild = (tz) => {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const hour = parts.find((part) => part.type === 'hour')?.value ?? '00';
+    const minute = parts.find((part) => part.type === 'minute')?.value ?? '00';
+    const nowTime = `${hour}:${minute}`;
+    return {
+      timezone: tz,
+      nowTime,
+      minuteOfDay: minuteFromHhMm(nowTime) ?? 0,
+    };
+  };
+
+  try {
+    return tryBuild(resolvedTimezone);
+  } catch {
+    return tryBuild('UTC');
+  }
+}
+
+function markerPercentForWindow(nowMinute, startMinute, durationMinutes) {
+  if (!Number.isInteger(durationMinutes) || durationMinutes <= 0) return 0;
+  const elapsed = nowMinute >= startMinute
+    ? nowMinute - startMinute
+    : (1440 - startMinute) + nowMinute;
+  return Math.max(0, Math.min(100, (elapsed / durationMinutes) * 100));
+}
+
+function normalizePreviewEventsFromYaml(yamlText) {
+  if (typeof yamlText !== 'string' || yamlText.length === 0) return [];
+
+  const lines = yamlText.split(/\r?\n/);
+  const yamlOrdered = [];
+  let current = null;
+
+  const flushCurrent = () => {
+    if (!current?.time || !current?.color) return;
+    const minute = minuteFromHhMm(current.time);
+    if (minute == null) return;
+    yamlOrdered.push({ minute, color: current.color.toUpperCase() });
+  };
+
+  for (const line of lines) {
+    const atMatch = line.match(/^\s*-\s*at:\s*["']?([0-2]\d:[0-5]\d)["']?/);
+    if (atMatch) {
+      flushCurrent();
+      current = { time: atMatch[1], color: null };
+
+      const inlineColor = line.match(/\bcolor:\s*["']?(#[0-9a-fA-F]{6})["']?/);
+      if (inlineColor) current.color = inlineColor[1];
+      continue;
+    }
+
+    if (!current) continue;
+    const colorMatch = line.match(/\bcolor:\s*["']?(#[0-9a-fA-F]{6})["']?/);
+    if (colorMatch) current.color = colorMatch[1];
+  }
+
+  flushCurrent();
+
+  const byMinute = new Map();
+  for (const event of yamlOrdered) {
+    if (!Number.isInteger(event.minute) || event.minute < 0 || event.minute > 1439) continue;
+    if (!/^#[0-9A-F]{6}$/.test(event.color)) continue;
+    byMinute.set(event.minute, event.color);
+  }
+
+  const eventsByMinute = Array.from(byMinute.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([minute, color]) => ({ minute, color }));
+
+  const firstYamlEvent = yamlOrdered.find((event) => Number.isInteger(event.minute));
+  const lastYamlEvent = [...yamlOrdered].reverse().find((event) => Number.isInteger(event.minute));
+
+  const startMinute = firstYamlEvent?.minute ?? eventsByMinute[0]?.minute ?? 0;
+  const endMinute = lastYamlEvent?.minute ?? eventsByMinute[eventsByMinute.length - 1]?.minute ?? 0;
+
+  return {
+    eventsByMinute,
+    yamlOrderedCount: yamlOrdered.length,
+    startMinute,
+    endMinute,
+    startTime: minuteToHhMm(startMinute),
+    endTime: minuteToHhMm(endMinute),
+    durationMinutes: getWindowDurationMinutes(startMinute, endMinute),
+  };
+}
+
+function parseHexColor(value) {
+  if (typeof value !== 'string' || !/^#[0-9A-F]{6}$/.test(value.toUpperCase())) return null;
+  const normalized = value.toUpperCase();
+  return {
+    r: Number.parseInt(normalized.slice(1, 3), 16),
+    g: Number.parseInt(normalized.slice(3, 5), 16),
+    b: Number.parseInt(normalized.slice(5, 7), 16),
+  };
+}
+
+function clampChannel(value) {
+  return Math.max(0, Math.min(255, Math.round(value)));
+}
+
+function toHexColor(rgb) {
+  const r = clampChannel(rgb.r).toString(16).padStart(2, '0');
+  const g = clampChannel(rgb.g).toString(16).padStart(2, '0');
+  const b = clampChannel(rgb.b).toString(16).padStart(2, '0');
+  return `#${r}${g}${b}`.toUpperCase();
+}
+
+function interpolateHexColor(fromHex, toHex, t) {
+  const from = parseHexColor(fromHex);
+  const to = parseHexColor(toHex);
+  if (!from || !to) return null;
+
+  const clampedT = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  return toHexColor({
+    r: from.r + (to.r - from.r) * clampedT,
+    g: from.g + (to.g - from.g) * clampedT,
+    b: from.b + (to.b - from.b) * clampedT,
+  });
+}
+
+function colorAtMinute(events, minute) {
+  if (!Array.isArray(events) || events.length === 0) return null;
+  if (events.length === 1) return events[0].color;
+
+  const normalizedMinute = ((Math.floor(minute) % 1440) + 1440) % 1440;
+
+  for (let i = 0; i < events.length; i += 1) {
+    const current = events[i];
+    const next = events[(i + 1) % events.length];
+    const endMinute = i === events.length - 1 ? next.minute + 1440 : next.minute;
+    const targetMinute = normalizedMinute < current.minute ? normalizedMinute + 1440 : normalizedMinute;
+
+    if (targetMinute >= current.minute && targetMinute < endMinute) {
+      const span = endMinute - current.minute;
+      if (span <= 0) return current.color;
+      const progress = (targetMinute - current.minute) / span;
+      return interpolateHexColor(current.color, next.color, progress) || current.color;
+    }
+  }
+
+  return events[0].color;
+}
+
+function buildScenePreviewGradient(yamlText) {
+  const normalized = normalizePreviewEventsFromYaml(yamlText);
+  const events = normalized.eventsByMinute;
+
+  if (events.length === 0) {
+    return {
+      gradient: PREVIEW_FALLBACK_GRADIENT,
+      eventCount: 0,
+      windowLabel: '24h',
+      startMinute: 0,
+      durationMinutes: 1440,
+    };
+  }
+
+  if (events.length === 1) {
+    const oneColorGradient = `linear-gradient(90deg, ${events[0].color} 0%, ${events[0].color} 100%)`;
+    return {
+      gradient: oneColorGradient,
+      eventCount: 1,
+      windowLabel: `${normalized.startTime} - ${normalized.endTime}`,
+      startMinute: normalized.startMinute,
+      durationMinutes: normalized.durationMinutes,
+    };
+  }
+
+  const duration = Math.max(PREVIEW_SAMPLE_STEP_MINUTES, normalized.durationMinutes);
+  const startMinute = normalized.startMinute;
+  const stops = [];
+  for (let offset = 0; offset <= duration; offset += PREVIEW_SAMPLE_STEP_MINUTES) {
+    const sampleMinute = (startMinute + offset) % 1440;
+    const color = colorAtMinute(events, sampleMinute) || '#3A4F58';
+    const pct = ((offset / duration) * 100).toFixed(3).replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+    stops.push(`${color} ${pct}%`);
+  }
+
+  if (!stops[stops.length - 1]?.endsWith('100%')) {
+    const endMinute = (startMinute + duration) % 1440;
+    stops.push(`${colorAtMinute(events, endMinute) || '#3A4F58'} 100%`);
+  }
+
+  return {
+    gradient: `linear-gradient(90deg, ${stops.join(', ')})`,
+    eventCount: normalized.yamlOrderedCount,
+    windowLabel: `${normalized.startTime} - ${normalized.endTime}`,
+    startMinute: normalized.startMinute,
+    durationMinutes: duration,
+  };
 }
 
 function targetDeviceStorageKey(sceneId) {
@@ -99,12 +328,36 @@ export default function PortalAdminSceneManagePage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [pageError, setPageError] = useState('');
+  const [previewClockTick, setPreviewClockTick] = useState(() => Date.now());
 
   const runtimePollRef = useRef(null);
   const playAfterStopHintRef = useRef(false);
   const isStoppingRef = useRef(false);
 
   const isDirty = yamlSource !== savedYamlSource;
+  const gradientPreview = useMemo(() => buildScenePreviewGradient(yamlSource), [yamlSource]);
+  const sceneTimezone = useMemo(() => {
+    const match = /^timezone:\s*(.+)$/m.exec(yamlSource);
+    if (!match) return 'UTC';
+    return match[1].trim().replace(/^["']|["']$/g, '') || 'UTC';
+  }, [yamlSource]);
+  const previewNow = useMemo(() => {
+    return getNowInTimezone(new Date(previewClockTick), sceneTimezone);
+  }, [previewClockTick, sceneTimezone]);
+  const previewMarkerPercent = useMemo(() => {
+    return markerPercentForWindow(
+      previewNow.minuteOfDay,
+      gradientPreview.startMinute,
+      gradientPreview.durationMinutes
+    );
+  }, [gradientPreview.durationMinutes, gradientPreview.startMinute, previewNow.minuteOfDay]);
+
+  useEffect(() => {
+    const intervalId = setInterval(() => {
+      setPreviewClockTick(Date.now());
+    }, 10000);
+    return () => clearInterval(intervalId);
+  }, []);
 
   const sceneDescription = useMemo(() => {
     const match = /^description:\s*(.+)$/m.exec(yamlSource);
@@ -549,6 +802,35 @@ export default function PortalAdminSceneManagePage() {
         ) : (
           <SceneCodeEditor value={yamlSource} onChange={setYamlSource} />
         )}
+      </div>
+
+      <div className={styles.sceneEditorGradientPreview}>
+        <div className={styles.sceneEditorGradientPreviewHead}>
+          <span>Transition preview</span>
+          <span>
+            {gradientPreview.eventCount > 0
+              ? `${gradientPreview.eventCount} color points · ${gradientPreview.windowLabel}`
+              : 'Add schedule colors to preview transitions'}
+          </span>
+        </div>
+        <div
+          className={styles.sceneEditorGradientPreviewBar}
+          style={{ backgroundImage: gradientPreview.gradient }}
+          aria-label="Scene transition gradient preview"
+        >
+          <div
+            className={styles.sceneEditorGradientPreviewMarker}
+            style={{ left: `${previewMarkerPercent}%` }}
+            title={`Now ${previewNow.nowTime} (${previewNow.timezone})`}
+            aria-label={`Now ${previewNow.nowTime} (${previewNow.timezone})`}
+          >
+            <div className={styles.sceneEditorGradientPreviewMarkerDot} />
+          </div>
+        </div>
+        <div className={styles.sceneEditorGradientPreviewNowRow}>
+          <span>Now</span>
+          <span>{previewNow.nowTime} · {previewNow.timezone}</span>
+        </div>
       </div>
 
       <SceneOutputPanel
