@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FiMoreHorizontal } from 'react-icons/fi';
+import { FiSettings } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 export default function DeviceDetailHeaderSection({
@@ -35,10 +35,10 @@ export default function DeviceDetailHeaderSection({
         <button
           className={`${styles.detailsToggle}${showDetails ? ` ${styles.detailsToggleActive}` : ''}`}
           onClick={onToggleDetails}
-          aria-label="Toggle device details"
+          aria-label="Toggle device configuration panels"
           aria-expanded={showDetails}
         >
-          <FiMoreHorizontal size={14} aria-hidden="true" />
+          <FiSettings size={14} aria-hidden="true" />
         </button>
       </div>
     </section>
