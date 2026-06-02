@@ -32,6 +32,14 @@ function minuteToHhMm(minute) {
   return `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+function formatClockTime(now, mode) {
+  const useUtc = mode === 'utc';
+  const hh = useUtc ? now.getUTCHours() : now.getHours();
+  const mm = useUtc ? now.getUTCMinutes() : now.getMinutes();
+  const ss = useUtc ? now.getUTCSeconds() : now.getSeconds();
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+}
+
 function deriveSlotBoundsFromCompiledPlan(compiledPlan) {
   const resolvedEvents = Array.isArray(compiledPlan?.resolvedEvents)
     ? compiledPlan.resolvedEvents
@@ -523,7 +531,13 @@ function RgbInfoModal({ onClose }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl }) {
+export default function RgbLightPanel({
+  deviceId,
+  authedFetch,
+  coreApiBaseUrl,
+  clockMode = 'utc',
+  clockNeedsSync = false,
+}) {
   const [scenes, setScenes] = useState([]);
   const [isScenesLoading, setIsScenesLoading] = useState(false);
   const [compiledBySceneId, setCompiledBySceneId] = useState({});
@@ -1044,7 +1058,8 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
       const currentColor = hasTimeline && !isCompiledPending
         ? (colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) || TIMELINE_FALLBACK_COLOR)
         : TIMELINE_FALLBACK_COLOR;
-      const localTime = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+      const currentTime = formatClockTime(now, clockMode);
+      const showUtcSuffix = clockMode === 'utc';
 
       return {
         slotId: slot.slotId,
@@ -1057,14 +1072,16 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
         markerPercent,
         gradient: displayGradient,
         currentColor,
-        currentTime: localTime,
+        currentTime,
+        showUtcSuffix,
+        clockNeedsSync,
         hasCompiled: Boolean(compiledPlan),
         isCompiledPending,
         sceneOffDuringSlot,
         markerOutOfSchedule,
       };
     });
-  }, [clockTick, compiledBySceneId, isActive, scheduleSlots, scenes]);
+  }, [clockMode, clockNeedsSync, clockTick, compiledBySceneId, isActive, scheduleSlots, scenes]);
 
   return (
     <>
@@ -1125,7 +1142,13 @@ export default function RgbLightPanel({ deviceId, authedFetch, coreApiBaseUrl })
                     {row.slotActiveNow ? (
                       <div className={`${styles.rgbTimelineRowMarkerGroup} ${row.markerOutOfSchedule ? styles.rgbTimelineRowMarkerOutOfSchedule : ''}`} style={{ left: `${row.markerPercent}%` }}>
                         <div className={styles.rgbTimelineRowMarker} />
-                        <span className={styles.rgbTimelineRowMarkerTime}>{row.currentTime}</span>
+                        <span
+                          className={`${styles.rgbTimelineRowMarkerTime}${row.clockNeedsSync ? ` ${styles.rgbTimelineRowMarkerTimeUnsynced}` : ''}`}
+                          title={row.clockNeedsSync ? 'Device clock not synchronized yet' : undefined}
+                        >
+                          {row.currentTime}
+                          {row.showUtcSuffix ? ' UTC' : ''}
+                        </span>
                       </div>
                     ) : null}
                   </div>

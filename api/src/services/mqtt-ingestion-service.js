@@ -411,7 +411,7 @@ class MqttIngestionService {
 
     const commandEntry = await this.db.collection('command_log').findOne(
       { cmdId },
-      { projection: { command_type: 1 } }
+      { projection: { command_type: 1, params: 1 } }
     )
 
     const set = {
@@ -544,6 +544,49 @@ class MqttIngestionService {
         )
       } catch (err) {
         this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync camera quality from cmd/ack result')
+      }
+    }
+
+    if (ackOk && commandType === 'set-timezone') {
+      const fromResult = typeof result?.posixTz === 'string' ? result.posixTz.trim() : ''
+      const fromCommandParams = typeof commandEntry?.params?.posixTz === 'string'
+        ? commandEntry.params.posixTz.trim()
+        : ''
+      const nextPosixTz = fromResult || fromCommandParams
+
+      if (nextPosixTz && nextPosixTz.length <= 64 && /^[\x20-\x7E]+$/.test(nextPosixTz)) {
+        const timezoneUpdatedAt = ts ? new Date(ts) : new Date()
+        try {
+          await this.db.collection('devices').updateOne(
+            { _id: deviceDoc._id },
+            {
+              $set: {
+                'capabilities.lighting.timezonePosix': nextPosixTz,
+                'capabilities.lighting.clockMode': 'local',
+                'capabilities.lighting.timezoneUpdatedAt': timezoneUpdatedAt
+              }
+            }
+          )
+        } catch (err) {
+          this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync timezone from cmd/ack result')
+        }
+
+        if (this._portalUpdates && deviceDoc.owner_id) {
+          this._portalUpdates.notifyDeviceUpdated(
+            String(deviceDoc.owner_id),
+            String(deviceDoc._id),
+            {
+              id: String(deviceDoc._id),
+              capabilities: {
+                lighting: {
+                  timezonePosix: nextPosixTz,
+                  clockMode: 'local',
+                  timezoneUpdatedAt
+                }
+              }
+            }
+          )
+        }
       }
     }
 

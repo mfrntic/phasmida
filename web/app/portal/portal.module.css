@@ -3833,6 +3833,177 @@
   opacity: 0.72;
 }
 
+.deviceTimezonePanel {
+  margin-top: 14px;
+  border: 1px solid color-mix(in oklab, var(--portal-border) 90%, transparent);
+  background:
+    radial-gradient(circle at 6% 8%, color-mix(in oklab, var(--portal-accent) 12%, transparent), transparent 52%),
+    var(--portal-surface-soft);
+  border-radius: 14px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.deviceTimezoneHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.deviceTimezoneForm {
+  display: grid;
+  gap: 10px;
+}
+
+.deviceTimezoneLabel {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.deviceTimezoneInput {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, transparent);
+  color: var(--portal-text);
+  font-size: 13px;
+  padding: 9px 10px;
+}
+
+.deviceTimezoneInput:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--portal-accent) 58%, transparent);
+  outline-offset: 1px;
+}
+
+.deviceTimezoneInput:disabled {
+  opacity: 0.7;
+}
+
+.deviceTimezoneSelect {
+  width: 100%;
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1px solid var(--portal-border);
+  background: color-mix(in oklab, var(--portal-card-bg) 92%, transparent);
+  color: var(--portal-text);
+  font-size: 13px;
+  padding: 9px 10px;
+}
+
+.deviceTimezoneSelect:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--portal-accent) 58%, transparent);
+  outline-offset: 1px;
+}
+
+.deviceTimezoneSelect:disabled {
+  opacity: 0.7;
+}
+
+.deviceTimezoneWarningBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border: 1px solid rgba(222, 158, 84, 0.55);
+  border-radius: 10px;
+  background: rgba(222, 158, 84, 0.12);
+  padding: 9px 10px;
+}
+
+.deviceTimezoneWarningIcon {
+  color: #e7b268;
+  line-height: 1;
+  margin-top: 1px;
+}
+
+.deviceTimezoneWarningText {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text);
+}
+
+.deviceTimezoneAdvancedToggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 7px;
+  width: fit-content;
+  border: 1px solid var(--portal-border);
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
+  color: var(--portal-text-dim);
+  font-size: 12px;
+  padding: 6px 10px;
+}
+
+.deviceTimezoneAdvancedToggle:disabled {
+  opacity: 0.7;
+}
+
+.deviceTimezoneAdvancedSection {
+  display: grid;
+  gap: 8px;
+  border: 1px dashed color-mix(in oklab, var(--portal-border) 86%, transparent);
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.deviceTimezoneHelperSmall {
+  margin: 0;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+}
+
+.deviceTimezoneHelper {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.deviceTimezoneFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.deviceTimezoneStatus {
+  min-height: 20px;
+}
+
+.deviceTimezoneStatusError,
+.deviceTimezoneStatusOk,
+.deviceTimezoneStatusMuted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.deviceTimezoneStatusError {
+  color: #e27b7b;
+}
+
+.deviceTimezoneStatusOk {
+  color: #4dbd88;
+}
+
+.deviceTimezoneStatusMuted {
+  color: var(--portal-text-dim);
+}
+
+.deviceTimezoneActionButton {
+  min-width: 172px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
 .deviceDangerZone {
   margin-top: 18px;
   border: 1px solid rgba(214, 106, 106, 0.44);

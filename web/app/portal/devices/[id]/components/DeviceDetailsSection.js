@@ -4,6 +4,7 @@ import { FiLink2, FiSlash } from 'react-icons/fi';
 import Collapsible from '../../../components/Collapsible';
 import DeviceInfoCard from '../../../components/DeviceInfoCard';
 import RgbModuleCard from './RgbModuleCard';
+import DeviceTimezonePanel from './DeviceTimezonePanel';
 import styles from '../../../portal.module.css';
 
 export default function DeviceDetailsSection({
@@ -28,6 +29,14 @@ export default function DeviceDetailsSection({
   isRgbWithdrawing,
   onResetRgbCapability,
   isRgbResetting,
+  deviceId,
+  authedFetch,
+  coreApiBaseUrl,
+  initialPosixTz,
+  isTimezoneInitialized,
+  isTimezoneConfirmed,
+  onTimezoneConfirmed,
+  showTimezonePanel = true,
   showHideInactiveToggle = true,
   showRgbModule = true,
 }) {
@@ -80,6 +89,18 @@ export default function DeviceDetailsSection({
           isWithdrawing={isRgbWithdrawing}
           onReset={onResetRgbCapability}
           isResetting={isRgbResetting}
+        />
+      ) : null}
+
+      {showTimezonePanel ? (
+        <DeviceTimezonePanel
+          deviceId={deviceId}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          initialPosixTz={initialPosixTz}
+          isTimezoneInitialized={isTimezoneInitialized}
+          isTimezoneConfirmed={isTimezoneConfirmed}
+          onTimezoneConfirmed={onTimezoneConfirmed}
         />
       ) : null}
 

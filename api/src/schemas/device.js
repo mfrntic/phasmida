@@ -86,6 +86,9 @@ const deviceFields = {
         properties: {
           rgbStatus: { type: 'string', enum: ['unknown', 'pending_verification', 'enabled', 'disabled', 'error'] },
           brightnessMultiplier: { type: 'number', minimum: 0.1, maximum: 2, nullable: true },
+          clockMode: { type: 'string', enum: ['utc', 'local'], nullable: true },
+          timezonePosix: { type: 'string', nullable: true },
+          timezoneUpdatedAt: { type: 'string', format: 'date-time', nullable: true },
           verifiedAt: { type: 'string', format: 'date-time', nullable: true },
           verifiedBy: { type: 'string', nullable: true },
           verificationMethod: { type: 'string', nullable: true },

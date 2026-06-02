@@ -231,6 +231,36 @@ export default function PhysicalDeviceDetailPage() {
   const [rgbRemainingMs, setRgbRemainingMs] = useState(60000);
   const rgbStatus = getRgbStatus(device);
 
+  const confirmedPosixTz = typeof device?.capabilities?.lighting?.timezonePosix === 'string'
+    ? device.capabilities.lighting.timezonePosix.trim()
+    : '';
+  const timezoneUpdatedAt = device?.capabilities?.lighting?.timezoneUpdatedAt;
+  const isTimezoneInitialized = confirmedPosixTz.length > 0 || Boolean(timezoneUpdatedAt);
+
+  const requestedClockMode = device?.capabilities?.lighting?.clockMode;
+  const deviceClockMode = isTimezoneInitialized
+    ? (requestedClockMode === 'utc' ? 'utc' : 'local')
+    : 'local';
+
+  const handleTimezoneConfirmed = useCallback((posixTz) => {
+    const normalized = typeof posixTz === 'string' ? posixTz.trim() : '';
+    setDevice((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        capabilities: {
+          ...(prev.capabilities || {}),
+          lighting: {
+            ...(prev.capabilities?.lighting || {}),
+            timezonePosix: normalized,
+            clockMode: 'local',
+            timezoneUpdatedAt: new Date().toISOString(),
+          },
+        },
+      };
+    });
+  }, []);
+
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !deviceId) return;
     if (inFlightRef.current) return;
@@ -1007,6 +1037,14 @@ export default function PhysicalDeviceDetailPage() {
           void handleResetRgbCapability();
         }}
         isRgbResetting={isRgbResetting}
+        deviceId={deviceId}
+        authedFetch={authedFetch}
+        coreApiBaseUrl={coreApiBaseUrl}
+        initialPosixTz={confirmedPosixTz}
+        isTimezoneInitialized={isTimezoneInitialized}
+        isTimezoneConfirmed={isTimezoneInitialized}
+        onTimezoneConfirmed={handleTimezoneConfirmed}
+        showTimezonePanel={!isCameraDevice}
         showHideInactiveToggle={!isCameraDevice}
         showRgbModule={!isCameraDevice}
       />
@@ -1109,6 +1147,8 @@ export default function PhysicalDeviceDetailPage() {
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
+          clockMode={deviceClockMode}
+          clockNeedsSync={!isTimezoneInitialized}
           bottomStripActive={bottomStripActive}
           bottomStripColor={bottomStripColor}
           isBottomStripMutating={isBottomStripMutating}

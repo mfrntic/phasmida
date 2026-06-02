@@ -14,6 +14,8 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 const LIGHTING_BRIGHTNESS_MULTIPLIER_MIN = 0.1
 const LIGHTING_BRIGHTNESS_MULTIPLIER_MAX = 2
 const LIGHTING_BRIGHTNESS_MULTIPLIER_DEFAULT = 1
+const POSIX_TIMEZONE_MAX_LENGTH = 64
+const PRINTABLE_ASCII_RE = /^[\x20-\x7E]+$/
 
 function normalizeBrightnessMultiplier (value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -32,9 +34,17 @@ function normalizeMacToSlug (macAddress) {
 }
 
 function normalizeLightingCapabilities (lighting) {
+  const timezonePosix = typeof lighting?.timezonePosix === 'string' && lighting.timezonePosix.trim().length > 0
+    ? lighting.timezonePosix.trim()
+    : null
+  const requestedClockMode = lighting?.clockMode === 'local' ? 'local' : 'utc'
+
   return {
     rgbStatus: lighting?.rgbStatus || 'unknown',
     brightnessMultiplier: normalizeBrightnessMultiplier(lighting?.brightnessMultiplier),
+    clockMode: timezonePosix ? requestedClockMode : 'utc',
+    timezonePosix,
+    timezoneUpdatedAt: lighting?.timezoneUpdatedAt ?? null,
     verifiedAt: lighting?.verifiedAt ?? null,
     verifiedBy: lighting?.verifiedBy ?? null,
     verificationMethod: lighting?.verificationMethod ?? null,
@@ -175,7 +185,10 @@ function toListDeviceResponse (device, apiKey = null) {
       ...(camera ? { camera } : {}),
       lighting: {
         rgbStatus: lighting.rgbStatus,
-        brightnessMultiplier: lighting.brightnessMultiplier
+        brightnessMultiplier: lighting.brightnessMultiplier,
+        clockMode: lighting.clockMode,
+        timezonePosix: lighting.timezonePosix,
+        timezoneUpdatedAt: lighting.timezoneUpdatedAt
       }
     },
     claimed_at: device.claimed_at,
@@ -194,6 +207,9 @@ function toDetailDeviceResponse (device, apiKey = null) {
       lighting: {
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
+        clockMode: lighting.clockMode,
+        timezonePosix: lighting.timezonePosix,
+        timezoneUpdatedAt: lighting.timezoneUpdatedAt,
         verifiedAt: lighting.verifiedAt,
         verifiedBy: lighting.verifiedBy ? String(lighting.verifiedBy) : null,
         verificationMethod: lighting.verificationMethod,
@@ -895,6 +911,148 @@ async function deviceRoutes (fastify) {
     } catch (err) {
       fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-led command')
       return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-led command')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent',
+      params
+    }
+  })
+
+  // POST /devices/:id/commands/set-timezone — configure device POSIX timezone
+  fastify.post('/:id/commands/set-timezone', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Set device timezone',
+      description: 'Dispatches a set-timezone command to an owned device with a POSIX timezone string.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['cmdId', 'issuedAt', 'ttlMs', 'params'],
+        additionalProperties: false,
+        properties: {
+          cmdId: { type: 'string', minLength: 1, maxLength: 128 },
+          issuedAt: { type: 'integer' },
+          ttlMs: { type: 'integer', minimum: 1, maximum: 120000 },
+          type: { type: 'string', nullable: true },
+          params: {
+            type: 'object',
+            required: ['posixTz'],
+            additionalProperties: false,
+            properties: {
+              posixTz: { type: 'string', minLength: 1, maxLength: POSIX_TIMEZONE_MAX_LENGTH }
+            }
+          }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                posixTz: { type: 'string' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const cmdId = typeof request.body.cmdId === 'string' ? request.body.cmdId.trim() : ''
+    if (!cmdId) {
+      return sendError(reply, 400, 'INVALID_CMD_ID', 'cmdId is required')
+    }
+
+    const requestedType = request.body.type
+    if (requestedType != null && requestedType !== 'set-timezone') {
+      return sendError(reply, 400, 'INVALID_COMMAND_TYPE', 'type must be set-timezone')
+    }
+
+    const issuedAt = Number(request.body.issuedAt)
+    const ttlMs = Number(request.body.ttlMs)
+    if (!Number.isInteger(issuedAt) || issuedAt <= 0) {
+      return sendError(reply, 400, 'INVALID_ISSUED_AT', 'issuedAt must be a positive integer epoch timestamp in milliseconds')
+    }
+    if (!Number.isInteger(ttlMs) || ttlMs <= 0 || ttlMs > 120000) {
+      return sendError(reply, 400, 'INVALID_TTL_MS', 'ttlMs must be an integer in [1, 120000]')
+    }
+
+    const rawPosixTz = typeof request.body?.params?.posixTz === 'string' ? request.body.params.posixTz.trim() : ''
+    if (!rawPosixTz) {
+      return sendError(reply, 400, 'INVALID_TIMEZONE', 'params.posixTz is required')
+    }
+    if (rawPosixTz.length > POSIX_TIMEZONE_MAX_LENGTH) {
+      return sendError(reply, 400, 'INVALID_TIMEZONE', `params.posixTz must be at most ${POSIX_TIMEZONE_MAX_LENGTH} characters`) 
+    }
+    if (!PRINTABLE_ASCII_RE.test(rawPosixTz)) {
+      return sendError(reply, 400, 'INVALID_TIMEZONE', 'params.posixTz must contain only printable ASCII characters')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const now = new Date()
+    const expiresAt = new Date(Math.max(issuedAt + ttlMs, now.getTime() + 1000))
+    const params = { posixTz: rawPosixTz }
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: 'set-timezone',
+          status: 'sent',
+          params,
+          issued_at: new Date(issuedAt),
+          expires_at: expiresAt
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: 'set-timezone',
+      issuedAt,
+      ttlMs,
+      params
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-timezone command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-timezone command')
     }
 
     reply.code(202)
