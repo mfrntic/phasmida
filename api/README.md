@@ -460,6 +460,64 @@ Response 200:
 
 Odspaja uređaj (postavlja `biosystem_id: null`). Uređaj mora biti pridružen tom biosustavu. Response 204.
 
+---
+
+### Alerts (`/alerts`)
+
+Sve rute zahtijevaju `bearerUserAuth` (JWT).
+
+| Metoda | Path | Opis |
+|---|---|---|
+| GET | `/alerts` | Lista alerta (podržava filtere). |
+| DELETE | `/alerts/:id` | Dismiss/brisanje alerta. |
+| PATCH | `/alerts/:id/acknowledge` | Označi alert kao acknowledged. |
+| PATCH | `/alerts/:id/snooze` | Snooze alerta na definirano trajanje. |
+
+#### `GET /alerts`
+
+Query parametri:
+- `resolved` (boolean, optional):
+  - `false` vraća samo otvorene alerte (`resolvedAt: null`),
+  - `true` vraća samo resolve-ane alerte.
+- `limit` (integer, optional, default 50, max 200): broj zapisa po stranici.
+- `before` (string, optional): cursor za paginaciju (Mongo `_id`).
+- `severity` (string, optional): filter po severity.
+- `from` (ISO date, optional): donja granica vremena alerta (`at >= from`).
+- `to` (ISO date, optional): gornja granica vremena alerta (`at <= to`).
+- `deviceId` (string, optional): filter po jednom uređaju.
+- `biosystemId` (string, optional):
+  - vraća alerte samo za uređaje koji su trenutno pridruženi tom biosystemu,
+  - za non-admin korisnike dodatno se ograničava na njihove uređaje.
+
+Kombiniranje `deviceId` + `biosystemId`:
+- radi se presjek filtera,
+- ako `deviceId` ne pripada zadanom biosystemu, response je `200` s praznom listom (`alerts: []`).
+
+Response 200:
+
+```json
+{
+  "alerts": [
+    {
+      "_id": "<oid>",
+      "deviceId": "<deviceOid>",
+      "type": "threshold-violation",
+      "severity": "warning",
+      "title": "temperature threshold violated",
+      "detail": "temperature value 31 violates rule condition outside_range",
+      "at": "2026-06-05T08:00:00.000Z",
+      "resolvedAt": null
+    }
+  ],
+  "nextCursor": "<oid-or-null>"
+}
+```
+
+Greške:
+- 400 `INVALID_DEVICE_ID`
+- 400 `INVALID_BIOSYSTEM_ID`
+- 400 `INVALID_CURSOR`
+
 #### `POST /devices/claim`
 
 Body:

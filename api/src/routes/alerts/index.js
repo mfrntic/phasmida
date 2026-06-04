@@ -299,7 +299,7 @@ async function alertRoutes (fastify) {
     }
   }, async (request, reply) => {
     const admin = isAdmin(request)
-    const { deviceId, severity, resolved, from, to, before } = request.query
+    const { deviceId, biosystemId, severity, resolved, from, to, before } = request.query
     let limit = parseInt(request.query.limit, 10) || DEFAULT_LIMIT
     if (limit > MAX_LIMIT) limit = MAX_LIMIT
     if (limit < 1) limit = 1
@@ -310,11 +310,44 @@ async function alertRoutes (fastify) {
       query.userId = request.authUser._id
     }
 
-    if (deviceId) {
-      if (!ObjectId.isValid(deviceId)) {
-        return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid deviceId')
+    const parsedDeviceId = deviceId
+      ? (ObjectId.isValid(deviceId) ? new ObjectId(deviceId) : null)
+      : null
+
+    if (deviceId && !parsedDeviceId) {
+      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid deviceId')
+    }
+
+    if (biosystemId) {
+      if (!ObjectId.isValid(biosystemId)) {
+        return sendError(reply, 400, 'INVALID_BIOSYSTEM_ID', 'Invalid biosystemId')
       }
-      query.deviceId = new ObjectId(deviceId)
+
+      const biosystemObjectId = new ObjectId(biosystemId)
+      const deviceOwnershipQuery = admin
+        ? { biosystem_id: biosystemObjectId }
+        : { owner_id: request.authUser._id, biosystem_id: biosystemObjectId }
+
+      const biosystemDevices = await devicesCol()
+        .find(deviceOwnershipQuery, { projection: { _id: 1 } })
+        .toArray()
+
+      const biosystemDeviceIds = biosystemDevices.map((device) => device._id)
+      if (biosystemDeviceIds.length === 0) {
+        return { alerts: [], nextCursor: null }
+      }
+
+      if (parsedDeviceId) {
+        const containsSelectedDevice = biosystemDeviceIds.some((id) => id.equals(parsedDeviceId))
+        if (!containsSelectedDevice) {
+          return { alerts: [], nextCursor: null }
+        }
+        query.deviceId = parsedDeviceId
+      } else {
+        query.deviceId = { $in: biosystemDeviceIds }
+      }
+    } else if (parsedDeviceId) {
+      query.deviceId = parsedDeviceId
     }
 
     if (severity) query.severity = severity

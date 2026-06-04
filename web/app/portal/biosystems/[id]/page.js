@@ -19,6 +19,7 @@ import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
 import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
+import AlertsPanel from '../../components/AlertsPanel';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 import { toMetricLabel } from '../../utils/metrics';
 
@@ -206,15 +207,19 @@ export default function BiosystemDetailPage() {
   }, [range]);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
+  const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [bottomStripUiByDevice, setBottomStripUiByDevice] = useState({});
   const {
     biosystem,
     setBiosystem,
     attachedDevices,
     allDevices,
+    alerts,
+    setAlerts,
     latestByDevice,
     isLoading,
     error,
+    setError,
     assignDeviceToBiosystem,
     assignError,
     clearAssignError,
@@ -342,6 +347,43 @@ export default function BiosystemDetailPage() {
     setShowAssignModal(false);
     setAssignDeviceId('');
   }
+
+  const dismissAlert = useCallback(async (alertId) => {
+    if (!alertId || !coreApiBaseUrl) return;
+    setDismissingAlertId(alertId);
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/alerts/${alertId}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        setError(extractErrorMessage(payload, 'Failed to dismiss alert'));
+        return;
+      }
+      setAlerts((prev) => prev.filter((alert) => alert.id !== alertId && alert._id !== alertId));
+    } catch {
+      setError('Failed to dismiss alert');
+    } finally {
+      setDismissingAlertId((prev) => (prev === alertId ? null : prev));
+    }
+  }, [authedFetch, coreApiBaseUrl, setAlerts, setError]);
+
+  const dismissAllAlerts = useCallback(async () => {
+    if (!coreApiBaseUrl || alerts.length === 0) return;
+    setDismissingAlertId('all');
+    try {
+      const responses = await Promise.all(
+        alerts.map((alert) => authedFetch(`${coreApiBaseUrl}/alerts/${alert.id}`, { method: 'DELETE' }))
+      );
+      if (!responses.every((response) => response.ok)) {
+        setError('Some alerts failed to dismiss');
+        return;
+      }
+      setAlerts([]);
+    } catch {
+      setError('Failed to dismiss all alerts');
+    } finally {
+      setDismissingAlertId(null);
+    }
+  }, [alerts, authedFetch, coreApiBaseUrl, setAlerts, setError]);
 
   const activeProbeEntries = useMemo(() => {
     return attachedDevices.flatMap((device) => {
@@ -604,6 +646,13 @@ export default function BiosystemDetailPage() {
         isLoadingChart={isLoadingChart}
         visibleCombinedChartPoints={visibleCombinedChartPoints}
         activeTargets={activeTargets}
+      />
+
+      <AlertsPanel
+        alerts={alerts}
+        dismissingAlertId={dismissingAlertId}
+        onDismissAlert={dismissAlert}
+        onDismissAllAlerts={dismissAllAlerts}
       />
 
       <AttachedDevicesSection

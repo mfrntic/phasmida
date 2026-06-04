@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { FiArrowRight, FiCpu, FiActivity } from 'react-icons/fi';
 import { MdOutlineSensors } from 'react-icons/md';
@@ -40,7 +42,7 @@ function normalizeProbeName(probeName) {
   return String(probeName || '').trim();
 }
 
-export default function BiosystemTile({ biosystem: bs }) {
+export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensity = '2' }) {
   const online = bs._online;
   const heroImageUrl = String(bs.hero_image_url || '').trim();
   const targets = Array.isArray(bs.targets)
@@ -53,21 +55,31 @@ export default function BiosystemTile({ biosystem: bs }) {
       .filter(Boolean)
   )];
   const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
-  const isWide = targets.length > 2 || probes.length > 3;
-  const tileCoverStyle = heroImageUrl
-    ? { '--biosystem-cover-image': `url("${heroImageUrl}")` }
-    : undefined;
+  const [imageLoaded, setImageLoaded] = useState(!heroImageUrl);
+  const coverClassName = `${styles.biosystemTileCover} ${heroImageUrl ? styles.biosystemTileCoverWithImage : ''}`;
 
   return (
     <Link
       href={`/portal/biosystems/${bs.id}`}
-      className={`${styles.biosystemTile} ${online ? '' : styles.biosystemTileOffline} ${isWide ? styles.biosystemTileWide : ''}`}
+      className={`${styles.biosystemTile} ${online ? '' : styles.biosystemTileOffline}`}
     >
       {/* Cover */}
-      <header
-        className={`${styles.biosystemTileCover} ${heroImageUrl ? styles.biosystemTileCoverWithImage : ''}`}
-        style={tileCoverStyle}
-      >
+      <header className={coverClassName}>
+        {heroImageUrl ? (
+          <>
+            {!imageLoaded ? <div className={styles.biosystemTileCoverPlaceholder} aria-hidden="true" /> : null}
+            <Image
+              src={heroImageUrl}
+              alt=""
+              fill
+              className={styles.biosystemTileCoverImage}
+              sizes={gridDensity === '1' ? '(max-width: 1100px) 100vw, 100vw' : '(max-width: 1100px) 100vw, 50vw'}
+              priority={tileIndex < 2}
+              onLoad={() => setImageLoaded(true)}
+              onError={() => setImageLoaded(true)}
+            />
+          </>
+        ) : null}
         <span className={`${styles.statusPill} ${online ? styles.statusPillOnline : styles.statusPillOffline}`}>
           <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
           {online ? 'Online' : 'Offline'}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { FiGrid, FiList, FiSearch } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -14,6 +15,7 @@ import { isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
 import BiosystemTable from './BiosystemTable';
 import { usePortalPolling } from '@/lib/use-portal-polling';
+import { useBiosystemGridDensity } from '@/lib/use-biosystem-grid-density';
 
 function extractErrorMessage(payload, fallbackMessage) {
   if (!payload) return fallbackMessage;
@@ -51,6 +53,7 @@ export default function BiosystemsPage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
+  const router = useRouter();
 
   const [view, setView] = useState('grid');
   const [filter, setFilter] = useState('all');
@@ -63,6 +66,7 @@ export default function BiosystemsPage() {
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
+  const { gridDensity, setGridDensity } = useBiosystemGridDensity();
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -267,6 +271,10 @@ export default function BiosystemsPage() {
   }, [biosystemsWithStatus, filter, query]);
 
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
+  const biosystemTilesClassName = [
+    styles.biosystemTiles,
+    gridDensity === '1' ? styles.biosystemTilesSingleColumn : styles.biosystemTilesTwoColumn,
+  ].join(' ');
 
   if (auth.isLoading) {
     return <Spinner />;
@@ -279,10 +287,10 @@ export default function BiosystemsPage() {
           <p className={styles.dashEyebrow}>Smart Cloud · Biosystems</p>
           <h2 className={styles.dashTitle}>My Biosystems</h2>
           <p className={styles.dashSub}>
-            {biosystems.length} systems · {onlineCount} online. Tap a tile to open the live view.
+            {biosystems.length} systems · {onlineCount} online. Tap a tile to open the live view. Sensors can be attached later.
           </p>
         </div>
-        <PrimaryActionButton disabled ariaDisabled="true">New Biosystem</PrimaryActionButton>
+        <PrimaryActionButton onClick={() => router.push('/portal/biosystems/new')}>New Biosystem</PrimaryActionButton>
       </header>
 
       <div className={styles.devicesToolbar}>
@@ -313,25 +321,50 @@ export default function BiosystemsPage() {
           ))}
         </div>
 
-        <div className={styles.viewToggle} role="group" aria-label="View mode">
-          <button
-            type="button"
-            aria-pressed={view === 'grid'}
-            className={`${styles.viewToggleButton} ${view === 'grid' ? styles.viewToggleActive : ''}`}
-            onClick={() => setView('grid')}
-            title="Grid view"
-          >
-            <FiGrid aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === 'table'}
-            className={`${styles.viewToggleButton} ${view === 'table' ? styles.viewToggleActive : ''}`}
-            onClick={() => setView('table')}
-            title="Table view"
-          >
-            <FiList aria-hidden="true" />
-          </button>
+        <div className={styles.toolbarTrailingControls}>
+          {view === 'grid' ? (
+            <div className={styles.viewToggle} role="group" aria-label="Grid density">
+              <button
+                type="button"
+                aria-pressed={gridDensity === '1'}
+                className={`${styles.viewToggleButton} ${styles.viewToggleButtonText} ${gridDensity === '1' ? styles.viewToggleActive : ''}`}
+                onClick={() => setGridDensity('1')}
+                title="One biosystem per row"
+              >
+                1-up
+              </button>
+              <button
+                type="button"
+                aria-pressed={gridDensity === '2'}
+                className={`${styles.viewToggleButton} ${styles.viewToggleButtonText} ${gridDensity === '2' ? styles.viewToggleActive : ''}`}
+                onClick={() => setGridDensity('2')}
+                title="Two biosystems per row"
+              >
+                2-up
+              </button>
+            </div>
+          ) : null}
+
+          <div className={styles.viewToggle} role="group" aria-label="View mode">
+            <button
+              type="button"
+              aria-pressed={view === 'grid'}
+              className={`${styles.viewToggleButton} ${view === 'grid' ? styles.viewToggleActive : ''}`}
+              onClick={() => setView('grid')}
+              title="Grid view"
+            >
+              <FiGrid aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-pressed={view === 'table'}
+              className={`${styles.viewToggleButton} ${view === 'table' ? styles.viewToggleActive : ''}`}
+              onClick={() => setView('table')}
+              title="Table view"
+            >
+              <FiList aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -342,9 +375,9 @@ export default function BiosystemsPage() {
       ) : filtered.length === 0 ? (
         <p className={styles.message}>No biosystems match your filters.</p>
       ) : view === 'grid' ? (
-        <div className={styles.biosystemTiles}>
-          {filtered.map((bs) => (
-            <BiosystemTile key={bs.id} biosystem={bs} />
+        <div className={biosystemTilesClassName}>
+          {filtered.map((bs, index) => (
+            <BiosystemTile key={bs.id} biosystem={bs} tileIndex={index} gridDensity={gridDensity} />
           ))}
         </div>
       ) : (

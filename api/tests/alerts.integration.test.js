@@ -463,6 +463,102 @@ describe('Alert lifecycle', () => {
     const updated = await alertsCol.findOne({ _id: inserted.insertedId })
     assert.ok(updated?.resolvedAt)
   })
+
+  test('GET /alerts?biosystemId returns only alerts for devices in that biosystem', async () => {
+    const adminToken = await loginAs('rules-admin@example.com')
+
+    const createBiosystemA = await app.inject({
+      method: 'POST',
+      url: '/biosystem',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        label: 'Alert biosystem A',
+        species: 'Test species A'
+      }
+    })
+    assert.equal(createBiosystemA.statusCode, 201)
+    const biosystemAId = createBiosystemA.json().id
+
+    const createBiosystemB = await app.inject({
+      method: 'POST',
+      url: '/biosystem',
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: {
+        label: 'Alert biosystem B',
+        species: 'Test species B'
+      }
+    })
+    assert.equal(createBiosystemB.statusCode, 201)
+    const biosystemBId = createBiosystemB.json().id
+
+    const secondDevice = await issueDevice(adminToken)
+    const claimedSecondDevice = await claimDevice(userToken, secondDevice.pairing_code)
+
+    const assignPrimary = await app.inject({
+      method: 'POST',
+      url: `/biosystem/${biosystemAId}/devices`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { device_id: deviceId }
+    })
+    assert.equal(assignPrimary.statusCode, 200)
+
+    const assignSecondary = await app.inject({
+      method: 'POST',
+      url: `/biosystem/${biosystemBId}/devices`,
+      headers: { authorization: `Bearer ${userToken}` },
+      payload: { device_id: claimedSecondDevice.id }
+    })
+    assert.equal(assignSecondary.statusCode, 200)
+
+    const alertsCol = app.mongo.db.collection('alerts')
+    const alertForA = await alertsCol.insertOne({
+      userId: new ObjectId(userId),
+      deviceId: new ObjectId(deviceId),
+      ruleId: null,
+      source: 'backend',
+      severity: 'warning',
+      type: 'threshold-violation',
+      title: 'A alert',
+      detail: 'A detail',
+      metric: 'temperature',
+      value: 31,
+      at: new Date(),
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false
+    })
+
+    await alertsCol.insertOne({
+      userId: new ObjectId(userId),
+      deviceId: new ObjectId(claimedSecondDevice.id),
+      ruleId: null,
+      source: 'backend',
+      severity: 'warning',
+      type: 'threshold-violation',
+      title: 'B alert',
+      detail: 'B detail',
+      metric: 'humidity',
+      value: 15,
+      at: new Date(),
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false
+    })
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/alerts?resolved=false&biosystemId=${biosystemAId}`,
+      headers: { authorization: `Bearer ${userToken}` }
+    })
+
+    assert.equal(response.statusCode, 200)
+    const body = response.json()
+    assert.ok(Array.isArray(body.alerts))
+    assert.ok(body.alerts.some((alert) => String(alert._id) === String(alertForA.insertedId)))
+    assert.ok(body.alerts.every((alert) => String(alert.deviceId) === String(deviceId)))
+  })
 })
 
 // ─── AlertService unit-style via direct DB ─────────────────────────────────────

@@ -79,9 +79,16 @@ function toNumberOrNull(value) {
   return Number.isFinite(num) ? num : null;
 }
 
-export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice }) {
+export default function BiosystemDetailsForm({
+  biosystem,
+  onSaved,
+  onCancel,
+  cameraDevice,
+  mode = 'edit',
+}) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
+  const isCreateMode = mode === 'create';
 
   const initial = useMemo(() => buildInitialState(biosystem), [biosystem]);
   const [form, setForm] = useState(initial);
@@ -92,12 +99,18 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
   const [savedFlash, setSavedFlash] = useState(false);
 
   useEffect(() => {
-    const set_form = async function () {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
       setForm(initial);
       setSpeciesDraft('');
       setError('');
+      setSavedFlash(false);
+    });
+
+    return () => {
+      cancelled = true;
     };
-    set_form();
   }, [initial]);
 
   const isDirty = useMemo(
@@ -162,6 +175,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
     setForm(initial);
     setSpeciesDraft('');
     setError('');
+    setSavedFlash(false);
   }, [initial]);
 
   const handleSubmit = useCallback(async (event) => {
@@ -201,27 +215,32 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
 
     setIsSaving(true);
     try {
-      const res = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystem.id}`, {
-        method: 'PATCH',
+      const endpoint = isCreateMode
+        ? `${coreApiBaseUrl}/biosystem/`
+        : `${coreApiBaseUrl}/biosystem/${biosystem.id}`;
+      const res = await authedFetch(endpoint, {
+        method: isCreateMode ? 'POST' : 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
-        setError(body?.error?.message || body?.message || 'Failed to save biosystem');
+        setError(body?.error?.message || body?.message || (isCreateMode ? 'Failed to create biosystem' : 'Failed to save biosystem'));
         return;
       }
-      const updated = await res.json().catch(() => null);
+      const result = await res.json().catch(() => null);
       setSpeciesDraft('');
-      onSaved?.(updated || { ...biosystem, ...payload });
-      setSavedFlash(true);
-      setTimeout(() => setSavedFlash(false), 1800);
+      onSaved?.(result || (isCreateMode ? { ...payload } : { ...biosystem, ...payload }));
+      if (!isCreateMode) {
+        setSavedFlash(true);
+        setTimeout(() => setSavedFlash(false), 1800);
+      }
     } catch {
-      setError('Network error — please try again');
+      setError(isCreateMode ? 'Network error — please try again' : 'Network error — please try again');
     } finally {
       setIsSaving(false);
     }
-  }, [authedFetch, coreApiBaseUrl, biosystem, form, speciesDraft, onSaved]);
+  }, [authedFetch, biosystem, coreApiBaseUrl, form, isCreateMode, onSaved, speciesDraft]);
 
   const handleHeroImageUpload = useCallback((newHeroImageUrl) => {
     onSaved?.({ ...biosystem, hero_image_url: newHeroImageUrl });
@@ -231,18 +250,35 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
     (p) => !form.targets.some((t) => t.metric === p.metric)
   );
 
+  const primaryButtonLabel = isCreateMode
+    ? (isSaving ? 'Creating…' : 'Create biosystem')
+    : (isSaving ? 'Saving…' : 'Save changes');
+
+  const secondaryButtonLabel = isCreateMode ? 'Cancel' : 'Reset';
+  const secondaryButtonIcon = isCreateMode ? <FiX aria-hidden="true" /> : <FiRotateCcw aria-hidden="true" />;
+
+  const handleSecondaryAction = useCallback(() => {
+    if (isCreateMode && typeof onCancel === 'function') {
+      onCancel();
+      return;
+    }
+    handleReset();
+  }, [handleReset, isCreateMode, onCancel]);
+
   return (
     <form onSubmit={handleSubmit} className={`${styles.bsForm} ${styles.bsFormFlushTop}`}>
       <div className={styles.bsBody}>
-        <BiosystemHeroBanner
-          biosystemId={biosystem?.id}
-          biosystem={biosystem}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-          heroImageUrl={biosystem?.hero_image_url}
-          onUploadSuccess={handleHeroImageUpload}
-          cameraDevice={cameraDevice}
-        />
+        {!isCreateMode ? (
+          <BiosystemHeroBanner
+            biosystemId={biosystem?.id}
+            biosystem={biosystem}
+            authedFetch={authedFetch}
+            coreApiBaseUrl={coreApiBaseUrl}
+            heroImageUrl={biosystem?.hero_image_url}
+            onUploadSuccess={handleHeroImageUpload}
+            cameraDevice={cameraDevice}
+          />
+        ) : null}
 
         <div className={styles.probeTabs} role="tablist" aria-label="Biosystem detail tabs">
           <button
@@ -357,7 +393,7 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
 
       <div className={styles.bsFormActionsFooter}>
         <div className={styles.bsFormActions}>
-          {savedFlash ? (
+          {!isCreateMode && savedFlash ? (
             <span className={styles.bsSavedBadge}>
               <FiCheck aria-hidden="true" /> Saved
             </span>
@@ -365,18 +401,18 @@ export default function BiosystemDetailsForm({ biosystem, onSaved, cameraDevice 
           <button
             type="button"
             className={styles.bsSecondaryBtn}
-            onClick={handleReset}
-            disabled={!isDirty || isSaving}
-            title="Discard changes"
+            onClick={handleSecondaryAction}
+            disabled={isSaving}
+            title={isCreateMode ? 'Cancel' : 'Discard changes'}
           >
-            <FiRotateCcw aria-hidden="true" /> Reset
+            {secondaryButtonIcon} {secondaryButtonLabel}
           </button>
           <button
             type="submit"
             className={styles.bsPrimaryBtn}
             disabled={!isDirty || isSaving}
           >
-            <FiSave aria-hidden="true" /> {isSaving ? 'Saving…' : 'Save changes'}
+            <FiSave aria-hidden="true" /> {primaryButtonLabel}
           </button>
         </div>
       </div>
