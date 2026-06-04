@@ -208,6 +208,122 @@ test('POST /biosystem/:id/devices assigns owned active device', async () => {
   assert.deepEqual(rules[2].threshold, { min: 22, max: 26 })
 })
 
+test('GET /biosystem/:id/alerts returns only alerts for that biosystem', async () => {
+  await createVerifiedUser('admin-biosystem-alerts@example.com', 'admin')
+  const ownerId = await createVerifiedUser('biosystem-user-alerts@example.com', 'user')
+
+  const adminToken = await loginAs('admin-biosystem-alerts@example.com')
+  const userToken = await loginAs('biosystem-user-alerts@example.com')
+
+  const deviceA = await issueDevice(adminToken)
+  const deviceB = await issueDevice(adminToken)
+
+  const claimA = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: deviceA.pairing_code }
+  })
+  assert.equal(claimA.statusCode, 200)
+
+  const claimB = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: deviceB.pairing_code }
+  })
+  assert.equal(claimB.statusCode, 200)
+
+  const biosystemA = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      label: 'Alerts A',
+      targets: [{ metric: 'temperature', min: 22, max: 26 }]
+    }
+  })
+  assert.equal(biosystemA.statusCode, 201)
+  const biosystemAId = biosystemA.json().id
+
+  const biosystemB = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: {
+      label: 'Alerts B',
+      targets: [{ metric: 'humidity', min: 60, max: 75 }]
+    }
+  })
+  assert.equal(biosystemB.statusCode, 201)
+  const biosystemBId = biosystemB.json().id
+
+  const attachA = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemAId}/devices`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { device_id: deviceA.id }
+  })
+  assert.equal(attachA.statusCode, 200)
+
+  const attachB = await app.inject({
+    method: 'POST',
+    url: `/biosystem/${biosystemBId}/devices`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { device_id: deviceB.id }
+  })
+  assert.equal(attachB.statusCode, 200)
+
+  const alertsCol = app.mongo.db.collection('alerts')
+  const alertA = await alertsCol.insertOne({
+    userId: new ObjectId(ownerId),
+    deviceId: new ObjectId(deviceA.id),
+    ruleId: null,
+    source: 'backend',
+    severity: 'warning',
+    type: 'threshold-violation',
+    title: 'Alert A',
+    detail: 'A detail',
+    metric: 'temperature',
+    value: 30,
+    at: new Date(),
+    resolvedAt: null,
+    acknowledgedAt: null,
+    snoozedUntil: null,
+    emailSent: false
+  })
+
+  await alertsCol.insertOne({
+    userId: new ObjectId(ownerId),
+    deviceId: new ObjectId(deviceB.id),
+    ruleId: null,
+    source: 'backend',
+    severity: 'warning',
+    type: 'threshold-violation',
+    title: 'Alert B',
+    detail: 'B detail',
+    metric: 'humidity',
+    value: 15,
+    at: new Date(),
+    resolvedAt: null,
+    acknowledgedAt: null,
+    snoozedUntil: null,
+    emailSent: false
+  })
+
+  const response = await app.inject({
+    method: 'GET',
+    url: `/biosystem/${biosystemAId}/alerts?resolved=false`,
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+
+  assert.equal(response.statusCode, 200)
+  const body = response.json()
+  assert.ok(Array.isArray(body.alerts))
+  assert.ok(body.alerts.some((alert) => String(alert._id) === String(alertA.insertedId)))
+  assert.ok(body.alerts.every((alert) => String(alert.deviceId) === String(deviceA.id)))
+})
+
 test('PATCH /biosystem/:id updates managed target rules without touching user-managed rules', async () => {
   await createVerifiedUser('admin-biosystem-sync@example.com', 'admin')
   await createVerifiedUser('biosystem-user-sync@example.com', 'user')

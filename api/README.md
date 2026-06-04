@@ -380,10 +380,28 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT). Biosustav je logička cjelina (tera
 | POST | `/biosystem` | Kreira novi biosustav. |
 | GET | `/biosystem` | Lista vlastitih biosustava s brojem uređaja. |
 | GET | `/biosystem/:id` | Detalj biosustava. |
+| GET | `/biosystem/:id/alerts` | Lista alerta za uređaje tog biosustava. |
 | PATCH | `/biosystem/:id` | Ažurira polja biosustava. |
 | DELETE | `/biosystem/:id` | Briše biosustav i kaskadno odspaja sve uređaje. |
 | POST | `/biosystem/:id/devices` | Dodjeljuje uređaj biosustavu. |
 | DELETE | `/biosystem/:id/devices/:deviceId` | Odspaja uređaj s biosustava. |
+
+#### `GET /biosystem/:id/alerts`
+
+Vraća samo alerte za uređaje koji su trenutno pridruženi tom biosustavu. Ako biosustav nema attached uređaja, response je prazna lista.
+
+Query parametri:
+- `resolved` (boolean, optional)
+- `limit` (integer, optional, default 50, max 200)
+- `before` (string, optional)
+- `severity` (string, optional)
+- `from` (ISO date, optional)
+- `to` (ISO date, optional)
+
+Greške:
+- 400 `INVALID_BIOSYSTEM_ID`
+- 400 `INVALID_CURSOR`
+- 404 `BIOSYSTEM_NOT_FOUND`
 
 #### `POST /biosystem`
 

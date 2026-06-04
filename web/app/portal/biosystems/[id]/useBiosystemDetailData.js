@@ -43,7 +43,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
       const [bsResponse, devResponse, alertsResponse] = await Promise.all([
         authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}`),
         authedFetch(`${coreApiBaseUrl}/devices/`),
-        authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=200&biosystemId=${encodedBiosystemId}`),
+        authedFetch(`${coreApiBaseUrl}/biosystem/${encodedBiosystemId}/alerts?resolved=false&limit=200`),
       ]);
 
       const bsPayload = await parseJsonSafe(bsResponse);

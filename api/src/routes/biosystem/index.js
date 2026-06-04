@@ -9,6 +9,7 @@ const crypto = require('node:crypto')
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
+  const alerts = () => fastify.mongo.db.collection('alerts')
   const alertService = fastify.alertService
   const {
     deleteBlobIfExists,
@@ -96,6 +97,85 @@ async function biosystemRoutes (fastify) {
       ...patch
     })
   }
+
+  fastify.get('/:id/alerts', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'List alerts for a biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+    const biosystem = await systems().findOne({ _id: biosystemId, owner_id }, { projection: { _id: 1 } })
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const { resolved, severity, before, from, to } = request.query || {}
+    let limit = parseInt(request.query?.limit, 10) || 50
+    if (limit > 200) limit = 200
+    if (limit < 1) limit = 1
+
+    const biosystemDevices = await devices()
+      .find({ owner_id, biosystem_id: biosystemId }, { projection: { _id: 1 } })
+      .toArray()
+
+    if (biosystemDevices.length === 0) {
+      return { alerts: [], nextCursor: null }
+    }
+
+    const query = {
+      userId: owner_id,
+      deviceId: { $in: biosystemDevices.map((device) => device._id) }
+    }
+
+    if (severity) query.severity = severity
+
+    if (resolved === 'false' || resolved === false) {
+      query.resolvedAt = null
+    } else if (resolved === 'true' || resolved === true) {
+      query.resolvedAt = { $ne: null }
+    }
+
+    if (from || to) {
+      query.at = {}
+      if (from) query.at.$gte = new Date(from)
+      if (to) query.at.$lte = new Date(to)
+    }
+
+    if (before) {
+      if (!ObjectId.isValid(before)) {
+        return sendError(reply, 400, 'INVALID_CURSOR', 'Invalid before cursor')
+      }
+      query._id = { $lt: new ObjectId(before) }
+    }
+
+    const biosystemAlerts = await alerts()
+      .find(query)
+      .sort({ at: -1, _id: -1 })
+      .limit(limit + 1)
+      .toArray()
+
+    let nextCursor = null
+    if (biosystemAlerts.length > limit) {
+      biosystemAlerts.pop()
+      nextCursor = biosystemAlerts[biosystemAlerts.length - 1]._id.toString()
+    }
+
+    return { alerts: biosystemAlerts, nextCursor }
+  })
 
   fastify.post('/', {
     preHandler: fastify.verifyUserJwt,
