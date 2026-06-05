@@ -154,7 +154,7 @@ export default function PortalDevicesPage() {
   }, [biosystems]);
 
   const filtered = useMemo(() => {
-    return devices.filter((d) => {
+    const filteredDevices = devices.filter((d) => {
       const online = isOnline(d.last_seen_at);
       const unassigned = !d.biosystem_id;
       const rgbEnabled = d?.capabilities?.lighting?.rgbStatus === 'enabled';
@@ -171,6 +171,16 @@ export default function PortalDevicesPage() {
       }
       return true;
     });
+
+    return filteredDevices
+      .map((device, index) => ({ device, index }))
+      .sort((a, b) => {
+        const aOnline = isOnline(a.device.last_seen_at);
+        const bOnline = isOnline(b.device.last_seen_at);
+        if (aOnline === bOnline) return a.index - b.index;
+        return aOnline ? -1 : 1;
+      })
+      .map(({ device }) => device);
   }, [devices, filter, query]);
 
   const onlineCount = devices.filter((d) => isOnline(d.last_seen_at)).length;
