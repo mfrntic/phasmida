@@ -946,7 +946,8 @@ export default function PhysicalDeviceDetailPage() {
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
   const isCameraOnline = isCameraDevice
-    && (capabilityCameraStatus === 'online' || (capabilityCameraStatus == null && online));
+    && online
+    && capabilityCameraStatus !== 'offline';
   const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
   const capabilityCameraOrientation = device?.capabilities?.camera?.orientation;
   const isKnownStreamState = capabilityCameraStreamState === 'running'

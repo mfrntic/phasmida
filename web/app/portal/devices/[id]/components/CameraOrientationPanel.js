@@ -67,8 +67,14 @@ export default function CameraOrientationPanel({
   useEffect(() => {
     const nextOrientation = normalizeOrientation(orientation);
     if (pending) return;
-    setAppliedOrientation(nextOrientation);
-    setDraftRotation(nextOrientation.rotation);
+    const timeoutId = setTimeout(() => {
+      setAppliedOrientation(nextOrientation);
+      setDraftRotation(nextOrientation.rotation);
+    }, 0);
+
+    return () => {
+      clearTimeout(timeoutId);
+    };
   }, [orientation, pending]);
 
   const pollAckStatus = useCallback(async (cmdId) => {
