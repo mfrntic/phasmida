@@ -402,7 +402,18 @@ export default function PortalHomePage() {
   );
 
   const activeAttachedDevices = useMemo(
-    () => (activeBiosystem ? (devicesByBiosystem[activeBiosystem.id] || []) : []),
+    () => {
+      const items = activeBiosystem ? (devicesByBiosystem[activeBiosystem.id] || []) : [];
+      return [...items].sort((a, b) => {
+        const aOnline = isOnline(a?.last_seen_at) ? 0 : 1;
+        const bOnline = isOnline(b?.last_seen_at) ? 0 : 1;
+        if (aOnline !== bOnline) return aOnline - bOnline;
+
+        const aLabel = String(a?.label || a?.device_type || '').toLowerCase();
+        const bLabel = String(b?.label || b?.device_type || '').toLowerCase();
+        return aLabel.localeCompare(bLabel);
+      });
+    },
     [activeBiosystem, devicesByBiosystem]
   );
 
@@ -417,6 +428,13 @@ export default function PortalHomePage() {
     },
     [activeAttachedDevices]
   );
+
+  const shouldShowStreamPanel = useMemo(() => {
+    if (!activeCameraDevice) return false;
+    const isCamera = (activeCameraDevice?.device_type || '').toLowerCase() === 'camera';
+    if (!isCamera) return false;
+    return isOnline(activeCameraDevice.last_seen_at);
+  }, [activeCameraDevice]);
 
   const activeIsOnline = activeAttachedDevices.some((d) => isOnline(d.last_seen_at));
   const activeTargets = useMemo(() => buildTargets(activeBiosystem), [activeBiosystem]);
@@ -607,16 +625,18 @@ export default function PortalHomePage() {
                 </div>
 
                 <div className={styles.colSide}>
-                  <VideoStreamCard
-                    deviceId={activeCameraDevice?.id ?? null}
-                    terrarium={{
-                      label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
-                      species: activeBiosystem?.species || '',
-                    }}
-                    authedFetch={authedFetch}
-                    coreApiBaseUrl={coreApiBaseUrl}
-                    previewMode={forceCameraPreviewMode}
-                  />
+                  {shouldShowStreamPanel ? (
+                    <VideoStreamCard
+                      deviceId={activeCameraDevice?.id ?? null}
+                      terrarium={{
+                        label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
+                        species: activeBiosystem?.species || '',
+                      }}
+                      authedFetch={authedFetch}
+                      coreApiBaseUrl={coreApiBaseUrl}
+                      previewMode={forceCameraPreviewMode}
+                    />
+                  ) : null}
                   <AlertsPanel
                     alerts={alerts}
                     dismissingAlertId={dismissingAlertId}
