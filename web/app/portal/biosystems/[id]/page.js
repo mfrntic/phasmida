@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiActivity, FiArrowLeft, FiThermometer } from 'react-icons/fi';
+import { FiActivity, FiAlertTriangle, FiArrowLeft, FiGitBranch, FiInfo, FiThermometer, FiTrash2 } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -20,6 +21,7 @@ import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
 import AlertsPanel from '../../components/AlertsPanel';
+import PortalModalShell from '../../components/PortalModalShell';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 import { toMetricLabel } from '../../utils/metrics';
 
@@ -231,6 +233,7 @@ function flattenTreeOptions(nodes, options = []) {
 
 export default function BiosystemDetailPage() {
   const params = useParams();
+  const router = useRouter();
   const biosystemId = params?.id;
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -245,6 +248,9 @@ export default function BiosystemDetailPage() {
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
   const [dismissingAlertId, setDismissingAlertId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [bottomStripUiByDevice, setBottomStripUiByDevice] = useState({});
   const {
     biosystem,
@@ -422,6 +428,40 @@ export default function BiosystemDetailPage() {
       setDismissingAlertId(null);
     }
   }, [alerts, authedFetch, coreApiBaseUrl, setAlerts, setError]);
+
+  const openDeleteModal = useCallback(() => {
+    setDeleteError('');
+    setShowDeleteModal(true);
+  }, [setDeleteError, setShowDeleteModal]);
+
+  const closeDeleteModal = useCallback(() => {
+    if (isDeleting) return;
+    setShowDeleteModal(false);
+    setDeleteError('');
+  }, [isDeleting, setDeleteError, setShowDeleteModal]);
+
+  const handleDeleteBiosystem = useCallback(async () => {
+    if (!biosystemId || !coreApiBaseUrl || isDeleting) return;
+
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}`, { method: 'DELETE' });
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        setDeleteError(extractErrorMessage(payload, 'Failed to delete biosystem'));
+        return;
+      }
+
+      setShowDeleteModal(false);
+      router.push('/portal/biosystems');
+    } catch {
+      setDeleteError('Failed to delete biosystem');
+    } finally {
+      setIsDeleting(false);
+    }
+  }, [authedFetch, biosystemId, coreApiBaseUrl, isDeleting, router, setDeleteError, setShowDeleteModal]);
 
   const activeProbeEntries = useMemo(() => {
     return attachedDevices.flatMap((device) => {
@@ -642,9 +682,29 @@ export default function BiosystemDetailPage() {
           )}
         </div>
         <div className={styles.activeChips}>
-          <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(biosystem.id)}`} className={styles.linkChip}>
-            Derive new biosystem
-          </Link>
+          <button
+            type="button"
+            className={styles.iconGhostButton}
+            onClick={() => {
+              router.push(`/portal/biosystems/new?deriveFrom=${encodeURIComponent(biosystem.id)}`);
+            }}
+            aria-label="Derive child biosystem from this one"
+            title="Derive child biosystem from this one"
+          >
+            <FiGitBranch aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.iconGhostButton} ${styles.iconGhostButtonDanger}`}
+            onClick={() => {
+              openDeleteModal();
+            }}
+            disabled={isDeleting}
+            aria-label="Delete biosystem"
+            title="Delete biosystem"
+          >
+            {isDeleting ? '...' : <FiTrash2 aria-hidden="true" />}
+          </button>
           {typeof biosystem.child_count === 'number' && biosystem.child_count > 0 ? (
             <span className={styles.deviceCountBadge}>{biosystem.child_count} derived</span>
           ) : null}
@@ -741,6 +801,72 @@ export default function BiosystemDetailPage() {
         }}
         assignError={assignError}
       />
+
+      <PortalModalShell
+        isOpen={showDeleteModal}
+        onClose={closeDeleteModal}
+        closeDisabled={isDeleting}
+        titleId="delete-biosystem-title"
+        kicker="Danger zone"
+        title="Delete biosystem?"
+        icon={<FiAlertTriangle size={18} aria-hidden="true" />}
+        iconToneClassName="rgbVerifyIconError"
+        modalClassName={styles.deviceConfirmModal}
+        bodyClassName={styles.deviceConfirmModalBody}
+        footer={(
+          <div className={styles.deviceConfirmModalActions}>
+            <button
+              type="button"
+              className={styles.ghostButton}
+              onClick={closeDeleteModal}
+              disabled={isDeleting}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+              onClick={() => {
+                void handleDeleteBiosystem();
+              }}
+              disabled={isDeleting}
+            >
+              <FiTrash2 aria-hidden="true" />
+              <span>{isDeleting ? 'Deleting...' : 'Delete biosystem'}</span>
+            </button>
+          </div>
+        )}
+      >
+        <p className={styles.deviceConfirmModalText} id="delete-biosystem-description">
+          This will permanently delete <strong>{biosystem.label || biosystem.name}</strong> and unassign every device attached to it.
+          The action cannot be undone.
+        </p>
+
+        {biosystem.child_count > 0 ? (
+          <div className={styles.deviceConfirmModalMeta}>
+            <span className={styles.deviceConfirmModalMetaLabel}>Derived biosystems</span>
+            <span className={styles.deviceConfirmModalMetaValue}>
+              {biosystem.child_count} linked biosystem{biosystem.child_count === 1 ? '' : 's'} must be removed first.
+            </span>
+          </div>
+        ) : null}
+
+        <div className={styles.deviceConfirmModalMeta}>
+          <span className={styles.deviceConfirmModalMetaLabel}>What happens next</span>
+          <span className={styles.deviceConfirmModalMetaValue}>
+            Devices are detached from this biosystem, and the biosystem is removed from your portal.
+          </span>
+        </div>
+
+        <div className={styles.deleteBiosystemInfoCallout}>
+          <FiInfo size={16} aria-hidden="true" className={styles.deleteBiosystemInfoIcon} />
+          <p className={styles.deleteBiosystemInfoText}>
+            If you only want to reorganize the setup, use <strong>Derive new biosystem</strong> instead of deleting.
+          </p>
+        </div>
+
+        {deleteError ? <p className={styles.bsError}>{deleteError}</p> : null}
+      </PortalModalShell>
 
     </div>
   );

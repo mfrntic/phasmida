@@ -1710,6 +1710,20 @@
   cursor: not-allowed;
 }
 
+.dangerButton {
+  border-color: rgba(214, 106, 106, 0.32);
+  color: #c65f5f;
+}
+
+.dangerButton:hover:not(:disabled) {
+  border-color: rgba(214, 106, 106, 0.62);
+  background: rgba(214, 106, 106, 0.08);
+}
+
+.dangerButton:disabled {
+  opacity: 0.45;
+}
+
 /* chart card */
 .chartCard {
   border: 1px solid var(--portal-border);
@@ -4311,6 +4325,29 @@
   justify-content: flex-end;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.deleteBiosystemInfoCallout {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(214, 106, 106, 0.2);
+  background: rgba(214, 106, 106, 0.08);
+}
+
+.deleteBiosystemInfoIcon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #e0a45f;
+}
+
+.deleteBiosystemInfoText {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--portal-text);
 }
 
 .rgbActivationCard {

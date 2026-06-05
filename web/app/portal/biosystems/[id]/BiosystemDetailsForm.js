@@ -90,6 +90,7 @@ export default function BiosystemDetailsForm({
   mode = 'edit',
   parentOptions = [],
   lineageBanner = '',
+  showLineageFields = true,
 }) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
@@ -212,9 +213,9 @@ export default function BiosystemDetailsForm({
 
     const payload = {
       label,
-      parent_id: form.parent_id || null,
-      derived_at: form.derived_at || null,
-      derivation_note: form.derivation_note.trim() || null,
+        ...(showLineageFields ? { parent_id: form.parent_id || null } : { parent_id: null }),
+        ...(showLineageFields ? { derived_at: form.derived_at || null } : { derived_at: null }),
+        ...(showLineageFields ? { derivation_note: form.derivation_note.trim() || null } : { derivation_note: null }),
       species: speciesArrayToString(speciesList) || null,
       biosystem_type: form.biosystem_type || null,
       description: form.description.trim() || null,
@@ -341,47 +342,51 @@ export default function BiosystemDetailsForm({
               </div>
             </div>
 
-            {lineageBanner ? <p className={styles.bsHint}>{lineageBanner}</p> : null}
+            {showLineageFields ? (
+              <>
+                {lineageBanner ? <p className={styles.bsHint}>{lineageBanner}</p> : null}
 
-            <div className={styles.bsRow2}>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="bs-parent">Parent biosystem</label>
-                <select
-                  id="bs-parent"
-                  className={styles.bsSelect}
-                  value={form.parent_id || ''}
-                  onChange={(e) => setField('parent_id', e.target.value || null)}
-                >
-                  <option value="">— Root biosystem —</option>
-                  {parentOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div className={styles.bsField}>
-                <label className={styles.bsLabel} htmlFor="bs-derived-at">Derived at</label>
-                <input
-                  id="bs-derived-at"
-                  type="date"
-                  className={styles.bsInput}
-                  value={form.derived_at}
-                  onChange={(e) => setField('derived_at', e.target.value)}
-                />
-              </div>
-            </div>
+                <div className={styles.bsRow2}>
+                  <div className={styles.bsField}>
+                    <label className={styles.bsLabel} htmlFor="bs-parent">Parent biosystem</label>
+                    <select
+                      id="bs-parent"
+                      className={styles.bsSelect}
+                      value={form.parent_id || ''}
+                      onChange={(e) => setField('parent_id', e.target.value || null)}
+                    >
+                      <option value="">— Root biosystem —</option>
+                      {parentOptions.map((option) => (
+                        <option key={option.id} value={option.id}>{option.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className={styles.bsField}>
+                    <label className={styles.bsLabel} htmlFor="bs-derived-at">Derived at</label>
+                    <input
+                      id="bs-derived-at"
+                      type="date"
+                      className={styles.bsInput}
+                      value={form.derived_at}
+                      onChange={(e) => setField('derived_at', e.target.value)}
+                    />
+                  </div>
+                </div>
 
-            <div className={styles.bsField}>
-              <label className={styles.bsLabel} htmlFor="bs-derivation-note">Derivation note</label>
-              <textarea
-                id="bs-derivation-note"
-                className={styles.bsTextarea}
-                value={form.derivation_note}
-                onChange={(e) => setField('derivation_note', e.target.value)}
-                maxLength={500}
-                rows={2}
-                placeholder="Optional note about split/propagation"
-              />
-            </div>
+                <div className={styles.bsField}>
+                  <label className={styles.bsLabel} htmlFor="bs-derivation-note">Derivation note</label>
+                  <textarea
+                    id="bs-derivation-note"
+                    className={styles.bsTextarea}
+                    value={form.derivation_note}
+                    onChange={(e) => setField('derivation_note', e.target.value)}
+                    maxLength={500}
+                    rows={2}
+                    placeholder="Optional note about split/propagation"
+                  />
+                </div>
+              </>
+            ) : null}
 
             <div className={styles.bsField}>
               <label className={styles.bsLabel}>Species</label>
