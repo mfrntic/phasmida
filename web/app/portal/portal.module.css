@@ -5054,11 +5054,41 @@
 }
 
 .biosystemTileDraggableWrap {
+  position: relative;
   border-radius: 20px;
 }
 
 .biosystemTileDraggableWrapEnabled {
   cursor: grab;
+}
+
+.biosystemTileDraggableWrapEnabled * {
+  cursor: grab;
+}
+
+.biosystemTileDraggableWrapEnabled:active {
+  cursor: grabbing;
+}
+
+.biosystemTileDraggableWrapEnabled:active * {
+  cursor: grabbing;
+}
+
+.biosystemTileDragHandle {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 4;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(8, 14, 10, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  pointer-events: none;
 }
 
 .biosystemTileDragging {

@@ -122,7 +122,7 @@ test('POST/GET /biosystem creates and lists user biosystems', async () => {
   assert.equal(items[0].order_index, 0)
 })
 
-test('GET /biosystem returns oldest-first fallback and PATCH order_index reorders list', async () => {
+test('GET /biosystem returns oldest-first fallback and POST /biosystem/reorder reorders list', async () => {
   await createVerifiedUser('biosystem-order-owner@example.com', 'user')
   const userToken = await loginAs('biosystem-order-owner@example.com')
 
@@ -169,32 +169,20 @@ test('GET /biosystem returns oldest-first fallback and PATCH order_index reorder
     ['Order A', 'Order B', 'Order C']
   )
 
-  const setThirdFirst = await app.inject({
-    method: 'PATCH',
-    url: `/biosystem/${thirdCreated.id}`,
+  const reorder = await app.inject({
+    method: 'POST',
+    url: '/biosystem/reorder',
     headers: { authorization: `Bearer ${userToken}` },
-    payload: { order_index: 0 }
+    payload: {
+      items: [
+        { id: thirdCreated.id, order_index: 0 },
+        { id: firstCreated.id, order_index: 1 },
+        { id: secondCreated.id, order_index: 2 }
+      ]
+    }
   })
-  assert.equal(setThirdFirst.statusCode, 200)
-  assert.equal(setThirdFirst.json().order_index, 0)
-
-  const setFirstSecond = await app.inject({
-    method: 'PATCH',
-    url: `/biosystem/${firstCreated.id}`,
-    headers: { authorization: `Bearer ${userToken}` },
-    payload: { order_index: 1 }
-  })
-  assert.equal(setFirstSecond.statusCode, 200)
-  assert.equal(setFirstSecond.json().order_index, 1)
-
-  const setSecondThird = await app.inject({
-    method: 'PATCH',
-    url: `/biosystem/${secondCreated.id}`,
-    headers: { authorization: `Bearer ${userToken}` },
-    payload: { order_index: 2 }
-  })
-  assert.equal(setSecondThird.statusCode, 200)
-  assert.equal(setSecondThird.json().order_index, 2)
+  assert.equal(reorder.statusCode, 200)
+  assert.equal(reorder.json().updated, 3)
 
   const afterReorder = await app.inject({
     method: 'GET',

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { FiGrid, FiList, FiSearch } from 'react-icons/fi';
+import { FiGrid, FiList, FiMove, FiSearch } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -131,18 +131,22 @@ export default function BiosystemsPage() {
     reorderInFlightRef.current = true;
 
     try {
-      await Promise.all(changedItems.map(async (item) => {
-        const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${item.id}`, {
-          method: 'PATCH',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ order_index: item.order_index }),
-        });
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/reorder`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          items: changedItems.map((item) => ({
+            id: item.id,
+            order_index: item.order_index,
+          })),
+        }),
+      });
 
-        if (!response.ok) {
-          const payload = await parseJsonSafe(response);
-          throw new Error(extractErrorMessage(payload, 'Failed to save biosystem order'));
-        }
-      }));
+      if (!response.ok) {
+        const payload = await parseJsonSafe(response);
+        throw new Error(extractErrorMessage(payload, 'Failed to save biosystem order'));
+      }
+
       setError('');
     } catch (saveError) {
       setBiosystems(previousItems);
@@ -540,6 +544,11 @@ export default function BiosystemsPage() {
                 onDrop={handleDrop(bs.id)}
                 onDragEnd={resetDragState}
               >
+                {canReorder ? (
+                  <span className={styles.biosystemTileDragHandle} aria-hidden="true">
+                    <FiMove />
+                  </span>
+                ) : null}
                 <BiosystemTile biosystem={bs} tileIndex={index} gridDensity={gridDensity} />
               </div>
             );

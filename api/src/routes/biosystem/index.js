@@ -344,6 +344,101 @@ async function biosystemRoutes (fastify) {
     }))
   })
 
+  fastify.post('/reorder', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Reorder biosystems',
+      security: [{ bearerUserAuth: [] }],
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['items'],
+        properties: {
+          items: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['id', 'order_index'],
+              properties: {
+                id: { type: 'string' },
+                order_index: { type: 'integer', minimum: 0 }
+              }
+            }
+          }
+        }
+      },
+      response: {
+        200: {
+          description: 'Biosystem order updated.',
+          type: 'object',
+          properties: {
+            updated: { type: 'integer', minimum: 0 },
+            updated_at: { type: 'string', format: 'date-time' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const owner_id = request.authUser._id
+    const items = Array.isArray(request.body?.items) ? request.body.items : []
+    if (items.length === 0) {
+      return sendError(reply, 400, 'EMPTY_UPDATE', 'Provide at least one biosystem to reorder')
+    }
+
+    const seen = new Set()
+    const normalizedItems = []
+    for (const item of items) {
+      if (!ObjectId.isValid(item.id)) {
+        return sendError(reply, 400, 'INVALID_BIOSYSTEM_ID', 'Invalid biosystem id')
+      }
+      const key = String(item.id)
+      if (seen.has(key)) {
+        return sendError(reply, 400, 'DUPLICATE_BIOSYSTEM_ID', 'Duplicate biosystem id in reorder payload')
+      }
+      seen.add(key)
+      normalizedItems.push({ _id: new ObjectId(key), id: key, order_index: normalizeOrderIndex(item.order_index) })
+    }
+
+    const existingCount = await systems().countDocuments({
+      owner_id,
+      _id: { $in: normalizedItems.map((item) => item._id) }
+    })
+    if (existingCount !== normalizedItems.length) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'One or more biosystems were not found')
+    }
+
+    const now = new Date()
+    await systems().bulkWrite(
+      normalizedItems.map((item) => ({
+        updateOne: {
+          filter: { _id: item._id, owner_id },
+          update: {
+            $set: {
+              order_index: item.order_index,
+              updated_at: now
+            }
+          }
+        }
+      })),
+      { ordered: false }
+    )
+
+    normalizedItems.forEach((item) => {
+      broadcastBiosystemUpdate(owner_id, item.id, {
+        order_index: item.order_index,
+        updated_at: now
+      })
+    })
+
+    return {
+      updated: normalizedItems.length,
+      updated_at: now
+    }
+  })
+
   fastify.get('/:id', {
     preHandler: fastify.verifyUserJwt,
     schema: {
