@@ -539,6 +539,9 @@ async function deviceRoutes (fastify) {
           properties: {
             deviceId: { type: 'string' },
             brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX },
+            clockMode: { type: 'string' },
+            timezonePosix: { type: 'string', nullable: true },
+            timezoneUpdatedAt: { type: 'string', nullable: true },
             range: {
               type: 'object',
               properties: {
@@ -559,6 +562,11 @@ async function deviceRoutes (fastify) {
     return {
       deviceId: device._id,
       brightnessMultiplier: lighting.brightnessMultiplier,
+      clockMode: lighting.clockMode,
+      timezonePosix: lighting.timezonePosix,
+      timezoneUpdatedAt: lighting.timezoneUpdatedAt
+        ? new Date(lighting.timezoneUpdatedAt).toISOString()
+        : null,
       range: {
         min: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN,
         max: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX,

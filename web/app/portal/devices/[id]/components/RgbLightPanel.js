@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiInfo, FiPlus, FiTrash2, FiX } from 'react-icons/fi';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import Spinner from '../../../components/Spinner';
+import { mapPosixToIana } from '../../../../../lib/timezone-mapping';
 import styles from './RgbLightPanel.module.css';
 
 const ALL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -128,6 +129,15 @@ async function buildDefaultSlotBodyFromScene({ sceneId, authedFetch, coreApiBase
 function safeTimezone(timezone) {
   return typeof timezone === 'string' && timezone.trim().length > 0 ? timezone.trim() : 'UTC';
 }
+
+function resolvePreferredBrowserTimezone() {
+  const browserTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (typeof browserTimezone === 'string' && browserTimezone.trim().length > 0) {
+    return browserTimezone.trim();
+  }
+  return 'UTC';
+}
+
 
 function clampChannel(value) {
   return Math.max(0, Math.min(255, Math.round(value)));
@@ -304,17 +314,20 @@ function getSlotNowInTimezone(now, timezone) {
       timeZone: tz,
       hour: '2-digit',
       minute: '2-digit',
+      second: '2-digit',
       hourCycle: 'h23',
     }).formatToParts(now);
     const hour = timeParts.find((part) => part.type === 'hour')?.value ?? '00';
     const minute = timeParts.find((part) => part.type === 'minute')?.value ?? '00';
+    const second = timeParts.find((part) => part.type === 'second')?.value ?? '00';
     const day = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: tz }).format(now).toLowerCase();
-    const nowTime = `${hour}:${minute}`;
+    const nowTime = `${hour}:${minute}:${second}`;
+    const nowTimeHm = `${hour}:${minute}`;
 
     return {
       nowTime,
       day,
-      minuteOfDay: minuteFromHhMm(nowTime),
+      minuteOfDay: minuteFromHhMm(nowTimeHm),
       timezone: tz,
     };
   };
@@ -322,7 +335,7 @@ function getSlotNowInTimezone(now, timezone) {
   try {
     return tryBuild(requestedTimezone);
   } catch {
-    return tryBuild('UTC');
+    return tryBuild(resolvePreferredBrowserTimezone());
   }
 }
 
@@ -535,14 +548,17 @@ export default function RgbLightPanel({
   deviceId,
   authedFetch,
   coreApiBaseUrl,
-  clockMode = 'utc',
-  clockNeedsSync = false,
 }) {
   const [scenes, setScenes] = useState([]);
   const [isScenesLoading, setIsScenesLoading] = useState(false);
   const [compiledBySceneId, setCompiledBySceneId] = useState({});
   const [compiledError, setCompiledError] = useState('');
   const [clockTick, setClockTick] = useState(() => Date.now());
+
+  // Device clock/timezone state, sourced directly from the lighting settings API.
+  // The device's POSIX timezone is mapped to an IANA name for Intl-based display.
+  const [deviceTimezoneIana, setDeviceTimezoneIana] = useState('');
+  const [clockNeedsSync, setClockNeedsSync] = useState(false);
 
   const [isActive, setIsActive] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
@@ -600,6 +616,14 @@ export default function RgbLightPanel({
           if (Number.isFinite(serverMultiplier)) {
             setBrightnessMultiplier(serverMultiplier);
           }
+
+          // Derive the clock display timezone directly from the device's stored settings.
+          const serverPosixTz = typeof lightingPayload?.timezonePosix === 'string'
+            ? lightingPayload.timezonePosix.trim()
+            : '';
+          const isTzInitialized = serverPosixTz.length > 0 || Boolean(lightingPayload?.timezoneUpdatedAt);
+          setDeviceTimezoneIana(mapPosixToIana(serverPosixTz));
+          setClockNeedsSync(!isTzInitialized);
 
           const serverRange = lightingPayload?.range;
           if (serverRange && Number.isFinite(Number(serverRange.min)) && Number.isFinite(Number(serverRange.max))) {
@@ -1058,8 +1082,25 @@ export default function RgbLightPanel({
       const currentColor = hasTimeline && !isCompiledPending
         ? (colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) || TIMELINE_FALLBACK_COLOR)
         : TIMELINE_FALLBACK_COLOR;
-      const currentTime = formatClockTime(now, clockMode);
-      const showUtcSuffix = clockMode === 'utc';
+      // Clock display: always show the device's LOCAL time. Preferred timezone is the device's
+      // own IANA zone (mapped from its stored POSIX string, e.g. 'Europe/Zagreb'); if the device
+      // has no timezone configured yet, fall back to the browser's local timezone. UTC is never shown.
+      const effectiveIana = deviceTimezoneIana || resolvePreferredBrowserTimezone();
+      const currentTime = (() => {
+        try {
+          const parts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: effectiveIana,
+            hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+          }).formatToParts(now);
+          const h = parts.find((p) => p.type === 'hour')?.value;
+          const m = parts.find((p) => p.type === 'minute')?.value;
+          const s = parts.find((p) => p.type === 'second')?.value;
+          if (h && m && s) return `${h}:${m}:${s}`;
+        } catch { /* fall through to browser-local Date methods */ }
+        return formatClockTime(now, 'local');
+      })();
+      const showUtcSuffix = false;
+      const displayTimezone = effectiveIana || 'local';
 
       return {
         slotId: slot.slotId,
@@ -1068,7 +1109,7 @@ export default function RgbLightPanel({
         enabled: slot?.enabled !== false,
         activeNow,
         slotActiveNow,
-        timezone: zoneNow.timezone,
+        timezone: displayTimezone,
         markerPercent,
         gradient: displayGradient,
         currentColor,
@@ -1081,7 +1122,7 @@ export default function RgbLightPanel({
         markerOutOfSchedule,
       };
     });
-  }, [clockMode, clockNeedsSync, clockTick, compiledBySceneId, isActive, scheduleSlots, scenes]);
+  }, [clockNeedsSync, clockTick, compiledBySceneId, deviceTimezoneIana, isActive, scheduleSlots, scenes]);
 
   return (
     <>

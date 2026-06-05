@@ -237,11 +237,6 @@ export default function PhysicalDeviceDetailPage() {
   const timezoneUpdatedAt = device?.capabilities?.lighting?.timezoneUpdatedAt;
   const isTimezoneInitialized = confirmedPosixTz.length > 0 || Boolean(timezoneUpdatedAt);
 
-  const requestedClockMode = device?.capabilities?.lighting?.clockMode;
-  const deviceClockMode = isTimezoneInitialized
-    ? (requestedClockMode === 'utc' ? 'utc' : 'local')
-    : 'local';
-
   const handleTimezoneConfirmed = useCallback((posixTz) => {
     const normalized = typeof posixTz === 'string' ? posixTz.trim() : '';
     setDevice((prev) => {
@@ -1147,8 +1142,6 @@ export default function PhysicalDeviceDetailPage() {
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
-          clockMode={deviceClockMode}
-          clockNeedsSync={!isTimezoneInitialized}
           bottomStripActive={bottomStripActive}
           bottomStripColor={bottomStripColor}
           isBottomStripMutating={isBottomStripMutating}

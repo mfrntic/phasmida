@@ -132,12 +132,27 @@ const IANA_TO_POSIX_MAP = {
 export const SUPPORTED_LOCAL_TIMEZONES = Object.freeze(Object.keys(IANA_TO_POSIX_MAP));
 export const DEFAULT_LOCAL_TIMEZONE = 'Europe/Zagreb';
 export const DEFAULT_LOCAL_POSIX = POSIX_TIMEZONES.CET_CEST;
+const POSIX_TO_IANA_MAP = Object.freeze(
+  Object.entries(IANA_TO_POSIX_MAP).reduce((acc, [iana, posix]) => {
+    if (!acc[posix]) {
+      acc[posix] = iana;
+    }
+    return acc;
+  }, {})
+);
 
 export function mapIanaToPosix(ianaTimezone) {
   if (typeof ianaTimezone !== 'string') return '';
   const normalized = ianaTimezone.trim();
   if (!normalized) return '';
   return IANA_TO_POSIX_MAP[normalized] || '';
+}
+
+export function mapPosixToIana(posixTimezone) {
+  if (typeof posixTimezone !== 'string') return '';
+  const normalized = posixTimezone.trim();
+  if (!normalized) return '';
+  return POSIX_TO_IANA_MAP[normalized] || '';
 }
 
 export function resolvePreferredLocalTimezone() {

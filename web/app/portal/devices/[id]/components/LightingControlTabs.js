@@ -12,8 +12,6 @@ export default function LightingControlTabs({
   deviceId,
   authedFetch,
   coreApiBaseUrl,
-  clockMode,
-  clockNeedsSync,
   bottomStripActive,
   bottomStripColor,
   isBottomStripMutating,
@@ -61,8 +59,6 @@ export default function LightingControlTabs({
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
-          clockMode={clockMode}
-          clockNeedsSync={clockNeedsSync}
         />
       ) : (
         <BottomStripCard
