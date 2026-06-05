@@ -10,8 +10,9 @@ import styles from './BiosystemHeroBanner.module.css';
 import 'react-easy-crop/react-easy-crop.css';
 
 const BANNER_ASPECT = 16 / 5;
-const OUTPUT_WIDTH = 1600;
+const OUTPUT_WIDTH = 1280;
 const OUTPUT_HEIGHT = Math.round(OUTPUT_WIDTH / BANNER_ASPECT);
+const OUTPUT_QUALITY = 0.86;
 
 function createImage(src) {
   return new Promise((resolve, reject) => {
@@ -50,7 +51,7 @@ async function getCroppedImageBlob(imageSrc, pixelCrop) {
   );
 
   const blob = await new Promise((resolve) => {
-    canvas.toBlob(resolve, 'image/jpeg', 0.92);
+    canvas.toBlob(resolve, 'image/jpeg', OUTPUT_QUALITY);
   });
 
   if (!blob) {
