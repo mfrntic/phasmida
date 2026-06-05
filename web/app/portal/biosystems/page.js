@@ -33,11 +33,16 @@ async function parseJsonSafe(response) {
 }
 
 function normalizeBiosystem(raw) {
+  const orderIndex = Number.isInteger(raw.order_index) && raw.order_index >= 0
+    ? raw.order_index
+    : null;
+
   return {
     ...raw,
     label: raw.label || raw.name || 'Untitled',
     targets: Array.isArray(raw.targets) ? raw.targets : [],
     device_count: typeof raw.device_count === 'number' ? raw.device_count : 0,
+    order_index: orderIndex,
   };
 }
 
@@ -47,6 +52,42 @@ function pickLatestIso(a, b) {
   const ta = new Date(a).getTime();
   const tb = new Date(b).getTime();
   return ta >= tb ? a : b;
+}
+
+function createdAtMs(value) {
+  const ts = value ? new Date(value).getTime() : Number.NaN;
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+function compareBiosystemOrder(a, b) {
+  const ai = Number.isInteger(a.order_index) && a.order_index >= 0 ? a.order_index : null;
+  const bi = Number.isInteger(b.order_index) && b.order_index >= 0 ? b.order_index : null;
+
+  if (ai != null && bi != null) {
+    if (ai !== bi) return ai - bi;
+    return createdAtMs(a.created_at) - createdAtMs(b.created_at);
+  }
+  if (ai != null) return -1;
+  if (bi != null) return 1;
+  return createdAtMs(a.created_at) - createdAtMs(b.created_at);
+}
+
+function moveById(list, sourceId, targetId) {
+  const sourceIndex = list.findIndex((item) => item.id === sourceId);
+  const targetIndex = list.findIndex((item) => item.id === targetId);
+  if (sourceIndex < 0 || targetIndex < 0 || sourceIndex === targetIndex) return null;
+
+  const next = [...list];
+  const [moved] = next.splice(sourceIndex, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
+}
+
+function withSequentialOrder(list) {
+  return list.map((item, index) => ({
+    ...item,
+    order_index: index,
+  }));
 }
 
 export default function BiosystemsPage() {
@@ -65,8 +106,52 @@ export default function BiosystemsPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [draggingId, setDraggingId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
   const inFlightRef = useRef(false);
+  const reorderInFlightRef = useRef(false);
   const { gridDensity, setGridDensity } = useBiosystemGridDensity();
+
+  const saveOrder = useCallback(async (nextItems, previousItems) => {
+    if (!coreApiBaseUrl) return;
+
+    const previousOrderMap = new Map(
+      previousItems.map((item) => [item.id, Number.isInteger(item.order_index) ? item.order_index : null])
+    );
+
+    const changedItems = nextItems.filter((item) => {
+      const before = previousOrderMap.get(item.id) ?? null;
+      return before !== item.order_index;
+    });
+
+    if (changedItems.length === 0) return;
+
+    setIsSavingOrder(true);
+    reorderInFlightRef.current = true;
+
+    try {
+      await Promise.all(changedItems.map(async (item) => {
+        const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${item.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ order_index: item.order_index }),
+        });
+
+        if (!response.ok) {
+          const payload = await parseJsonSafe(response);
+          throw new Error(extractErrorMessage(payload, 'Failed to save biosystem order'));
+        }
+      }));
+      setError('');
+    } catch (saveError) {
+      setBiosystems(previousItems);
+      setError(saveError instanceof Error ? saveError.message : 'Failed to save biosystem order');
+    } finally {
+      setIsSavingOrder(false);
+      reorderInFlightRef.current = false;
+    }
+  }, [authedFetch, coreApiBaseUrl]);
 
   const loadData = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -88,7 +173,10 @@ export default function BiosystemsPage() {
       }
 
       const allDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
-      setBiosystems(Array.isArray(bsPayload) ? bsPayload.map(normalizeBiosystem) : []);
+      const normalizedBiosystems = Array.isArray(bsPayload)
+        ? bsPayload.map(normalizeBiosystem).sort(compareBiosystemOrder)
+        : [];
+      setBiosystems(normalizedBiosystems);
       setDevices(allDevices);
 
       // Fetch probes for every device that belongs to a biosystem
@@ -202,6 +290,7 @@ export default function BiosystemsPage() {
   // WebSocket for real-time updates
   const handleWsMessage = useCallback((message) => {
     if (!message || !message.type) return;
+    if (reorderInFlightRef.current) return;
     // For biosystems page, refresh if biosystem/device changed
     if (['biosystem_updated', 'device_updated'].includes(message.type)) {
       void loadData();
@@ -229,6 +318,7 @@ export default function BiosystemsPage() {
     label: 'portal-biosystems',
     run: useCallback(async () => {
       try {
+        if (reorderInFlightRef.current) return;
         await loadData();
       } finally {
         // no-op
@@ -271,6 +361,51 @@ export default function BiosystemsPage() {
   }, [biosystemsWithStatus, filter, query]);
 
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
+  const canReorder = view === 'grid' && filter === 'all' && !query.trim();
+
+  const handleDragStart = useCallback((biosystemId) => (event) => {
+    if (!canReorder || isSavingOrder) return;
+    setDraggingId(biosystemId);
+    setDragOverId(null);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', biosystemId);
+  }, [canReorder, isSavingOrder]);
+
+  const handleDragOver = useCallback((biosystemId) => (event) => {
+    if (!canReorder || isSavingOrder) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    if (biosystemId !== draggingId) setDragOverId(biosystemId);
+  }, [canReorder, draggingId, isSavingOrder]);
+
+  const resetDragState = useCallback(() => {
+    setDraggingId(null);
+    setDragOverId(null);
+  }, []);
+
+  const handleDrop = useCallback((targetId) => async (event) => {
+    if (!canReorder || isSavingOrder) return;
+    event.preventDefault();
+
+    const sourceId = draggingId || event.dataTransfer.getData('text/plain');
+    if (!sourceId || sourceId === targetId) {
+      resetDragState();
+      return;
+    }
+
+    const previousItems = biosystems;
+    const moved = moveById(previousItems, sourceId, targetId);
+    if (!moved) {
+      resetDragState();
+      return;
+    }
+
+    const nextItems = withSequentialOrder(moved);
+    setBiosystems(nextItems);
+    resetDragState();
+    await saveOrder(nextItems, previousItems);
+  }, [biosystems, canReorder, draggingId, isSavingOrder, resetDragState, saveOrder]);
+
   const biosystemTilesClassName = [
     styles.biosystemTiles,
     gridDensity === '1' ? styles.biosystemTilesSingleColumn : styles.biosystemTilesTwoColumn,
@@ -368,6 +503,16 @@ export default function BiosystemsPage() {
         </div>
       </div>
 
+      {canReorder ? (
+        <p className={styles.biosystemOrderHint}>
+          {isSavingOrder ? 'Saving order…' : 'Drag and drop biosystem cards to set dashboard order.'}
+        </p>
+      ) : null}
+
+      {!canReorder ? (
+        <p className={styles.biosystemOrderHintMuted}>Clear filters and search to reorder biosystems.</p>
+      ) : null}
+
       {error ? <p className={styles.message}>{error}</p> : null}
 
       {isLoading ? (
@@ -376,9 +521,29 @@ export default function BiosystemsPage() {
         <p className={styles.message}>No biosystems match your filters.</p>
       ) : view === 'grid' ? (
         <div className={biosystemTilesClassName}>
-          {filtered.map((bs, index) => (
-            <BiosystemTile key={bs.id} biosystem={bs} tileIndex={index} gridDensity={gridDensity} />
-          ))}
+          {filtered.map((bs, index) => {
+            const isDragging = draggingId === bs.id;
+            const isDropTarget = dragOverId === bs.id;
+
+            return (
+              <div
+                key={bs.id}
+                className={[
+                  styles.biosystemTileDraggableWrap,
+                  canReorder ? styles.biosystemTileDraggableWrapEnabled : '',
+                  isDragging ? styles.biosystemTileDragging : '',
+                  isDropTarget ? styles.biosystemTileDropTarget : '',
+                ].join(' ').trim()}
+                draggable={canReorder && !isSavingOrder}
+                onDragStart={handleDragStart(bs.id)}
+                onDragOver={handleDragOver(bs.id)}
+                onDrop={handleDrop(bs.id)}
+                onDragEnd={resetDragState}
+              >
+                <BiosystemTile biosystem={bs} tileIndex={index} gridDensity={gridDensity} />
+              </div>
+            );
+          })}
         </div>
       ) : (
         <BiosystemTable biosystems={filtered} />

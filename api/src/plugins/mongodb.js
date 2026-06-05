@@ -269,6 +269,7 @@ async function ensureCollections (db, log) {
 
   await ensureCollection(db, log, 'bioactive_systems')
   await db.collection('bioactive_systems').createIndex({ owner_id: 1, updated_at: -1 })
+  await db.collection('bioactive_systems').createIndex({ owner_id: 1, order_index: 1, created_at: 1 })
 
   await ensureCollection(db, log, 'alert_rules')
   await db.collection('alert_rules').createIndex({ userId: 1 })

@@ -119,6 +119,97 @@ test('POST/GET /biosystem creates and lists user biosystems', async () => {
   const humidityTarget = items[0].targets.find(t => t.metric === 'humidity')
   assert.equal(humidityTarget.max, 80)
   assert.equal(items[0].device_count, 0)
+  assert.equal(items[0].order_index, 0)
+})
+
+test('GET /biosystem returns oldest-first fallback and PATCH order_index reorders list', async () => {
+  await createVerifiedUser('biosystem-order-owner@example.com', 'user')
+  const userToken = await loginAs('biosystem-order-owner@example.com')
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Order A' }
+  })
+  assert.equal(first.statusCode, 201)
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Order B' }
+  })
+  assert.equal(second.statusCode, 201)
+
+  const third = await app.inject({
+    method: 'POST',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { label: 'Order C' }
+  })
+  assert.equal(third.statusCode, 201)
+
+  const firstCreated = first.json()
+  const secondCreated = second.json()
+  const thirdCreated = third.json()
+
+  assert.equal(firstCreated.order_index, 0)
+  assert.equal(secondCreated.order_index, 1)
+  assert.equal(thirdCreated.order_index, 2)
+
+  const beforeReorder = await app.inject({
+    method: 'GET',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(beforeReorder.statusCode, 200)
+  assert.deepEqual(
+    beforeReorder.json().map((item) => item.label),
+    ['Order A', 'Order B', 'Order C']
+  )
+
+  const setThirdFirst = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${thirdCreated.id}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { order_index: 0 }
+  })
+  assert.equal(setThirdFirst.statusCode, 200)
+  assert.equal(setThirdFirst.json().order_index, 0)
+
+  const setFirstSecond = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${firstCreated.id}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { order_index: 1 }
+  })
+  assert.equal(setFirstSecond.statusCode, 200)
+  assert.equal(setFirstSecond.json().order_index, 1)
+
+  const setSecondThird = await app.inject({
+    method: 'PATCH',
+    url: `/biosystem/${secondCreated.id}`,
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { order_index: 2 }
+  })
+  assert.equal(setSecondThird.statusCode, 200)
+  assert.equal(setSecondThird.json().order_index, 2)
+
+  const afterReorder = await app.inject({
+    method: 'GET',
+    url: '/biosystem',
+    headers: { authorization: `Bearer ${userToken}` }
+  })
+  assert.equal(afterReorder.statusCode, 200)
+  assert.deepEqual(
+    afterReorder.json().map((item) => item.label),
+    ['Order C', 'Order A', 'Order B']
+  )
+  assert.deepEqual(
+    afterReorder.json().map((item) => item.order_index),
+    [0, 1, 2]
+  )
 })
 
 test('POST /biosystem validates targets shape', async () => {

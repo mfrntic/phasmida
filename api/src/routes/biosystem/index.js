@@ -98,6 +98,39 @@ async function biosystemRoutes (fastify) {
     })
   }
 
+  function normalizeOrderIndex (value) {
+    return Number.isInteger(value) && value >= 0 ? value : null
+  }
+
+  function toTimestamp (value) {
+    const ts = value ? new Date(value).getTime() : Number.NaN
+    return Number.isFinite(ts) ? ts : 0
+  }
+
+  function compareBiosystemOrder (a, b) {
+    const ai = normalizeOrderIndex(a.order_index)
+    const bi = normalizeOrderIndex(b.order_index)
+
+    if (ai != null && bi != null) {
+      if (ai !== bi) return ai - bi
+      return toTimestamp(a.created_at) - toTimestamp(b.created_at)
+    }
+    if (ai != null) return -1
+    if (bi != null) return 1
+    return toTimestamp(a.created_at) - toTimestamp(b.created_at)
+  }
+
+  async function getNextOrderIndex (owner_id) {
+    const top = await systems()
+      .find({ owner_id, order_index: { $type: 'number' } }, { projection: { order_index: 1 } })
+      .sort({ order_index: -1 })
+      .limit(1)
+      .next()
+
+    const currentMax = normalizeOrderIndex(top?.order_index)
+    return currentMax == null ? 0 : currentMax + 1
+  }
+
   fastify.get('/:id/alerts', {
     preHandler: fastify.verifyUserJwt,
     schema: {
@@ -231,6 +264,7 @@ async function biosystemRoutes (fastify) {
     } = request.body
 
     const resolvedLabel = label ?? name
+    const nextOrderIndex = await getNextOrderIndex(owner_id)
 
     const doc = {
       owner_id,
@@ -239,6 +273,7 @@ async function biosystemRoutes (fastify) {
       targets,
       biosystem_type,
       description,
+      order_index: nextOrderIndex,
       created_at: now,
       updated_at: now
     }
@@ -251,6 +286,7 @@ async function biosystemRoutes (fastify) {
 
     broadcastBiosystemUpdate(owner_id, result.insertedId, {
       label: resolvedLabel,
+      order_index: nextOrderIndex,
       updated_at: now
     })
 
@@ -264,6 +300,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type,
       description,
       hero_image_url: null,
+      order_index: nextOrderIndex,
       created_at: now,
       updated_at: now
     }
@@ -286,7 +323,8 @@ async function biosystemRoutes (fastify) {
   }, async (request, reply) => {
     const owner_id = request.authUser._id
 
-    const docs = await systems().find({ owner_id }).sort({ updated_at: -1 }).toArray()
+    const docs = await systems().find({ owner_id }).sort({ created_at: 1 }).toArray()
+    docs.sort(compareBiosystemOrder)
     const biosystemIds = docs.map(d => d._id)
     const counts = await deviceCountsByBiosystem(devices(), owner_id, biosystemIds)
 
@@ -299,6 +337,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: d.biosystem_type ?? null,
       description: d.description ?? null,
       hero_image_url: d.hero_image_url ?? null,
+      order_index: normalizeOrderIndex(d.order_index),
       device_count: counts.get(String(d._id)) ?? 0,
       created_at: d.created_at,
       updated_at: d.updated_at
@@ -348,6 +387,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: biosystem.biosystem_type ?? null,
       description: biosystem.description ?? null,
       hero_image_url: biosystem.hero_image_url ?? null,
+      order_index: normalizeOrderIndex(biosystem.order_index),
       device_count,
       created_at: biosystem.created_at,
       updated_at: biosystem.updated_at
@@ -392,7 +432,8 @@ async function biosystemRoutes (fastify) {
             }
           },
           biosystem_type: { type: 'string', minLength: 1, maxLength: 80, nullable: true },
-          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true }
+          description: { type: 'string', minLength: 1, maxLength: 500, nullable: true },
+          order_index: { type: 'integer', nullable: true, minimum: 0 }
         }
       },
       response: {
@@ -427,6 +468,9 @@ async function biosystemRoutes (fastify) {
     if (Object.prototype.hasOwnProperty.call(request.body, 'description')) {
       updates.description = request.body.description
     }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'order_index')) {
+      updates.order_index = normalizeOrderIndex(request.body.order_index)
+    }
 
     if (Object.keys(updates).length === 0) {
       return sendError(reply, 400, 'EMPTY_UPDATE', 'Provide at least one field to update')
@@ -450,6 +494,7 @@ async function biosystemRoutes (fastify) {
 
     broadcastBiosystemUpdate(owner_id, result._id, {
       label: result.label ?? result.name,
+      order_index: normalizeOrderIndex(result.order_index),
       updated_at: result.updated_at
     })
 
@@ -462,6 +507,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: result.biosystem_type ?? null,
       description: result.description ?? null,
       hero_image_url: result.hero_image_url ?? null,
+      order_index: normalizeOrderIndex(result.order_index),
       created_at: result.created_at,
       updated_at: result.updated_at
     }
