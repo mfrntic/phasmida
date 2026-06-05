@@ -26,6 +26,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
   const [allDevices, setAllDevices] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
+  const [lineageTree, setLineageTree] = useState([]);
   const [wsConnected, setWsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -40,15 +41,17 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
 
     try {
       const encodedBiosystemId = encodeURIComponent(String(biosystemId));
-      const [bsResponse, devResponse, alertsResponse] = await Promise.all([
+      const [bsResponse, devResponse, alertsResponse, treeResponse] = await Promise.all([
         authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}`),
         authedFetch(`${coreApiBaseUrl}/devices/`),
         authedFetch(`${coreApiBaseUrl}/biosystem/${encodedBiosystemId}/alerts?resolved=false&limit=200`),
+        authedFetch(`${coreApiBaseUrl}/biosystem/tree`),
       ]);
 
       const bsPayload = await parseJsonSafe(bsResponse);
       const devPayload = await parseJsonSafe(devResponse);
       const alertsPayload = await parseJsonSafe(alertsResponse);
+      const treePayload = await parseJsonSafe(treeResponse);
 
       if (!bsResponse.ok) {
         setBiosystem(null);
@@ -57,6 +60,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
       }
 
       setBiosystem(bsPayload);
+      setLineageTree(treeResponse.ok && Array.isArray(treePayload) ? treePayload : []);
       const nextAllDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
       setAllDevices(nextAllDevices);
       const nextAttachedDevices = nextAllDevices.filter((device) => device.biosystem_id === biosystemId);
@@ -283,6 +287,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
     alerts,
     setAlerts,
     latestByDevice,
+    lineageTree,
     wsConnected,
     isLoading,
     error,

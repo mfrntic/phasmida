@@ -268,8 +268,16 @@ async function ensureCollections (db, log) {
   await db.collection('command_log').createIndex({ device_id: 1 })
 
   await ensureCollection(db, log, 'bioactive_systems')
+  const backfillBiosystemParent = await db.collection('bioactive_systems').updateMany(
+    { parent_id: { $exists: false } },
+    { $set: { parent_id: null } }
+  )
+  if (backfillBiosystemParent.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillBiosystemParent.modifiedCount }, 'Backfilled bioactive_systems.parent_id default value')
+  }
   await db.collection('bioactive_systems').createIndex({ owner_id: 1, updated_at: -1 })
   await db.collection('bioactive_systems').createIndex({ owner_id: 1, order_index: 1, created_at: 1 })
+  await db.collection('bioactive_systems').createIndex({ owner_id: 1, parent_id: 1, order_index: 1, created_at: 1 })
 
   await ensureCollection(db, log, 'alert_rules')
   await db.collection('alert_rules').createIndex({ userId: 1 })

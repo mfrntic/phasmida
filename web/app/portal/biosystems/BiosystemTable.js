@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FiArrowRight, FiFeather } from 'react-icons/fi';
+import { FiArrowRight, FiFeather, FiGitBranch } from 'react-icons/fi';
 import styles from '../portal.module.css';
 import { BIOSYSTEM_TYPE_LABELS } from './constants';
 import { relativeTime } from './utils';
@@ -17,6 +17,7 @@ export default function BiosystemTable({ biosystems }) {
               <th className={styles.th}>Name</th>
               <th className={styles.th}>Species</th>
               <th className={styles.th}>Type</th>
+              <th className={styles.th}>Lineage</th>
               <th className={styles.th}>Probes</th>
               <th className={styles.th}>Status</th>
               <th className={styles.th}>Last Activity</th>
@@ -33,6 +34,24 @@ export default function BiosystemTable({ biosystems }) {
                   <td className={styles.td}>{bs.species || '—'}</td>
                   <td className={styles.td}>
                     <span className={styles.biosystemTypeTag}>{typeLabel}</span>
+                  </td>
+                  <td className={styles.td}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      {bs._parent_label ? (
+                        <span className={styles.deviceCountBadge}>
+                          <FiGitBranch aria-hidden="true" size={11} />
+                          Derived from {bs._parent_label}
+                        </span>
+                      ) : (
+                        <span className={styles.deviceCountBadge}>Root</span>
+                      )}
+                      {bs._child_count > 0 ? (
+                        <span className={styles.deviceCountBadge}>
+                          <FiGitBranch aria-hidden="true" size={11} />
+                          {bs._child_count} derived
+                        </span>
+                      ) : null}
+                    </div>
                   </td>
                   <td className={styles.td}>
                     {bs._probes && bs._probes.length > 0 ? (
@@ -61,9 +80,14 @@ export default function BiosystemTable({ biosystems }) {
                   </td>
                   <td className={styles.td}>{relativeTime(bs._activity_at || bs.updated_at)}</td>
                   <td className={styles.td}>
-                    <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
-                      Open <FiArrowRight aria-hidden="true" />
-                    </Link>
+                    <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                      <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(bs.id)}`} className={styles.linkChip}>
+                        Derive
+                      </Link>
+                      <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
+                        Open <FiArrowRight aria-hidden="true" />
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               );
@@ -98,6 +122,16 @@ export default function BiosystemTable({ biosystems }) {
                 <span className={styles.mobileCardLabel}>Type</span>
                 <span className={styles.biosystemTypeTag}>{typeLabel}</span>
               </div>
+              <div className={styles.mobileCardRow}>
+                <span className={styles.mobileCardLabel}>Lineage</span>
+                <span>{bs._parent_label ? `Derived from ${bs._parent_label}` : 'Root'}</span>
+              </div>
+              {bs._child_count > 0 ? (
+                <div className={styles.mobileCardRow}>
+                  <span className={styles.mobileCardLabel}>Derived</span>
+                  <span>{bs._child_count}</span>
+                </div>
+              ) : null}
               {bs._probes && bs._probes.length > 0 ? (
                 <div className={styles.mobileCardRow}>
                   <span className={styles.mobileCardLabel}>Probes</span>
@@ -118,7 +152,12 @@ export default function BiosystemTable({ biosystems }) {
                   <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
                   {online ? 'Online' : 'Offline'}
                 </span>
-                <span className={styles.mobileCardDim}>{relativeTime(bs._activity_at || bs.updated_at)}</span>
+                <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                  <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(bs.id)}`} className={styles.linkChip}>
+                    Derive
+                  </Link>
+                  <span className={styles.mobileCardDim}>{relativeTime(bs._activity_at || bs.updated_at)}</span>
+                </span>
               </div>
             </li>
           );

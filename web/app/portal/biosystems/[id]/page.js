@@ -192,6 +192,43 @@ function mergeCombinedChartPoints(existingPoints, incomingPoints, fromIso) {
   return Array.from(merged.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
+function collectDescendantIds(nodes, targetId) {
+  if (!Array.isArray(nodes)) return new Set();
+
+  const findNode = (items) => {
+    for (const item of items) {
+      if (String(item?.id || '') === String(targetId || '')) return item;
+      const found = findNode(item?.children || []);
+      if (found) return found;
+    }
+    return null;
+  };
+
+  const root = findNode(nodes);
+  const ids = new Set();
+  if (!root) return ids;
+
+  const walk = (item) => {
+    const children = Array.isArray(item?.children) ? item.children : [];
+    children.forEach((child) => {
+      ids.add(String(child.id));
+      walk(child);
+    });
+  };
+
+  walk(root);
+  return ids;
+}
+
+function flattenTreeOptions(nodes, options = []) {
+  if (!Array.isArray(nodes)) return options;
+  nodes.forEach((node) => {
+    options.push({ id: String(node.id), label: node.label || node.name || 'Untitled' });
+    flattenTreeOptions(node.children || [], options);
+  });
+  return options;
+}
+
 export default function BiosystemDetailPage() {
   const params = useParams();
   const biosystemId = params?.id;
@@ -217,6 +254,7 @@ export default function BiosystemDetailPage() {
     alerts,
     setAlerts,
     latestByDevice,
+    lineageTree,
     isLoading,
     error,
     setError,
@@ -531,6 +569,12 @@ export default function BiosystemDetailPage() {
     return attachedDevices.find((device) => device?.device_type === 'camera');
   }, [attachedDevices]);
 
+  const parentOptions = useMemo(() => {
+    const descendants = collectDescendantIds(lineageTree, biosystem?.id);
+    const all = flattenTreeOptions(lineageTree, []);
+    return all.filter((option) => option.id !== String(biosystem?.id || '') && !descendants.has(option.id));
+  }, [biosystem?.id, lineageTree]);
+
   if (auth.isLoading || isLoading) {
     return <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystem...</div>;
   }
@@ -589,17 +633,32 @@ export default function BiosystemDetailPage() {
           {biosystem.description ? (
             <p className={styles.activeSub}>{biosystem.description}</p>
           ) : null}
+          {Array.isArray(biosystem.ancestors) && biosystem.ancestors.length > 0 ? (
+            <p className={styles.activeSub}>
+              Lineage: {biosystem.ancestors.map((item) => item.label).join(' > ')} {'>'} {biosystem.label || biosystem.name}
+            </p>
+          ) : (
+            <p className={styles.activeSub}>Lineage: Root biosystem</p>
+          )}
         </div>
-        {speciesBadges.length > 0 ? (
-          <div className={styles.activeChips}>
+        <div className={styles.activeChips}>
+          <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(biosystem.id)}`} className={styles.linkChip}>
+            Derive new biosystem
+          </Link>
+          {typeof biosystem.child_count === 'number' && biosystem.child_count > 0 ? (
+            <span className={styles.deviceCountBadge}>{biosystem.child_count} derived</span>
+          ) : null}
+          {speciesBadges.length > 0 ? (
+            <>
             {speciesBadges.map((species) => (
               <span key={species.key} className={styles.activeSpeciesBadge}>
                 <span className={styles.speciesLatin}>{species.latin}</span>
                 {species.common ? <span className={styles.speciesCommon}>{species.common}</span> : null}
               </span>
             ))}
-          </div>
-        ) : null}
+            </>
+          ) : null}
+        </div>
       </section>
 
       {error ? <p className={styles.message}>{error}</p> : null}
@@ -608,6 +667,7 @@ export default function BiosystemDetailPage() {
         biosystem={biosystem}
         onSaved={(updated) => setBiosystem((prev) => ({ ...prev, ...updated }))}
         cameraDevice={cameraDevice}
+        parentOptions={parentOptions}
       />
 
       {attachedDevices

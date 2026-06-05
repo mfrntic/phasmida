@@ -57,6 +57,9 @@ function speciesArrayToString(arr) {
 function buildInitialState(biosystem) {
   return {
     label: biosystem?.label || biosystem?.name || '',
+    parent_id: biosystem?.parent_id || null,
+    derived_at: biosystem?.derived_at ? String(biosystem.derived_at).slice(0, 10) : '',
+    derivation_note: biosystem?.derivation_note || '',
     speciesList: parseSpecies(biosystem?.species),
     biosystem_type: biosystem?.biosystem_type || '',
     description: biosystem?.description || '',
@@ -85,6 +88,8 @@ export default function BiosystemDetailsForm({
   onCancel,
   cameraDevice,
   mode = 'edit',
+  parentOptions = [],
+  lineageBanner = '',
 }) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
@@ -207,6 +212,9 @@ export default function BiosystemDetailsForm({
 
     const payload = {
       label,
+      parent_id: form.parent_id || null,
+      derived_at: form.derived_at || null,
+      derivation_note: form.derivation_note.trim() || null,
       species: speciesArrayToString(speciesList) || null,
       biosystem_type: form.biosystem_type || null,
       description: form.description.trim() || null,
@@ -333,6 +341,48 @@ export default function BiosystemDetailsForm({
               </div>
             </div>
 
+            {lineageBanner ? <p className={styles.bsHint}>{lineageBanner}</p> : null}
+
+            <div className={styles.bsRow2}>
+              <div className={styles.bsField}>
+                <label className={styles.bsLabel} htmlFor="bs-parent">Parent biosystem</label>
+                <select
+                  id="bs-parent"
+                  className={styles.bsSelect}
+                  value={form.parent_id || ''}
+                  onChange={(e) => setField('parent_id', e.target.value || null)}
+                >
+                  <option value="">— Root biosystem —</option>
+                  {parentOptions.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className={styles.bsField}>
+                <label className={styles.bsLabel} htmlFor="bs-derived-at">Derived at</label>
+                <input
+                  id="bs-derived-at"
+                  type="date"
+                  className={styles.bsInput}
+                  value={form.derived_at}
+                  onChange={(e) => setField('derived_at', e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className={styles.bsField}>
+              <label className={styles.bsLabel} htmlFor="bs-derivation-note">Derivation note</label>
+              <textarea
+                id="bs-derivation-note"
+                className={styles.bsTextarea}
+                value={form.derivation_note}
+                onChange={(e) => setField('derivation_note', e.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Optional note about split/propagation"
+              />
+            </div>
+
             <div className={styles.bsField}>
               <label className={styles.bsLabel}>Species</label>
               <div className={styles.bsTagList}>
@@ -410,7 +460,7 @@ export default function BiosystemDetailsForm({
           <button
             type="submit"
             className={styles.bsPrimaryBtn}
-            disabled={!isDirty || isSaving}
+            disabled={isSaving || (!isCreateMode && !isDirty)}
           >
             <FiSave aria-hidden="true" /> {primaryButtonLabel}
           </button>
