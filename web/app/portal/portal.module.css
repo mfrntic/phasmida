@@ -5164,19 +5164,7 @@
 }
 
 .biosystemTileDraggableWrapEnabled {
-  cursor: grab;
-}
-
-.biosystemTileDraggableWrapEnabled * {
-  cursor: grab;
-}
-
-.biosystemTileDraggableWrapEnabled:active {
-  cursor: grabbing;
-}
-
-.biosystemTileDraggableWrapEnabled:active * {
-  cursor: grabbing;
+  cursor: default;
 }
 
 .biosystemTileDragHandle {
@@ -5193,7 +5181,12 @@
   color: rgba(255, 255, 255, 0.92);
   background: rgba(8, 14, 10, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.24);
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.biosystemTileDragHandle:active {
+  cursor: grabbing;
 }
 
 .biosystemTileDragging {
