@@ -5,6 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FiArrowRight,
   FiActivity,
+  FiCamera,
+  FiCameraOff,
+  FiClock,
   FiCpu,
   FiThermometer,
 } from 'react-icons/fi';
@@ -438,6 +441,33 @@ export default function PortalHomePage() {
 
   const activeIsOnline = activeAttachedDevices.some((d) => isOnline(d.last_seen_at));
   const activeTargets = useMemo(() => buildTargets(activeBiosystem), [activeBiosystem]);
+  const activeOnlineCount = useMemo(
+    () => activeAttachedDevices.filter((d) => isOnline(d?.last_seen_at)).length,
+    [activeAttachedDevices]
+  );
+
+  const onlineAttachedDevices = useMemo(
+    () => activeAttachedDevices.filter((d) => isOnline(d?.last_seen_at)),
+    [activeAttachedDevices]
+  );
+
+  const activeProbeCount = useMemo(
+    () => activeAttachedDevices.reduce((total, device) => {
+      const probeCount = (latestByDevice[device.id] || []).filter((reading) => isOnline(reading?.timestamp)).length;
+      return total + probeCount;
+    }, 0),
+    [activeAttachedDevices, latestByDevice]
+  );
+
+  const cameraState = useMemo(() => {
+    if (!activeCameraDevice) {
+      return { online: false, label: 'No camera device', detail: 'Add a camera to unlock the live stream.' };
+    }
+    if (isOnline(activeCameraDevice.last_seen_at)) {
+      return { online: true, label: 'Camera online', detail: 'Live stream is active for this biosystem.' };
+    }
+    return { online: false, label: 'Camera offline', detail: 'Telemetry and care actions stay available.' };
+  }, [activeCameraDevice]);
 
   // Latest reading timestamp across all probes of active biosystem
   const latestActivityIso = useMemo(() => {
@@ -521,14 +551,14 @@ export default function PortalHomePage() {
 
               <div className={styles.dashGrid}>
                 <div className={styles.colWide}>
-                  {activeAttachedDevices.length === 0 ? (
+                  {onlineAttachedDevices.length === 0 ? (
                     <div className={styles.noDataState}>
-                      <p className={styles.noDataStateTitle}>No devices assigned</p>
-                      <p className={styles.noDataStateSub}>Pair a device and assign it to this biosystem.</p>
+                      <p className={styles.noDataStateTitle}>No devices online</p>
+                      <p className={styles.noDataStateSub}>Offline devices are hidden. They reappear here once they reconnect.</p>
                     </div>
                   ) : (
                     <div className={styles.deviceProbeStack}>
-                      {activeAttachedDevices.map((device) => {
+                      {onlineAttachedDevices.map((device) => {
                         const readings = latestByDevice[device.id] || [];
                         const dOnline = isOnline(device.last_seen_at);
                         const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
@@ -617,14 +647,55 @@ export default function PortalHomePage() {
                       })}
                     </div>
                   )}
-                    <RgbControlsPanel
-                    devices={activeAttachedDevices}
+
+                  <RgbControlsPanel
+                    devices={onlineAttachedDevices}
                     authedFetch={authedFetch}
                     coreApiBaseUrl={coreApiBaseUrl}
                   />
                 </div>
 
                 <div className={styles.colSide}>
+                  <section className={styles.activityCard} aria-label="Biosystem live snapshot">
+                    <header className={styles.alertsHead}>
+                      <p className={styles.panelTitle}><FiActivity aria-hidden="true" /> Live snapshot</p>
+                      <span className={`${styles.statusPill} ${activeIsOnline ? styles.statusPillOnline : styles.statusPillOffline}`}>
+                        <span className={`${styles.statusDot} ${activeIsOnline ? styles.statusOnline : styles.statusOffline}`} />
+                        {activeIsOnline ? 'online' : 'offline'}
+                      </span>
+                    </header>
+
+                    <div className={styles.snapshotGrid}>
+                      <div className={styles.snapshotTile}>
+                        <span className={styles.snapshotTileIcon}><FiCpu aria-hidden="true" /></span>
+                        <span className={styles.snapshotTileValue}>
+                          {activeOnlineCount}<span className={styles.snapshotTileValueDim}>/{activeAttachedDevices.length}</span>
+                        </span>
+                        <span className={styles.snapshotTileLabel}>Devices online</span>
+                      </div>
+                      <div className={styles.snapshotTile}>
+                        <span className={styles.snapshotTileIcon}><MdOutlineSensors aria-hidden="true" /></span>
+                        <span className={styles.snapshotTileValue}>{activeProbeCount}</span>
+                        <span className={styles.snapshotTileLabel}>Active probes</span>
+                      </div>
+                      <div className={styles.snapshotTile}>
+                        <span className={styles.snapshotTileIcon}><FiClock aria-hidden="true" /></span>
+                        <span className={styles.snapshotTileValue}>{latestActivityIso ? relativeTime(latestActivityIso) : '—'}</span>
+                        <span className={styles.snapshotTileLabel}>Last reading</span>
+                      </div>
+                    </div>
+
+                    <div className={`${styles.snapshotCamera} ${cameraState.online ? '' : styles.snapshotCameraOffline}`}>
+                      <span className={styles.snapshotCameraIcon}>
+                        {cameraState.online ? <FiCamera aria-hidden="true" /> : <FiCameraOff aria-hidden="true" />}
+                      </span>
+                      <div className={styles.snapshotCameraBody}>
+                        <span className={styles.snapshotCameraLabel}>{cameraState.label}</span>
+                        <span className={styles.snapshotCameraDetail}>{cameraState.detail}</span>
+                      </div>
+                    </div>
+                  </section>
+
                   {shouldShowStreamPanel ? (
                     <VideoStreamCard
                       deviceId={activeCameraDevice?.id ?? null}
@@ -637,14 +708,15 @@ export default function PortalHomePage() {
                       previewMode={forceCameraPreviewMode}
                     />
                   ) : null}
+
+                  <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
+
                   <AlertsPanel
                     alerts={alerts}
                     dismissingAlertId={dismissingAlertId}
                     onDismissAlert={dismissAlert}
                     onDismissAllAlerts={dismissAllAlerts}
                   />
-                
-                  <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
                 </div>
               </div>
             </>
