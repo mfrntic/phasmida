@@ -12,6 +12,7 @@ export default function LightingControlTabs({
   deviceId,
   authedFetch,
   coreApiBaseUrl,
+  canForceLight,
   bottomStripActive,
   bottomStripColor,
   isBottomStripMutating,
@@ -59,6 +60,7 @@ export default function LightingControlTabs({
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
+          canForceLight={canForceLight}
         />
       ) : (
         <BottomStripCard

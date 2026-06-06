@@ -1143,6 +1143,7 @@ export default function PhysicalDeviceDetailPage() {
           deviceId={deviceId}
           authedFetch={authedFetch}
           coreApiBaseUrl={coreApiBaseUrl}
+          canForceLight={Boolean(device?.owner_id) && String(device.owner_id) === String(auth.user?.id)}
           bottomStripActive={bottomStripActive}
           bottomStripColor={bottomStripColor}
           isBottomStripMutating={isBottomStripMutating}
