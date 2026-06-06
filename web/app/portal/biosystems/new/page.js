@@ -72,7 +72,6 @@ export default function NewBiosystemPage() {
 
       const parent = parentPayload;
       const parentLabel = parent.label || parent.name || 'Biosystem';
-      const isRootSource = !parent.parent_id && (!Array.isArray(parent.ancestors) || parent.ancestors.length === 0);
       const parentLevel = Array.isArray(parent.ancestors) ? parent.ancestors.length + 1 : 1;
       const childLevel = parentLevel + 1;
       const siblingOrdinal = biosystems
@@ -81,15 +80,15 @@ export default function NewBiosystemPage() {
       const lineageTag = `H${childLevel}-${siblingOrdinal}`;
 
       setPrefill({
-        label: isRootSource ? `${parentLabel} copy` : `${parentLabel} [${lineageTag}]`,
-        parent_id: isRootSource ? null : parent.id,
-        derived_at: isRootSource ? '' : new Date().toISOString(),
-        derivation_note: isRootSource ? '' : '',
+        label: `${parentLabel} [${lineageTag}]`,
+        parent_id: parent.id,
+        derived_at: new Date().toISOString(),
+        derivation_note: '',
         species: parent.species || '',
         biosystem_type: parent.biosystem_type || '',
         description: parent.description || '',
         targets: Array.isArray(parent.targets) ? parent.targets : [],
-        _showLineageFields: !isRootSource,
+        _showLineageFields: true,
       });
     } catch {
       setError('Failed to load biosystem context');
@@ -117,7 +116,7 @@ export default function NewBiosystemPage() {
           <h3 className={styles.activeTitle}>New Biosystem</h3>
           <p className={styles.activeSub}>
             {deriveFromId
-              ? 'Use this biosystem as a template. Inherited values are prefilled, and lineage fields stay hidden for root sources.'
+              ? 'Derive a new child biosystem from the selected parent. Inherited values are prefilled and lineage stays attached to the parent.'
               : 'Create the biosystem shell now. Sensors and devices can be attached later from the detail page.'}
           </p>
         </div>
@@ -135,7 +134,7 @@ export default function NewBiosystemPage() {
         mode="create"
         parentOptions={parentOptions}
         showLineageFields={Boolean(prefill?._showLineageFields)}
-        lineageBanner={deriveFromId && prefill?._showLineageFields ? 'Derived from selected parent biosystem. Label suffix uses hierarchy level and sibling order (format: Hx-yy). Type, species, targets and defaults are prefilled from parent.' : ''}
+        lineageBanner={deriveFromId && prefill?._showLineageFields ? 'Derived from selected parent biosystem. Label suffix uses hierarchy level and sibling order (format: Hx-y). Type, species, targets and defaults are prefilled from parent.' : ''}
         onSaved={(created) => {
           if (created?.id) {
             router.replace(`/portal/biosystems/${created.id}`);
