@@ -82,6 +82,13 @@ function toNumberOrNull(value) {
   return Number.isFinite(num) ? num : null;
 }
 
+function dateInputToIsoDateTime(value) {
+  const raw = String(value || '').trim();
+  if (!raw) return null;
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
 export default function BiosystemDetailsForm({
   biosystem,
   onSaved,
@@ -214,7 +221,7 @@ export default function BiosystemDetailsForm({
     const payload = {
       label,
         ...(showLineageFields ? { parent_id: form.parent_id || null } : { parent_id: null }),
-        ...(showLineageFields ? { derived_at: form.derived_at || null } : { derived_at: null }),
+        ...(showLineageFields ? { derived_at: dateInputToIsoDateTime(form.derived_at) } : { derived_at: null }),
         ...(showLineageFields ? { derivation_note: form.derivation_note.trim() || null } : { derivation_note: null }),
       species: speciesArrayToString(speciesList) || null,
       biosystem_type: form.biosystem_type || null,
@@ -258,6 +265,20 @@ export default function BiosystemDetailsForm({
   const availablePresets = TARGET_PRESETS.filter(
     (p) => !form.targets.some((t) => t.metric === p.metric)
   );
+
+  const normalizedParentOptions = useMemo(() => {
+    if (!Array.isArray(parentOptions)) return [];
+    return parentOptions
+      .map((option, index) => {
+        const id = option?.id ?? option?._id ?? option?.value ?? null;
+        if (!id) return null;
+        return {
+          id: String(id),
+          label: option?.label || option?.name || `Biosystem ${index + 1}`,
+        };
+      })
+      .filter(Boolean);
+  }, [parentOptions]);
 
   const primaryButtonLabel = isCreateMode
     ? (isSaving ? 'Creating…' : 'Create biosystem')
@@ -356,7 +377,7 @@ export default function BiosystemDetailsForm({
                       onChange={(e) => setField('parent_id', e.target.value || null)}
                     >
                       <option value="">— Root biosystem —</option>
-                      {parentOptions.map((option) => (
+                      {normalizedParentOptions.map((option) => (
                         <option key={option.id} value={option.id}>{option.label}</option>
                       ))}
                     </select>

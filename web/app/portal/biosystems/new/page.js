@@ -22,6 +22,10 @@ function extractErrorMessage(payload, fallback) {
   return fallback;
 }
 
+function getBiosystemId(value) {
+  return value?.id ?? value?._id ?? null;
+}
+
 export default function NewBiosystemPage() {
   const auth = useAuth();
   const router = useRouter();
@@ -51,10 +55,16 @@ export default function NewBiosystemPage() {
       const biosystems = listResponse.ok && Array.isArray(listPayload) ? listPayload : [];
 
       setParentOptions(
-        biosystems.map((item) => ({
-          id: item.id,
-          label: item.label || item.name || 'Untitled',
-        }))
+        biosystems
+          .map((item) => {
+            const id = getBiosystemId(item);
+            if (!id) return null;
+            return {
+              id,
+              label: item.label || item.name || 'Untitled',
+            };
+          })
+          .filter(Boolean)
       );
 
       if (!deriveFromId) {
@@ -71,17 +81,23 @@ export default function NewBiosystemPage() {
       }
 
       const parent = parentPayload;
+      const parentId = getBiosystemId(parent);
+      if (!parentId) {
+        setError('Parent biosystem is missing an id.');
+        setPrefill(null);
+        return;
+      }
       const parentLabel = parent.label || parent.name || 'Biosystem';
       const parentLevel = Array.isArray(parent.ancestors) ? parent.ancestors.length + 1 : 1;
       const childLevel = parentLevel + 1;
       const siblingOrdinal = biosystems
-        .filter((item) => String(item?.parent_id || '') === String(parent.id))
+        .filter((item) => String(item?.parent_id || '') === String(parentId))
         .length + 1;
       const lineageTag = `H${childLevel}-${siblingOrdinal}`;
 
       setPrefill({
         label: `${parentLabel} [${lineageTag}]`,
-        parent_id: parent.id,
+        parent_id: parentId,
         derived_at: new Date().toISOString(),
         derivation_note: '',
         species: parent.species || '',

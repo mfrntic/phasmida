@@ -16,6 +16,7 @@ import BiosystemDetailsForm from './BiosystemDetailsForm';
 import LightingControlTabs from '../../devices/[id]/components/LightingControlTabs';
 import Spinner from '../../components/Spinner';
 import useBiosystemDetailData from './useBiosystemDetailData';
+import EmbeddedLineage from '../lineage/EmbeddedLineage';
 import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
 import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
@@ -720,6 +721,8 @@ export default function BiosystemDetailPage() {
           ) : null}
         </div>
       </section>
+
+      <EmbeddedLineage focusId={biosystem.id} />
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

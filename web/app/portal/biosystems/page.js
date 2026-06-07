@@ -90,37 +90,6 @@ function withSequentialOrder(list) {
   }));
 }
 
-function buildLineageTree(items) {
-  const byId = new Map();
-  const roots = [];
-
-  items.forEach((item) => {
-    byId.set(String(item.id), { ...item, children: [] });
-  });
-
-  byId.forEach((node) => {
-    if (!node.parent_id) {
-      roots.push(node);
-      return;
-    }
-
-    const parent = byId.get(String(node.parent_id));
-    if (!parent) {
-      roots.push(node);
-      return;
-    }
-    parent.children.push(node);
-  });
-
-  const sortTree = (nodes) => {
-    nodes.sort(compareBiosystemOrder);
-    nodes.forEach((node) => sortTree(node.children));
-  };
-  sortTree(roots);
-
-  return roots;
-}
-
 export default function BiosystemsPage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -401,8 +370,6 @@ export default function BiosystemsPage() {
     });
   }, [biosystemsWithStatus, filter, query]);
 
-  const lineageTree = useMemo(() => buildLineageTree(filtered), [filtered]);
-
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
   const hasLineageRelations = biosystemsWithStatus.some((bs) => !!bs.parent_id);
   const canReorder = view === 'grid' && filter === 'all' && !query.trim() && !hasLineageRelations;
@@ -543,16 +510,16 @@ export default function BiosystemsPage() {
             >
               <FiList aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              aria-pressed={view === 'lineage'}
-              className={`${styles.viewToggleButton} ${view === 'lineage' ? styles.viewToggleActive : ''}`}
-              onClick={() => setView('lineage')}
-              title="Lineage view"
-            >
-              <FiGitBranch aria-hidden="true" />
-            </button>
           </div>
+
+          <button
+            type="button"
+            className={styles.lineageMapButton}
+            onClick={() => router.push('/portal/biosystems/lineage')}
+            title="Open the interactive lineage map"
+          >
+            <FiGitBranch aria-hidden="true" /> Lineage Map
+          </button>
         </div>
       </div>
 
@@ -607,68 +574,9 @@ export default function BiosystemsPage() {
             );
           })}
         </div>
-      ) : view === 'lineage' ? (
-        <div className={styles.tableWrap}>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {lineageTree.map((node) => (
-              <LineageNode key={node.id} node={node} depth={0} />
-            ))}
-          </ul>
-        </div>
       ) : (
         <BiosystemTable biosystems={filtered} />
       )}
     </div>
-  );
-}
-
-function LineageNode({ node, depth }) {
-  return (
-    <li>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          padding: '10px 12px',
-          marginLeft: `${Math.max(0, depth) * 18}px`,
-          borderBottom: '1px solid var(--line-soft)',
-        }}
-      >
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <span
-            style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '999px',
-              background: node._online ? 'var(--ok)' : 'var(--text-dim)',
-              flexShrink: 0,
-            }}
-          />
-          <span style={{ fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {node.label}
-          </span>
-          <span style={{ color: 'var(--text-dim)', fontSize: '0.82rem' }}>
-            {node._child_count > 0 ? `${node._child_count} derived` : 'leaf'}
-          </span>
-        </div>
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-          <a href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(node.id)}`} style={{ color: 'var(--brand)', fontWeight: 600 }}>
-            Derive
-          </a>
-          <a href={`/portal/biosystems/${node.id}`} style={{ color: 'var(--brand)', fontWeight: 600 }}>
-            Open
-          </a>
-        </div>
-      </div>
-      {Array.isArray(node.children) && node.children.length > 0 ? (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {node.children.map((child) => (
-            <LineageNode key={child.id} node={child} depth={depth + 1} />
-          ))}
-        </ul>
-      ) : null}
-    </li>
   );
 }

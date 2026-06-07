@@ -4,12 +4,13 @@ import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FiArrowRight, FiCpu, FiActivity, FiGitBranch } from 'react-icons/fi';
+import { FiArrowRight, FiCpu, FiActivity } from 'react-icons/fi';
 import { MdOutlineSensors } from 'react-icons/md';
 import styles from '../portal.module.css';
 import { BIOSYSTEM_TYPE_LABELS } from './constants';
 import { relativeTime } from './utils';
 import { toMetricLabel } from '../utils/metrics';
+import MiniLineagePreview from './lineage/MiniLineagePreview';
 
 function numericOrNull(value) {
   const n = Number(value);
@@ -95,18 +96,6 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
       {/* Tags */}
       <div className={styles.biosystemTileTags}>
         <span className={styles.biosystemTypeTag}>{typeLabel}</span>
-        {bs._parent_label ? (
-          <span className={styles.deviceCountBadge}>
-            <FiGitBranch aria-hidden="true" size={11} />
-            Derived from {bs._parent_label}
-          </span>
-        ) : null}
-        {bs._child_count > 0 ? (
-          <span className={styles.deviceCountBadge}>
-            <FiGitBranch aria-hidden="true" size={11} />
-            {bs._child_count} derived
-          </span>
-        ) : null}
         <span className={styles.deviceCountBadge}>
           <FiCpu aria-hidden="true" size={11} />
           {bs.device_count} {bs.device_count === 1 ? 'device' : 'devices'}
@@ -118,6 +107,9 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
           </span>
         ) : null}
       </div>
+
+      {/* Lineage */}
+      <MiniLineagePreview biosystem={bs} />
 
       {availableProbes.length > 0 ? (
         <div className={styles.biosystemTileAvailableProbeTypes}>

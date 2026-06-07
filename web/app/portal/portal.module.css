@@ -2235,6 +2235,28 @@
   color: var(--portal-text);
 }
 
+.lineageMapButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--portal-border-strong);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--portal-accent) 18%, var(--portal-card-bg)), var(--portal-card-bg));
+  color: var(--portal-accent);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 120ms ease, box-shadow 180ms ease, background 160ms ease;
+}
+
+.lineageMapButton:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--portal-accent) 22%, transparent);
+}
+
 /* device tiles */
 .deviceTiles {
   display: grid;

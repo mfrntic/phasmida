@@ -996,8 +996,8 @@ export default function RgbLightPanel({
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, isDirectPending, scheduleDirectAckPoll]);
 
-  const currentSceneDesiredParams = useMemo(() => {
-    if (!isActive || scheduleSlots.length === 0) return null;
+  let currentSceneDesiredParams = null;
+  if (isActive && scheduleSlots.length > 0) {
     const now = new Date(clockTick);
     for (const slot of scheduleSlots) {
       if (!slot?.enabled) continue;
@@ -1011,10 +1011,10 @@ export default function RgbLightPanel({
       const targetColor = colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay);
       if (!targetColor) continue;
       const brightness = brightnessAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) ?? 180;
-      return { targetColor, brightness };
+      currentSceneDesiredParams = { targetColor, brightness };
+      break;
     }
-    return null;
-  }, [clockTick, compiledBySceneId, isActive, scheduleSlots]);
+  }
 
   const handleDirectApply = useCallback(() => {
     if (!currentSceneDesiredParams) return;
