@@ -930,6 +930,174 @@ async function deviceRoutes (fastify) {
     }
   })
 
+  // POST /devices/:id/commands/set-light — direct RGB light command (set-light / force-light-on)
+  fastify.post('/:id/commands/set-light', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Dispatch direct RGB light command',
+      description: 'Dispatches a set-light or force-light-on command to an owned device.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the device.' }
+        }
+      },
+      body: {
+        type: 'object',
+        required: ['cmdId', 'issuedAt', 'ttlMs', 'type', 'params'],
+        additionalProperties: false,
+        properties: {
+          cmdId: { type: 'string', minLength: 1, maxLength: 128 },
+          issuedAt: { type: 'integer' },
+          ttlMs: { type: 'integer', minimum: 1, maximum: 120000 },
+          type: { type: 'string', enum: ['set-light', 'force-light-on'] },
+          params: {
+            type: 'object',
+            required: ['targetColor', 'brightness'],
+            additionalProperties: false,
+            properties: {
+              targetColor: {
+                type: 'string',
+                pattern: '^#[0-9a-fA-F]{6}$'
+              },
+              brightness: { type: 'integer', minimum: 0, maximum: 255 },
+              fadeMs: { type: 'integer', minimum: 0, maximum: 3600000 },
+              holdMs: { type: 'integer', minimum: 0, maximum: 3600000 }
+            }
+          }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            type: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                targetColor: { type: 'string' },
+                brightness: { type: 'integer' },
+                fadeMs: { type: 'integer' },
+                holdMs: { type: 'integer' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const cmdId = typeof request.body.cmdId === 'string' ? request.body.cmdId.trim() : ''
+    if (!cmdId) {
+      return sendError(reply, 400, 'INVALID_CMD_ID', 'cmdId is required')
+    }
+
+    const issuedAt = Number(request.body.issuedAt)
+    const ttlMs = Number(request.body.ttlMs)
+    if (!Number.isInteger(issuedAt) || issuedAt <= 0) {
+      return sendError(reply, 400, 'INVALID_ISSUED_AT', 'issuedAt must be a positive integer epoch timestamp in milliseconds')
+    }
+    if (!Number.isInteger(ttlMs) || ttlMs <= 0 || ttlMs > 120000) {
+      return sendError(reply, 400, 'INVALID_TTL_MS', 'ttlMs must be an integer in [1, 120000]')
+    }
+
+    const requestedType = request.body.type === 'force-light-on' ? 'force-light-on' : 'set-light'
+
+    const rawTargetColor = typeof request.body?.params?.targetColor === 'string'
+      ? request.body.params.targetColor.trim().toUpperCase()
+      : ''
+    if (!HEX_COLOR_RE.test(rawTargetColor)) {
+      return sendError(reply, 400, 'INVALID_COLOR', 'params.targetColor must be in #RRGGBB format')
+    }
+
+    const brightness = Number(request.body?.params?.brightness)
+    if (!Number.isInteger(brightness) || brightness < 0 || brightness > 255) {
+      return sendError(reply, 400, 'INVALID_BRIGHTNESS', 'params.brightness must be an integer in [0, 255]')
+    }
+
+    const fadeMsRaw = request.body?.params?.fadeMs
+    const holdMsRaw = request.body?.params?.holdMs
+    const fadeMs = fadeMsRaw == null ? 0 : Number(fadeMsRaw)
+    const holdMs = holdMsRaw == null ? 0 : Number(holdMsRaw)
+    if (!Number.isInteger(fadeMs) || fadeMs < 0 || fadeMs > 3600000) {
+      return sendError(reply, 400, 'INVALID_FADE_MS', 'params.fadeMs must be an integer in [0, 3600000]')
+    }
+    if (!Number.isInteger(holdMs) || holdMs < 0 || holdMs > 3600000) {
+      return sendError(reply, 400, 'INVALID_HOLD_MS', 'params.holdMs must be an integer in [0, 3600000]')
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1 } }
+    )
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const params = {
+      targetColor: rawTargetColor,
+      brightness,
+      fadeMs,
+      holdMs
+    }
+
+    const now = new Date()
+    const expiresAt = new Date(Math.max(issuedAt + ttlMs, now.getTime() + 1000))
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: requestedType,
+          status: 'sent',
+          params,
+          issued_at: new Date(issuedAt),
+          expires_at: expiresAt
+        }
+      },
+      { upsert: true }
+    )
+
+    const command = {
+      cmdId,
+      type: requestedType,
+      issuedAt,
+      ttlMs,
+      params
+    }
+
+    try {
+      fastify.mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, 'Failed to publish set-light command')
+      return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-light command')
+    }
+
+    reply.code(202)
+    return {
+      deviceId: String(device._id),
+      cmdId,
+      status: 'sent',
+      type: requestedType,
+      params
+    }
+  })
+
   // POST /devices/:id/commands/set-timezone — configure device POSIX timezone
   fastify.post('/:id/commands/set-timezone', {
     preHandler: fastify.verifyUserJwt,
