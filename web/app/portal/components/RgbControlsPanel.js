@@ -16,6 +16,7 @@ export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl 
   );
 
   const [selectedDeviceId, setSelectedDeviceId] = useState('');
+  const [isRgbOn, setIsRgbOn] = useState(false);
 
   const selectedDevice = useMemo(
     () => rgbDevices.find((d) => d.id === selectedDeviceId) || rgbDevices[0] || null,
@@ -26,6 +27,13 @@ export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl 
     <section className={styles.activityCard} aria-label="RGB lighting controls">
       <header className={styles.alertsHead}>
         <p className={styles.panelTitle}><MdOutlineLightbulb aria-hidden="true" /> RGB light</p>
+        {selectedDevice ? (
+          <div className={styles.alertsHeaderRight}>
+            <span className={`${styles.statusPill} ${isRgbOn ? styles.statusPillOnline : styles.statusPillOffline}`}>
+              {isRgbOn ? 'ON' : 'OFF'}
+            </span>
+          </div>
+        ) : null}
       </header>
 
       {rgbDevices.length === 0 ? (
@@ -52,13 +60,12 @@ export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl 
           ) : null}
 
           {selectedDevice ? (
-            <div className={styles.scheduleSection}>
-              <RgbLightPanel
-                deviceId={selectedDevice.id}
-                authedFetch={authedFetch}
-                coreApiBaseUrl={coreApiBaseUrl}
-              />
-            </div>
+            <RgbLightPanel
+              deviceId={selectedDevice.id}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+              onHeaderStatusChange={setIsRgbOn}
+            />
           ) : null}
         </>
       )}

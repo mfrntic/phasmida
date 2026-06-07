@@ -443,7 +443,7 @@ class MqttIngestionService {
       }
     }
 
-    if (commandType === 'force-light-on' && ackOk) {
+    if ((commandType === 'force-light-on' || commandType === 'set-light') && ackOk) {
       try {
         await this.db.collection('scene_runtime').updateOne(
           { deviceId: deviceDoc._id },

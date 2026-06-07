@@ -2116,7 +2116,9 @@ async function deviceRoutes (fastify) {
         lastCommandAt: null,
         lastDesiredState: null,
         lastSentState: null,
-        lastError: null
+        lastError: null,
+        blockedByLocalOverride: false,
+        blockedAt: null
       }
     }
 
@@ -2129,7 +2131,9 @@ async function deviceRoutes (fastify) {
       lastCommandAt: runtime.lastCommandAt || null,
       lastDesiredState: runtime.lastDesiredState || null,
       lastSentState: runtime.lastSentState || null,
-      lastError: runtime.lastError || null
+      lastError: runtime.lastError || null,
+      blockedByLocalOverride: runtime.blockedByLocalOverride === true,
+      blockedAt: runtime.blockedAt || null
     }
   })
 

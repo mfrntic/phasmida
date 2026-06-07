@@ -22,6 +22,7 @@ const LIGHTING_MULTIPLIER_DEFAULT_RANGE = {
 const RGB_LIGHT_ACK_POLL_INTERVAL_MS = 600;
 const RGB_LIGHT_ACK_TIMEOUT_MS = 12000;
 const RGB_LIGHT_DEFAULT_TTL_MS = 30000;
+const RGB_LIGHT_RUNTIME_POLL_INTERVAL_MS = 5000;
 
 function buildLightCmdId(prefix = 'rgb-light') {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -601,6 +602,7 @@ export default function RgbLightPanel({
   deviceId,
   authedFetch,
   coreApiBaseUrl,
+  onHeaderStatusChange,
   canForceLight = false,
 }) {
   const [scenes, setScenes] = useState([]);
@@ -624,6 +626,7 @@ export default function RgbLightPanel({
   const [brightnessRange, setBrightnessRange] = useState(LIGHTING_MULTIPLIER_DEFAULT_RANGE);
   const [isBrightnessSaving, setIsBrightnessSaving] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
+  const [isBlockedByLocalOverride, setIsBlockedByLocalOverride] = useState(false);
 
   const [scheduleSlots, setScheduleSlots] = useState([]);
   const [isScheduleLoading, setIsScheduleLoading] = useState(false);
@@ -778,6 +781,38 @@ export default function RgbLightPanel({
 
   useEffect(() => () => clearDirectAckPolling(), [clearDirectAckPolling]);
 
+  const fetchSceneRuntimeStatus = useCallback(async () => {
+    if (!deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') return;
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/scene-runtime`);
+      if (!response.ok) return;
+      const payload = await response.json().catch(() => ({}));
+      setIsBlockedByLocalOverride(payload?.blockedByLocalOverride === true);
+    } catch {
+      // Ignore transient poll errors and keep the last known runtime flag.
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId]);
+
+  useEffect(() => {
+    if (!deviceId || !coreApiBaseUrl) return;
+    let cancelled = false;
+
+    const run = async () => {
+      if (cancelled) return;
+      await fetchSceneRuntimeStatus();
+    };
+
+    void run();
+    const timer = setInterval(() => {
+      void run();
+    }, RGB_LIGHT_RUNTIME_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [coreApiBaseUrl, deviceId, fetchSceneRuntimeStatus]);
+
   const pollDirectAckStatus = useCallback(async (cmdId) => {
     if (!cmdId || !deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function') return null;
     try {
@@ -807,6 +842,10 @@ export default function RgbLightPanel({
           const appliedAt = typeof result?.result?.appliedAt === 'string' ? result.result.appliedAt : null;
           const appliedSuffix = appliedAt ? ` Applied at ${new Date(appliedAt).toLocaleTimeString('hr-HR', { hour12: false })}.` : '';
 
+          if (localOverrideCleared || commandType === 'set-light') {
+            setIsBlockedByLocalOverride(false);
+          }
+
           setDirectCommandState({
             kind: 'success',
             title: forceSucceeded
@@ -826,6 +865,7 @@ export default function RgbLightPanel({
           : 'Device rejected the RGB command.';
 
         if (ackStatus === 'rejected' && errorCode === 'local_override_active') {
+          setIsBlockedByLocalOverride(true);
           setDirectCommandState({
             kind: 'local_override_active',
             title: 'RGB is locally switched off on the device',
@@ -971,6 +1011,26 @@ export default function RgbLightPanel({
     void submitDirectLightCommand('force-light-on', params);
   }, [currentSceneDesiredParams, directCommandState?.params, submitDirectLightCommand]);
 
+  const hasEffectiveLocalOverride = isBlockedByLocalOverride || directCommandState?.kind === 'local_override_active';
+  const isHeaderOn = !hasEffectiveLocalOverride && Boolean(currentSceneDesiredParams);
+
+  useEffect(() => {
+    if (typeof onHeaderStatusChange === 'function') {
+      onHeaderStatusChange(isHeaderOn);
+    }
+  }, [isHeaderOn, onHeaderStatusChange]);
+
+  const hasDirectLightLocalOverride = hasEffectiveLocalOverride;
+  const hasDirectLightSuccess = directCommandState?.kind === 'success';
+  const hasDirectLightError = Boolean(
+    directCommandState && !['success', 'local_override_active'].includes(directCommandState.kind)
+  );
+  const hasNoActiveSceneNote = !currentSceneDesiredParams;
+  const showDirectLightSection = hasDirectLightLocalOverride
+    || hasDirectLightSuccess
+    || hasDirectLightError
+    || hasNoActiveSceneNote;
+
   const saveBrightnessMultiplier = useCallback(async (value) => {
     if (!coreApiBaseUrl) return;
 
@@ -1027,7 +1087,6 @@ export default function RgbLightPanel({
 
   useEffect(() => {
     if (!coreApiBaseUrl || scenes.length === 0 || !scheduleSlotSceneIdsKey) return;
-
     const requestedSceneIds = scheduleSlotSceneIdsKey.split(',');
     const sceneNameById = new Map(scenes.map((scene) => [String(scene.id), scene.name || 'Scene']));
 
@@ -1051,7 +1110,7 @@ export default function RgbLightPanel({
             return [sceneId, compiledPlan, null];
           }
           return [sceneId, null, `${sceneName}: COMPILED_PLAN_MISSING: compiledPlan missing in response`];
-        } catch (error) {
+        } catch {
           return [sceneId, null, `${sceneName}: NETWORK_ERROR: failed to fetch compiled plan`];
         }
       }));
@@ -1390,57 +1449,44 @@ export default function RgbLightPanel({
 
   return (
     <>
-      <section className={styles.directLightSection} aria-live="polite">
-        <div className={styles.directLightHeader}>
-          <p className={styles.directLightTitle}>LED Status</p>
-          <span
-            className={`${styles.directLightStatusPill} ${
-              directCommandState?.kind === 'local_override_active'
-                ? styles.directLightStatusOff
-                : currentSceneDesiredParams
-                  ? styles.directLightStatusOn
-                  : styles.directLightStatusOff
-            }`}
-          >
-            {directCommandState?.kind === 'local_override_active' || !currentSceneDesiredParams ? 'OFF' : 'ON'}
-          </span>
-        </div>
-
-        {directCommandState?.kind === 'local_override_active' ? (
-          <div className={styles.directLightLocalOff}>
-            <p className={styles.directLightLocalOffText}>
-              LED is locally switched off on this device.
+      {showDirectLightSection ? (
+        <section className={styles.directLightSection} aria-live="polite">
+          {hasDirectLightLocalOverride ? (
+            <div className={styles.directLightLocalOff}>
+              <p className={styles.directLightLocalOffText}>
+                LED is locally switched off on this device.
+              </p>
+              <button
+                type="button"
+                className={styles.directLightForceBtn}
+                onClick={handleForceLightOn}
+                disabled={isDirectPending}
+              >
+                {isDirectPending ? <Spinner size={10} /> : null}
+                <span>Force Start</span>
+              </button>
+            </div>
+          ) : hasNoActiveSceneNote ? (
+            <p className={styles.directLightNoSceneNote}>
+              No active scene right now. Configure a scene and schedule to activate RGB.
             </p>
-            <button
-              type="button"
-              className={styles.directLightForceBtn}
-              onClick={handleForceLightOn}
-              disabled={isDirectPending}
-            >
-              {isDirectPending ? <Spinner size={10} /> : null}
-              <span>Force Start</span>
-            </button>
-          </div>
-        ) : !currentSceneDesiredParams ? (
-          <p className={styles.directLightNoSceneNote}>
-            No active scene right now. Configure a scene and schedule to activate RGB.
-          </p>
-        ) : null}
+          ) : null}
 
-        {directCommandState?.kind === 'success' ? (
-          <div className={`${styles.directLightNotice} ${styles.directLightNoticeSuccess}`} role="status">
-            <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
-            <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
-          </div>
-        ) : null}
+          {hasDirectLightSuccess ? (
+            <div className={`${styles.directLightNotice} ${styles.directLightNoticeSuccess}`} role="status">
+              <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
+              <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+            </div>
+          ) : null}
 
-        {directCommandState && !['success', 'local_override_active'].includes(directCommandState.kind) ? (
-          <div className={`${styles.directLightNotice} ${styles.directLightNoticeError}`} role="alert">
-            <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
-            <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
-          </div>
-        ) : null}
-      </section>
+          {hasDirectLightError ? (
+            <div className={`${styles.directLightNotice} ${styles.directLightNoticeError}`} role="alert">
+              <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
+              <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       <div className={styles.scheduleSectionHeader}>
         {actionError ? (
