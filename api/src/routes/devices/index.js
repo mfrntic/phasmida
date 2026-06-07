@@ -2517,6 +2517,82 @@ async function deviceRoutes (fastify) {
     return reply.code(201).send({ slotId, ...newSlot, sceneId: String(sceneObjectId) })
   })
 
+  // PUT /devices/:id/scene-schedule/slots/reorder — reorder all slots
+  fastify.put('/:id/scene-schedule/slots/reorder', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Reorder scene schedule slots',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      body: {
+        type: 'object',
+        required: ['slotIds'],
+        additionalProperties: false,
+        properties: {
+          slotIds: {
+            type: 'array',
+            minItems: 1,
+            items: { type: 'string', minLength: 1 }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const slotIds = Array.isArray(request.body?.slotIds) ? request.body.slotIds : []
+    const uniqueSlotIds = new Set(slotIds)
+    if (slotIds.length === 0 || uniqueSlotIds.size !== slotIds.length) {
+      return sendError(reply, 400, 'INVALID_SLOT_ORDER', 'slotIds must be a non-empty array of unique slot IDs')
+    }
+
+    const scheduleDoc = await fastify.mongo.db.collection('device_scene_schedules').findOne(
+      { deviceId: device._id },
+      { projection: { slots: 1 } }
+    )
+
+    const existingSlots = Array.isArray(scheduleDoc?.slots) ? scheduleDoc.slots : []
+    if (existingSlots.length === 0) {
+      return sendError(reply, 404, 'SLOT_NOT_FOUND', 'Schedule slots not found')
+    }
+
+    if (slotIds.length !== existingSlots.length) {
+      return sendError(reply, 400, 'INVALID_SLOT_ORDER', 'slotIds must include all existing slots exactly once')
+    }
+
+    const slotById = new Map(existingSlots.map((slot) => [slot.slotId, slot]))
+    const reorderedSlots = []
+
+    for (const slotId of slotIds) {
+      const slot = slotById.get(slotId)
+      if (!slot) {
+        return sendError(reply, 400, 'INVALID_SLOT_ORDER', `Unknown slotId: ${slotId}`)
+      }
+      reorderedSlots.push(slot)
+    }
+
+    const now = new Date()
+    await fastify.mongo.db.collection('device_scene_schedules').updateOne(
+      { deviceId: device._id },
+      {
+        $set: {
+          slots: reorderedSlots,
+          updatedAt: now
+        }
+      }
+    )
+
+    if (fastify.sceneWorker?.trigger) await fastify.sceneWorker.trigger()
+
+    return { updated: true, slotIds }
+  })
+
   // PUT /devices/:id/scene-schedule/slots/:slotId — update a slot
   fastify.put('/:id/scene-schedule/slots/:slotId', {
     preHandler: fastify.verifyUserJwt,

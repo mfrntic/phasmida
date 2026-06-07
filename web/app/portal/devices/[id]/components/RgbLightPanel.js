@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiAlertTriangle, FiCheckCircle, FiInfo, FiPlus, FiPower, FiTrash2, FiX, FiZap } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheckCircle, FiInfo, FiMoreVertical, FiPlus, FiPower, FiTrash2, FiX, FiZap } from 'react-icons/fi';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import Spinner from '../../../components/Spinner';
 import { mapPosixToIana } from '../../../../../lib/timezone-mapping';
@@ -519,6 +519,20 @@ function toSlotPayload(slot, overrides = {}) {
   };
 }
 
+function reorderSceneSlotsByIds(slots, sourceSlotId, targetSlotId) {
+  if (!Array.isArray(slots) || slots.length <= 1) return slots;
+  if (!sourceSlotId || !targetSlotId || sourceSlotId === targetSlotId) return slots;
+
+  const sourceIndex = slots.findIndex((slot) => slot.slotId === sourceSlotId);
+  const targetIndex = slots.findIndex((slot) => slot.slotId === targetSlotId);
+  if (sourceIndex < 0 || targetIndex < 0) return slots;
+
+  const next = [...slots];
+  const [moved] = next.splice(sourceIndex, 1);
+  next.splice(targetIndex, 0, moved);
+  return next;
+}
+
 // ── Info Modal ────────────────────────────────────────────────────────────────
 function RgbInfoModal({ onClose }) {
   return (
@@ -632,6 +646,8 @@ export default function RgbLightPanel({
   const [isScheduleLoading, setIsScheduleLoading] = useState(false);
   const [scheduleError, setScheduleError] = useState('');
   const [pendingRowId, setPendingRowId] = useState(null);
+  const [draggingSlotId, setDraggingSlotId] = useState(null);
+  const [dragOverSlotId, setDragOverSlotId] = useState(null);
 
   const initialLoad = useRef(true);
   const debounceTimers = useRef(new Map());
@@ -1303,6 +1319,74 @@ export default function RgbLightPanel({
     }
   }, [authedFetch, coreApiBaseUrl, deviceId, scheduleSlots.length]);
 
+  const persistSlotOrder = useCallback(async (orderedSlotIds) => {
+    const response = await authedFetch(
+      `${coreApiBaseUrl}/devices/${deviceId}/scene-schedule/slots/reorder`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slotIds: orderedSlotIds }),
+      }
+    );
+
+    if (!response.ok) {
+      const payload = await response.json().catch(() => ({}));
+      throw new Error(payload?.message || payload?.error || 'Failed to reorder scene rows');
+    }
+  }, [authedFetch, coreApiBaseUrl, deviceId]);
+
+  const handleRowDragStart = useCallback((event, slotId) => {
+    if (pendingRowId) {
+      event.preventDefault();
+      return;
+    }
+
+    setDraggingSlotId(slotId);
+    setDragOverSlotId(slotId);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', slotId);
+  }, [pendingRowId]);
+
+  const handleRowDragOver = useCallback((event, slotId) => {
+    if (!draggingSlotId || draggingSlotId === slotId) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDragOverSlotId(slotId);
+  }, [draggingSlotId]);
+
+  const handleRowDrop = useCallback(async (event, targetSlotId) => {
+    event.preventDefault();
+    const sourceSlotId = draggingSlotId || event.dataTransfer.getData('text/plain');
+
+    setDragOverSlotId(null);
+    setDraggingSlotId(null);
+
+    if (!sourceSlotId || sourceSlotId === targetSlotId) return;
+    if (pendingRowId) return;
+
+    const previousSlots = scheduleSlots;
+    const reordered = reorderSceneSlotsByIds(previousSlots, sourceSlotId, targetSlotId);
+    if (reordered === previousSlots) return;
+
+    setScheduleError('');
+    setPendingRowId('__reorder__');
+    setScheduleSlots(reordered);
+
+    try {
+      await persistSlotOrder(reordered.map((slot) => slot.slotId));
+    } catch (error) {
+      setScheduleSlots(previousSlots);
+      setScheduleError(error?.message || 'Failed to reorder scene rows');
+    } finally {
+      setPendingRowId(null);
+    }
+  }, [draggingSlotId, pendingRowId, persistSlotOrder, scheduleSlots]);
+
+  const handleRowDragEnd = useCallback(() => {
+    setDraggingSlotId(null);
+    setDragOverSlotId(null);
+  }, []);
+
   const handleToggle = useCallback(async (nextActive) => {
     if (isMutating) return;
     setIsMutating(true);
@@ -1611,16 +1695,32 @@ export default function RgbLightPanel({
           <ul className={styles.rgbSceneList}>
             {scheduleSlots.map(slot => {
               const activeNow = isActive && isSlotActiveNow(slot);
+              const rowDisabled = pendingRowId === slot.slotId || pendingRowId === '__reorder__';
               return (
                 <li
                   key={slot.slotId}
-                  className={`${styles.rgbSceneRow} ${activeNow ? styles.rgbSceneRowActive : ''}`}
+                  className={`${styles.rgbSceneRow} ${activeNow ? styles.rgbSceneRowActive : ''} ${draggingSlotId === slot.slotId ? styles.rgbSceneRowDragging : ''} ${dragOverSlotId === slot.slotId && draggingSlotId !== slot.slotId ? styles.rgbSceneRowDragOver : ''}`}
+                  onDragOver={(event) => handleRowDragOver(event, slot.slotId)}
+                  onDrop={(event) => { void handleRowDrop(event, slot.slotId); }}
                 >
+                  <button
+                    type="button"
+                    className={styles.rgbSceneRowHandle}
+                    aria-label="Drag to reorder scene row"
+                    title="Drag to reorder"
+                    draggable={!rowDisabled}
+                    disabled={rowDisabled}
+                    onDragStart={(event) => handleRowDragStart(event, slot.slotId)}
+                    onDragEnd={handleRowDragEnd}
+                  >
+                    <FiMoreVertical size={13} aria-hidden="true" />
+                  </button>
+
                   <select
                     className={styles.rgbSceneRowSelect}
                     value={String(slot.sceneId ?? scenes[0]?.id ?? '')}
                     onChange={(e) => { void handleSceneChange(slot.slotId, e.target.value); }}
-                    disabled={pendingRowId === slot.slotId}
+                    disabled={rowDisabled}
                     aria-label="Scene"
                   >
                     {scenes.map(s => (
@@ -1634,7 +1734,7 @@ export default function RgbLightPanel({
                       className={styles.rgbSceneRowTime}
                       value={slot.startTime}
                       onChange={(e) => updateRow(slot.slotId, { startTime: e.target.value })}
-                      disabled={pendingRowId === slot.slotId}
+                      disabled={rowDisabled}
                       aria-label="From"
                     />
                     <input
@@ -1642,7 +1742,7 @@ export default function RgbLightPanel({
                       className={styles.rgbSceneRowTime}
                       value={slot.endTime}
                       onChange={(e) => updateRow(slot.slotId, { endTime: e.target.value })}
-                      disabled={pendingRowId === slot.slotId}
+                      disabled={rowDisabled}
                       aria-label="Until"
                     />
                   </>
@@ -1652,7 +1752,7 @@ export default function RgbLightPanel({
                     className={styles.rgbSceneRowDelete}
                     aria-label="Remove scene row"
                     onClick={() => handleDeleteRow(slot.slotId)}
-                    disabled={pendingRowId === slot.slotId || isSingleRow}
+                    disabled={rowDisabled || isSingleRow}
                   >
                     {pendingRowId === slot.slotId ? <Spinner size={10} /> : <FiTrash2 size={13} aria-hidden="true" />}
                   </button>
@@ -1668,7 +1768,7 @@ export default function RgbLightPanel({
               type="button"
               className={styles.scheduleAddBtn}
               onClick={handleAddRow}
-              disabled={pendingRowId === '__new__'}
+              disabled={pendingRowId === '__new__' || pendingRowId === '__reorder__'}
             >
               {pendingRowId === '__new__' ? <Spinner size={10} /> : <FiPlus size={12} aria-hidden="true" />}
               Add scene
