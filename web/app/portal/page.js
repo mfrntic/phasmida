@@ -25,7 +25,7 @@ import TerrariumSwitcher from './components/TerrariumSwitcher';
 import VideoStreamCard from './components/VideoStreamCard';
 import Spinner from './components/Spinner';
 import RgbControlsPanel from './components/RgbControlsPanel';
-import { isOnline, relativeTime } from './biosystems/utils';
+import { isDeviceOnline, isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from './utils/telemetry';
 import { toMetricLabel } from './utils/metrics';
@@ -373,7 +373,7 @@ export default function PortalHomePage() {
   const switcherItems = useMemo(() => {
     return biosystems.map((bs) => {
       const attached = devicesByBiosystem[bs.id] || [];
-      const online = attached.some((d) => isOnline(d.last_seen_at));
+      const online = attached.some((d) => isDeviceOnline(d));
       let temperature = null;
       let humidity = null;
       attached.forEach((d) => {
@@ -408,8 +408,8 @@ export default function PortalHomePage() {
     () => {
       const items = activeBiosystem ? (devicesByBiosystem[activeBiosystem.id] || []) : [];
       return [...items].sort((a, b) => {
-        const aOnline = isOnline(a?.last_seen_at) ? 0 : 1;
-        const bOnline = isOnline(b?.last_seen_at) ? 0 : 1;
+        const aOnline = isDeviceOnline(a) ? 0 : 1;
+        const bOnline = isDeviceOnline(b) ? 0 : 1;
         if (aOnline !== bOnline) return aOnline - bOnline;
 
         const aLabel = String(a?.label || a?.device_type || '').toLowerCase();
@@ -423,9 +423,9 @@ export default function PortalHomePage() {
   const activeCameraDevice = useMemo(
     () => {
       const cameraDevices = activeAttachedDevices.filter((d) => (d?.device_type || '').toLowerCase() === 'camera');
-      return cameraDevices.find((d) => isOnline(d.last_seen_at))
+      return cameraDevices.find((d) => isDeviceOnline(d))
         || cameraDevices[0]
-        || activeAttachedDevices.find((d) => isOnline(d.last_seen_at))
+        || activeAttachedDevices.find((d) => isDeviceOnline(d))
         || activeAttachedDevices[0]
         || null;
     },
@@ -436,18 +436,18 @@ export default function PortalHomePage() {
     if (!activeCameraDevice) return false;
     const isCamera = (activeCameraDevice?.device_type || '').toLowerCase() === 'camera';
     if (!isCamera) return false;
-    return isOnline(activeCameraDevice.last_seen_at);
+    return isDeviceOnline(activeCameraDevice);
   }, [activeCameraDevice]);
 
-  const activeIsOnline = activeAttachedDevices.some((d) => isOnline(d.last_seen_at));
+  const activeIsOnline = activeAttachedDevices.some((d) => isDeviceOnline(d));
   const activeTargets = useMemo(() => buildTargets(activeBiosystem), [activeBiosystem]);
   const activeOnlineCount = useMemo(
-    () => activeAttachedDevices.filter((d) => isOnline(d?.last_seen_at)).length,
+    () => activeAttachedDevices.filter((d) => isDeviceOnline(d)).length,
     [activeAttachedDevices]
   );
 
   const onlineAttachedDevices = useMemo(
-    () => activeAttachedDevices.filter((d) => isOnline(d?.last_seen_at)),
+    () => activeAttachedDevices.filter((d) => isDeviceOnline(d)),
     [activeAttachedDevices]
   );
 
@@ -463,7 +463,7 @@ export default function PortalHomePage() {
     if (!activeCameraDevice) {
       return { online: false, label: 'No camera device', detail: 'Add a camera to unlock the live stream.' };
     }
-    if (isOnline(activeCameraDevice.last_seen_at)) {
+    if (isDeviceOnline(activeCameraDevice)) {
       return { online: true, label: 'Camera online', detail: 'Live stream is active for this biosystem.' };
     }
     return { online: false, label: 'Camera offline', detail: 'Telemetry and care actions stay available.' };
@@ -560,7 +560,7 @@ export default function PortalHomePage() {
                     <div className={styles.deviceProbeStack}>
                       {onlineAttachedDevices.map((device) => {
                         const readings = latestByDevice[device.id] || [];
-                        const dOnline = isOnline(device.last_seen_at);
+                        const dOnline = isDeviceOnline(device);
                         const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
                         const targetKeys = Object.keys(activeTargets);
                         return (

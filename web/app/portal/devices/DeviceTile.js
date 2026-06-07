@@ -5,8 +5,8 @@ import { FiArrowRight, FiCamera, FiCpu, FiHardDrive } from 'react-icons/fi';
 import portalStyles from '../portal.module.css';
 import styles from './DeviceTile.module.css';
 
-export default function DeviceTile({ device, biosystemMap, isOnline, relativeTime }) {
-  const online = isOnline(device.last_seen_at);
+export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relativeTime }) {
+  const online = isDeviceOnline(device);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
   const displayName = formatDeviceType(device.device_type);
   const { Icon: DeviceIcon, theme } = getDeviceIconAndTheme(device.device_type);

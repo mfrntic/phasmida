@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FiInfo, FiPlus, FiTrash2, FiX } from 'react-icons/fi';
+import { FiAlertTriangle, FiCheckCircle, FiInfo, FiPlus, FiPower, FiTrash2, FiX, FiZap } from 'react-icons/fi';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import Spinner from '../../../components/Spinner';
 import { mapPosixToIana } from '../../../../../lib/timezone-mapping';
@@ -1452,37 +1452,56 @@ export default function RgbLightPanel({
       {showDirectLightSection ? (
         <section className={styles.directLightSection} aria-live="polite">
           {hasDirectLightLocalOverride ? (
-            <div className={styles.directLightLocalOff}>
-              <p className={styles.directLightLocalOffText}>
-                LED is locally switched off on this device.
-              </p>
+            <div className={styles.localOverrideCard}>
+              <span className={styles.localOverrideIcon}>
+                <FiPower size={15} aria-hidden="true" />
+              </span>
+              <div className={styles.localOverrideCopy}>
+                <p className={styles.localOverrideTitle}>Locally switched off</p>
+                <p className={styles.localOverrideText}>
+                  RGB is turned off on the device. Remote commands are blocked.
+                </p>
+              </div>
               <button
                 type="button"
-                className={styles.directLightForceBtn}
+                className={styles.localOverrideBtn}
                 onClick={handleForceLightOn}
                 disabled={isDirectPending}
               >
-                {isDirectPending ? <Spinner size={10} /> : null}
-                <span>Force Start</span>
+                <span className={styles.localOverrideBtnIcon}>
+                  {isDirectPending ? <Spinner size={11} /> : <FiZap size={13} aria-hidden="true" />}
+                </span>
+                <span>Force start</span>
               </button>
             </div>
           ) : hasNoActiveSceneNote ? (
-            <p className={styles.directLightNoSceneNote}>
-              No active scene right now. Configure a scene and schedule to activate RGB.
+            <p className={styles.directLightInfoNote}>
+              <FiInfo size={13} aria-hidden="true" />
+              <span>No active scene right now. Configure a scene and schedule to activate RGB.</span>
             </p>
           ) : null}
 
           {hasDirectLightSuccess ? (
             <div className={`${styles.directLightNotice} ${styles.directLightNoticeSuccess}`} role="status">
-              <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
-              <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+              <span className={styles.directLightNoticeIcon}>
+                <FiCheckCircle size={14} aria-hidden="true" />
+              </span>
+              <div className={styles.directLightNoticeCopy}>
+                <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
+                <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+              </div>
             </div>
           ) : null}
 
           {hasDirectLightError ? (
             <div className={`${styles.directLightNotice} ${styles.directLightNoticeError}`} role="alert">
-              <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
-              <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+              <span className={styles.directLightNoticeIcon}>
+                <FiAlertTriangle size={14} aria-hidden="true" />
+              </span>
+              <div className={styles.directLightNoticeCopy}>
+                <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
+                <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
+              </div>
             </div>
           ) : null}
         </section>

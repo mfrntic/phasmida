@@ -6,7 +6,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../portal.module.css';
-import { isOnline, relativeTime } from '../biosystems/utils';
+import { isDeviceOnline, relativeTime } from '../biosystems/utils';
 import { extractErrorMessage, parseJsonSafe } from '../utils/api';
 import DevicesHeader from './DevicesHeader';
 import Spinner from '../components/Spinner';
@@ -155,7 +155,7 @@ export default function PortalDevicesPage() {
 
   const filtered = useMemo(() => {
     const filteredDevices = devices.filter((d) => {
-      const online = isOnline(d.last_seen_at);
+      const online = isDeviceOnline(d);
       const unassigned = !d.biosystem_id;
       const rgbEnabled = d?.capabilities?.lighting?.rgbStatus === 'enabled';
       if (filter === 'online' && !online) return false;
@@ -175,15 +175,15 @@ export default function PortalDevicesPage() {
     return filteredDevices
       .map((device, index) => ({ device, index }))
       .sort((a, b) => {
-        const aOnline = isOnline(a.device.last_seen_at);
-        const bOnline = isOnline(b.device.last_seen_at);
+        const aOnline = isDeviceOnline(a.device);
+        const bOnline = isDeviceOnline(b.device);
         if (aOnline === bOnline) return a.index - b.index;
         return aOnline ? -1 : 1;
       })
       .map(({ device }) => device);
   }, [devices, filter, query]);
 
-  const onlineCount = devices.filter((d) => isOnline(d.last_seen_at)).length;
+  const onlineCount = devices.filter((d) => isDeviceOnline(d)).length;
 
   if (auth.isLoading) {
     return <Spinner />;
@@ -223,7 +223,7 @@ export default function PortalDevicesPage() {
               key={d.id}
               device={d}
               biosystemMap={biosystemMap}
-              isOnline={isOnline}
+              isDeviceOnline={isDeviceOnline}
               relativeTime={relativeTime}
 
             />
@@ -233,7 +233,7 @@ export default function PortalDevicesPage() {
         <DeviceTable
           devices={filtered}
           biosystemMap={biosystemMap}
-          isOnline={isOnline}
+          isDeviceOnline={isDeviceOnline}
           relativeTime={relativeTime}
 
         />

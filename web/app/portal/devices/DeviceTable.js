@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { FiArrowRight } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-export default function DeviceTable({ devices, biosystemMap, isOnline, relativeTime }) {
+export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, relativeTime }) {
   return (
     <>
       {/* Desktop table — hidden on ≤640px */}
@@ -24,7 +24,7 @@ export default function DeviceTable({ devices, biosystemMap, isOnline, relativeT
           </thead>
           <tbody>
             {devices.map((device) => {
-              const online = isOnline(device.last_seen_at);
+              const online = isDeviceOnline(device);
               const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
               const displayName = device.device_type;
               const badgeClass = styles.deviceTypeBadge;
@@ -73,7 +73,7 @@ export default function DeviceTable({ devices, biosystemMap, isOnline, relativeT
       {/* Mobile card list — hidden on >640px */}
       <ul className={styles.mobileCardList}>
         {devices.map((device) => {
-          const online = isOnline(device.last_seen_at);
+          const online = isDeviceOnline(device);
           const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
           const displayName = device.device_type;
           const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';

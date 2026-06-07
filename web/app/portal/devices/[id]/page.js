@@ -9,7 +9,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../../portal.module.css';
-import { formatAbsoluteTime, isOnline, relativeTime } from '../../biosystems/utils';
+import { formatAbsoluteTime, isDeviceOnline, isOnline, relativeTime } from '../../biosystems/utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import UnbindDeviceModal from '../../components/UnbindDeviceModal';
@@ -902,7 +902,7 @@ export default function PhysicalDeviceDetailPage() {
     set_key();
   }, [visibleLatestReadings]);
 
-  const online = useMemo(() => isOnline(device?.last_seen_at), [device]);
+  const online = useMemo(() => isDeviceOnline(device), [device]);
   const targets = useMemo(() => buildTargets(biosystem), [biosystem]);
 
   const probeTabItems = useMemo(
@@ -945,9 +945,7 @@ export default function PhysicalDeviceDetailPage() {
   const displayName = device.device_type;
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
-  const isCameraOnline = isCameraDevice
-    && online
-    && capabilityCameraStatus !== 'offline';
+  const isCameraOnline = isCameraDevice && capabilityCameraStatus === 'online';
   const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
   const capabilityCameraOrientation = device?.capabilities?.camera?.orientation;
   const isKnownStreamState = capabilityCameraStreamState === 'running'

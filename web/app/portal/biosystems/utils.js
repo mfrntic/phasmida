@@ -3,6 +3,19 @@ export function isOnline(last_seen_at) {
   return Date.now() - new Date(last_seen_at).getTime() < 5 * 60 * 1000;
 }
 
+export function isDeviceOnline(device) {
+  if (!device || typeof device !== 'object') return false;
+
+  const deviceType = String(device.device_type || '').toLowerCase();
+  const isCamera = deviceType.includes('camera');
+
+  if (isCamera) {
+    return device?.capabilities?.camera?.status === 'online';
+  }
+
+  return isOnline(device.last_seen_at);
+}
+
 export function relativeTime(iso) {
   if (!iso) return 'never';
   const diff = Date.now() - new Date(iso).getTime();
