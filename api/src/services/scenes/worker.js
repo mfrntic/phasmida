@@ -280,6 +280,28 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       return
     }
 
+    if (runtime?.blockedByLocalOverride === true) {
+      log.info({ deviceId: String(deviceId) }, 'scene worker: device blocked by local override, skipping set-light dispatch')
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            sceneAssignmentId: assignment._id,
+            sceneId: scene._id,
+            sceneVersion,
+            effectiveDate,
+            lastTickAt: now,
+            lastDesiredState: desired,
+            lastEffectiveDesiredState: desiredEffective,
+            lastError: null
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
+
     const slug = normalizeMacToSlug(device?.mac_address)
     if (!slug) {
       await runtimeCol.updateOne(

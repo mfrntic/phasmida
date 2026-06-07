@@ -1088,6 +1088,21 @@ async function deviceRoutes (fastify) {
       return sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', 'Failed to dispatch set-light command')
     }
 
+    if (requestedType === 'force-light-on') {
+      try {
+        await fastify.mongo.db.collection('device_events').insertOne({
+          device_id: device._id,
+          event_type: 'force_light_on',
+          actor_user_id: request.authUser._id,
+          cmdId,
+          params,
+          ts: new Date()
+        })
+      } catch (auditErr) {
+        fastify.log.warn({ err: auditErr, device_id: device._id, cmdId }, 'Failed to write force_light_on audit event')
+      }
+    }
+
     reply.code(202)
     return {
       deviceId: String(device._id),

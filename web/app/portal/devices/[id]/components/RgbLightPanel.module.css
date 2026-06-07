@@ -199,59 +199,6 @@
   gap: 10px;
 }
 
-.directLightField {
-  display: grid;
-  gap: 6px;
-}
-
-.directLightFieldLabel {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--portal-text-dim);
-}
-
-.directLightColorRow,
-.directLightBrightnessRow {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px;
-  align-items: center;
-}
-
-.directLightBrightnessRow {
-  grid-template-columns: minmax(0, 1fr) 72px;
-}
-
-.directLightColorPicker {
-  width: 42px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid var(--portal-border);
-  border-radius: 8px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.directLightColorText,
-.directLightBrightnessInput {
-  width: 100%;
-  min-width: 0;
-  border: 1px solid var(--portal-border);
-  border-radius: 8px;
-  background: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
-  color: var(--portal-text);
-  font-size: 12px;
-  font-family: inherit;
-  padding: 8px 10px;
-}
-
-.directLightBrightnessSlider {
-  width: 100%;
-  accent-color: var(--portal-accent);
-}
-
 .directLightPrimaryBtn,
 .directLightSecondaryBtn {
   display: inline-flex;
@@ -276,11 +223,65 @@
 }
 
 .directLightPrimaryBtn:disabled,
-.directLightSecondaryBtn:disabled,
-.directLightColorPicker:disabled,
-.directLightColorText:disabled,
-.directLightBrightnessInput:disabled,
-.directLightBrightnessSlider:disabled {
+.directLightSecondaryBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.directLightStatusPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.directLightStatusOn {
+  background: color-mix(in oklab, var(--portal-accent) 22%, transparent);
+  color: var(--portal-accent);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 40%, transparent);
+}
+
+.directLightStatusOff {
+  background: color-mix(in oklab, #d97171 12%, transparent);
+  color: #d97171;
+  border: 1px solid color-mix(in oklab, #d97171 35%, transparent);
+}
+
+.directLightLocalOff {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 0 2px;
+}
+
+.directLightLocalOffText {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.directLightForceBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in oklab, #d6a13f 50%, var(--portal-border));
+  background: color-mix(in oklab, #d6a13f 18%, transparent);
+  color: var(--portal-text);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.directLightForceBtn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -291,6 +292,13 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--portal-border);
+}
+
+.directLightNoSceneNote {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  padding: 8px 0 2px;
 }
 
 .directLightNoticeSuccess {

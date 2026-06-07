@@ -312,6 +312,29 @@ function colorAtMinuteForPlan(compiledPlan, minute) {
   return colorAtMinute(resolvedEvents, minute);
 }
 
+function brightnessAtMinuteFromSegments(segments, minute) {
+  const normalizedSegments = normalizeSegments(segments);
+  if (normalizedSegments.length === 0) return null;
+  const normalizedMinute = ((Math.floor(minute) % 1440) + 1440) % 1440;
+  for (const segment of normalizedSegments) {
+    const minuteForSegment = resolveMinuteForTimelineSegment(normalizedMinute, segment);
+    if (minuteForSegment >= segment.startMinute && minuteForSegment < segment.endMinute) {
+      const b = segment.state.brightness;
+      return Number.isFinite(b) ? Math.max(0, Math.min(255, Math.round(b))) : null;
+    }
+  }
+  return null;
+}
+
+function brightnessAtMinuteForPlan(compiledPlan, minute) {
+  const segments = normalizeSegments(compiledPlan?.segments);
+  if (segments.length > 0) {
+    const b = brightnessAtMinuteFromSegments(segments, minute);
+    if (b !== null) return b;
+  }
+  return null;
+}
+
 function colorAtMinute(resolvedEvents, minute) {
   const events = normalizeResolvedEvents(resolvedEvents);
   if (events.length === 0) return null;
@@ -594,8 +617,6 @@ export default function RgbLightPanel({
   const [isActive, setIsActive] = useState(false);
   const [isMutating, setIsMutating] = useState(false);
   const [actionError, setActionError] = useState('');
-  const [directColor, setDirectColor] = useState('#FFD966');
-  const [directBrightness, setDirectBrightness] = useState(180);
   const [isDirectPending, setIsDirectPending] = useState(false);
   const [directCommandState, setDirectCommandState] = useState(null);
   const [brightnessError, setBrightnessError] = useState('');
@@ -614,10 +635,6 @@ export default function RgbLightPanel({
   const brightnessSaveTimer = useRef(null);
   const directAckTimerRef = useRef(null);
   const directAckDeadlineRef = useRef(0);
-  const lastRequestedLightParamsRef = useRef({
-    targetColor: '#FFD966',
-    brightness: 180,
-  });
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -785,15 +802,6 @@ export default function RgbLightPanel({
         setIsDirectPending(false);
 
         if (isAckSuccess(ackStatus)) {
-          const ackColor = normalizeLightColor(result?.result?.activeColor, requestedParams.targetColor);
-          const ackBrightness = normalizeLightBrightness(result?.result?.brightness, requestedParams.brightness);
-          setDirectColor(ackColor);
-          setDirectBrightness(ackBrightness);
-          lastRequestedLightParamsRef.current = {
-            targetColor: ackColor,
-            brightness: ackBrightness,
-          };
-
           const forceSucceeded = commandType === 'force-light-on';
           const localOverrideCleared = result?.result?.localOverrideCleared === true;
           const appliedAt = typeof result?.result?.appliedAt === 'string' ? result.result.appliedAt : null;
@@ -802,11 +810,11 @@ export default function RgbLightPanel({
           setDirectCommandState({
             kind: 'success',
             title: forceSucceeded
-              ? (localOverrideCleared ? 'RGB je ponovno aktivan' : 'Force on je prihvaćen')
-              : 'RGB komanda je prihvaćena',
+              ? (localOverrideCleared ? 'RGB is active again' : 'Force on accepted')
+              : 'RGB command accepted',
             message: forceSucceeded
-              ? `Lokalno gašenje je uklonjeno i RGB je sada aktivan.${appliedSuffix}`
-              : `Tražena boja i svjetlina su prihvaćene.${appliedSuffix}`,
+              ? `Local override cleared. RGB is now active.${appliedSuffix}`
+              : `Requested color and brightness applied.${appliedSuffix}`,
             result: result?.result ?? null,
           });
           return;
@@ -815,13 +823,13 @@ export default function RgbLightPanel({
         const errorCode = typeof result?.error?.code === 'string' ? result.error.code : '';
         const errorMessage = typeof result?.error?.message === 'string'
           ? result.error.message
-          : 'Uređaj je odbio RGB komandu.';
+          : 'Device rejected the RGB command.';
 
         if (ackStatus === 'rejected' && errorCode === 'local_override_active') {
           setDirectCommandState({
             kind: 'local_override_active',
-            title: 'RGB je lokalno ugašen na uređaju',
-            message: 'Možeš ga samo eksplicitno ponovno uključiti. Obični set-light ne prolazi dok je lokalno gašenje aktivno.',
+            title: 'RGB is locally switched off on the device',
+            message: 'The device is blocking remote RGB commands. Use the force override to re-enable it.',
             commandType,
             params: requestedParams,
           });
@@ -831,7 +839,7 @@ export default function RgbLightPanel({
         if (ackStatus === 'rejected' && errorCode === 'verification_in_progress') {
           setDirectCommandState({
             kind: 'verification_in_progress',
-            title: 'RGB verifikacija je još u tijeku',
+            title: 'RGB verification still in progress',
             message: errorMessage,
             error: result?.error ?? null,
           });
@@ -841,7 +849,7 @@ export default function RgbLightPanel({
         if (ackStatus === 'rejected') {
           setDirectCommandState({
             kind: 'rejected',
-            title: 'RGB komanda je odbijena',
+            title: 'RGB command rejected',
             message: errorCode ? `${errorCode}: ${errorMessage}` : errorMessage,
             error: result?.error ?? null,
           });
@@ -850,7 +858,7 @@ export default function RgbLightPanel({
 
         setDirectCommandState({
           kind: 'error',
-          title: 'RGB komanda nije uspjela',
+          title: 'RGB command failed',
           message: errorCode ? `${errorCode}: ${errorMessage}` : errorMessage,
           error: result?.error ?? null,
         });
@@ -862,8 +870,8 @@ export default function RgbLightPanel({
         setIsDirectPending(false);
         setDirectCommandState({
           kind: 'error',
-          title: 'Nema potvrde uređaja',
-          message: 'Isteklo je čekanje na ACK za RGB komandu. Pokušaj ponovno.',
+          title: 'No confirmation from device',
+          message: 'Timed out waiting for RGB command ACK. Please try again.',
         });
         return;
       }
@@ -881,17 +889,16 @@ export default function RgbLightPanel({
   const submitDirectLightCommand = useCallback(async (commandType, overrideParams) => {
     if (!deviceId || !coreApiBaseUrl || typeof authedFetch !== 'function' || isDirectPending) return;
 
+    if (!overrideParams?.targetColor) return;
+
     const requestedParams = {
-      targetColor: normalizeLightColor(overrideParams?.targetColor, directColor),
-      brightness: normalizeLightBrightness(overrideParams?.brightness, directBrightness),
+      targetColor: normalizeLightColor(overrideParams.targetColor),
+      brightness: normalizeLightBrightness(overrideParams.brightness, 180),
     };
 
     const cmdId = buildLightCmdId(commandType);
     const issuedAt = Date.now();
 
-    lastRequestedLightParamsRef.current = requestedParams;
-    setDirectColor(requestedParams.targetColor);
-    setDirectBrightness(requestedParams.brightness);
     setIsDirectPending(true);
     setDirectCommandState(null);
 
@@ -915,7 +922,7 @@ export default function RgbLightPanel({
         setIsDirectPending(false);
         setDirectCommandState({
           kind: errorCode === 'verification_in_progress' ? 'verification_in_progress' : 'error',
-          title: errorCode === 'verification_in_progress' ? 'RGB verifikacija je još u tijeku' : 'RGB komanda nije poslana',
+          title: errorCode === 'verification_in_progress' ? 'RGB verification still in progress' : 'RGB command not sent',
           message: errorCode ? `${errorCode}: ${message}` : message,
           error: payload?.error ?? null,
         });
@@ -927,20 +934,42 @@ export default function RgbLightPanel({
       setIsDirectPending(false);
       setDirectCommandState({
         kind: 'error',
-        title: 'RGB komanda nije poslana',
-        message: submitError?.message || 'Komunikacijska greška pri slanju RGB komande.',
+        title: 'RGB command not sent',
+        message: submitError?.message || 'Communication error while sending RGB command.',
       });
     }
-  }, [authedFetch, coreApiBaseUrl, deviceId, directBrightness, directColor, isDirectPending, scheduleDirectAckPoll]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, isDirectPending, scheduleDirectAckPoll]);
+
+  const currentSceneDesiredParams = useMemo(() => {
+    if (!isActive || scheduleSlots.length === 0) return null;
+    const now = new Date(clockTick);
+    for (const slot of scheduleSlots) {
+      if (!slot?.enabled) continue;
+      if (!isSlotActiveAt(slot, now)) continue;
+      const sceneId = normalizeSceneId(slot.sceneId);
+      if (!sceneId) continue;
+      const compiledPlan = compiledBySceneId[sceneId];
+      if (!compiledPlan) continue;
+      const timezone = compiledPlan.timezone || slot.timezone || 'UTC';
+      const zoneNow = getSlotNowInTimezone(now, timezone);
+      const targetColor = colorAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay);
+      if (!targetColor) continue;
+      const brightness = brightnessAtMinuteForPlan(compiledPlan, zoneNow.minuteOfDay) ?? 180;
+      return { targetColor, brightness };
+    }
+    return null;
+  }, [clockTick, compiledBySceneId, isActive, scheduleSlots]);
 
   const handleDirectApply = useCallback(() => {
-    void submitDirectLightCommand('set-light');
-  }, [submitDirectLightCommand]);
+    if (!currentSceneDesiredParams) return;
+    void submitDirectLightCommand('set-light', currentSceneDesiredParams);
+  }, [currentSceneDesiredParams, submitDirectLightCommand]);
 
   const handleForceLightOn = useCallback(() => {
-    const requestedParams = directCommandState?.params || lastRequestedLightParamsRef.current;
-    void submitDirectLightCommand('force-light-on', requestedParams);
-  }, [directCommandState?.params, submitDirectLightCommand]);
+    const params = directCommandState?.params || currentSceneDesiredParams;
+    if (!params) return;
+    void submitDirectLightCommand('force-light-on', params);
+  }, [currentSceneDesiredParams, directCommandState?.params, submitDirectLightCommand]);
 
   const saveBrightnessMultiplier = useCallback(async (value) => {
     if (!coreApiBaseUrl) return;
@@ -1363,114 +1392,45 @@ export default function RgbLightPanel({
     <>
       <section className={styles.directLightSection} aria-live="polite">
         <div className={styles.directLightHeader}>
-          <div>
-            <p className={styles.directLightTitle}>Manual RGB command</p>
-            <p className={styles.directLightSubtitle}>Send a direct light command with the selected color and brightness.</p>
-          </div>
-          <button
-            type="button"
-            className={styles.directLightPrimaryBtn}
-            onClick={handleDirectApply}
-            disabled={isDirectPending}
+          <p className={styles.directLightTitle}>LED Status</p>
+          <span
+            className={`${styles.directLightStatusPill} ${
+              directCommandState?.kind === 'local_override_active'
+                ? styles.directLightStatusOff
+                : currentSceneDesiredParams
+                  ? styles.directLightStatusOn
+                  : styles.directLightStatusOff
+            }`}
           >
-            {isDirectPending ? <Spinner size={10} /> : null}
-            <span>{isDirectPending ? 'Sending...' : 'Turn on RGB'}</span>
-          </button>
+            {directCommandState?.kind === 'local_override_active' || !currentSceneDesiredParams ? 'OFF' : 'ON'}
+          </span>
         </div>
 
-        <div className={styles.directLightControls}>
-          <label className={styles.directLightField}>
-            <span className={styles.directLightFieldLabel}>Target color</span>
-            <div className={styles.directLightColorRow}>
-              <input
-                type="color"
-                value={directColor}
-                onChange={(event) => {
-                  setDirectColor(normalizeLightColor(event.target.value, directColor));
-                  if (directCommandState) setDirectCommandState(null);
-                }}
-                className={styles.directLightColorPicker}
-                disabled={isDirectPending}
-                aria-label="Target RGB color"
-              />
-              <input
-                type="text"
-                value={directColor}
-                onChange={(event) => {
-                  setDirectColor(normalizeLightColor(event.target.value, directColor));
-                  if (directCommandState) setDirectCommandState(null);
-                }}
-                className={styles.directLightColorText}
-                maxLength={7}
-                disabled={isDirectPending}
-                aria-label="Target RGB color hex value"
-              />
-            </div>
-          </label>
-
-          <label className={styles.directLightField}>
-            <span className={styles.directLightFieldLabel}>Brightness</span>
-            <div className={styles.directLightBrightnessRow}>
-              <input
-                type="range"
-                min="0"
-                max="255"
-                step="1"
-                value={directBrightness}
-                onChange={(event) => {
-                  setDirectBrightness(normalizeLightBrightness(event.target.value, directBrightness));
-                  if (directCommandState) setDirectCommandState(null);
-                }}
-                className={styles.directLightBrightnessSlider}
-                disabled={isDirectPending}
-                aria-label="RGB brightness"
-              />
-              <input
-                type="number"
-                min="0"
-                max="255"
-                step="1"
-                value={directBrightness}
-                onChange={(event) => {
-                  setDirectBrightness(normalizeLightBrightness(event.target.value, directBrightness));
-                  if (directCommandState) setDirectCommandState(null);
-                }}
-                className={styles.directLightBrightnessInput}
-                disabled={isDirectPending}
-                aria-label="RGB brightness numeric value"
-              />
-            </div>
-          </label>
-        </div>
+        {directCommandState?.kind === 'local_override_active' ? (
+          <div className={styles.directLightLocalOff}>
+            <p className={styles.directLightLocalOffText}>
+              LED is locally switched off on this device.
+            </p>
+            <button
+              type="button"
+              className={styles.directLightForceBtn}
+              onClick={handleForceLightOn}
+              disabled={isDirectPending}
+            >
+              {isDirectPending ? <Spinner size={10} /> : null}
+              <span>Force Start</span>
+            </button>
+          </div>
+        ) : !currentSceneDesiredParams ? (
+          <p className={styles.directLightNoSceneNote}>
+            No active scene right now. Configure a scene and schedule to activate RGB.
+          </p>
+        ) : null}
 
         {directCommandState?.kind === 'success' ? (
           <div className={`${styles.directLightNotice} ${styles.directLightNoticeSuccess}`} role="status">
             <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
             <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
-          </div>
-        ) : null}
-
-        {directCommandState?.kind === 'local_override_active' ? (
-          <div className={`${styles.directLightNotice} ${styles.directLightNoticeWarning}`} role="status">
-            <p className={styles.directLightNoticeTitle}>{directCommandState.title}</p>
-            <p className={styles.directLightNoticeBody}>{directCommandState.message}</p>
-            <div className={styles.directLightNoticeActions}>
-              {canForceLight ? (
-                <button
-                  type="button"
-                  className={styles.directLightSecondaryBtn}
-                  onClick={handleForceLightOn}
-                  disabled={isDirectPending}
-                >
-                  {isDirectPending ? <Spinner size={10} /> : null}
-                  <span>Uključi i prebriši lokalno gašenje</span>
-                </button>
-              ) : (
-                <p className={styles.directLightPermissionText}>
-                  Force on je dostupan samo admin/operator korisnicima.
-                </p>
-              )}
-            </div>
           </div>
         ) : null}
 

@@ -431,6 +431,29 @@ class MqttIngestionService {
     const commandType = commandEntry?.command_type || null
     const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
 
+    if (commandType === 'set-light' && ackStatus === 'rejected' && error?.code === 'local_override_active') {
+      try {
+        await this.db.collection('scene_runtime').updateOne(
+          { deviceId: deviceDoc._id },
+          { $set: { blockedByLocalOverride: true, blockedAt: ts ? new Date(ts) : new Date() } },
+          { upsert: true }
+        )
+      } catch (err) {
+        this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to set blockedByLocalOverride in scene_runtime')
+      }
+    }
+
+    if (commandType === 'force-light-on' && ackOk) {
+      try {
+        await this.db.collection('scene_runtime').updateOne(
+          { deviceId: deviceDoc._id },
+          { $unset: { blockedByLocalOverride: 1, blockedAt: 1 } }
+        )
+      } catch (err) {
+        this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to clear blockedByLocalOverride in scene_runtime')
+      }
+    }
+
     const normalizedOrientation = ackOk && commandType === 'set-camera-orientation'
       ? normalizeCameraOrientationResult(result)
       : null
