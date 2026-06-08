@@ -44,7 +44,7 @@ export default function AttachedDevicesSection({
               <DeviceTile
                 device={device}
                 biosystemMap={{ [resolvedBiosystemId]: biosystem }}
-                isOnline={isOnline}
+                isDeviceOnline={isOnline}
                 relativeTime={relativeTime}
               />
             </div>

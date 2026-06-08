@@ -448,6 +448,10 @@ export default function BiosystemsPage() {
     return biosystemsWithStatus.filter(matchesFilter);
   }, [biosystemsWithStatus, matchesFilter]);
 
+  const rootBiosystems = useMemo(() => {
+    return biosystems.filter((bs) => !bs.parent_id).sort(compareBiosystemOrder);
+  }, [biosystems]);
+
   const gridTree = useMemo(() => {
     return buildFilteredLineageTree(biosystemsWithStatus, matchesFilter);
   }, [biosystemsWithStatus, matchesFilter]);
@@ -456,7 +460,7 @@ export default function BiosystemsPage() {
 
   const onlineCount = biosystemsWithStatus.filter((bs) => bs._online).length;
   const hasLineageRelations = biosystemsWithStatus.some((bs) => !!bs.parent_id);
-  const canReorder = view === 'grid' && filter === 'all' && !query.trim() && !hasLineageRelations;
+  const canReorder = view === 'grid' && filter === 'all' && !query.trim();
 
   const handleDragStart = useCallback((biosystemId) => (event) => {
     if (!canReorder || isSavingOrder) return;
@@ -488,7 +492,7 @@ export default function BiosystemsPage() {
       return;
     }
 
-    const previousItems = biosystems;
+    const previousItems = rootBiosystems;
     const moved = moveById(previousItems, sourceId, targetId);
     if (!moved) {
       resetDragState();
@@ -496,10 +500,17 @@ export default function BiosystemsPage() {
     }
 
     const nextItems = withSequentialOrder(moved);
-    setBiosystems(nextItems);
+    setBiosystems((current) => {
+      const nextOrderById = new Map(nextItems.map((item) => [item.id, item.order_index]));
+      return current.map((item) => (
+        nextOrderById.has(item.id)
+          ? { ...item, order_index: nextOrderById.get(item.id) }
+          : item
+      ));
+    });
     resetDragState();
     await saveOrder(nextItems, previousItems);
-  }, [biosystems, canReorder, draggingId, isSavingOrder, resetDragState, saveOrder]);
+  }, [canReorder, draggingId, isSavingOrder, resetDragState, rootBiosystems, saveOrder]);
 
   const biosystemTilesClassName = [
     styles.biosystemTiles,
@@ -616,7 +627,7 @@ export default function BiosystemsPage() {
       {!canReorder ? (
         <p className={styles.biosystemOrderHintMuted}>
           {hasLineageRelations
-            ? 'Reorder is currently limited to root-only lists. Use derive/parent controls for lineage placement.'
+            ? 'Drag and drop reorders only root biosystems. Use derive/parent controls for lineage placement.'
             : 'Clear filters and search to reorder biosystems.'}
         </p>
       ) : null}
