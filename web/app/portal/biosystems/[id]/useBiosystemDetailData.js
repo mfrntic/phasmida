@@ -20,6 +20,10 @@ async function parseJsonSafe(response) {
   }
 }
 
+function resolveEntityId(entity) {
+  return entity?.id ?? entity?._id ?? null;
+}
+
 export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseUrl, biosystemId }) {
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
@@ -59,21 +63,32 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
         return;
       }
 
-      setBiosystem(bsPayload);
+      setBiosystem(bsPayload ? { ...bsPayload, id: resolveEntityId(bsPayload) } : null);
       setLineageTree(treeResponse.ok && Array.isArray(treePayload) ? treePayload : []);
-      const nextAllDevices = devResponse.ok && Array.isArray(devPayload) ? devPayload : [];
+
+      const nextAllDevices = devResponse.ok && Array.isArray(devPayload)
+        ? devPayload.map((device) => ({ ...device, id: resolveEntityId(device) }))
+        : [];
+
       setAllDevices(nextAllDevices);
-      const nextAttachedDevices = nextAllDevices.filter((device) => device.biosystem_id === biosystemId);
+
+      const nextAttachedDevices = nextAllDevices.filter(
+        (device) => String(device?.biosystem_id || '') === String(biosystemId || '')
+      );
       setAttachedDevices(nextAttachedDevices);
 
       if (alertsResponse.ok && Array.isArray(alertsPayload?.alerts)) {
-        const attachedDeviceIds = new Set(nextAttachedDevices.map((device) => String(device?.id || '')));
+        const attachedDeviceIds = new Set(
+          nextAttachedDevices.map((device) => String(device?.id || '')).filter(Boolean)
+        );
+
         const nextAlerts = alertsPayload.alerts
           .filter((alert) => attachedDeviceIds.has(String(alert?.deviceId || '')))
           .map((alert) => ({
             ...alert,
             id: alert?._id ?? alert?.id,
           }));
+
         setAlerts(nextAlerts);
       } else {
         setAlerts([]);
@@ -81,16 +96,20 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
 
       const latestEntries = await Promise.all(
         nextAttachedDevices.map(async (device) => {
+          const deviceId = String(device?.id || '');
+          if (!deviceId) return null;
+
           try {
-            const response = await authedFetch(`${coreApiBaseUrl}/devices/${device.id}/telemetry/latest`);
+            const response = await authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/telemetry/latest`);
             const payload = await parseJsonSafe(response);
-            return [device.id, response.ok && Array.isArray(payload) ? payload : []];
+            return [deviceId, response.ok && Array.isArray(payload) ? payload : []];
           } catch {
-            return [device.id, []];
+            return [deviceId, []];
           }
         })
       );
-      setLatestByDevice(Object.fromEntries(latestEntries));
+
+      setLatestByDevice(Object.fromEntries(latestEntries.filter(Boolean)));
     } catch {
       setError('Failed to load biosystem');
     } finally {
@@ -142,7 +161,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
 
         if (!deviceId || incoming.length === 0) return;
 
-        const isAttached = attachedDevices.some((device) => device?.id === deviceId);
+        const isAttached = attachedDevices.some((device) => String(device?.id || '') === String(deviceId || ''));
         if (!isAttached) return;
 
         setLatestByDevice((prev) => ({
@@ -164,13 +183,13 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
 
         if (maybePartialUpdate) {
           setAllDevices((prev) => prev.map((entry) => (
-            entry?.id === deviceId
+            String(entry?.id || '') === String(deviceId || '')
               ? { ...entry, ...patch, id: entry.id }
               : entry
           )));
 
           setAttachedDevices((prev) => prev.map((entry) => (
-            entry?.id === deviceId
+            String(entry?.id || '') === String(deviceId || '')
               ? { ...entry, ...patch, id: entry.id }
               : entry
           )));
@@ -185,7 +204,11 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
         if (updatedBiosystemId && updatedBiosystemId !== biosystemId) return;
 
         if (updatedBiosystem && typeof updatedBiosystem === 'object') {
-          setBiosystem((prev) => ({ ...prev, ...updatedBiosystem }));
+          setBiosystem((prev) => ({
+            ...prev,
+            ...updatedBiosystem,
+            id: resolveEntityId(updatedBiosystem) || prev?.id || null,
+          }));
           break;
         }
 

@@ -22,6 +22,8 @@ import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
 import AlertsPanel from '../../components/AlertsPanel';
 import PortalModalShell from '../../components/PortalModalShell';
+import SectionHeaderRow from '../../components/SectionHeaderRow';
+import DerivedBiosystemsList from '../DerivedBiosystemsList';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 import { toMetricLabel } from '../../utils/metrics';
 
@@ -224,9 +226,14 @@ function collectDescendantIds(nodes, targetId) {
 
 function flattenTreeOptions(nodes, options = []) {
   if (!Array.isArray(nodes)) return options;
-  nodes.forEach((node) => {
-    options.push({ id: String(node.id), label: node.label || node.name || 'Untitled' });
-    flattenTreeOptions(node.children || [], options);
+  nodes.forEach((node, index) => {
+    const nodeId = String(node?.id ?? node?._id ?? '').trim();
+    if (nodeId) {
+      options.push({ id: nodeId, label: node.label || node.name || 'Untitled' });
+    } else {
+      options.push({ id: `__tree-node-${index}`, label: node?.label || node?.name || 'Untitled' });
+    }
+    flattenTreeOptions(node?.children || [], options);
   });
   return options;
 }
@@ -609,6 +616,12 @@ export default function BiosystemDetailPage() {
     return attachedDevices.find((device) => device?.device_type === 'camera');
   }, [attachedDevices]);
 
+  const derivedChildren = useMemo(() => {
+    return Array.isArray(biosystem?.children) ? biosystem.children : [];
+  }, [biosystem]);
+
+  const hasAttachedDevices = attachedDevices.length > 0;
+
   const parentOptions = useMemo(() => {
     const descendants = collectDescendantIds(lineageTree, biosystem?.id);
     const all = flattenTreeOptions(lineageTree, []);
@@ -710,8 +723,8 @@ export default function BiosystemDetailPage() {
           ) : null}
           {speciesBadges.length > 0 ? (
             <>
-            {speciesBadges.map((species) => (
-              <span key={species.key} className={styles.activeSpeciesBadge}>
+            {speciesBadges.map((species, index) => (
+              <span key={species.key || `species-${index}`} className={styles.activeSpeciesBadge}>
                 <span className={styles.speciesLatin}>{species.latin}</span>
                 {species.common ? <span className={styles.speciesCommon}>{species.common}</span> : null}
               </span>
@@ -730,50 +743,69 @@ export default function BiosystemDetailPage() {
         parentOptions={parentOptions}
       />
 
+      {derivedChildren.length > 0 ? (
+        <section className={styles.attachedDevicesSection}>
+          <SectionHeaderRow
+            title="Derived Biosystems"
+            rightContent={(
+              <span className={styles.deviceCountBadge}>{derivedChildren.length} derived</span>
+            )}
+          />
+          <DerivedBiosystemsList items={derivedChildren} />
+        </section>
+      ) : null}
+
       {attachedDevices
         .filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled')
-        .map((d) => (
+        .map((d, index) => {
+          const resolvedDeviceId = d.id || d._id || d.mac_address || `lighting-device-${index}`;
+          return (
           <LightingControlTabs
-            key={d.id}
-            deviceId={d.id}
+            key={resolvedDeviceId}
+            deviceId={resolvedDeviceId}
             authedFetch={authedFetch}
             coreApiBaseUrl={coreApiBaseUrl}
-            bottomStripActive={getBottomStripState(d.id).active}
-            bottomStripColor={getBottomStripState(d.id).color}
-            isBottomStripMutating={getBottomStripState(d.id).isMutating}
-            bottomStripError={getBottomStripState(d.id).error}
-            bottomStripNotice={getBottomStripState(d.id).notice}
+            bottomStripActive={getBottomStripState(resolvedDeviceId).active}
+            bottomStripColor={getBottomStripState(resolvedDeviceId).color}
+            isBottomStripMutating={getBottomStripState(resolvedDeviceId).isMutating}
+            bottomStripError={getBottomStripState(resolvedDeviceId).error}
+            bottomStripNotice={getBottomStripState(resolvedDeviceId).notice}
             onBottomStripApply={(nextState) => {
-              void handleBottomStripApply(d.id, nextState);
+              void handleBottomStripApply(resolvedDeviceId, nextState);
             }}
           />
-        ))}
+          );
+        })}
 
-      <ActiveProbeMetricsSection
-        activeProbeEntries={activeProbeEntries}
-        activeTargets={activeTargets}
-        getMetricIcon={getMetricIcon}
-        toMetricLabel={toMetricLabel}
-        relativeTime={relativeTime}
-      />
+      {hasAttachedDevices ? (
+        <>
+          <ActiveProbeMetricsSection
+            activeProbeEntries={activeProbeEntries}
+            activeTargets={activeTargets}
+            getMetricIcon={getMetricIcon}
+            toMetricLabel={toMetricLabel}
+            relativeTime={relativeTime}
+          />
 
-      <CombinedTelemetrySection
-        activeProbeEntries={activeProbeEntries}
-        lastActiveProbeReading={lastActiveProbeReading}
-        ranges={RANGES}
-        range={range}
-        onChangeRange={setRange}
-        isLoadingChart={isLoadingChart}
-        visibleCombinedChartPoints={visibleCombinedChartPoints}
-        activeTargets={activeTargets}
-      />
+          <CombinedTelemetrySection
+            activeProbeEntries={activeProbeEntries}
+            lastActiveProbeReading={lastActiveProbeReading}
+            ranges={RANGES}
+            range={range}
+            onChangeRange={setRange}
+            isLoadingChart={isLoadingChart}
+            visibleCombinedChartPoints={visibleCombinedChartPoints}
+            activeTargets={activeTargets}
+          />
 
-      <AlertsPanel
-        alerts={alerts}
-        dismissingAlertId={dismissingAlertId}
-        onDismissAlert={dismissAlert}
-        onDismissAllAlerts={dismissAllAlerts}
-      />
+          <AlertsPanel
+            alerts={alerts}
+            dismissingAlertId={dismissingAlertId}
+            onDismissAlert={dismissAlert}
+            onDismissAllAlerts={dismissAllAlerts}
+          />
+        </>
+      ) : null}
 
       <AttachedDevicesSection
         attachedDevices={attachedDevices}

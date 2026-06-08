@@ -10,6 +10,7 @@ import styles from '../portal.module.css';
 import { BIOSYSTEM_TYPE_LABELS } from './constants';
 import { relativeTime } from './utils';
 import { toMetricLabel } from '../utils/metrics';
+import DerivedBiosystemsList from './DerivedBiosystemsList';
 
 function numericOrNull(value) {
   const n = Number(value);
@@ -43,7 +44,7 @@ function normalizeProbeName(probeName) {
   return String(probeName || '').trim();
 }
 
-export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensity = '2' }) {
+export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensity = '2', derivedChildren = [] }) {
   const router = useRouter();
   const online = bs._online;
   const heroImageUrl = String(bs.hero_image_url || '').trim();
@@ -59,12 +60,10 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
   const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
   const [imageLoaded, setImageLoaded] = useState(!heroImageUrl);
   const coverClassName = `${styles.biosystemTileCover} ${heroImageUrl ? styles.biosystemTileCoverWithImage : ''}`;
+  const hasDerivedChildren = Array.isArray(derivedChildren) && derivedChildren.length > 0;
 
   return (
-    <Link
-      href={`/portal/biosystems/${bs.id}`}
-      className={`${styles.biosystemTile} ${online ? '' : styles.biosystemTileOffline}`}
-    >
+    <article className={`${styles.biosystemTile} ${online ? '' : styles.biosystemTileOffline}`}>
       {/* Cover */}
       <header className={coverClassName}>
         {heroImageUrl ? (
@@ -88,7 +87,11 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
         </span>
         <div className={styles.biosystemTileCoverText}>
           {bs.species ? <p className={styles.biosystemTileSpecies}>{bs.species}</p> : null}
-          <h3 className={styles.biosystemTileTitle}>{bs.label}</h3>
+          <h3 className={styles.biosystemTileTitle}>
+            <Link href={`/portal/biosystems/${bs.id}`} className={styles.biosystemTileTitleLink}>
+              {bs.label}
+            </Link>
+          </h3>
         </div>
       </header>
 
@@ -168,6 +171,15 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
         <p className={styles.biosystemTileDesc}>{bs.description}</p>
       ) : null}
 
+      {hasDerivedChildren ? (
+        <section className={styles.biosystemDerivedSection}>
+          <p className={styles.biosystemTileSectionTitle}>
+            <FiGitBranch aria-hidden="true" size={13} /> Derived Biosystems
+          </p>
+          <DerivedBiosystemsList items={derivedChildren} />
+        </section>
+      ) : null}
+
       {/* Footer */}
       <footer className={styles.biosystemTileFoot}>
         <span>Last activity {relativeTime(bs._activity_at || bs.updated_at)}</span>
@@ -175,19 +187,19 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
           <button
             type="button"
             className={styles.linkChip}
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
+            onClick={() => {
               router.push(`/portal/biosystems/new?deriveFrom=${encodeURIComponent(bs.id)}`);
             }}
           >
             Derive
           </button>
-          <span className={styles.tileOpen}>
-            Open <FiArrowRight aria-hidden="true" />
-          </span>
+          <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
+            <span className={styles.tileOpen}>
+              Open <FiArrowRight aria-hidden="true" />
+            </span>
+          </Link>
         </span>
       </footer>
-    </Link>
+    </article>
   );
 }

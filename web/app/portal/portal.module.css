@@ -5362,6 +5362,15 @@
   line-height: 1.15;
 }
 
+.biosystemTileTitleLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.biosystemTileTitleLink:hover {
+  text-decoration: underline;
+}
+
 .biosystemTileCover .statusPill {
   position: absolute;
   top: 16px;
@@ -5560,6 +5569,153 @@
   border-top: 1px solid var(--portal-border);
 }
 
+.biosystemDerivedSection {
+  padding: 14px 22px 16px;
+  border-top: 1px solid var(--portal-border);
+}
+
+.biosystemDerivedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.biosystemDerivedListNested {
+  margin: 2px 0 2px 11px;
+  padding-left: 12px;
+  border-left: 1px solid var(--portal-border);
+  gap: 2px;
+}
+
+.biosystemDerivedItem {
+  min-width: 0;
+}
+
+.biosystemDerivedRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.biosystemDerivedMain {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 9px;
+  text-decoration: none;
+  color: inherit;
+  transition: background 150ms ease;
+}
+
+.biosystemDerivedMain:hover {
+  background: var(--portal-nav-hover, rgba(127, 127, 127, 0.08));
+}
+
+.biosystemDerivedDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.biosystemDerivedDotOnline {
+  background: var(--portal-success, #16a34a);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--portal-success, #16a34a) 18%, transparent);
+}
+
+.biosystemDerivedDotOffline {
+  background: var(--portal-text-dim);
+  opacity: 0.5;
+}
+
+.biosystemDerivedBranch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--portal-text-dim);
+  opacity: 0.7;
+  flex-shrink: 0;
+}
+
+.biosystemDerivedLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--portal-text);
+  font-weight: 600;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.biosystemDerivedMain:hover .biosystemDerivedLabel {
+  color: var(--portal-accent, var(--portal-text));
+}
+
+.biosystemDerivedMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.biosystemDerivedMetaPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--portal-surface-soft);
+  border: 1px solid var(--portal-border);
+  color: var(--portal-text-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.biosystemDerivedOpen {
+  display: inline-flex;
+  align-items: center;
+  color: var(--portal-text-dim);
+  opacity: 0;
+  transform: translateX(-3px);
+  transition: opacity 150ms ease, transform 150ms ease, color 150ms ease;
+  flex-shrink: 0;
+}
+
+.biosystemDerivedMain:hover .biosystemDerivedOpen {
+  opacity: 1;
+  transform: translateX(0);
+  color: var(--portal-accent, var(--portal-text));
+}
+
+.biosystemDerivedAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 150ms ease, background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.biosystemDerivedAction:hover {
+  opacity: 1;
+  background: var(--portal-surface-soft);
+  border-color: var(--portal-border);
+  color: var(--portal-accent, var(--portal-text));
+}
+
 /* Footer */
 .biosystemTileFoot {
   display: flex;
@@ -5576,6 +5732,7 @@
   .biosystemTiles { grid-template-columns: 1fr; }
   .biosystemTileMetrics { grid-template-columns: 1fr; }
   .biosystemTileMetric + .biosystemTileMetric { border-left: none; border-top: 1px solid var(--portal-border); }
+  .biosystemDerivedOpen { display: none; }
 }
 
 /* Home dashboard — devices + probes stack */

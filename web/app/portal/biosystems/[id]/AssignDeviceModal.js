@@ -70,11 +70,14 @@ export default function AssignDeviceModal({
                   onChange={(event) => onAssignDeviceIdChange(event.target.value)}
                   disabled={isAssignMutating}
                 >
-                  {assignableDevices.map((device) => (
-                    <option key={device.id} value={device.id}>
+                  {assignableDevices.map((device, index) => {
+                    const resolvedDeviceId = device?.id ?? device?._id ?? device?.mac_address ?? `assign-device-${index}`;
+                    return (
+                    <option key={resolvedDeviceId} value={resolvedDeviceId}>
                       {device.label || device.device_type} ({device.device_type})
                     </option>
-                  ))}
+                    );
+                  })}
                 </select>
               </label>
             </>

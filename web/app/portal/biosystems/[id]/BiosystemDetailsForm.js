@@ -259,6 +259,20 @@ export default function BiosystemDetailsForm({
     (p) => !form.targets.some((t) => t.metric === p.metric)
   );
 
+  const normalizedParentOptions = useMemo(() => {
+    return parentOptions
+      .map((option, index) => {
+        const optionId = String(option?.id ?? option?._id ?? option?.value ?? '').trim();
+        const optionLabel = String((option?.label ?? option?.name ?? optionId) || 'Untitled');
+        return {
+          id: optionId,
+          label: optionLabel,
+          key: optionId || `parent-option-${index}`,
+        };
+      })
+      .filter((option) => option.id.length > 0);
+  }, [parentOptions]);
+
   const primaryButtonLabel = isCreateMode
     ? (isSaving ? 'Creating…' : 'Create biosystem')
     : (isSaving ? 'Saving…' : 'Save changes');
@@ -356,8 +370,8 @@ export default function BiosystemDetailsForm({
                       onChange={(e) => setField('parent_id', e.target.value || null)}
                     >
                       <option value="">— Root biosystem —</option>
-                      {parentOptions.map((option) => (
-                        <option key={option.id} value={option.id}>{option.label}</option>
+                      {normalizedParentOptions.map((option) => (
+                        <option key={option.key} value={option.id}>{option.label}</option>
                       ))}
                     </select>
                   </div>

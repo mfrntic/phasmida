@@ -25,11 +25,12 @@ export default function BiosystemTable({ biosystems }) {
             </tr>
           </thead>
           <tbody>
-            {biosystems.map((bs) => {
+            {biosystems.map((bs, index) => {
               const online = bs._online;
               const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
+              const biosystemId = bs.id ?? bs._id ?? '';
               return (
-                <tr key={bs.id} className={styles.tr}>
+                <tr key={biosystemId || `table-row-${index}`} className={styles.tr}>
                   <td className={styles.td}>{bs.label}</td>
                   <td className={styles.td}>{bs.species || '—'}</td>
                   <td className={styles.td}>
@@ -81,10 +82,10 @@ export default function BiosystemTable({ biosystems }) {
                   <td className={styles.td}>{relativeTime(bs._activity_at || bs.updated_at)}</td>
                   <td className={styles.td}>
                     <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                      <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(bs.id)}`} className={styles.linkChip}>
+                      <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(biosystemId)}`} className={styles.linkChip}>
                         Derive
                       </Link>
-                      <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
+                      <Link href={`/portal/biosystems/${biosystemId}`} className={styles.linkChip}>
                         Open <FiArrowRight aria-hidden="true" />
                       </Link>
                     </div>
@@ -98,17 +99,18 @@ export default function BiosystemTable({ biosystems }) {
 
       {/* Mobile card list — hidden on >640px */}
       <ul className={styles.mobileCardList}>
-        {biosystems.map((bs) => {
+        {biosystems.map((bs, index) => {
           const online = bs._online;
           const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
+          const biosystemId = bs.id ?? bs._id ?? '';
           return (
-            <li key={bs.id} className={styles.mobileCard}>
+            <li key={biosystemId || `mobile-card-${index}`} className={styles.mobileCard}>
               <div className={styles.mobileCardHeader}>
                 <div className={styles.mobileCardTitle}>
                   <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
                   <span>{bs.label}</span>
                 </div>
-                <Link href={`/portal/biosystems/${bs.id}`} className={styles.linkChip}>
+                <Link href={`/portal/biosystems/${biosystemId}`} className={styles.linkChip}>
                   Open <FiArrowRight aria-hidden="true" />
                 </Link>
               </div>
@@ -153,7 +155,7 @@ export default function BiosystemTable({ biosystems }) {
                   {online ? 'Online' : 'Offline'}
                 </span>
                 <span style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                  <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(bs.id)}`} className={styles.linkChip}>
+                  <Link href={`/portal/biosystems/new?deriveFrom=${encodeURIComponent(biosystemId)}`} className={styles.linkChip}>
                     Derive
                   </Link>
                   <span className={styles.mobileCardDim}>{relativeTime(bs._activity_at || bs.updated_at)}</span>

@@ -36,16 +36,20 @@ export default function AttachedDevicesSection({
         </div>
       ) : (
         <div className={styles.deviceTiles}>
-          {attachedDevices.map((device) => (
-            <div key={device.id} className={styles.attachedDeviceCard}>
+          {attachedDevices.map((device, index) => {
+            const resolvedDeviceId = device?.id ?? device?._id ?? device?.mac_address ?? `device-${index}`;
+            const resolvedBiosystemId = biosystem?.id ?? biosystem?._id ?? 'unknown-biosystem';
+            return (
+            <div key={resolvedDeviceId} className={styles.attachedDeviceCard}>
               <DeviceTile
                 device={device}
-                biosystemMap={{ [biosystem.id]: biosystem }}
+                biosystemMap={{ [resolvedBiosystemId]: biosystem }}
                 isOnline={isOnline}
                 relativeTime={relativeTime}
               />
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </section>

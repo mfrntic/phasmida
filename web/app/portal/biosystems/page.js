@@ -33,12 +33,14 @@ async function parseJsonSafe(response) {
 }
 
 function normalizeBiosystem(raw) {
+  const biosystemId = raw?.id ?? raw?._id ?? null;
   const orderIndex = Number.isInteger(raw.order_index) && raw.order_index >= 0
     ? raw.order_index
     : null;
 
   return {
     ...raw,
+    id: biosystemId,
     label: raw.label || raw.name || 'Untitled',
     targets: Array.isArray(raw.targets) ? raw.targets : [],
     device_count: typeof raw.device_count === 'number' ? raw.device_count : 0,
@@ -119,6 +121,49 @@ function buildLineageTree(items) {
   sortTree(roots);
 
   return roots;
+}
+
+function buildFilteredLineageTree(items, predicate) {
+  const byId = new Map();
+  const roots = [];
+
+  items.forEach((item) => {
+    byId.set(String(item.id), { ...item, children: [] });
+  });
+
+  byId.forEach((node) => {
+    if (!node.parent_id) {
+      roots.push(node);
+      return;
+    }
+
+    const parent = byId.get(String(node.parent_id));
+    if (!parent) {
+      roots.push(node);
+      return;
+    }
+    parent.children.push(node);
+  });
+
+  const sortTree = (nodes) => {
+    nodes.sort(compareBiosystemOrder);
+    nodes.forEach((node) => sortTree(node.children));
+  };
+  sortTree(roots);
+
+  const pruneTree = (node) => {
+    const keptChildren = node.children.map(pruneTree).filter(Boolean);
+    const selfMatches = predicate(node);
+
+    if (!selfMatches && keptChildren.length === 0) return null;
+
+    return {
+      ...node,
+      children: keptChildren,
+    };
+  };
+
+  return roots.map(pruneTree).filter(Boolean);
 }
 
 export default function BiosystemsPage() {
@@ -388,8 +433,7 @@ export default function BiosystemsPage() {
     }));
   }, [biosystems, devices, probesByBiosystem, availableSensorTypesByBiosystem]);
 
-  const filtered = useMemo(() => {
-    return biosystemsWithStatus.filter((bs) => {
+  const matchesFilter = useCallback((bs) => {
       const online = bs._online;
       if (filter === 'online' && !online) return false;
       if (filter === 'offline' && online) return false;
@@ -398,8 +442,15 @@ export default function BiosystemsPage() {
         if (!bs.label.toLowerCase().includes(q) && !(bs.species || '').toLowerCase().includes(q)) return false;
       }
       return true;
-    });
-  }, [biosystemsWithStatus, filter, query]);
+  }, [filter, query]);
+
+  const filtered = useMemo(() => {
+    return biosystemsWithStatus.filter(matchesFilter);
+  }, [biosystemsWithStatus, matchesFilter]);
+
+  const gridTree = useMemo(() => {
+    return buildFilteredLineageTree(biosystemsWithStatus, matchesFilter);
+  }, [biosystemsWithStatus, matchesFilter]);
 
   const lineageTree = useMemo(() => buildLineageTree(filtered), [filtered]);
 
@@ -574,17 +625,18 @@ export default function BiosystemsPage() {
 
       {isLoading ? (
         <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}><Spinner /> Loading biosystems...</div>
-      ) : filtered.length === 0 ? (
+      ) : ((view === 'grid' && gridTree.length === 0) || (view !== 'grid' && filtered.length === 0)) ? (
         <p className={styles.message}>No biosystems match your filters.</p>
       ) : view === 'grid' ? (
         <div className={biosystemTilesClassName}>
-          {filtered.map((bs, index) => {
+          {gridTree.map((bs, index) => {
             const isDragging = draggingId === bs.id;
             const isDropTarget = dragOverId === bs.id;
+            const tileKey = bs.id ?? bs._id ?? `biosystem-grid-${index}`;
 
             return (
               <div
-                key={bs.id}
+                key={tileKey}
                 className={[
                   styles.biosystemTileDraggableWrap,
                   canReorder ? styles.biosystemTileDraggableWrapEnabled : '',
@@ -602,7 +654,7 @@ export default function BiosystemsPage() {
                     <FiMove />
                   </span>
                 ) : null}
-                <BiosystemTile biosystem={bs} tileIndex={index} gridDensity={gridDensity} />
+                <BiosystemTile biosystem={bs} tileIndex={index} gridDensity={gridDensity} derivedChildren={bs.children} />
               </div>
             );
           })}
@@ -610,8 +662,8 @@ export default function BiosystemsPage() {
       ) : view === 'lineage' ? (
         <div className={styles.tableWrap}>
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {lineageTree.map((node) => (
-              <LineageNode key={node.id} node={node} depth={0} />
+            {lineageTree.map((node, index) => (
+              <LineageNode key={node.id ?? node._id ?? `lineage-root-${index}`} node={node} depth={0} />
             ))}
           </ul>
         </div>
@@ -664,8 +716,8 @@ function LineageNode({ node, depth }) {
       </div>
       {Array.isArray(node.children) && node.children.length > 0 ? (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {node.children.map((child) => (
-            <LineageNode key={child.id} node={child} depth={depth + 1} />
+          {node.children.map((child, index) => (
+            <LineageNode key={child.id ?? child._id ?? `${node.id ?? 'node'}-child-${index}`} node={child} depth={depth + 1} />
           ))}
         </ul>
       ) : null}
