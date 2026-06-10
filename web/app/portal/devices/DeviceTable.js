@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FiArrowRight } from 'react-icons/fi';
 import styles from '../portal.module.css';
+import { formatDeviceType } from '../utils/device-type';
 
 export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, relativeTime }) {
   return (
@@ -26,7 +27,7 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
             {devices.map((device) => {
               const online = isDeviceOnline(device);
               const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-              const displayName = device.device_type;
+              const displayName = formatDeviceType(device.device_type);
               const badgeClass = styles.deviceTypeBadge;
               const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
@@ -75,7 +76,7 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
         {devices.map((device) => {
           const online = isDeviceOnline(device);
           const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-          const displayName = device.device_type;
+          const displayName = formatDeviceType(device.device_type);
           const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
           return (

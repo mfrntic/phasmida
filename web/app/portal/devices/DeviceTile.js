@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { FiArrowRight, FiCamera, FiCpu, FiHardDrive } from 'react-icons/fi';
 import portalStyles from '../portal.module.css';
 import styles from './DeviceTile.module.css';
+import { formatDeviceType, normalizeDeviceType } from '../utils/device-type';
 
 export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relativeTime }) {
   const online = isDeviceOnline(device);
@@ -68,35 +69,15 @@ export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relat
 }
 
 function getDeviceIconAndTheme(deviceType = '') {
-  const normalizedType = String(deviceType).toLowerCase().trim();
+  const normalizedType = normalizeDeviceType(deviceType);
 
   if (normalizedType.includes('camera')) {
     return { Icon: FiCamera, theme: 'Camera' };
   }
 
-  if (normalizedType.includes('core s3') || normalizedType.includes('core')) {
+  if (normalizedType.includes('atom s3') || normalizedType.includes('core s3') || normalizedType.includes('core')) {
     return { Icon: FiCpu, theme: 'Core' };
   }
 
   return { Icon: FiHardDrive, theme: 'Default' };
-}
-
-function formatDeviceType(deviceType = '') {
-  const normalizedType = String(deviceType).trim();
-
-  if (!normalizedType) {
-    return 'Unknown device';
-  }
-
-  return normalizedType
-    .split(/[_\s-]+/)
-    .filter(Boolean)
-    .map((segment) => {
-      if (segment.toLowerCase() === 's3') {
-        return 'S3';
-      }
-
-      return segment.charAt(0).toUpperCase() + segment.slice(1);
-    })
-    .join(' ');
 }

@@ -50,7 +50,7 @@ async function findOrAutoRegisterDevice ({
   apiKey,
   usernameSlug,
   logger,
-  defaultDeviceType = 'GAD-CLIMATE-01',
+  defaultDeviceType = 'atom s3',
   defaultNotes = 'Auto-registered on first connect'
 }) {
   const keyEntry = await apiKeysCollection.findOne({ api_key: apiKey, status: 'active' })

@@ -80,7 +80,7 @@ async function adminRoutes (fastify) {
         required: ['device_type', 'key_type'],
         additionalProperties: false,
         properties: {
-          device_type: { type: 'string', minLength: 1, example: 'GAD-CLIMATE-01', description: 'Hardware model identifier.' },
+          device_type: { type: 'string', minLength: 1, example: 'atom s3', description: 'Hardware model identifier.' },
           key_type: { type: 'string', enum: ['bundled', 'purchased'], description: '`bundled` — shipped with hardware; `purchased` — sold separately.' },
           label: { type: 'string', nullable: true, description: 'Human-readable label for the device.' },
           notes: { type: 'string', nullable: true, description: 'Internal notes about the device.' }

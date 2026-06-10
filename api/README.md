@@ -1,12 +1,12 @@
-# Phasmida API
+﻿# Phasmida API
 
-Backend servis za Phasmida Exotics IoT platformu. Pokriva korisničku autentikaciju, lifecycle uređaja, ingest telemetrije preko HTTP-a i MQTT-a, te interne autorizacijske endpointove za MQTT broker.
+Backend servis za Phasmida Exotics IoT platformu. Pokriva korisniÄku autentikaciju, lifecycle ureÄ‘aja, ingest telemetrije preko HTTP-a i MQTT-a, te interne autorizacijske endpointove za MQTT broker.
 
 > Izvor istine za ovaj README je kod u `src/` (rute, pluginovi, servisi). Testovi su sekundarni i koriste se samo kao validacija.
 
 ---
 
-## Sadržaj
+## SadrÅ¾aj
 
 1. [Pregled funkcionalnosti](#pregled-funkcionalnosti)
 2. [Tech stack](#tech-stack)
@@ -27,11 +27,11 @@ Backend servis za Phasmida Exotics IoT platformu. Pokriva korisničku autentikac
 
 API trenutno implementira:
 
-- **User auth flow** — registracija, verifikacija emaila preko jednokratnog tokena (sa SMTP slanjem ili fallback bez slanja), login s JWT pristupnim tokenom, rate-limit na login i verify-email, role-based guard.
-- **Admin device lifecycle** — provisioning uređaja s generiranjem `api_key` i `pairing_code`, lista i detalj, revoke ključa, unbind MAC-a, force-unclaim.
-- **User device flow** — claim uređaja preko `pairing_code`, lista vlastitih uređaja s `api_key`, release vlastitog uređaja.
-- **Biosystem flow** — CRUD bioaktivnih sustava (terariji), dodjela/uklanjanje uređaja s biosustava (1 biosustav : N uređaja, 1 uređaj : max 1 biosustav), kaskadno odspajanje uređaja na brisanje biosustava.
-- **HTTP telemetry ingest** (`POST /telemetry`) zaštićen device Bearer ključem.
+- **User auth flow** â€” registracija, verifikacija emaila preko jednokratnog tokena (sa SMTP slanjem ili fallback bez slanja), login s JWT pristupnim tokenom, rate-limit na login i verify-email, role-based guard.
+- **Admin device lifecycle** â€” provisioning ureÄ‘aja s generiranjem `api_key` i `pairing_code`, lista i detalj, revoke kljuÄa, unbind MAC-a, force-unclaim.
+- **User device flow** â€” claim ureÄ‘aja preko `pairing_code`, lista vlastitih ureÄ‘aja s `api_key`, release vlastitog ureÄ‘aja.
+- **Biosystem flow** â€” CRUD bioaktivnih sustava (terariji), dodjela/uklanjanje ureÄ‘aja s biosustava (1 biosustav : N ureÄ‘aja, 1 ureÄ‘aj : max 1 biosustav), kaskadno odspajanje ureÄ‘aja na brisanje biosustava.
+- **HTTP telemetry ingest** (`POST /telemetry`) zaÅ¡tiÄ‡en device Bearer kljuÄem.
 - **MQTT broker integraciju**:
   - interni endpointovi koje broker zove za autentikaciju i ACL (`/internal/mqtt-auth/user`, `/internal/mqtt-auth/acl`),
   - backend MQTT klijent koji se subscribe-a na uplink topic-e,
@@ -69,7 +69,7 @@ Production:
 npm start
 ```
 
-Server sluša na portu iz `PORT` (default `3000`) i bind-a se na `::` (IPv4 + IPv6).
+Server sluÅ¡a na portu iz `PORT` (default `3000`) i bind-a se na `::` (IPv4 + IPv6).
 
 Swagger UI:
 
@@ -79,25 +79,25 @@ http://localhost:3000/swagger
 
 OpenAPI spec u JSON-u: `http://localhost:3000/swagger/json`.
 
-> `/internal/mqtt-auth/*` rute su namjerno označene kao `hide: true` u OpenAPI specifikaciji.
+> `/internal/mqtt-auth/*` rute su namjerno oznaÄene kao `hide: true` u OpenAPI specifikaciji.
 
 ---
 
 ## Konfiguracija (.env)
 
-Sve varijable validira `@fastify/env`. Required varijable bez defaulta moraju biti postavljene, inače aplikacija ne kreće.
+Sve varijable validira `@fastify/env`. Required varijable bez defaulta moraju biti postavljene, inaÄe aplikacija ne kreÄ‡e.
 
 | Varijabla | Tip | Default | Required |
 |---|---|---|---|
 | `PORT` | int | `3000` | da |
 | `NODE_ENV` | string | `development` | da |
-| `MONGO_URI` | string | — | **da** |
+| `MONGO_URI` | string | â€” | **da** |
 | `MONGO_DB` | string | `phasmida` | da |
 | `SERVICE_NAME` | string | `phasmida-api` | da |
 | `VERSION` | string | `0.1.0` | da |
-| `JWT_SECRET` | string (min 16) | — | **da** |
+| `JWT_SECRET` | string (min 16) | â€” | **da** |
 | `JWT_EXPIRES_IN` | string | `1h` | ne |
-| `MQTT_BACKEND_PASSWORD` | string (min 8) | — | **da** |
+| `MQTT_BACKEND_PASSWORD` | string (min 8) | â€” | **da** |
 | `MQTT_BROKER_URL` | string | `mqtt://localhost:1883` | ne |
 | `EMAIL_VERIFICATION_TOKEN_TTL_MINUTES` | int | `60` | ne |
 | `AUTH_EXPOSE_VERIFICATION_TOKEN` | bool | `false` | ne |
@@ -146,11 +146,11 @@ EMAIL_FROM=
 APP_BASE_URL=http://localhost:3000
 ```
 
-### SMTP fallback ponašanje
+### SMTP fallback ponaÅ¡anje
 
 - Ako `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` ili `EMAIL_FROM` **nisu** postavljeni, transporter se ne kreira i sve verifikacijske mailove backend tretira kao `delivery: "email_not_configured"` (token je i dalje generiran u bazi).
-- Ako su postavljeni ali slanje padne, response sadrži `delivery: "email_failed"` (registracija svejedno uspijeva).
-- Kad je `AUTH_EXPOSE_VERIFICATION_TOKEN=true` i `NODE_ENV !== 'production'`, register response uključuje i `verification_token` u tijelu (samo za lokalni dev/test).
+- Ako su postavljeni ali slanje padne, response sadrÅ¾i `delivery: "email_failed"` (registracija svejedno uspijeva).
+- Kad je `AUTH_EXPOSE_VERIFICATION_TOKEN=true` i `NODE_ENV !== 'production'`, register response ukljuÄuje i `verification_token` u tijelu (samo za lokalni dev/test).
 
 ---
 
@@ -158,14 +158,14 @@ APP_BASE_URL=http://localhost:3000
 
 Bootstrap aplikacije ([api/src/app.js](api/src/app.js)) registrira pluginove ovim redoslijedom:
 
-1. `env` — validira i dekorira `fastify.config`.
-2. `cors` — `origin: true`, `credentials: true`.
+1. `env` â€” validira i dekorira `fastify.config`.
+2. `cors` â€” `origin: true`, `credentials: true`.
 3. `swagger` + Swagger UI na `/swagger`.
-4. `rate-limit` — registriran s `global: false`; rute biraju kad ga primijeniti.
-5. `mongodb` — spaja klijent, kreira potrebne kolekcije i indekse, dekorira `fastify.mongo`.
-6. `mqtt-client` — spaja se na broker, subscribe-a uplink topic-e, instancira `MqttIngestionService`.
-7. `user-auth` — registrira `@fastify/jwt`, dekorira `verifyUserJwt` i `requireRole(role)`.
-8. `device-auth` — dekorira `verifyDeviceKey` (Bearer `api_key`).
+4. `rate-limit` â€” registriran s `global: false`; rute biraju kad ga primijeniti.
+5. `mongodb` â€” spaja klijent, kreira potrebne kolekcije i indekse, dekorira `fastify.mongo`.
+6. `mqtt-client` â€” spaja se na broker, subscribe-a uplink topic-e, instancira `MqttIngestionService`.
+7. `user-auth` â€” registrira `@fastify/jwt`, dekorira `verifyUserJwt` i `requireRole(role)`.
+8. `device-auth` â€” dekorira `verifyDeviceKey` (Bearer `api_key`).
 
 Zatim se registriraju route grupe: `/health`, `/auth`, `/devices`, `/admin`, `/telemetry`, `/internal`.
 
@@ -180,7 +180,7 @@ Postoje **dvije neovisne** sheme:
 - Token se izdaje na `POST /auth/login` (sign-an `JWT_SECRET`-om, `expiresIn` = `JWT_EXPIRES_IN`).
 - Payload: `{ sub: <userId>, email, role }`.
 - Guard `verifyUserJwt`:
-  - 401 `UNAUTHORIZED` ako token nedostaje, je nevažeći, `sub` nije validan ObjectId ili user više ne postoji.
+  - 401 `UNAUTHORIZED` ako token nedostaje, je nevaÅ¾eÄ‡i, `sub` nije validan ObjectId ili user viÅ¡e ne postoji.
   - Na uspjeh dekorira `request.authUser = { _id, email, role, email_verified }`.
 - RBAC guard `requireRole('admin')`:
   - 401 `UNAUTHORIZED` ako `authUser` nije postavljen.
@@ -188,14 +188,14 @@ Postoje **dvije neovisne** sheme:
 
 Sve admin rute koriste `[verifyUserJwt, requireRole('admin')]`.
 
-### 2) `bearerDeviceKey` (statički device ključ)
+### 2) `bearerDeviceKey` (statiÄki device kljuÄ)
 
 Koristi se na `POST /telemetry`. Plugin `verifyDeviceKey`:
 
-1. Provjerava `Authorization: Bearer <api_key>` (inače 401).
-2. Učitava `devices` dokument po `api_key`. Ako ne postoji → 401 `Unknown device`.
-3. Ako `status !== 'active'` → 403 `Device not active`.
-4. Ako je u body-ju prisutan `macaddress`, validira format `^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$` (inače 400 `Invalid MAC address format`).
+1. Provjerava `Authorization: Bearer <api_key>` (inaÄe 401).
+2. UÄitava `devices` dokument po `api_key`. Ako ne postoji â†’ 401 `Unknown device`.
+3. Ako `status !== 'active'` â†’ 403 `Device not active`.
+4. Ako je u body-ju prisutan `macaddress`, validira format `^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$` (inaÄe 400 `Invalid MAC address format`).
 5. Ako device nema `mac_address`, prvi valjani request s `macaddress` ga **bind-a** (postavlja `mac_address` i `bound_at`).
 6. Ako device ima `mac_address`, MAC iz requesta mora odgovarati pohranjenom (timing-safe usporedba na slug formi). U suprotnom 403 `Device conflict`.
 7. Update-a `last_seen_at` i dekorira `request.device = { _id, device_type, key_type, status }`.
@@ -217,7 +217,7 @@ User i admin rute koriste konzistentan format ([api/src/utils/http-errors.js](ap
 }
 ```
 
-`code` vrijednosti koje API može vratiti:
+`code` vrijednosti koje API moÅ¾e vratiti:
 
 | Code | Status | Gdje |
 |---|---|---|
@@ -243,7 +243,7 @@ User i admin rute koriste konzistentan format ([api/src/utils/http-errors.js](ap
 | `INVALID_LIMIT` | 400 | `GET /devices/:id/telemetry` (limit > 5000 or < 1) |
 | `INVALID_CURSOR` | 400 | `GET /devices/:id/telemetry` (malformed cursor) |
 
-Pored ovoga, Fastify standardno vraća svoje vlastite greške (400 za AJV body validation, 429 za rate-limit) bez `code` polja.
+Pored ovoga, Fastify standardno vraÄ‡a svoje vlastite greÅ¡ke (400 za AJV body validation, 429 za rate-limit) bez `code` polja.
 
 ---
 
@@ -253,7 +253,7 @@ Pored ovoga, Fastify standardno vraća svoje vlastite greške (400 za AJV body v
 
 | Metoda | Path | Auth | Opis |
 |---|---|---|---|
-| GET | `/health` | — | Service metadata + uptime. |
+| GET | `/health` | â€” | Service metadata + uptime. |
 
 Response 200:
 
@@ -273,9 +273,9 @@ Response 200:
 
 | Metoda | Path | Auth | Rate-limited |
 |---|---|---|---|
-| POST | `/auth/register` | — | ne |
-| GET | `/auth/verify-email` | — | da (verify-email limit) |
-| POST | `/auth/login` | — | da (login limit) |
+| POST | `/auth/register` | â€” | ne |
+| GET | `/auth/verify-email` | â€” | da (verify-email limit) |
+| POST | `/auth/login` | â€” | da (login limit) |
 
 #### `POST /auth/register`
 
@@ -291,7 +291,7 @@ Pravila:
 - Lozinka se hash-a `bcrypt`-om sa `SALT_ROUNDS = 12`.
 - Korisnik se sprema kao `{ email, password_hash, role: 'user', email_verified: false, ... }`.
 - Generira se verifikacijski token (`32 B` random hex), sprema se SHA-256 hash u `email_verification_tokens` s `expires_at = now + EMAIL_VERIFICATION_TOKEN_TTL_MINUTES`.
-- Ako je SMTP konfiguriran, šalje se email s linkom `${APP_BASE_URL}/auth/verify-email?token=<raw>`.
+- Ako je SMTP konfiguriran, Å¡alje se email s linkom `${APP_BASE_URL}/auth/verify-email?token=<raw>`.
 
 Response 201:
 
@@ -307,13 +307,13 @@ Response 201:
 - `delivery` je prisutno samo ako slanje nije uspjelo (`email_failed`) ili SMTP nije konfiguriran (`email_not_configured`).
 - `verification_token` je prisutno samo u dev kad je `AUTH_EXPOSE_VERIFICATION_TOKEN=true`.
 
-Greške:
+GreÅ¡ke:
 - 409 `EMAIL_ALREADY_EXISTS`
-- 400 (AJV) za nevažeći email/password.
+- 400 (AJV) za nevaÅ¾eÄ‡i email/password.
 
 #### `GET /auth/verify-email?token=<token>`
 
-Konzumira jednokratni token. Atomic update postavlja `consumed_at` samo ako je token i dalje važeći i nepotrošen.
+Konzumira jednokratni token. Atomic update postavlja `consumed_at` samo ako je token i dalje vaÅ¾eÄ‡i i nepotroÅ¡en.
 
 Response 200:
 
@@ -321,13 +321,13 @@ Response 200:
 { "success": true, "message": "Email verification successful" }
 ```
 
-Greške:
+GreÅ¡ke:
 - 400 `TOKEN_INVALID`
 - 400 `TOKEN_EXPIRED`
 - 400 `TOKEN_ALREADY_USED`
 - 429 (rate-limit)
 
-> TTL na `email_verification_tokens.expires_at` je TTL index — Mongo automatski briše istekle dokumente, ali aplikacijska logika i dalje eksplicitno vraća `TOKEN_EXPIRED` kad token postoji a `expires_at <= now`.
+> TTL na `email_verification_tokens.expires_at` je TTL index â€” Mongo automatski briÅ¡e istekle dokumente, ali aplikacijska logika i dalje eksplicitno vraÄ‡a `TOKEN_EXPIRED` kad token postoji a `expires_at <= now`.
 
 #### `POST /auth/login`
 
@@ -339,9 +339,9 @@ Body:
 
 Tijek:
 - Pronalazi user-a po normaliziranom emailu, `bcrypt.compare` lozinke.
-- Ako ne valja → 401 `INVALID_CREDENTIALS`.
-- Ako `email_verified !== true` → 403 `EMAIL_NOT_VERIFIED`.
-- Inače signira JWT i vraća:
+- Ako ne valja â†’ 401 `INVALID_CREDENTIALS`.
+- Ako `email_verified !== true` â†’ 403 `EMAIL_NOT_VERIFIED`.
+- InaÄe signira JWT i vraÄ‡a:
 
 ```json
 {
@@ -352,7 +352,7 @@ Tijek:
 }
 ```
 
-429 vraća se kad se prijeđe `AUTH_LOGIN_RATE_LIMIT_MAX` u `AUTH_LOGIN_RATE_LIMIT_WINDOW_MS`.
+429 vraÄ‡a se kad se prijeÄ‘e `AUTH_LOGIN_RATE_LIMIT_MAX` u `AUTH_LOGIN_RATE_LIMIT_WINDOW_MS`.
 
 ---
 
@@ -362,33 +362,33 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT).
 
 | Metoda | Path | Opis |
 |---|---|---|
-| POST | `/devices/claim` | Atomic claim uređaja po `pairing_code`. |
-| GET | `/devices` | Lista vlastitih uređaja (uključuje `api_key`). |
-| DELETE | `/devices/:id` | Release vlastitog uređaja. |
-| GET | `/devices/:id/telemetry/probes` | Lista probe-eva s sensor metapodacima za uređaj. |
-| GET | `/devices/:id/telemetry/latest` | Zadnje telemetrijske čitanja po probe-u. |
+| POST | `/devices/claim` | Atomic claim ureÄ‘aja po `pairing_code`. |
+| GET | `/devices` | Lista vlastitih ureÄ‘aja (ukljuÄuje `api_key`). |
+| DELETE | `/devices/:id` | Release vlastitog ureÄ‘aja. |
+| GET | `/devices/:id/telemetry/probes` | Lista probe-eva s sensor metapodacima za ureÄ‘aj. |
+| GET | `/devices/:id/telemetry/latest` | Zadnje telemetrijske Äitanja po probe-u. |
 | GET | `/devices/:id/telemetry` | Vremenska serija telemetrije s kurzor paginacijom. |
 
 ---
 
 ### Biosystem (`/biosystem`)
 
-Sve rute zahtijevaju `bearerUserAuth` (JWT). Biosustav je logička cjelina (terarij) koja grupira uređaje jednog korisnika.
+Sve rute zahtijevaju `bearerUserAuth` (JWT). Biosustav je logiÄka cjelina (terarij) koja grupira ureÄ‘aje jednog korisnika.
 
 | Metoda | Path | Opis |
 |---|---|---|
 | POST | `/biosystem` | Kreira novi biosustav. |
-| GET | `/biosystem` | Lista vlastitih biosustava s brojem uređaja. |
+| GET | `/biosystem` | Lista vlastitih biosustava s brojem ureÄ‘aja. |
 | GET | `/biosystem/:id` | Detalj biosustava. |
-| GET | `/biosystem/:id/alerts` | Lista alerta za uređaje tog biosustava. |
-| PATCH | `/biosystem/:id` | Ažurira polja biosustava. |
-| DELETE | `/biosystem/:id` | Briše biosustav i kaskadno odspaja sve uređaje. |
-| POST | `/biosystem/:id/devices` | Dodjeljuje uređaj biosustavu. |
-| DELETE | `/biosystem/:id/devices/:deviceId` | Odspaja uređaj s biosustava. |
+| GET | `/biosystem/:id/alerts` | Lista alerta za ureÄ‘aje tog biosustava. |
+| PATCH | `/biosystem/:id` | AÅ¾urira polja biosustava. |
+| DELETE | `/biosystem/:id` | BriÅ¡e biosustav i kaskadno odspaja sve ureÄ‘aje. |
+| POST | `/biosystem/:id/devices` | Dodjeljuje ureÄ‘aj biosustavu. |
+| DELETE | `/biosystem/:id/devices/:deviceId` | Odspaja ureÄ‘aj s biosustava. |
 
 #### `GET /biosystem/:id/alerts`
 
-Vraća samo alerte za uređaje koji su trenutno pridruženi tom biosustavu. Ako biosustav nema attached uređaja, response je prazna lista.
+VraÄ‡a samo alerte za ureÄ‘aje koji su trenutno pridruÅ¾eni tom biosustavu. Ako biosustav nema attached ureÄ‘aja, response je prazna lista.
 
 Query parametri:
 - `resolved` (boolean, optional)
@@ -398,7 +398,7 @@ Query parametri:
 - `from` (ISO date, optional)
 - `to` (ISO date, optional)
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_BIOSYSTEM_ID`
 - 400 `INVALID_CURSOR`
 - 404 `BIOSYSTEM_NOT_FOUND`
@@ -414,7 +414,7 @@ Body:
   "biosystem_type": "bioactive",
   "description": "Bioaktivni terarij za lisne insekte",
   "targets": [
-    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "Â°C" },
     { "metric": "humidity", "min": 65, "max": 80, "unit": "%" },
     { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ]
@@ -422,9 +422,9 @@ Body:
 ```
 
 - `label` je required (max 120 znakova).
-- `biosystem_type`: opcionalno, preporučene vrijednosti: `bioactive` | `standard` | `arboreal` | `aquatic` | `desert`.
-- `targets`: opcionalan array metričkih targeta. Svaki element mora imati `metric`, `min`, `max`; `unit`, `unitFactor` i `precision` su opcionalni.
-- `unitFactor`: množitelj za konverziju iz source jedinice u prikaznu jedinicu (npr. ako su source vrijednosti u Pa, a `unit` je `hPa`, koristi se `unitFactor: 0.01`).
+- `biosystem_type`: opcionalno, preporuÄene vrijednosti: `bioactive` | `standard` | `arboreal` | `aquatic` | `desert`.
+- `targets`: opcionalan array metriÄkih targeta. Svaki element mora imati `metric`, `min`, `max`; `unit`, `unitFactor` i `precision` su opcionalni.
+- `unitFactor`: mnoÅ¾itelj za konverziju iz source jedinice u prikaznu jedinicu (npr. ako su source vrijednosti u Pa, a `unit` je `hPa`, koristi se `unitFactor: 0.01`).
 - `precision`: broj decimalnih mjesta prikazanih u portalu (default: 1).
 
 Response 201:
@@ -437,7 +437,7 @@ Response 201:
   "biosystem_type": "bioactive",
   "description": "Bioaktivni terarij za lisne insekte",
   "targets": [
-    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "Â°C" },
     { "metric": "humidity", "min": 65, "max": 80, "unit": "%" },
     { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ],
@@ -448,15 +448,15 @@ Response 201:
 
 #### `GET /biosystem`
 
-Response 200 (array), sortirano po `updated_at` desc. Svaki item uključuje `device_count` (live count iz `devices` kolekcije).
+Response 200 (array), sortirano po `updated_at` desc. Svaki item ukljuÄuje `device_count` (live count iz `devices` kolekcije).
 
 #### `PATCH /biosystem/:id`
 
-Sva polja su opcionalna. Šalješ samo ono što mijenjаš. Ako je body prazan → 400 `EMPTY_UPDATE`.
+Sva polja su opcionalna. Å aljeÅ¡ samo ono Å¡to mijenjÐ°Å¡. Ako je body prazan â†’ 400 `EMPTY_UPDATE`.
 
 #### `DELETE /biosystem/:id`
 
-Kaskadno postavlja `biosystem_id: null` na svim pridruženim uređajima. Response 204.
+Kaskadno postavlja `biosystem_id: null` na svim pridruÅ¾enim ureÄ‘ajima. Response 204.
 
 #### `POST /biosystem/:id/devices`
 
@@ -466,7 +466,7 @@ Body:
 { "device_id": "<oid>" }
 ```
 
-Uređaj mora biti u vlasništvu istog korisnika i imati `status: active`.
+UreÄ‘aj mora biti u vlasniÅ¡tvu istog korisnika i imati `status: active`.
 
 Response 200:
 
@@ -476,7 +476,7 @@ Response 200:
 
 #### `DELETE /biosystem/:id/devices/:deviceId`
 
-Odspaja uređaj (postavlja `biosystem_id: null`). Uređaj mora biti pridružen tom biosustavu. Response 204.
+Odspaja ureÄ‘aj (postavlja `biosystem_id: null`). UreÄ‘aj mora biti pridruÅ¾en tom biosustavu. Response 204.
 
 ---
 
@@ -486,26 +486,26 @@ Sve rute zahtijevaju `bearerUserAuth` (JWT).
 
 | Metoda | Path | Opis |
 |---|---|---|
-| GET | `/alerts` | Lista alerta (podržava filtere). |
+| GET | `/alerts` | Lista alerta (podrÅ¾ava filtere). |
 | DELETE | `/alerts/:id` | Dismiss/brisanje alerta. |
-| PATCH | `/alerts/:id/acknowledge` | Označi alert kao acknowledged. |
+| PATCH | `/alerts/:id/acknowledge` | OznaÄi alert kao acknowledged. |
 | PATCH | `/alerts/:id/snooze` | Snooze alerta na definirano trajanje. |
 
 #### `GET /alerts`
 
 Query parametri:
 - `resolved` (boolean, optional):
-  - `false` vraća samo otvorene alerte (`resolvedAt: null`),
-  - `true` vraća samo resolve-ane alerte.
+  - `false` vraÄ‡a samo otvorene alerte (`resolvedAt: null`),
+  - `true` vraÄ‡a samo resolve-ane alerte.
 - `limit` (integer, optional, default 50, max 200): broj zapisa po stranici.
 - `before` (string, optional): cursor za paginaciju (Mongo `_id`).
 - `severity` (string, optional): filter po severity.
 - `from` (ISO date, optional): donja granica vremena alerta (`at >= from`).
 - `to` (ISO date, optional): gornja granica vremena alerta (`at <= to`).
-- `deviceId` (string, optional): filter po jednom uređaju.
+- `deviceId` (string, optional): filter po jednom ureÄ‘aju.
 - `biosystemId` (string, optional):
-  - vraća alerte samo za uređaje koji su trenutno pridruženi tom biosystemu,
-  - za non-admin korisnike dodatno se ograničava na njihove uređaje.
+  - vraÄ‡a alerte samo za ureÄ‘aje koji su trenutno pridruÅ¾eni tom biosystemu,
+  - za non-admin korisnike dodatno se ograniÄava na njihove ureÄ‘aje.
 
 Kombiniranje `deviceId` + `biosystemId`:
 - radi se presjek filtera,
@@ -531,7 +531,7 @@ Response 200:
 }
 ```
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
 - 400 `INVALID_BIOSYSTEM_ID`
 - 400 `INVALID_CURSOR`
@@ -544,7 +544,7 @@ Body:
 { "pairing_code": "AB3DEFGH" }
 ```
 
-`pairing_code` mora odgovarati uzorku `^[A-Z2-9]{8}$` (8 znakova, izbjegnuti su zbunjujući `O/0/I/1`).
+`pairing_code` mora odgovarati uzorku `^[A-Z2-9]{8}$` (8 znakova, izbjegnuti su zbunjujuÄ‡i `O/0/I/1`).
 
 Tijek (atomic `findOneAndUpdate`):
 - Filter: `{ pairing_code, owner_id: null, status: 'active' }`.
@@ -555,14 +555,14 @@ Response 200:
 ```json
 {
   "id": "<oid>",
-  "device_type": "GAD-CLIMATE-01",
+  "device_type": "atom s3",
   "key_type": "bundled",
   "label": null,
   "claimed_at": "2026-04-30T10:00:00.000Z"
 }
 ```
 
-Greške:
+GreÅ¡ke:
 - 404 `PAIRING_CODE_NOT_FOUND`
 - 400 `DEVICE_REVOKED`
 - 409 `DEVICE_ALREADY_CLAIMED`
@@ -576,7 +576,7 @@ Response 200 (array):
   {
     "id": "<oid>",
     "api_key": "<64 hex>",
-    "device_type": "GAD-CLIMATE-01",
+    "device_type": "atom s3",
     "key_type": "bundled",
     "status": "active",
     "mac_address": "AA:BB:CC:DD:EE:FF",
@@ -590,21 +590,21 @@ Response 200 (array):
 ]
 ```
 
-Sortirano po `claimed_at` desc. `pairing_code` namjerno nije izložen.
+Sortirano po `claimed_at` desc. `pairing_code` namjerno nije izloÅ¾en.
 
 #### `DELETE /devices/:id`
 
-Briše ownership: `{ owner_id: null, claimed_at: null }`. Samo trenutni vlasnik smije.
+BriÅ¡e ownership: `{ owner_id: null, claimed_at: null }`. Samo trenutni vlasnik smije.
 
 Response 204 (bez tijela).
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
-- 404 `DEVICE_NOT_FOUND` (ako uređaj ne postoji **ili** nije u vlasništvu ovog korisnika)
+- 404 `DEVICE_NOT_FOUND` (ako ureÄ‘aj ne postoji **ili** nije u vlasniÅ¡tvu ovog korisnika)
 
 #### `GET /devices/:id/telemetry/probes`
 
-Vraća listu dostupnih probe-eva (senzorskih toka) za uređaj s metapodacima o senzorima.
+VraÄ‡a listu dostupnih probe-eva (senzorskih toka) za ureÄ‘aj s metapodacima o senzorima.
 
 Query parametri: nema.
 
@@ -637,17 +637,17 @@ Response 200 (array):
 ]
 ```
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
 - 401 `UNAUTHORIZED`
 - 404 `DEVICE_NOT_FOUND` (foreign device, revoked device za non-admin)
 
 #### `GET /devices/:id/telemetry/latest`
 
-Vraća najnoviju telemetriju po probe-u (jedan red per probe).
+VraÄ‡a najnoviju telemetriju po probe-u (jedan red per probe).
 
 Query parametri:
-- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrže `{ value, unit, accuracy }` umjesto samo vrijednosti.
+- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrÅ¾e `{ value, unit, accuracy }` umjesto samo vrijednosti.
 
 Response 200 (array, compact mode):
 
@@ -685,7 +685,7 @@ Response 200 (array, expanded mode s `includeUnits=true`):
 ]
 ```
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
 - 401 `UNAUTHORIZED`
 - 404 `DEVICE_NOT_FOUND` (foreign device, revoked device za non-admin)
@@ -695,16 +695,16 @@ Greške:
 Vremenska serija telemetrije s kurzor-baziranom paginacijom.
 
 Query parametri:
-- `from` (ISO 8601 timestamp, optional): početak vremenskog raspona. Default: 6 sati unazad.
+- `from` (ISO 8601 timestamp, optional): poÄetak vremenskog raspona. Default: 6 sati unazad.
 - `to` (ISO 8601 timestamp, optional): kraj vremenskog raspona. Default: sada.
-- `probe` (string, optional): filter po probe-u. Ako nije navedeno, vraća sve probe-eve.
+- `probe` (string, optional): filter po probe-u. Ako nije navedeno, vraÄ‡a sve probe-eve.
 - `limit` (integer, optional, default 500, max 5000): broj redaka po stranici.
 - `before` (string, optional): kurzor za paginaciju. Koristi se `nextCursor` iz prethodnog odgovora.
-- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrže unit metapodatke.
+- `includeUnits` (boolean, optional, default `false`): ako je `true`, mjerenja sadrÅ¾e unit metapodatke.
 
-**Ograničenja:**
-- Vremenski raspon ne može biti duži od 30 dana.
-- `limit` je između 1 i 5000.
+**OgraniÄenja:**
+- Vremenski raspon ne moÅ¾e biti duÅ¾i od 30 dana.
+- `limit` je izmeÄ‘u 1 i 5000.
 
 Response 200 (object, compact mode):
 
@@ -731,7 +731,7 @@ Response 200 (object, compact mode):
 }
 ```
 
-`nextCursor` je `null` ako nema više redaka.
+`nextCursor` je `null` ako nema viÅ¡e redaka.
 
 Response 200 (object, expanded mode s `includeUnits=true`):
 
@@ -758,7 +758,7 @@ Response 200 (object, expanded mode s `includeUnits=true`):
 }
 ```
 
-Greške:
+GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
 - 400 `INVALID_RANGE` (bad date format or from > to)
 - 400 `RANGE_TOO_LARGE` (span > 30 days)
@@ -775,12 +775,12 @@ Sve rute zahtijevaju `bearerUserAuth` + `requireRole('admin')`.
 
 | Metoda | Path | Opis |
 |---|---|---|
-| POST | `/admin/devices` | Provision novog uređaja. |
-| GET | `/admin/devices` | Lista svih uređaja. |
-| GET | `/admin/devices/:id` | Detalj uređaja. |
+| POST | `/admin/devices` | Provision novog ureÄ‘aja. |
+| GET | `/admin/devices` | Lista svih ureÄ‘aja. |
+| GET | `/admin/devices/:id` | Detalj ureÄ‘aja. |
 | PATCH | `/admin/devices/:id/revoke` | Postavlja `status: revoked`. |
-| PATCH | `/admin/devices/:id/unbind` | Briše `mac_address` i `bound_at`. |
-| PATCH | `/admin/devices/:id/unclaim` | Briše `owner_id` i `claimed_at`. |
+| PATCH | `/admin/devices/:id/unbind` | BriÅ¡e `mac_address` i `bound_at`. |
+| PATCH | `/admin/devices/:id/unclaim` | BriÅ¡e `owner_id` i `claimed_at`. |
 
 #### `POST /admin/devices`
 
@@ -788,7 +788,7 @@ Body:
 
 ```json
 {
-  "device_type": "GAD-CLIMATE-01",
+  "device_type": "atom s3",
   "key_type": "bundled",
   "label": "Staklenik #1",
   "notes": "Pilot serija"
@@ -810,22 +810,22 @@ Response 201:
   "id": "<oid>",
   "api_key": "<64 hex>",
   "pairing_code": "AB3DEFGH",
-  "device_type": "GAD-CLIMATE-01",
+  "device_type": "atom s3",
   "key_type": "bundled",
   "status": "active",
   "created_at": "2026-04-30T09:00:00.000Z"
 }
 ```
 
-> `api_key` i `pairing_code` se vraćaju u **plaintextu samo na kreiranju**. `pairing_code` nije izložen ni na `GET /admin/devices` ni na `GET /admin/devices/:id`.
+> `api_key` i `pairing_code` se vraÄ‡aju u **plaintextu samo na kreiranju**. `pairing_code` nije izloÅ¾en ni na `GET /admin/devices` ni na `GET /admin/devices/:id`.
 
 #### `GET /admin/devices`
 
-Lista svih uređaja, sort `created_at` desc. Polja: `id, api_key, device_type, key_type, status, mac_address, bound_at, owner_id, claimed_at, label, notes, created_at, last_seen_at`.
+Lista svih ureÄ‘aja, sort `created_at` desc. Polja: `id, api_key, device_type, key_type, status, mac_address, bound_at, owner_id, claimed_at, label, notes, created_at, last_seen_at`.
 
 #### `GET /admin/devices/:id`
 
-Vraća isti shape kao gornji item. Greške:
+VraÄ‡a isti shape kao gornji item. GreÅ¡ke:
 - 400 `INVALID_DEVICE_ID`
 - 404 `DEVICE_NOT_FOUND`
 
@@ -838,13 +838,13 @@ Response 200:
 ```
 
 Posljedice:
-- HTTP `verifyDeviceKey` na sljedeći request vraća 403 `Device not active`.
-- MQTT auth na sljedeći connect/reauth vraća 403 (vidi [Internal MQTT auth](#internal-internalmqtt-auth)).
-- Korisnik više ne može claim-ati uređaj (`DEVICE_REVOKED`).
+- HTTP `verifyDeviceKey` na sljedeÄ‡i request vraÄ‡a 403 `Device not active`.
+- MQTT auth na sljedeÄ‡i connect/reauth vraÄ‡a 403 (vidi [Internal MQTT auth](#internal-internalmqtt-auth)).
+- Korisnik viÅ¡e ne moÅ¾e claim-ati ureÄ‘aj (`DEVICE_REVOKED`).
 
 #### `PATCH /admin/devices/:id/unbind`
 
-Briše `mac_address` i `bound_at`. Sljedeći valjani device request s nekim `macaddress` će re-bindati key.
+BriÅ¡e `mac_address` i `bound_at`. SljedeÄ‡i valjani device request s nekim `macaddress` Ä‡e re-bindati key.
 
 Response 200:
 
@@ -885,11 +885,11 @@ Body schema (Universal Payload Standard v1):
 }
 ```
 
-Pravila (AJV + ručna validacija):
+Pravila (AJV + ruÄna validacija):
 - Sva polja su required, `additionalProperties: false`.
 - `measurements` ima `minItems: 1`.
-- Duplicate `metric` u istom payloadu → 400 `{ error: "Duplicate metric: <name>" }`.
-- `macaddress` se još jednom validira u `verifyDeviceKey` (format + bind/match logika).
+- Duplicate `metric` u istom payloadu â†’ 400 `{ error: "Duplicate metric: <name>" }`.
+- `macaddress` se joÅ¡ jednom validira u `verifyDeviceKey` (format + bind/match logika).
 
 Pohrana u `telemetry` (time-series):
 
@@ -898,7 +898,7 @@ Pohrana u `telemetry` (time-series):
   "timestamp": "<server time>",
   "meta": {
     "device_id": "<ObjectId>",
-    "device_type": "GAD-CLIMATE-01",
+    "device_type": "atom s3",
     "api_version": 1,
     "sensor_type": "dht22",
     "macaddress": "AA:BB:CC:DD:EE:FF",
@@ -916,7 +916,7 @@ Response 201:
 { "success": true, "insertedId": "<oid>" }
 ```
 
-> Identitet uređaja dolazi iz `request.device` (auth context), ne iz body-ja.
+> Identitet ureÄ‘aja dolazi iz `request.device` (auth context), ne iz body-ja.
 
 ---
 
@@ -926,12 +926,12 @@ Endpointovi koje **broker** zove preko HTTP back-channela (npr. `mosquitto-go-au
 
 #### Pristupna kontrola
 
-`preHandler` na cijelom `/internal` namespace-u dopušta samo interne adrese:
+`preHandler` na cijelom `/internal` namespace-u dopuÅ¡ta samo interne adrese:
 - loopback: `127.0.0.1`, `::1`,
 - IPv4 private: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
 - IPv6 ULA (`fc00::/7`, prefix `fc` ili `fd`).
 
-Sve ostalo → 403 (bez body-ja).
+Sve ostalo â†’ 403 (bez body-ja).
 
 #### `POST /internal/mqtt-auth/user`
 
@@ -942,12 +942,12 @@ Body:
 ```
 
 Logika:
-- Ako je `username === "phasmida"` (backend) → timing-safe usporedba s `MQTT_BACKEND_PASSWORD`.
-- Inače `username` mora odgovarati `^[0-9a-f]{12}$` (MAC slug, lowercase, bez separatora).
+- Ako je `username === "phasmida"` (backend) â†’ timing-safe usporedba s `MQTT_BACKEND_PASSWORD`.
+- InaÄe `username` mora odgovarati `^[0-9a-f]{12}$` (MAC slug, lowercase, bez separatora).
 - Lookup `devices` po `api_key === password`.
-- Reject ako device ne postoji ili `status !== 'active'` → 403.
+- Reject ako device ne postoji ili `status !== 'active'` â†’ 403.
 - Ako device nema `mac_address`, atomic prvi-bind: `mac_address = "AA:BB:CC:DD:EE:FF"` izveden iz username slug-a, `bound_at = now`.
-- Ako je već bound, MAC slug iz `username` mora odgovarati `mac_address` na uređaju → inače 403.
+- Ako je veÄ‡ bound, MAC slug iz `username` mora odgovarati `mac_address` na ureÄ‘aju â†’ inaÄe 403.
 
 Odgovor: 200 (OK) ili 403 (deny). Bez body-ja.
 
@@ -964,21 +964,21 @@ Body:
 Topic mora biti oblika `phasmida/{slug}/{tail}` (3+ segmenta).
 
 **Backend (`username = "phasmida"`):**
-- `acc 1|4` (read/subscribe): dopušteno za `tail ∈ {telemetry, status, events, cmd/ack}`.
-- `acc 2` (write/publish): dopušteno za `tail ∈ {status, cmd}`.
-- Sve ostalo → 403.
+- `acc 1|4` (read/subscribe): dopuÅ¡teno za `tail âˆˆ {telemetry, status, events, cmd/ack}`.
+- `acc 2` (write/publish): dopuÅ¡teno za `tail âˆˆ {status, cmd}`.
+- Sve ostalo â†’ 403.
 
 **Device (`username = <slug>`):**
 - Topic mora pripadati vlastitom slug-u (`parts.slug === username`).
-- `acc 1|4`: dopušteno samo za `tail === 'cmd'`.
-- `acc 2`: dopušteno za `tail ∈ {telemetry, status, events, cmd/ack}`.
-- Sve ostalo → 403.
+- `acc 1|4`: dopuÅ¡teno samo za `tail === 'cmd'`.
+- `acc 2`: dopuÅ¡teno za `tail âˆˆ {telemetry, status, events, cmd/ack}`.
+- Sve ostalo â†’ 403.
 
 ---
 
 ## MQTT integracija
 
-Backend pokreće interni MQTT klijent ([api/src/plugins/mqtt-client.js](api/src/plugins/mqtt-client.js)).
+Backend pokreÄ‡e interni MQTT klijent ([api/src/plugins/mqtt-client.js](api/src/plugins/mqtt-client.js)).
 
 ### Konekcija
 
@@ -998,7 +998,7 @@ phasmida/+/cmd/ack
 
 Topic format na uplinku mora biti `phasmida/{slug}/{subtopic}` gdje je `{slug}` 12-hex MAC slug. Sve ostalo se loga i odbacuje.
 
-Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normaliziranih varijanti (slug lower/upper, display lower/upper).
+Lookup ureÄ‘aja: po `mac_address` u `devices` kolekciji, prihvaÄ‡a viÅ¡e normaliziranih varijanti (slug lower/upper, display lower/upper).
 
 ### Ingestion service
 
@@ -1006,17 +1006,17 @@ Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normali
 
 #### `telemetry`
 
-- **Discard** ako: payload > 8192 B, nije validan JSON, nije objekt, nema `measurements` array s ≥ 1 elementom, ima duplicate `metric`.
-- **Dedup**: ako `msgId` postoji, koristi se kao ključ (`<deviceId>:<msgId>`) s prozorom 5 minuta. Cleanup interval: 5 min (timer je `unref()`-an).
-- `mac_address` iz payloada se **ignorira** — autoritativna vrijednost je `deviceDoc.mac_address`.
-- `timestamp` u Mongo dokumentu = `new Date(ts ?? timestampMs)` ako su prisutni, inače `new Date()` (server time).
-- Polje `meta` uključuje: `device_id`, `mac_address`, `received_at`, opcionalno `msgId`, `apiVersion`, `sensorType`, `probe`, `probes`, `device_timestamp_ms`, `sensors` (per-metric `unit/source/accuracy/...`), te bilo koja future top-level polja koja firmware pošalje.
+- **Discard** ako: payload > 8192 B, nije validan JSON, nije objekt, nema `measurements` array s â‰¥ 1 elementom, ima duplicate `metric`.
+- **Dedup**: ako `msgId` postoji, koristi se kao kljuÄ (`<deviceId>:<msgId>`) s prozorom 5 minuta. Cleanup interval: 5 min (timer je `unref()`-an).
+- `mac_address` iz payloada se **ignorira** â€” autoritativna vrijednost je `deviceDoc.mac_address`.
+- `timestamp` u Mongo dokumentu = `new Date(ts ?? timestampMs)` ako su prisutni, inaÄe `new Date()` (server time).
+- Polje `meta` ukljuÄuje: `device_id`, `mac_address`, `received_at`, opcionalno `msgId`, `apiVersion`, `sensorType`, `probe`, `probes`, `device_timestamp_ms`, `sensors` (per-metric `unit/source/accuracy/...`), te bilo koja future top-level polja koja firmware poÅ¡alje.
 - Mjerenja se flataju na root (`temperature: 23.4`, ...).
 - Sprema u `telemetry` time-series.
 
 #### `status`
 
-- Upsert u `device_status` po `device_id` (jedan dokument po uređaju):
+- Upsert u `device_status` po `device_id` (jedan dokument po ureÄ‘aju):
   - `online: state === 'online'`,
   - `last_seen_at`,
   - ako online: `fw_version`, `ip` (ako su prisutni),
@@ -1024,8 +1024,8 @@ Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normali
 
 #### `events`
 
-- Prihvaća **dva** oblika payloada (firmware v1 šalje single-event):
-  - **Single-event** (per [MQTT Protocol v1 §7](api/docs/MQTT-PROTOCOL-v1.md)): `{ apiVersion, msgId, ts, type, severity, message?, details?, ... }` — backend interno normalizira u `events: [{ type, severity, ... }]`.
+- PrihvaÄ‡a **dva** oblika payloada (firmware v1 Å¡alje single-event):
+  - **Single-event** (per [MQTT Protocol v1 Â§7](api/docs/MQTT-PROTOCOL-v1.md)): `{ apiVersion, msgId, ts, type, severity, message?, details?, ... }` â€” backend interno normalizira u `events: [{ type, severity, ... }]`.
   - **Batch**: `{ msgId, ts, events: [ { type, ... }, ... ] }`.
 - Discard ako payload nema ni `events[]` ni top-level `type` string.
 - Dedup po `<deviceId>:evt:<msgId>` (5 min).
@@ -1033,14 +1033,14 @@ Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normali
 
 #### `cmd/ack`
 
-- Mora imati `cmdId`, inače discard.
-- Upsert u `command_log` po `cmdId`: `device_id`, `acked_at`, `ack_status` (`'ok'` ako nije poslano), te opcionalno `result` i `error` ako su prisutni u payloadu (per [protocol v1 §9](api/docs/MQTT-PROTOCOL-v1.md)).
+- Mora imati `cmdId`, inaÄe discard.
+- Upsert u `command_log` po `cmdId`: `device_id`, `acked_at`, `ack_status` (`'ok'` ako nije poslano), te opcionalno `result` i `error` ako su prisutni u payloadu (per [protocol v1 Â§9](api/docs/MQTT-PROTOCOL-v1.md)).
 
 ### Lifecycle
 
-`onClose` hook zaustavlja dedup cleanup timer i čisto zatvara MQTT konekciju.
+`onClose` hook zaustavlja dedup cleanup timer i Äisto zatvara MQTT konekciju.
 
-> Detaljan ugovor između firmware-a i broker-a/backend-a je u [api/docs/MQTT-PROTOCOL-v1.md](api/docs/MQTT-PROTOCOL-v1.md). Setup brokera (Mosquitto + go-auth)
+> Detaljan ugovor izmeÄ‘u firmware-a i broker-a/backend-a je u [api/docs/MQTT-PROTOCOL-v1.md](api/docs/MQTT-PROTOCOL-v1.md). Setup brokera (Mosquitto + go-auth)
 
 ---
 
@@ -1075,7 +1075,7 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
   "api_key": "<64 hex>",
   "pairing_code": "AB3DEFGH",
   "status": "active | revoked",
-  "device_type": "GAD-CLIMATE-01",
+  "device_type": "atom s3",
   "key_type": "bundled | purchased",
   "mac_address": "AA:BB:CC:DD:EE:FF | null",
   "bound_at": "<date | null>",
@@ -1099,7 +1099,7 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
   "biosystem_type": "bioactive | standard | arboreal | aquatic | desert | null",
   "description": "string | null",
   "targets": [
-    { "metric": "temperature", "min": 22, "max": 28, "unit": "°C" },
+    { "metric": "temperature", "min": 22, "max": 28, "unit": "Â°C" },
     { "metric": "pressure", "min": 98000, "max": 103000, "unit": "hPa", "unitFactor": 0.01, "precision": 1 }
   ],
   "created_at": "<date>",
@@ -1132,12 +1132,12 @@ Plugin [api/src/plugins/mongodb.js](api/src/plugins/mongodb.js) garantira da kol
 npm run dev              # nodemon src/server.js
 npm start                # node src/server.js
 npm test                 # node --test
-npm run bootstrap:admin -- <email> <password>   # idempotentno kreira/ažurira admin korisnika
+npm run bootstrap:admin -- <email> <password>   # idempotentno kreira/aÅ¾urira admin korisnika
 ```
 
 `bootstrap:admin` ([api/scripts/bootstrap-admin.js](api/scripts/bootstrap-admin.js)) upsert-a korisnika s `role: 'admin'` i `email_verified: true`. Koristi `MONGO_URI` i `MONGO_DB` iz `.env`.
 
-Simulator uređaja za lokalni MQTT test: [api/scripts/simulate-device.js](api/scripts/simulate-device.js).
+Simulator ureÄ‘aja za lokalni MQTT test: [api/scripts/simulate-device.js](api/scripts/simulate-device.js).
 
 ```bash
 node scripts/simulate-device.js <mac_slug> <api_key> [broker_url]
@@ -1147,8 +1147,9 @@ node scripts/simulate-device.js <mac_slug> <api_key> [broker_url]
 
 ## Migracije i napomene
 
-- **`telemetry` time-series**: ako je `telemetry` već kreirana kao regularna kolekcija, MongoDB je ne može konvertirati in-place. Drop + recreate kao time-series (pluginska logika će je sama kreirati pri sljedećem startu).
+- **`telemetry` time-series**: ako je `telemetry` veÄ‡ kreirana kao regularna kolekcija, MongoDB je ne moÅ¾e konvertirati in-place. Drop + recreate kao time-series (pluginska logika Ä‡e je sama kreirati pri sljedeÄ‡em startu).
 - **CORS**: trenutno je `origin: true` (echo bilo kojeg Origina) s `credentials: true`. Za produkciju razmotriti striktan whitelist.
 - **Device auth error format**: legacy `{ error: "..." }` na `verifyDeviceKey` i `POST /telemetry` (duplicate metric). User/admin rute koriste novi `{ error: { code, message } }` envelope.
-- **Internal endpointovi**: nisu zaštićeni JWT-om, već IP-allowlistom. Deploy mora osigurati da broker dolazi s interne mreže (loopback / private / ULA).
+- **Internal endpointovi**: nisu zaÅ¡tiÄ‡eni JWT-om, veÄ‡ IP-allowlistom. Deploy mora osigurati da broker dolazi s interne mreÅ¾e (loopback / private / ULA).
 - **Hidden iz Swaggera**: `/internal/mqtt-auth/*` je `hide: true`, ne pojavljuje se u `/swagger/json`.
+

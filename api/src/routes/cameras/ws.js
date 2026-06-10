@@ -66,6 +66,7 @@ async function cameraWebsocketRoutes (fastify) {
       apiKey,
       usernameSlug: slug,
       logger: fastify.log,
+      defaultDeviceType: 'camera',
       defaultNotes: 'Auto-registered on first camera websocket connect'
     })
 

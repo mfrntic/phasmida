@@ -29,6 +29,7 @@ import { isDeviceOnline, isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from './utils/telemetry';
 import { toMetricLabel } from './utils/metrics';
+import { formatDeviceType } from './utils/device-type';
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -570,10 +571,10 @@ export default function PortalHomePage() {
                                 <span className={`${styles.statusDot} ${dOnline ? styles.statusOnline : styles.statusOffline}`} aria-hidden="true" />
                                 <div>
                                   <p className={styles.deviceProbeTitle}>
-                                    <FiCpu aria-hidden="true" /> {device.label || device.device_type}
+                                    <FiCpu aria-hidden="true" /> {device.label || formatDeviceType(device.device_type)}
                                   </p>
                                   <p className={styles.deviceProbeMeta}>
-                                    {device.device_type}
+                                    {formatDeviceType(device.device_type)}
                                     {device.mac_address ? <> · {device.mac_address}</> : null}
                                     <> · {dOnline ? 'online' : 'offline'} · last seen {relativeTime(device.last_seen_at)}</>
                                   </p>
