@@ -1788,7 +1788,15 @@ async function deviceRoutes (fastify) {
     )
 
     if (!assignment) {
-      return reply.code(404).send({ error: 'NOT_FOUND', message: 'No scene assignment found for this device' })
+      return {
+        deviceId: device._id,
+        sceneId: null,
+        enabled: false,
+        sceneVersionPolicy: null,
+        sceneVersion: null,
+        startsAt: null,
+        hasAssignment: false
+      }
     }
 
     return {
@@ -1797,7 +1805,8 @@ async function deviceRoutes (fastify) {
       enabled: assignment.enabled ?? false,
       sceneVersionPolicy: assignment.sceneVersionPolicy,
       sceneVersion: assignment.sceneVersion,
-      startsAt: assignment.startsAt
+      startsAt: assignment.startsAt,
+      hasAssignment: true
     }
   })
 

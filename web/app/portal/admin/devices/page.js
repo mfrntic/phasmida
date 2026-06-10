@@ -325,7 +325,7 @@ export default function PortalAdminDevicesPage() {
                 </button>
                 <button
                   type="button"
-                  className={`${styles.deviceDangerBtn} ${styles.deviceDangerBtnStrong}`}
+                  className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
                   onClick={() => {
                     void confirmDelete();
                   }}
