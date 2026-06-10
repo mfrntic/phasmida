@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiCopy, FiKey, FiMoreHorizontal, FiRefreshCw, FiShieldOff, FiSlash, FiUserX, FiX } from 'react-icons/fi';
+import { FiCheck, FiCopy, FiKey, FiMoreHorizontal, FiRefreshCw, FiShieldOff, FiSlash, FiTrash2, FiUserX, FiX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 function formatLastSeen(value) {
@@ -77,6 +77,8 @@ export default function DevicesTable({
   actionDeviceId,
   onReissuePairingCode,
   onRevoke,
+  onUnrevoke,
+  onDelete,
   onUnbind,
   onUnclaim,
 }) {
@@ -179,6 +181,7 @@ export default function DevicesTable({
   const menuIsBusy = menuDevice ? actionDeviceId === menuDevice.id : false;
   const menuHasMac = menuDevice ? Boolean(menuDevice.mac_address) : false;
   const menuIsActive = menuDevice ? menuDevice.status === 'active' : false;
+  const menuIsRevoked = menuDevice ? menuDevice.status === 'revoked' : false;
   const menuHasOwner = menuDevice ? Boolean(menuDevice.owner_id) : false;
 
   function openCredentialsModal(device) {
@@ -362,6 +365,32 @@ export default function DevicesTable({
           >
             <FiShieldOff className={styles.actionMenuItemIcon} aria-hidden="true" />
             Revoke device
+          </button>
+
+          <button
+            type="button"
+            className={styles.actionMenuItem}
+            disabled={menuIsBusy || !menuIsRevoked}
+            onClick={() => {
+              setOpenMenuId(null);
+              onUnrevoke(menuDevice);
+            }}
+          >
+            <FiRefreshCw className={styles.actionMenuItemIcon} aria-hidden="true" />
+            Unrevoke device
+          </button>
+
+          <button
+            type="button"
+            className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
+            disabled={menuIsBusy || !menuIsRevoked}
+            onClick={() => {
+              setOpenMenuId(null);
+              onDelete(menuDevice);
+            }}
+          >
+            <FiTrash2 className={styles.actionMenuItemIcon} aria-hidden="true" />
+            Delete device
           </button>
         </div>
       ) : null}

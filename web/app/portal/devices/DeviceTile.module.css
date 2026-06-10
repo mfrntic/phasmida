@@ -28,6 +28,11 @@
   box-shadow: 0 12px 36px rgba(50, 190, 145, 0.12);
 }
 
+.tileAtom:hover {
+  border-color: rgba(245, 156, 66, 0.45);
+  box-shadow: 0 12px 36px rgba(245, 156, 66, 0.13);
+}
+
 .tileDefault:hover {
   border-color: color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
 }

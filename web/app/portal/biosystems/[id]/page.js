@@ -10,7 +10,7 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
-import { isOnline, relativeTime } from '../utils';
+import { isDeviceOnline, isOnline, relativeTime } from '../utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
 import LightingControlTabs from '../../devices/[id]/components/LightingControlTabs';
@@ -814,7 +814,7 @@ export default function BiosystemDetailPage() {
           clearAssignError();
           setShowAssignModal(true);
         }}
-        isOnline={isOnline}
+        isDeviceOnline={isDeviceOnline}
         relativeTime={relativeTime}
       />
 

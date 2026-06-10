@@ -3,6 +3,16 @@ export function isOnline(last_seen_at) {
   return Date.now() - new Date(last_seen_at).getTime() < 5 * 60 * 1000;
 }
 
+export function formatDeviceTypeLabel(deviceType) {
+  const raw = typeof deviceType === 'string' ? deviceType.trim() : '';
+  if (!raw) return 'N/A';
+
+  const normalized = raw.toLowerCase().replace(/[_\s-]+/g, ' ');
+  if (normalized === 'gad climate 01') return 'N/A';
+
+  return raw;
+}
+
 export function isDeviceOnline(device) {
   if (!device || typeof device !== 'object') return false;
 

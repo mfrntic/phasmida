@@ -454,6 +454,106 @@ async function adminRoutes (fastify) {
     return { id: result._id, status: result.status }
   })
 
+  // PATCH /admin/devices/:id/unrevoke
+  fastify.patch('/devices/:id/unrevoke', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Restore a revoked device',
+      description: 'Sets device status back to `active` so it can authenticate and be claimed again.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      response: {
+        200: {
+          description: 'Device restored to active status.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            status: { type: 'string', example: 'active' }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseObjectId(request.params.id, reply)
+    if (!id) return
+
+    const result = await devices().findOneAndUpdate(
+      { _id: id },
+      { $set: { status: 'active' } },
+      { returnDocument: 'after' }
+    )
+
+    if (!result) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+    }
+
+    return { id: result._id, status: result.status }
+  })
+
+  // DELETE /admin/devices/:id
+  fastify.delete('/devices/:id', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Delete a device permanently',
+      description: 'Permanently deletes a device and related runtime/telemetry records. Device must be revoked first.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      response: {
+        200: {
+          description: 'Device deleted permanently.',
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            deleted: { type: 'boolean', example: true }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const id = parseObjectId(request.params.id, reply)
+    if (!id) return
+
+    const existing = await devices().findOne(
+      { _id: id },
+      { projection: { _id: 1, status: 1 } }
+    )
+
+    if (!existing) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+    }
+
+    if (existing.status !== 'revoked') {
+      return sendError(reply, 409, 'DEVICE_DELETE_REQUIRES_REVOKE', 'Device must be revoked before permanent deletion')
+    }
+
+    await Promise.all([
+      apiKeys().deleteMany({ bound_device_id: id }),
+      fastify.mongo.db.collection('device_status').deleteMany({ device_id: id }),
+      fastify.mongo.db.collection('telemetry').deleteMany({ device_id: id }),
+      fastify.mongo.db.collection('device_events').deleteMany({ device_id: id }),
+      fastify.mongo.db.collection('command_log').deleteMany({ device_id: id }),
+      fastify.mongo.db.collection('scene_runtime').deleteMany({ deviceId: id }),
+      fastify.mongo.db.collection('scene_assignments').deleteMany({ deviceId: id }),
+      fastify.mongo.db.collection('alerts').deleteMany({ deviceId: id }),
+      fastify.mongo.db.collection('alert_rules').deleteMany({ deviceId: id })
+    ])
+
+    const deleted = await devices().deleteOne({ _id: id })
+    if (!deleted.deletedCount) {
+      return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+    }
+
+    return { id: String(id), deleted: true }
+  })
+
   // PATCH /admin/devices/:id/unbind
   fastify.patch('/devices/:id/unbind', {
     preHandler: adminGuard,

@@ -9,6 +9,7 @@ export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relat
   const online = isDeviceOnline(device);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
   const displayName = formatDeviceType(device.device_type);
+  const displayLabel = getDisplayLabel(device, displayName);
   const { Icon: DeviceIcon, theme } = getDeviceIconAndTheme(device.device_type);
   const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
@@ -23,7 +24,7 @@ export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relat
             <DeviceIcon className={styles.icon} />
           </div>
           <div className={styles.titleStack}>
-            <p className={styles.label}>{device.label || displayName}</p>
+            <p className={styles.label}>{displayLabel}</p>
             <p className={styles.type}>{displayName}</p>
           </div>
           <span className={`${portalStyles.statusPill} ${online ? portalStyles.statusPillOnline : portalStyles.statusPillOffline}`}>
@@ -68,10 +69,14 @@ export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relat
 }
 
 function getDeviceIconAndTheme(deviceType = '') {
-  const normalizedType = String(deviceType).toLowerCase().trim();
+  const normalizedType = normalizeDeviceType(deviceType);
 
   if (normalizedType.includes('camera')) {
     return { Icon: FiCamera, theme: 'Camera' };
+  }
+
+  if (normalizedType.includes('atom s3') || normalizedType.includes('atom')) {
+    return { Icon: FiHardDrive, theme: 'Atom' };
   }
 
   if (normalizedType.includes('core s3') || normalizedType.includes('core')) {
@@ -82,7 +87,7 @@ function getDeviceIconAndTheme(deviceType = '') {
 }
 
 function formatDeviceType(deviceType = '') {
-  const normalizedType = String(deviceType).trim();
+  const normalizedType = normalizeDeviceType(deviceType);
 
   if (!normalizedType) {
     return 'Unknown device';
@@ -99,4 +104,34 @@ function formatDeviceType(deviceType = '') {
       return segment.charAt(0).toUpperCase() + segment.slice(1);
     })
     .join(' ');
+}
+
+function getDisplayLabel(device, displayName) {
+  const label = String(device?.label || '').trim();
+
+  if (!label) {
+    return displayName;
+  }
+
+  const normalizedLabel = normalizeDeviceType(label);
+
+  if (normalizedLabel === 'atom s3' || normalizedLabel === 'gad climate 01') {
+    return displayName;
+  }
+
+  return label;
+}
+
+function normalizeDeviceType(value = '') {
+  const raw = String(value).toLowerCase().trim();
+
+  if (!raw) {
+    return '';
+  }
+
+  if (raw === 'gad-climate-01' || raw === 'gad climate 01') {
+    return 'atom s3';
+  }
+
+  return raw.replace(/[_-]+/g, ' ');
 }

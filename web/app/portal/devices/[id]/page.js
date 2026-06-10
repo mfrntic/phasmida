@@ -9,7 +9,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from '../../portal.module.css';
-import { formatAbsoluteTime, isDeviceOnline, isOnline, relativeTime } from '../../biosystems/utils';
+import { formatAbsoluteTime, formatDeviceTypeLabel, isDeviceOnline, isOnline, relativeTime } from '../../biosystems/utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import ClaimDeviceModal from '../../components/ClaimDeviceModal';
 import UnbindDeviceModal from '../../components/UnbindDeviceModal';
@@ -942,7 +942,7 @@ export default function PhysicalDeviceDetailPage() {
     );
   }
 
-  const displayName = device.device_type;
+  const displayName = formatDeviceTypeLabel(device.device_type);
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
   const isCameraOnline = isCameraDevice && capabilityCameraStatus === 'online';

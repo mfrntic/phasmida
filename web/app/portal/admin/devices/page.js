@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FiAlertTriangle, FiTrash2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -69,6 +70,7 @@ export default function PortalAdminDevicesPage() {
   const [ownershipFilter, setOwnershipFilter] = useState('all');
   const [isLoading, setIsLoading] = useState(false);
   const [actionDeviceId, setActionDeviceId] = useState(null);
+  const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -127,7 +129,7 @@ export default function PortalAdminDevicesPage() {
   const pagedDevices = filteredDevices.slice(safeOffset, safeOffset + PAGE_SIZE);
 
   const runDeviceAction = useCallback(
-    async (deviceId, url, successMessage) => {
+    async (deviceId, url, successMessage, method = 'PATCH') => {
       if (!coreApiBaseUrl) return;
 
       setActionDeviceId(deviceId);
@@ -135,7 +137,7 @@ export default function PortalAdminDevicesPage() {
       setNotice('');
 
       try {
-        const response = await authedFetch(`${coreApiBaseUrl}${url}`, { method: 'PATCH' });
+        const response = await authedFetch(`${coreApiBaseUrl}${url}`, { method });
         const payload = await parseJsonSafe(response);
 
         if (!response.ok) {
@@ -158,6 +160,38 @@ export default function PortalAdminDevicesPage() {
     (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/revoke`, 'Device API key revoked'),
     [runDeviceAction]
   );
+
+  const handleUnrevoke = useCallback(
+    (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unrevoke`, 'Device restored to active status'),
+    [runDeviceAction]
+  );
+
+  const requestDelete = useCallback((device) => {
+    setError('');
+    setNotice('');
+    setDeleteCandidate(device);
+  }, []);
+
+  const closeDeleteModal = useCallback(() => {
+    if (deleteCandidate && actionDeviceId === deleteCandidate.id) return;
+    setDeleteCandidate(null);
+  }, [actionDeviceId, deleteCandidate]);
+
+  const handleDelete = useCallback(
+    (device) => runDeviceAction(
+      device.id,
+      `/admin/devices/${device.id}`,
+      'Device permanently deleted',
+      'DELETE'
+    ),
+    [runDeviceAction]
+  );
+
+  const confirmDelete = useCallback(async () => {
+    if (!deleteCandidate) return;
+    await handleDelete(deleteCandidate);
+    setDeleteCandidate((current) => (current?.id === deleteCandidate.id ? null : current));
+  }, [deleteCandidate, handleDelete]);
 
   const handleUnbind = useCallback(
     (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unbind`, 'MAC binding cleared'),
@@ -216,6 +250,8 @@ export default function PortalAdminDevicesPage() {
         actionDeviceId={actionDeviceId}
         onReissuePairingCode={handleReissuePairingCode}
         onRevoke={handleRevoke}
+        onUnrevoke={handleUnrevoke}
+        onDelete={requestDelete}
         onUnbind={handleUnbind}
         onUnclaim={handleUnclaim}
       />
@@ -230,6 +266,79 @@ export default function PortalAdminDevicesPage() {
         onPrev={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
         onNext={() => setOffset((current) => (hasNext ? current + PAGE_SIZE : current))}
       />
+
+      {deleteCandidate ? (
+        <div
+          className={styles.deviceModalOverlay}
+          role="presentation"
+          onClick={closeDeleteModal}
+        >
+          <section
+            className={styles.deviceConfirmModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-device-delete-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className={styles.deviceConfirmModalHeader}>
+              <div className={styles.deviceConfirmModalTitleWrap}>
+                <span className={styles.deviceConfirmModalIcon}>
+                  <FiAlertTriangle aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 id="admin-device-delete-title">Delete device permanently</h3>
+                  <p className={styles.deviceConfirmModalKicker}>{deleteCandidate.label || deleteCandidate.id}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.credentialsModalCloseIcon}
+                onClick={closeDeleteModal}
+                aria-label="Close dialog"
+                disabled={actionDeviceId === deleteCandidate.id}
+              >
+                <FiX aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className={styles.deviceConfirmModalBody}>
+              <p className={styles.deviceConfirmModalText}>
+                This will permanently remove the device and related status/telemetry runtime records. This action cannot be undone.
+              </p>
+              <div className={styles.deviceConfirmModalMeta}>
+                <span className={styles.deviceConfirmModalMetaLabel}>Status</span>
+                <span className={styles.deviceConfirmModalMetaValue}>{deleteCandidate.status || 'unknown'}</span>
+              </div>
+              <div className={styles.deviceConfirmModalMeta}>
+                <span className={styles.deviceConfirmModalMetaLabel}>Device ID</span>
+                <span className={styles.deviceConfirmModalMetaValue}>{deleteCandidate.id}</span>
+              </div>
+
+              <div className={styles.deviceConfirmModalActions}>
+                <button
+                  type="button"
+                  className={styles.ghostButton}
+                  onClick={closeDeleteModal}
+                  disabled={actionDeviceId === deleteCandidate.id}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.deviceDangerBtn} ${styles.deviceDangerBtnStrong}`}
+                  onClick={() => {
+                    void confirmDelete();
+                  }}
+                  disabled={actionDeviceId === deleteCandidate.id}
+                >
+                  <FiTrash2 aria-hidden="true" />
+                  {actionDeviceId === deleteCandidate.id ? 'Deleting...' : 'Delete permanently'}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </>
   );
 }
