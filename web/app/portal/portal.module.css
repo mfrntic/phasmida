@@ -7987,7 +7987,13 @@
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  padding: 8px 10px;
+  padding: 8px 36px 8px 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'><path d='M1 1.5L6 6.5L11 1.5' stroke='%2395a39a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
 }
 
 .rgbPanelDeviceSelect:focus {
