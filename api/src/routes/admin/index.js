@@ -273,6 +273,7 @@ async function adminRoutes (fastify) {
                       type: 'object',
                       properties: {
                         minute: { type: 'integer' },
+                        order: { type: 'integer', description: 'Position of the point in the YAML schedule (1-based)' },
                         color: { type: 'string' },
                         brightness: { type: 'integer', description: '0..100' }
                       }
@@ -358,6 +359,7 @@ async function adminRoutes (fastify) {
           previewVersion: chosen.version,
           preview: plan.resolvedEvents.map((event) => ({
             minute: event.resolvedMinute,
+            order: Number.parseInt(String(event.eventId).replace('evt_', ''), 10),
             color: event.set.color,
             brightness: Math.round((event.set.brightness * 100) / 255)
           }))

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiFeather, FiFileText, FiGrid, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiFeather, FiFileText, FiGlobe, FiGrid, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function navClass(pathname, href) {
@@ -70,6 +70,12 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
             <span className={styles.navText}>{label}</span>
           </Link>
         )) : null}
+
+        <p className={styles.navSection}>Phasmida</p>
+        <Link href="/" className={styles.navItem} aria-label="Public site" title="Public site" onClick={handleNavClick}>
+          <FiGlobe aria-hidden="true" className={styles.navIcon} />
+          <span className={styles.navText}>Public site</span>
+        </Link>
       </nav>
     </aside>
   );

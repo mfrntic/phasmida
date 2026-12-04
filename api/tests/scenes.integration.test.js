@@ -248,7 +248,7 @@ test('admin scenes list includes compiled preview points of the latest version',
   assert.ok(scene)
   assert.equal(scene.previewVersion, 1)
   assert.deepEqual(scene.preview, [
-    { minute: 420, color: '#112233', brightness: 42 },
-    { minute: 1260, color: '#000000', brightness: 0 }
+    { minute: 420, order: 1, color: '#112233', brightness: 42 },
+    { minute: 1260, order: 2, color: '#000000', brightness: 0 }
   ])
 })

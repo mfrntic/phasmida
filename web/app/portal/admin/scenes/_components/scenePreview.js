@@ -99,3 +99,64 @@ export function litMinutes(points) {
   }
   return lit;
 }
+
+const DAY_START = 6 * 60;
+const DAY_END = 20 * 60;
+const MINOR_SHARE = 0.1;
+
+// The scene "runs" from its first YAML point to its last one (wrapping past midnight).
+// The stretch from the last point back to the first is only the worker's interpolation
+// filler, so it does not count. When YAML order is unavailable (older API), the largest
+// gap between consecutive points is treated as that unscheduled stretch.
+function runningWindow(points) {
+  const ordered = points.filter((p) => Number.isInteger(p.order));
+  if (ordered.length >= 2) {
+    const first = ordered.reduce((a, b) => (b.order < a.order ? b : a));
+    const last = ordered.reduce((a, b) => (b.order > a.order ? b : a));
+    const length = ((last.minute - first.minute) % 1440 + 1440) % 1440 || 1440;
+    return { start: first.minute, length };
+  }
+
+  if (points.length < 2) return { start: 0, length: 1440 };
+  const sorted = [...points].sort((a, b) => a.minute - b.minute);
+  let gapEnd = 0;
+  let largestGap = -1;
+  for (let i = 0; i < sorted.length; i += 1) {
+    const from = sorted[i].minute;
+    const to = sorted[(i + 1) % sorted.length].minute;
+    const gap = ((to - from) % 1440 + 1440) % 1440;
+    if (gap > largestGap) {
+      largestGap = gap;
+      gapEnd = to;
+    }
+  }
+  return { start: gapEnd, length: 1440 - largestGap };
+}
+
+/**
+ * Classify a scene by when it runs: minutes with the light on inside its running
+ * window, split into day (06:00–20:00) and night (20:00–06:00).
+ * - only day, or night share <= 10%  → day
+ * - only night, or day share <= 10%  → night
+ * - otherwise                        → full
+ * No points or never lit → null.
+ */
+export function classifyScene(points) {
+  if (!Array.isArray(points) || points.length === 0) return null;
+  const { start, length } = runningWindow(points);
+
+  let day = 0;
+  let night = 0;
+  for (let offset = 0; offset < length; offset += 5) {
+    const minute = (start + offset) % 1440;
+    if ((stateAtMinute(points, minute)?.brightness ?? 0) <= 0) continue;
+    if (minute >= DAY_START && minute < DAY_END) day += 5;
+    else night += 5;
+  }
+
+  const total = day + night;
+  if (total === 0) return null;
+  if (night / total <= MINOR_SHARE) return 'day';
+  if (day / total <= MINOR_SHARE) return 'night';
+  return 'full';
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { FiChevronLeft, FiChevronRight, FiMenu, FiX } from 'react-icons/fi';
@@ -134,12 +135,12 @@ export default function PortalLayout({ children }) {
                 </span>
               </button>
 
-              <div className={styles.topbarBrand}>
+              <Link href="/" className={`${styles.topbarBrand} ${styles.topbarBrandLink}`} title="Go to public site">
                 <div className={styles.topbarBrandCopy}>
                   <span className={styles.topbarBrandTitle}>Phasmida Portal</span>
                   <span className={styles.topbarBrandMeta}>{isAdmin ? 'Admin workspace' : 'Live terrarium workspace'}</span>
                 </div>
-              </div>
+              </Link>
             </div>
             <div className={styles.topbarActions}>
               <AlertsBell />

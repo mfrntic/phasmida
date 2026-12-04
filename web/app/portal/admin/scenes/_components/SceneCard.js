@@ -36,7 +36,6 @@ export default function SceneCard({ scene, onDelete }) {
   const dailyLit = useMemo(() => litMinutes(points), [points]);
 
   const [nowMinute, setNowMinute] = useState(() => nowMinuteInTimezone(scene.timezone));
-  const [hoverMinute, setHoverMinute] = useState(null);
   const [playMinute, setPlayMinute] = useState(null);
   const rafRef = useRef(null);
 
@@ -67,17 +66,11 @@ export default function SceneCard({ scene, onDelete }) {
     rafRef.current = requestAnimationFrame(step);
   }
 
-  function onStripMove(event) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
-    setHoverMinute(Math.min(1439, Math.round(ratio * 1440)));
-  }
-
-  const focusMinute = playMinute ?? hoverMinute ?? nowMinute;
+  const focusMinute = playMinute ?? nowMinute;
   const focusState = hasPreview ? stateAtMinute(points, focusMinute) : null;
   const lampColor = displayColor(focusState);
   const isOff = !focusState || focusState.brightness <= 0;
-  const focusLabel = playMinute != null ? 'Playing' : hoverMinute != null ? 'At' : 'Now';
+  const focusLabel = playMinute != null ? 'Playing' : 'Now';
   const isGlobal = scene.scope === 'global';
   const isActive = scene.status === 'active';
 
@@ -87,15 +80,13 @@ export default function SceneCard({ scene, onDelete }) {
         <div
           className={styles.sceneStrip}
           style={{ background: gradient || undefined }}
-          onMouseMove={hasPreview ? onStripMove : undefined}
-          onMouseLeave={() => setHoverMinute(null)}
           role="img"
           aria-label={hasPreview ? `24 hour colour preview of ${scene.name}` : 'No compiled version to preview'}
         >
           {!hasPreview ? <span className={styles.sceneStripEmpty}>No version yet</span> : null}
           {hasPreview ? (
             <span
-              className={`${styles.sceneStripMarker} ${playMinute != null || hoverMinute != null ? styles.sceneStripMarkerFocus : ''}`}
+              className={`${styles.sceneStripMarker} ${playMinute != null ? styles.sceneStripMarkerFocus : ''}`}
               style={{ left: `${(focusMinute / 1440) * 100}%` }}
               aria-hidden="true"
             />
