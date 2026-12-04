@@ -282,85 +282,15 @@
   gap: 10px;
 }
 
-.discordSection {
-  padding-top: 68px;
-  padding-bottom: 22px;
-}
-
-.discordPanel {
-  border: 1px solid rgba(61, 90, 62, 0.18);
-  border-radius: var(--radius-md);
-  background:
-    radial-gradient(circle at top right, rgba(184, 169, 138, 0.18), rgba(184, 169, 138, 0) 38%),
-    linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(247, 245, 241, 0.92));
-  box-shadow: var(--shadow-soft);
-  padding: 28px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
-  gap: 24px;
-  align-items: center;
-}
-
-.discordContent {
-  display: grid;
-  gap: 10px;
-}
-
-.discordEyebrow {
-  margin: 0;
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent-forest);
-  font-weight: 700;
-}
-
-.discordTitle {
-  margin: 0;
-  font-size: clamp(26px, 3vw, 34px);
-  line-height: 1.08;
-  font-family: var(--font-display);
-  color: var(--text-primary);
-}
-
-.discordLead {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 16px;
-  line-height: 1.6;
-  max-width: 56ch;
-}
-
-.discordActions {
-  display: grid;
-  align-content: start;
-  gap: 12px;
-  width: 100%;
-}
-
-.discordButton svg {
-  width: 1.35em;
-  height: 1.35em;
-}
-
-.discordNote {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.6;
-}
-
 @media (max-width: 1024px) {
   .contactGrid {
     grid-template-columns: 1fr;
   }
 
-  .discordPanel,
   .bottomCta {
     grid-template-columns: 1fr;
   }
 
-  .discordActions,
   .bottomButtons {
     width: 100%;
     justify-content: flex-start;
@@ -368,7 +298,6 @@
 }
 
 @media (max-width: 640px) {
-  .discordPanel,
   .infoPanel,
   .formCard,
   .bottomCta {

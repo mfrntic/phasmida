@@ -5,13 +5,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { FiMail, FiUser } from 'react-icons/fi';
-import { FaDiscord } from 'react-icons/fa6';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
 import HeaderAuthControls from '@/app/components/HeaderAuthControls';
 import { useAuth } from '@/lib/use-auth';
 import { useCoreApiAvailability } from '@/lib/use-core-api-availability';
-import { communityLinks, navigationConfig } from '@/app/components/navigation';
+import { navigationConfig } from '@/app/components/navigation';
 import styles from '@/app/page.module.css';
 
 export default function Header() {
@@ -140,17 +139,6 @@ export default function Header() {
               Contact
             </Link>
           </div>
-          <Button
-            href={communityLinks.discord.href}
-            variant="ghostDark"
-            size="md"
-            fullWidth
-            icon={FaDiscord}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {communityLinks.discord.label}
-          </Button>
           {showSignedInState ? (
             <div className={styles.mobileUserMenu}>
               <div className={styles.mobileUserSummary}>

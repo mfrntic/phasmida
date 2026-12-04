@@ -3,13 +3,6 @@
  * Single source of truth for route structure and labels.
  */
 
-export const communityLinks = {
-  discord: {
-    label: 'Discord',
-    href: 'https://discord.gg/grbpb8kGh',
-  },
-};
-
 export const navigationConfig = [
   { label: 'Home', href: '/' },
   { label: 'Smart Cloud', href: '/smartcloud' },

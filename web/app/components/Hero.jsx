@@ -1,7 +1,6 @@
 "use client";
 
 import Button from '@/app/components/Button';
-import { FaDiscord } from 'react-icons/fa6';
 import styles from './Hero.module.css';
 
 export default function Hero({
@@ -12,8 +11,6 @@ export default function Hero({
   primaryCta = { label: 'Explore Smart Cloud', href: '/smartcloud' },
   secondaryCta = { label: 'Get a Free API Key', href: '/register' },
 }) {
-  const secondaryIcon = secondaryCta?.iconName === 'discord' ? FaDiscord : secondaryCta?.icon;
-
   return (
     <section className={styles.hero} id={id}>
       <div className={styles.heroMedia} />
@@ -34,7 +31,7 @@ export default function Hero({
                   variant="ghostLight"
                   size="lg"
                   href={secondaryCta.href}
-                  icon={secondaryIcon}
+                  icon={secondaryCta.icon}
                   iconClassName={styles.heroCtaIcon}
                 >
                   {secondaryCta.label}
