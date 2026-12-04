@@ -8,6 +8,7 @@ import {
   FiCamera,
   FiCameraOff,
   FiCpu,
+  FiGitBranch,
   FiThermometer,
 } from 'react-icons/fi';
 import { MdOutlineWaterDrop, MdOutlineSensors } from 'react-icons/md';
@@ -19,7 +20,7 @@ import styles from './portal.module.css';
 import CareLogPanel from './components/CareLogPanel';
 import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
-import TerrariumSwitcher from './components/TerrariumSwitcher';
+import TerrariumSwitcher, { DerivedSwitcher } from './components/TerrariumSwitcher';
 import VideoStreamCard from './components/VideoStreamCard';
 import Spinner from './components/Spinner';
 import RgbControlsPanel from './components/RgbControlsPanel';
@@ -170,7 +171,9 @@ export default function PortalHomePage() {
         if (bsList) {
           setBiosystems(bsList);
           if (bsList.length > 0) {
-            setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : bsList[0].id);
+            const ids = new Set(bsList.map((b) => String(b.id)));
+            const firstRoot = bsList.find((b) => !b.parent_id || !ids.has(String(b.parent_id))) || bsList[0];
+            setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : firstRoot.id);
           }
         }
 
@@ -348,6 +351,7 @@ export default function PortalHomePage() {
       const humFactor = Number.isFinite(targets.humidity?.unitFactor) ? targets.humidity.unitFactor : 1;
       return {
         id: bs.id,
+        parentId: bs.parent_id ? String(bs.parent_id) : null,
         label: bs.label || bs.name || 'Biosystem',
         status: online ? 'online' : 'offline',
         current: {
@@ -358,10 +362,68 @@ export default function PortalHomePage() {
     });
   }, [biosystems, devicesByBiosystem, latestByDevice]);
 
+  // Lineage: the main switcher lists only source (root) biosystems. Derived
+  // biosystems are reachable only through their source, in a secondary row.
+  const lineage = useMemo(() => {
+    const byId = new Map(switcherItems.map((item) => [String(item.id), item]));
+    const childrenById = new Map();
+    const roots = [];
+    switcherItems.forEach((item) => {
+      // Orphans (parent not visible to this user) are treated as roots.
+      if (item.parentId && byId.has(item.parentId) && item.parentId !== String(item.id)) {
+        const list = childrenById.get(item.parentId) || [];
+        list.push(item);
+        childrenById.set(item.parentId, list);
+      } else {
+        roots.push(item);
+      }
+    });
+
+    const rootIdById = new Map();
+    const descendantsByRoot = new Map();
+    roots.forEach((root) => {
+      const flat = [];
+      const visited = new Set([String(root.id)]);
+      rootIdById.set(String(root.id), String(root.id));
+      const walk = (parentId, depth) => {
+        (childrenById.get(parentId) || []).forEach((child) => {
+          const childId = String(child.id);
+          if (visited.has(childId)) return;
+          visited.add(childId);
+          rootIdById.set(childId, String(root.id));
+          flat.push({ ...child, depth });
+          walk(childId, depth + 1);
+        });
+      };
+      walk(String(root.id), 1);
+      descendantsByRoot.set(String(root.id), flat);
+    });
+
+    return {
+      roots: roots.map((root) => ({
+        ...root,
+        derivedCount: (descendantsByRoot.get(String(root.id)) || []).length,
+      })),
+      rootIdById,
+      descendantsByRoot,
+    };
+  }, [switcherItems]);
+
+  const activeRootId = activeBiosystemId != null
+    ? (lineage.rootIdById.get(String(activeBiosystemId)) ?? null)
+    : null;
+  const activeRoot = lineage.roots.find((r) => String(r.id) === activeRootId) || null;
+  const activeDerivedItems = activeRootId ? (lineage.descendantsByRoot.get(activeRootId) || []) : [];
+
   const activeBiosystem = useMemo(
     () => biosystems.find((b) => b.id === activeBiosystemId) || null,
     [biosystems, activeBiosystemId]
   );
+  const activeParentLabel = useMemo(() => {
+    if (!activeBiosystem?.parent_id) return null;
+    const parent = biosystems.find((b) => String(b.id) === String(activeBiosystem.parent_id));
+    return parent ? (parent.label || parent.name || 'Biosystem') : null;
+  }, [biosystems, activeBiosystem]);
 
   const activeAttachedDevices = useMemo(
     () => {
@@ -482,10 +544,19 @@ export default function PortalHomePage() {
       ) : (
         <>
           <TerrariumSwitcher
-            terraria={switcherItems}
-            activeId={activeBiosystemId}
+            terraria={lineage.roots}
+            activeId={activeRootId}
             onSelect={setActiveBiosystemId}
           />
+
+          {activeRoot && activeDerivedItems.length > 0 ? (
+            <DerivedSwitcher
+              root={activeRoot}
+              items={activeDerivedItems}
+              activeId={activeBiosystemId}
+              onSelect={setActiveBiosystemId}
+            />
+          ) : null}
 
           {activeBiosystem ? (
             <>
@@ -494,6 +565,11 @@ export default function PortalHomePage() {
                   <div className={styles.activeTitleRow}>
                     <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
                   </div>
+                  {activeParentLabel ? (
+                    <p className={styles.activeLineage}>
+                      <FiGitBranch aria-hidden="true" size={12} /> Derived from {activeParentLabel}
+                    </p>
+                  ) : null}
                   <p className={styles.activeSub}>
                     {activeBiosystem.species ? (
                       <>
