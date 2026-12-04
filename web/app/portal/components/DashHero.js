@@ -2,7 +2,7 @@
 
 import styles from '../portal.module.css';
 
-export default function DashHero({ onlineCount, totalCount, offlineCount, openAlerts }) {
+export default function DashHero({ onlineCount, totalCount, openAlerts }) {
   return (
     <header className={styles.dashHero}>
       <div>
@@ -14,14 +14,10 @@ export default function DashHero({ onlineCount, totalCount, offlineCount, openAl
       </div>
       <div className={styles.heroStats}>
         <div className={styles.heroStat}>
-          <span className={styles.heroStatLabel}>Online</span>
+          <span className={styles.heroStatLabel}>Biosystems online</span>
           <span className={styles.heroStatValue}>
             {onlineCount}<span className={styles.heroStatDim}>/{totalCount}</span>
           </span>
-        </div>
-        <div className={styles.heroStat}>
-          <span className={styles.heroStatLabel}>Offline</span>
-          <span className={styles.heroStatValue}>{offlineCount}</span>
         </div>
         <div className={styles.heroStat}>
           <span className={styles.heroStatLabel}>Open alerts</span>

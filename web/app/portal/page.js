@@ -7,7 +7,6 @@ import {
   FiActivity,
   FiCamera,
   FiCameraOff,
-  FiClock,
   FiCpu,
   FiThermometer,
 } from 'react-icons/fi';
@@ -455,7 +454,6 @@ export default function PortalHomePage() {
   if (auth.isLoading) return <Spinner />;
 
   const onlineCount = switcherItems.filter((s) => s.status === 'online').length;
-  const offlineCount = switcherItems.length - onlineCount;
   const openAlerts = alerts.length;
   const lastSeenLocal = latestActivityIso ? new Date(latestActivityIso).toLocaleString('hr-HR') : '—';
 
@@ -464,7 +462,6 @@ export default function PortalHomePage() {
       <DashHero
         onlineCount={onlineCount}
         totalCount={switcherItems.length}
-        offlineCount={offlineCount}
         openAlerts={openAlerts}
       />
 
@@ -504,9 +501,11 @@ export default function PortalHomePage() {
                         <span className={styles.dotSep}>·</span>
                       </>
                     ) : null}
-                    <span>{activeAttachedDevices.length} {activeAttachedDevices.length === 1 ? 'device' : 'devices'}</span>
+                    <span>{activeOnlineCount}/{activeAttachedDevices.length} {activeAttachedDevices.length === 1 ? 'device' : 'devices'} online</span>
                     <span className={styles.dotSep}>·</span>
-                    <span>Last reading {lastSeenLocal}</span>
+                    <span>{activeProbeCount} {activeProbeCount === 1 ? 'probe' : 'probes'}</span>
+                    <span className={styles.dotSep}>·</span>
+                    <span title={lastSeenLocal}>Last reading {latestActivityIso ? relativeTime(latestActivityIso) : '—'}</span>
                   </p>
                 </div>
                 <div className={styles.activeChips}>
@@ -627,34 +626,10 @@ export default function PortalHomePage() {
                 </div>
 
                 <div className={styles.colSide}>
-                  <section className={styles.activityCard} aria-label="Biosystem live snapshot">
+                  <section className={styles.activityCard} aria-label="Biosystem camera">
                     <header className={styles.alertsHead}>
-                      <p className={styles.panelTitle}><FiActivity aria-hidden="true" /> Live snapshot</p>
-                      <span className={`${styles.statusPill} ${activeIsOnline ? styles.statusPillOnline : styles.statusPillOffline}`}>
-                        <span className={`${styles.statusDot} ${activeIsOnline ? styles.statusOnline : styles.statusOffline}`} />
-                        {activeIsOnline ? 'online' : 'offline'}
-                      </span>
+                      <p className={styles.panelTitle}><FiCamera aria-hidden="true" /> Camera</p>
                     </header>
-
-                    <div className={styles.snapshotGrid}>
-                      <div className={styles.snapshotTile}>
-                        <span className={styles.snapshotTileIcon}><FiCpu aria-hidden="true" /></span>
-                        <span className={styles.snapshotTileValue}>
-                          {activeOnlineCount}<span className={styles.snapshotTileValueDim}>/{activeAttachedDevices.length}</span>
-                        </span>
-                        <span className={styles.snapshotTileLabel}>Devices online</span>
-                      </div>
-                      <div className={styles.snapshotTile}>
-                        <span className={styles.snapshotTileIcon}><MdOutlineSensors aria-hidden="true" /></span>
-                        <span className={styles.snapshotTileValue}>{activeProbeCount}</span>
-                        <span className={styles.snapshotTileLabel}>Active probes</span>
-                      </div>
-                      <div className={styles.snapshotTile}>
-                        <span className={styles.snapshotTileIcon}><FiClock aria-hidden="true" /></span>
-                        <span className={styles.snapshotTileValue}>{latestActivityIso ? relativeTime(latestActivityIso) : '—'}</span>
-                        <span className={styles.snapshotTileLabel}>Last reading</span>
-                      </div>
-                    </div>
 
                     <div className={`${styles.snapshotCamera} ${cameraState.online ? '' : styles.snapshotCameraOffline}`}>
                       <span className={styles.snapshotCameraIcon}>
