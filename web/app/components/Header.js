@@ -4,7 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiUser } from 'react-icons/fi';
+import { FiMail, FiUser } from 'react-icons/fi';
 import { FaDiscord } from 'react-icons/fa6';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
@@ -103,7 +103,9 @@ export default function Header() {
           </nav>
 
           <div className={styles.utility}>
-            <Link href="/contact">Contact</Link>
+            <Link href="/contact" aria-label="Contact" title="Contact">
+              <FiMail size={18} aria-hidden="true" />
+            </Link>
             <HeaderAuthControls
               showSignedInState={showSignedInState}
               coreApiAvailable={coreApiAvailable}

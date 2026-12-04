@@ -5,6 +5,10 @@
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
   --font-display: var(--font-cinzel);
 
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
   --accent-forest: #3d5a3e;
   --accent-forest-light: #6b8f6c;
 

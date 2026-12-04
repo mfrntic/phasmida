@@ -89,7 +89,7 @@
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: rgba(61, 90, 62, 0.1);
   color: var(--accent-forest);
   font-size: 11px;
@@ -156,7 +156,7 @@
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 3px 10px;
   background: rgba(61, 90, 62, 0.1);
   color: var(--accent-forest);
@@ -226,7 +226,7 @@
 .contribStepNum {
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 3px 10px;
   background: rgba(61, 90, 62, 0.1);
   color: var(--accent-forest);
@@ -290,7 +290,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 700;
@@ -388,7 +388,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 700;

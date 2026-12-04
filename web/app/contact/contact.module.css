@@ -13,7 +13,7 @@
 .formCard {
   position: relative;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--shadow-soft);
   overflow: hidden;
@@ -48,7 +48,7 @@
 
 .channelCard {
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   background: rgba(247, 245, 241, 0.75);
   transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
@@ -89,7 +89,7 @@
 .responseBox {
   margin-top: 20px;
   border: 1px solid rgba(61, 90, 62, 0.2);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 16px;
   background: linear-gradient(160deg, rgba(61, 90, 62, 0.12), rgba(61, 90, 62, 0.04));
 }
@@ -168,7 +168,7 @@
   color: var(--text-secondary);
   height: 34px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -212,7 +212,7 @@
 .field textarea {
   width: 100%;
   border: 1px solid rgba(28, 28, 26, 0.14);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: #fcfbf8;
   color: var(--text-primary);
   font: inherit;
@@ -246,7 +246,7 @@
 .successMessage,
 .errorMessage {
   margin: 12px 0 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 10px 12px;
   font-size: 14px;
   line-height: 1.5;
@@ -266,7 +266,7 @@
 
 .bottomCta {
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   padding: 28px;
   display: grid;
@@ -289,7 +289,7 @@
 
 .discordPanel {
   border: 1px solid rgba(61, 90, 62, 0.18);
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   background:
     radial-gradient(circle at top right, rgba(184, 169, 138, 0.18), rgba(184, 169, 138, 0) 38%),
     linear-gradient(155deg, rgba(255, 255, 255, 0.96), rgba(247, 245, 241, 0.92));
@@ -373,7 +373,7 @@
   .formCard,
   .bottomCta {
     padding: 20px;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
   }
 
   .fieldGrid {

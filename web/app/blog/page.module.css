@@ -54,7 +54,7 @@
   width: 100%;
   padding: 14px 18px;
   border: 1px solid rgba(232, 229, 224, 0.82);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   font-size: 1rem;
   font-family: inherit;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(249, 247, 243, 0.92) 100%);
@@ -86,7 +86,7 @@
 .categoryTab {
   padding: 10px 16px;
   border: 1px solid #e8e5e0;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   background: #ffffff;
   color: #5a5a54;
   font-size: 0.95rem;
@@ -147,7 +147,7 @@
 .cardFeatured {
   background: #ffffff;
   border: 1px solid #e8e5e0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   transition: all 0.3s ease;
   display: flex;
@@ -257,7 +257,7 @@
 .card {
   background: #ffffff;
   border: 1px solid #e8e5e0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   transition: all 0.3s ease;
   display: flex;
@@ -338,7 +338,7 @@
 .paginationButton {
   padding: 10px 16px;
   border: 1px solid #e8e5e0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #ffffff;
   color: #1c1c1a;
   cursor: pointer;
@@ -586,7 +586,7 @@
 .navCard {
   background: rgba(247, 245, 241, 0.38);
   border: 1px solid rgba(232, 229, 224, 0.72);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 13px 16px;
   text-decoration: none;
   color: inherit;

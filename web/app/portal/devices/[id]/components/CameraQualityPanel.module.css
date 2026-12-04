@@ -22,14 +22,14 @@
   gap: 14px;
   padding: 18px 14px 16px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
 .cameraQualityError {
   margin: 0;
   padding: 8px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, #d97171 35%, var(--portal-border));
   background: color-mix(in oklab, #d97171 10%, transparent);
   color: #e89a9a;
@@ -54,7 +54,7 @@
   align-items: flex-start;
   gap: 4px;
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-border) 58%, var(--portal-text) 42%);
   background: color-mix(in oklab, var(--portal-surface-soft) 70%, white 30%);
   color: var(--portal-text);
@@ -139,7 +139,7 @@
   appearance: none;
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--portal-border) 85%, var(--portal-bg));
   outline: none;
   cursor: pointer;
@@ -214,7 +214,7 @@
   gap: 10px;
   padding: 10px;
   border: 1px dashed var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-surface-soft) 75%, var(--portal-bg));
 }
 
@@ -236,7 +236,7 @@
   justify-content: space-between;
   gap: 12px;
   border: 1px solid color-mix(in oklab, var(--portal-border) 60%, var(--portal-text) 40%);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   background: color-mix(in oklab, var(--portal-surface-soft) 68%, white 32%);
   color: var(--portal-text);
@@ -326,7 +326,7 @@
 
 .cameraQualityDelayPreset {
   border: 1px solid color-mix(in oklab, var(--portal-border) 62%, var(--portal-text) 38%);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 3px 8px;
   background: color-mix(in oklab, var(--portal-surface-soft) 70%, white 30%);
   color: var(--portal-text-dim);
@@ -370,7 +370,7 @@
   align-items: center;
   gap: 2px;
   padding: 8px 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-border) 58%, var(--portal-text) 42%);
   background: color-mix(in oklab, var(--portal-surface-soft) 68%, white 32%);
   color: var(--portal-text);
@@ -460,7 +460,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-border) 64%, var(--portal-text) 36%);
   background: color-mix(in oklab, var(--portal-surface-soft) 74%, white 26%);
   color: var(--portal-text-dim);
@@ -494,7 +494,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface-soft));
   color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));
@@ -557,7 +557,7 @@
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
@@ -581,7 +581,7 @@
   gap: 6px;
   height: 30px;
   padding: 0 14px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface-soft));
   color: color-mix(in oklab, var(--portal-accent) 86%, var(--portal-text));

@@ -13,9 +13,9 @@
   --footer: #141412;
   --border-subtle: rgba(28, 28, 26, 0.08);
   --shadow-soft: 0 6px 18px rgba(0, 0, 0, 0.06);
-  --radius-card: 10px;
-  --radius-control: 10px;
-  --radius-pill: 999px;
+  --radius-card: 6px;
+  --radius-control: 4px;
+  --radius-pill: 4px;
   --container: 1200px;
 }
 
@@ -93,7 +93,7 @@
 .wordmarkImage {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .mainNav {
@@ -123,6 +123,10 @@
 }
 
 .utility a:not([class]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -148,7 +152,7 @@
   min-height: 32px;
   padding: 0 10px;
   border: 1px solid rgba(28, 28, 26, 0.12);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.42);
   color: var(--text-secondary);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.68);
@@ -184,7 +188,7 @@
   width: 250px;
   padding: 10px 12px;
   border: 1px solid rgba(28, 28, 26, 0.08);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(28, 28, 26, 0.94);
   color: rgba(255, 255, 255, 0.92);
   font-size: 13px;
@@ -248,7 +252,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 0 12px;
-  border-radius: var(--radius-control, 10px);
+  border-radius: var(--radius-control, 4px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   background: rgba(255, 255, 255, 0.06);
   color: var(--surface);
@@ -287,7 +291,7 @@
   right: auto;
   min-width: 210px;
   padding: 8px;
-  border-radius: var(--radius-control, 10px);
+  border-radius: var(--radius-control, 4px);
   border: 1px solid rgba(28, 28, 26, 0.12);
   background: var(--surface);
   box-shadow: 0 16px 38px rgba(20, 20, 18, 0.18);
@@ -311,7 +315,7 @@
   font-size: 14px;
   text-align: left;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .userDropdownDivider {
@@ -512,7 +516,7 @@
   width: 100px;
   height: 100px;
   border: 2.5px solid var(--accent-forest);
-  border-radius: 50%;
+  border-radius: var(--radius-md);
   margin-bottom: 24px;
   flex-shrink: 0;
 }
@@ -786,7 +790,7 @@
   width: min(560px, 100%);
   background: #fff;
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 22px;
   color: var(--text-primary);
 }
@@ -849,7 +853,7 @@
   min-height: 42px;
   padding: 0 14px;
   border: 1px solid rgba(28, 28, 26, 0.08);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(61, 90, 62, 0.06);
   color: var(--text-secondary);
   font-size: 14px;
@@ -875,7 +879,7 @@
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid rgba(28, 28, 26, 0.08);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(61, 90, 62, 0.08);
   color: var(--text-primary);
   font-size: 14px;
@@ -888,7 +892,7 @@
   justify-content: center;
   min-height: 44px;
   border: 1px solid rgba(28, 28, 26, 0.12);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text-primary);
   font-size: 14px;
@@ -913,7 +917,7 @@
   .mobileMenuButton {
     display: block;
     border: 1px solid rgba(255, 255, 255, 0.22);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: rgba(255, 255, 255, 0.06);
   }
 

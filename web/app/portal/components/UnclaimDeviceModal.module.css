@@ -43,7 +43,7 @@
   padding: 14px 16px;
   display: grid;
   gap: 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, #e05a5a 28%, var(--portal-border));
   background: color-mix(in oklab, #e05a5a 6%, var(--portal-surface-soft));
 }
@@ -61,7 +61,7 @@
   flex-shrink: 0;
   width: 20px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -79,7 +79,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }

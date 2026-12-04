@@ -127,7 +127,7 @@
 .fundingBar {
   position: relative;
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: rgba(31, 31, 26, 0.08);
   overflow: hidden;
   max-width: 520px;
@@ -138,7 +138,7 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, #3d5a3e 0%, #6b8f6c 100%);
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   transition: width 600ms ease;
 }
 
@@ -169,7 +169,7 @@
   top: 24px;
   background: #fff;
   border: 1px solid rgba(31, 31, 26, 0.08);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow: 0 14px 40px rgba(22, 27, 22, 0.08);
 }
@@ -218,7 +218,7 @@
 .thumb {
   width: 56px;
   height: 56px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(31, 31, 26, 0.15);
   background-size: cover;
   background-position: center;
@@ -283,7 +283,7 @@
 .priceBlock {
   margin-top: 10px;
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: rgba(61, 90, 62, 0.05);
   border: 1px solid rgba(61, 90, 62, 0.16);
   display: grid;
@@ -324,7 +324,7 @@
 .savings {
   margin: 4px 0 0;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(61, 90, 62, 0.12);
   font-size: 13px;
   color: #2c4a2d;
@@ -361,7 +361,7 @@
 .genericList li {
   position: relative;
   padding: 10px 12px 10px 36px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(61, 90, 62, 0.05);
   border: 1px solid rgba(61, 90, 62, 0.12);
 }
@@ -401,7 +401,7 @@
   text-align: left;
   background: #fff;
   border: 1px solid rgba(31, 31, 26, 0.1);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
   font: inherit;
@@ -503,7 +503,7 @@
   text-transform: uppercase;
   font-weight: 700;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: rgba(31, 31, 26, 0.06);
   color: rgba(31, 31, 26, 0.6);
 }
@@ -517,7 +517,7 @@
 .formCard {
   background: #fff;
   border: 1px solid rgba(31, 31, 26, 0.08);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   padding: 24px;
   box-shadow: 0 14px 40px rgba(22, 27, 22, 0.08);
 }
@@ -570,7 +570,7 @@
 .field input,
 .field select {
   border: 1px solid rgba(31, 31, 26, 0.14);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: #fbfaf7;
   min-height: 46px;
   padding: 11px 14px;
@@ -614,7 +614,7 @@
 .error {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(176, 32, 32, 0.1);
   color: #8f1f1f;
   font-size: 14px;
@@ -648,7 +648,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(61, 90, 62, 0.24);
   background: rgba(61, 90, 62, 0.08);
 }
@@ -723,7 +723,7 @@
 .whyCard {
   background: #fff;
   border: 1px solid rgba(31, 31, 26, 0.08);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   padding: 24px;
   display: grid;
   gap: 8px;
@@ -769,7 +769,7 @@
 .faqItem {
   background: #fff;
   border: 1px solid rgba(31, 31, 26, 0.08);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 4px 18px;
   transition: border-color 180ms ease;
 }

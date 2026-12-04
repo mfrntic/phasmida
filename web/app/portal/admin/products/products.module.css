@@ -30,7 +30,7 @@
 .tagInputWrap {
   min-height: 42px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-card-bg);
   display: flex;
   align-items: center;
@@ -46,7 +46,7 @@
   background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
   color: var(--portal-text);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   line-height: 1;
   padding: 6px 8px;
@@ -91,7 +91,7 @@
   border: 1px solid color-mix(in oklab, #3ca674 35%, var(--portal-border));
   background: color-mix(in oklab, #3ca674 10%, transparent);
   color: #2f8f63;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   font-size: 13px;
 }
 
@@ -110,7 +110,7 @@
   gap: 6px;
   padding: 28px 16px;
   border: 1.5px dashed var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--portal-text-dim) 5%, transparent);
   color: var(--portal-text-dim);
   cursor: pointer;
@@ -155,7 +155,7 @@
 
 .imageThumb {
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background: var(--portal-card-bg);
   aspect-ratio: 1 / 1;
@@ -197,7 +197,7 @@
 
 .imageDropBox {
   border: 1.5px dashed var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: color-mix(in oklab, var(--portal-text-dim) 5%, transparent);
   padding: 12px;
   display: grid;
@@ -247,7 +247,7 @@
   position: relative;
   aspect-ratio: 1 / 1;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--portal-card-bg);
 }
@@ -265,7 +265,7 @@
   right: 8px;
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.6);
   background: rgba(0, 0, 0, 0.6);
   color: #fff;
@@ -312,7 +312,7 @@
 .editorTabs {
   display: inline-flex;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--portal-card-bg);
 }
@@ -322,7 +322,7 @@
   flex-wrap: wrap;
   gap: 0;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--portal-card-bg);
   margin-bottom: 12px;
@@ -364,7 +364,7 @@
 
 .editorShell {
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-card-bg);
   overflow: hidden;
   display: flex;
@@ -388,7 +388,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--portal-text-dim);
@@ -489,13 +489,13 @@
   padding: 4px 12px;
   color: var(--portal-text-dim);
   background: color-mix(in oklab, var(--portal-accent) 6%, transparent);
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .previewBody :where(code) {
   background: color-mix(in oklab, var(--portal-text-dim) 14%, transparent);
   padding: 2px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 0.9em;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -504,7 +504,7 @@
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: auto;
 }
 
@@ -543,7 +543,7 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--portal-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   padding: 3px 10px;
   text-transform: uppercase;

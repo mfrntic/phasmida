@@ -240,7 +240,7 @@ export default function PortalAdminApiKeysPage() {
         <div className={styles.panel} style={{ padding: 16, marginBottom: 16 }}>
           <h3 style={{ marginTop: 0 }}>Copy the issued API key</h3>
           <p style={{ marginTop: 0 }}>This key will <strong>not</strong> be shown again.</p>
-          <pre style={{ background: 'rgba(0,0,0,0.06)', padding: 12, borderRadius: 6, overflow: 'auto', userSelect: 'all' }}>{revealed.api_key}</pre>
+          <pre style={{ background: 'rgba(0,0,0,0.06)', padding: 12, borderRadius: 4, overflow: 'auto', userSelect: 'all' }}>{revealed.api_key}</pre>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className={styles.primaryButton}
               onClick={() => navigator.clipboard?.writeText(revealed.api_key).then(() => setNotice('Copied to clipboard.'))}>Copy to clipboard</button>
@@ -344,4 +344,4 @@ const modalBackdrop = {
 };
 const modalCard = { width: 'min(560px, 92vw)', padding: 24, maxHeight: '90vh', overflow: 'auto' };
 const modalHeader = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 };
-const inputStyle = { display: 'block', width: '100%', padding: 8, marginTop: 4, borderRadius: 6, border: '1px solid var(--border, #ccc)', background: 'transparent', color: 'inherit' };
+const inputStyle = { display: 'block', width: '100%', padding: 8, marginTop: 4, borderRadius: 4, border: '1px solid var(--border, #ccc)', background: 'transparent', color: 'inherit' };

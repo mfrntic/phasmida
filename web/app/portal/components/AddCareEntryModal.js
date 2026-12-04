@@ -91,7 +91,7 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose, ini
       <div
         style={{
           background: 'var(--portal-card-bg)', border: '1px solid var(--portal-border)',
-          borderRadius: '16px', padding: '20px 22px', width: '100%', maxWidth: '380px',
+          borderRadius: 'var(--radius-md)', padding: '20px 22px', width: '100%', maxWidth: '380px',
           display: 'grid', gap: '14px',
         }}
       >
@@ -135,7 +135,7 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose, ini
               placeholder="e.g. Fed 3 medium crickets"
               style={{
                 background: 'var(--portal-surface-soft)', border: '1px solid var(--portal-border)',
-                borderRadius: '8px', padding: '8px 10px', color: 'var(--portal-text)',
+                borderRadius: 'var(--radius-sm)', padding: '8px 10px', color: 'var(--portal-text)',
                 fontSize: '13px', resize: 'vertical', fontFamily: 'inherit',
               }}
             />
@@ -155,7 +155,7 @@ export default function AddCareEntryModal({ biosystemId, onSuccess, onClose, ini
               onChange={(e) => setOccurredAt(e.target.value)}
               style={{
                 background: 'var(--portal-surface-soft)', border: '1px solid var(--portal-border)',
-                borderRadius: '8px', padding: '8px 10px', color: 'var(--portal-text)',
+                borderRadius: 'var(--radius-sm)', padding: '8px 10px', color: 'var(--portal-text)',
                 fontSize: '13px', fontFamily: 'inherit',
               }}
             />

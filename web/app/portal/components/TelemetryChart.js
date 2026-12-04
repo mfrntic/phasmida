@@ -181,7 +181,7 @@ function TelemetryChart({ points, targets, height = 320 }) {
             contentStyle={{
               background: 'var(--portal-card-bg)',
               border: '1px solid var(--portal-border)',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               color: 'var(--portal-text)'
             }}
             formatter={(value, name) => {
@@ -284,7 +284,7 @@ export const SingleMetricTelemetryChart = memo(function SingleMetricTelemetryCha
             contentStyle={{
               background: 'var(--portal-card-bg)',
               border: '1px solid var(--portal-border)',
-              borderRadius: '10px',
+              borderRadius: 'var(--radius-md)',
               color: 'var(--portal-text)'
             }}
             formatter={(value) => [formatMetricValue(value, precision, unit), label]}

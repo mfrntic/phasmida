@@ -117,7 +117,7 @@
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: rgba(20, 20, 18, 0.72);
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -206,7 +206,7 @@
 
 .card {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
   overflow: hidden;
@@ -280,7 +280,7 @@
 .screenTextPanel {
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -316,7 +316,7 @@
   cursor: zoom-in;
   position: relative;
   text-align: left;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
 }
@@ -338,7 +338,7 @@
   color: #fff;
   background: rgba(24, 24, 22, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 6px 10px;
 }
 
@@ -352,7 +352,7 @@
 
 .stepPanel {
   border: 2px solid var(--text-primary);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--surface);
   position: relative;
@@ -495,7 +495,7 @@
 
 .pricingCard {
   background: var(--surface);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
   overflow: hidden;
@@ -524,7 +524,7 @@
   text-transform: uppercase;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 3px 10px;
   margin-bottom: 10px;
 }
@@ -614,7 +614,7 @@
   width: 100%;
   height: auto;
   display: block;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
@@ -638,7 +638,7 @@
   color: #fff;
   background: rgba(28, 28, 26, 0.74);
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .lightboxOverlay {
@@ -661,7 +661,7 @@
 .lightboxImage {
   width: 100%;
   height: auto;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: block;
 }
 
@@ -689,7 +689,7 @@
   right: 16px;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(20, 20, 18, 0.62);
   color: #fff;
@@ -704,7 +704,7 @@
   transform: translateY(-50%);
   width: 44px;
   height: 44px;
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: rgba(20, 20, 18, 0.62);
   color: #fff;
@@ -741,7 +741,7 @@
 .dashTile {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 14px 16px;
 }
 
@@ -781,14 +781,14 @@
   margin-top: 10px;
   height: 3px;
   background: rgba(255, 255, 255, 0.08);
-  border-radius: 99px;
+  border-radius: var(--radius-xs);
   overflow: hidden;
 }
 
 .dashTileBarFill {
   height: 100%;
   background: var(--accent-forest-light, #6b8f6c);
-  border-radius: 99px;
+  border-radius: var(--radius-xs);
 }
 
 .dashDeviceRow {
@@ -849,7 +849,7 @@
 /* ─── ALERT VISUAL ───────────────────────────────────── */
 .alertMockup {
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.06);
   overflow: hidden;
@@ -881,7 +881,7 @@
 .alertIcon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -925,7 +925,7 @@
   gap: 0;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   margin-top: 36px;
 }
@@ -1008,7 +1008,7 @@
   text-transform: uppercase;
   font-weight: 700;
   padding: 4px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
 }
 
@@ -1114,7 +1114,7 @@
 .coreCardSpecs {
   margin: 0 0 24px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -1200,7 +1200,7 @@
   width: 42px;
   height: 42px;
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
   color: #f0ede8;
@@ -1227,7 +1227,7 @@
 .gadgetCard {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -1248,7 +1248,7 @@
   justify-content: flex-start;
   gap: 8px;
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(18, 18, 16, 0.52);
   border: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(3px);
@@ -1284,7 +1284,7 @@
 .productImageThumbnail {
   flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background-size: cover;
   background-position: center;
   cursor: pointer;
@@ -1295,14 +1295,14 @@
 .productImageThumbnailCompact {
   width: 38px;
   height: 38px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border-color: rgba(255, 255, 255, 0.32);
 }
 
 .productImageThumbnailFeatured {
   width: 54px;
   height: 54px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .productImageThumbnail:hover {
@@ -1404,7 +1404,7 @@
 .gadgetSpecs {
   margin: 0 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
@@ -1474,7 +1474,7 @@
   width: 40px;
   height: 40px;
   flex: 0 0 auto;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.08);
   color: #f0ede8;

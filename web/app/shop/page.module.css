@@ -72,7 +72,7 @@
   height: 100%;
   background: #ffffff;
   border: 1px solid rgba(31, 31, 26, 0.08);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   transition: all 200ms ease;
 }
@@ -101,7 +101,7 @@
   justify-content: flex-start;
   gap: 8px;
   padding: 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(4px);
   overflow-x: auto;
@@ -130,7 +130,7 @@
   width: 44px;
   height: 44px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background-size: cover;
   background-position: center;
   cursor: pointer;

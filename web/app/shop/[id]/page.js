@@ -236,7 +236,7 @@ export default async function ShopProductPage({ params }) {
 
           {(bullets.length > 0 || specs.length > 0) && (
             <section style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 0.9fr) minmax(280px, 1.1fr)', gap: '24px', marginTop: '40px' }}>
-              <div style={{ background: '#fff', borderRadius: '16px', padding: '24px', border: '1px solid rgba(31,31,26,0.08)' }}>
+              <div style={{ background: '#fff', borderRadius: 'var(--radius-md)', padding: '24px', border: '1px solid rgba(31,31,26,0.08)' }}>
                 <h2 style={{ margin: '0 0 16px', fontSize: '24px' }}>Features</h2>
                 {bullets.length > 0 ? (
                   <ul style={{ margin: 0, paddingLeft: '20px', display: 'grid', gap: '12px', color: 'rgba(31,31,26,0.82)', lineHeight: 1.6 }}>
@@ -247,7 +247,7 @@ export default async function ShopProductPage({ params }) {
                 )}
               </div>
 
-              <div style={{ background: '#fff', borderRadius: '16px', padding: '24px', border: '1px solid rgba(31,31,26,0.08)' }}>
+              <div style={{ background: '#fff', borderRadius: 'var(--radius-md)', padding: '24px', border: '1px solid rgba(31,31,26,0.08)' }}>
                 <h2 style={{ margin: '0 0 16px', fontSize: '24px' }}>Tech specs</h2>
                 {specs.length > 0 ? (
                   <dl style={{ margin: 0 }}>
@@ -287,7 +287,7 @@ export default async function ShopProductPage({ params }) {
                       flexDirection: 'column',
                       background: '#fff',
                       border: '1px solid rgba(31,31,26,0.08)',
-                      borderRadius: '14px',
+                      borderRadius: 'var(--radius-md)',
                       overflow: 'hidden',
                       scrollSnapAlign: 'start',
                     }}

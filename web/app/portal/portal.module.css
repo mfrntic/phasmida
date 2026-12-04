@@ -63,7 +63,7 @@
   place-items: center;
   width: 54px;
   height: 54px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 24%, var(--portal-border));
   background:
     radial-gradient(circle at 30% 25%, rgba(77, 189, 136, 0.22), transparent 55%),
@@ -116,7 +116,7 @@
   align-items: center;
   gap: 9px;
   padding: 11px 13px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   border: 1px solid transparent;
   color: var(--portal-text);
   font-size: 15px;
@@ -170,7 +170,7 @@
   background: color-mix(in oklab, var(--portal-card-bg) 88%, transparent);
   backdrop-filter: blur(10px);
   border: 1px solid var(--portal-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 12px 14px;
   /* backdrop-filter creates a stacking context; lift it so header dropdowns
      (alerts, user menu) render above page content but below the sidebar (40). */
@@ -259,7 +259,7 @@
   align-items: center;
   gap: 8px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 8px 13px;
   background: var(--portal-button-bg);
   color: var(--portal-text);
@@ -279,7 +279,7 @@
   height: 40px;
   padding: 0;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .userMenuWrap {
@@ -292,7 +292,7 @@
   gap: 8px;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-button-bg);
   color: var(--portal-text);
@@ -348,7 +348,7 @@
   right: 0;
   min-width: 220px;
   padding: 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   box-shadow: 0 16px 38px rgba(20, 20, 18, 0.18);
@@ -371,7 +371,7 @@
   font-size: 14px;
   text-align: left;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
@@ -401,7 +401,7 @@
   height: 100%;
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: clamp(16px, 2vw, 26px);
   overflow-y: auto;
   overflow-x: auto;
@@ -432,7 +432,7 @@
   background:
     linear-gradient(160deg, color-mix(in oklab, var(--portal-accent) 10%, transparent), transparent 52%),
     var(--portal-surface-soft);
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   padding: 16px;
 }
 
@@ -452,7 +452,7 @@
 .tableWrap {
   overflow-x: auto;
   border: 1px solid var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
@@ -476,7 +476,7 @@
 
 .mobileCard {
   border: 1px solid var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
   padding: 12px 14px;
   display: flex;
@@ -586,7 +586,7 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: capitalize;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   padding: 4px 11px;
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 86%, transparent);
@@ -659,7 +659,7 @@
 .rangeButton {
   padding: 6px 10px;
   border: 1px solid var(--portal-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--portal-text-dim);
   background: transparent;
@@ -689,7 +689,7 @@
 .chartWrap {
   width: 100%;
   border: 1px solid var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
   padding: 12px;
 }
@@ -697,7 +697,7 @@
 .message {
   padding: 18px;
   border: 1px dashed var(--portal-border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   color: var(--portal-text-dim);
 }
 
@@ -708,7 +708,7 @@
   z-index: 1200;
   max-width: min(420px, calc(100vw - 32px));
   padding: 11px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
   background:
     radial-gradient(circle at 12% 12%, color-mix(in oklab, var(--portal-accent) 24%, transparent), transparent 58%),
@@ -760,7 +760,7 @@
 .panel {
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 14px;
 }
 
@@ -841,7 +841,7 @@
   justify-content: space-between;
   gap: 10px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 9px 10px;
 }
 
@@ -857,7 +857,7 @@
   justify-items: center;
   text-align: center;
   padding: 14px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -868,7 +868,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-accent) 16%, transparent);
   color: var(--portal-accent);
 }
@@ -906,7 +906,7 @@
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -914,7 +914,7 @@
 .snapshotCameraIcon {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -968,7 +968,7 @@
   align-items: flex-end;
   gap: 24px;
   padding: 22px 24px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background:
     radial-gradient(circle at 12% 20%, color-mix(in oklab, var(--portal-accent) 20%, transparent), transparent 55%),
@@ -1009,7 +1009,7 @@
 .heroStat {
   min-width: 110px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   display: grid;
@@ -1048,7 +1048,7 @@
   align-items: center;
   gap: 10px;
   padding: 9px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   color: var(--portal-text);
@@ -1114,7 +1114,7 @@
   justify-content: center;
   background: none;
   border: 1px solid var(--portal-border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: var(--portal-text-dim);
   cursor: pointer;
   padding: 8px 8px;
@@ -1209,7 +1209,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 30%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, var(--portal-surface-soft));
   color: var(--portal-text);
@@ -1234,7 +1234,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -1258,7 +1258,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   font-size: 13px;
   color: var(--portal-text);
@@ -1288,7 +1288,7 @@
 .metricCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   display: grid;
   gap: 8px;
@@ -1323,7 +1323,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-accent) 18%, transparent);
   color: var(--portal-accent);
 }
@@ -1409,7 +1409,7 @@
 .metricBarTrack {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: var(--portal-nav-hover);
 }
 
@@ -1417,7 +1417,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--portal-accent) 35%, transparent);
 }
 
@@ -1449,7 +1449,7 @@
 }
 
 .metricCardCompact {
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   padding: 8px 10px;
   gap: 4px;
   width: min(100%, 300px);
@@ -1518,7 +1518,7 @@
 .miniCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 12px 14px;
   display: grid;
   gap: 4px;
@@ -1548,7 +1548,7 @@
 .videoCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 12px;
   display: grid;
   gap: 10px;
@@ -1558,7 +1558,7 @@
 .videoFrame {
   position: relative;
   aspect-ratio: 4 / 3;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   background:
     radial-gradient(circle at 30% 20%, rgba(77, 189, 136, 0.18), transparent 50%),
@@ -1602,7 +1602,7 @@
   gap: 8px;
   padding: 5px 10px;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: #fff;
   font-size: 12px;
 }
@@ -1655,7 +1655,7 @@
 .videoControl {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 0;
   background: rgba(0, 0, 0, 0.45);
   color: #fff;
@@ -1696,7 +1696,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text);
@@ -1732,7 +1732,7 @@
 .chartCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
 }
 
@@ -1812,7 +1812,7 @@
   gap: 10px;
   align-items: center;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -1820,7 +1820,7 @@
 .alertIcon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1842,7 +1842,7 @@
 .alertRepeat {
   margin-left: 8px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 10.5px;
   font-weight: 600;
   color: var(--portal-text-dim);
@@ -1865,7 +1865,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: #d66a6a;
   color: #ffffff;
   font-size: 10.5px;
@@ -1886,7 +1886,7 @@
   display: flex;
   flex-direction: column;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   box-shadow: 0 16px 38px rgba(20, 20, 18, 0.18);
@@ -1949,7 +1949,7 @@
   border: none;
   background: transparent;
   color: var(--portal-text-dim);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   width: 26px;
   height: 26px;
   display: inline-flex;
@@ -1974,7 +1974,7 @@
 .activityCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   display: grid;
   gap: 10px;
@@ -1995,7 +1995,7 @@
   font-size: 13px;
   color: var(--portal-text);
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
 }
@@ -2080,7 +2080,7 @@
   align-items: flex-end;
   gap: 24px;
   padding: 22px 24px;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background:
     radial-gradient(circle at 12% 20%, color-mix(in oklab, var(--portal-accent) 20%, transparent), transparent 55%),
@@ -2093,7 +2093,7 @@
   align-items: center;
   gap: 8px;
   padding: 11px 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, #163123);
   background:
     linear-gradient(160deg, color-mix(in oklab, var(--portal-accent) 86%, #1d3b2b), color-mix(in oklab, var(--portal-accent) 74%, #163123));
@@ -2153,7 +2153,7 @@
   width: 100%;
   height: 40px;
   padding: 0 14px 0 36px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   color: var(--portal-text);
@@ -2168,14 +2168,14 @@
   display: inline-flex;
   gap: 6px;
   padding: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
 }
 
 .filterChip {
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 0;
   background: transparent;
   color: var(--portal-text-dim);
@@ -2271,7 +2271,7 @@
 .viewToggle {
   display: inline-flex;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
   margin-left: auto;
@@ -2291,7 +2291,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text-dim);
   cursor: pointer;
@@ -2321,7 +2321,7 @@
   position: relative;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   color: inherit;
@@ -2460,7 +2460,7 @@
 .tileBarTrack {
   position: absolute;
   inset: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: var(--portal-nav-hover);
 }
 
@@ -2470,7 +2470,7 @@
   bottom: 0;
   left: 25%;
   right: 25%;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: color-mix(in oklab, var(--portal-accent) 35%, transparent);
 }
 
@@ -2568,7 +2568,7 @@
   gap: 8px;
   max-width: 240px;
   padding: 5px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -2585,7 +2585,7 @@
   height: 24px;
   flex: 0 0 auto;
   border: 1px solid var(--portal-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text-dim);
   display: inline-flex;
@@ -2625,7 +2625,7 @@
 .tableCredentialsTrigger {
   width: fit-content;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   padding: 5px 9px;
   background: transparent;
   color: var(--portal-text-dim);
@@ -2655,7 +2655,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text);
@@ -2694,7 +2694,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text);
@@ -2728,7 +2728,7 @@
   background: transparent;
   color: var(--portal-text);
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 
 .actionMenuTriggerPlain:hover,
@@ -2746,7 +2746,7 @@
   display: grid;
   gap: 4px;
   padding: 7px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   box-shadow: 0 14px 28px rgba(20, 20, 18, 0.18);
@@ -2759,7 +2759,7 @@
   display: grid;
   gap: 4px;
   padding: 7px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   box-shadow: 0 14px 28px rgba(20, 20, 18, 0.18);
@@ -2772,7 +2772,7 @@
   gap: 8px;
   width: 100%;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text);
   text-align: left;
@@ -2829,7 +2829,7 @@
 .credentialsModalCloseIcon {
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text-dim);
@@ -2858,7 +2858,7 @@
   width: 28px;
   height: 28px;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text-dim);
   display: inline-flex;
@@ -3242,7 +3242,7 @@
 
   .heroStat {
     padding: 8px 6px;
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     gap: 2px;
   }
 
@@ -3285,7 +3285,7 @@
 
   .heroStat {
     padding: 7px 5px;
-    border-radius: 9px;
+    border-radius: var(--radius-sm);
   }
 
   .heroStatValue {
@@ -3325,7 +3325,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -3359,7 +3359,7 @@
 .physDeviceTile {
   display: grid;
   grid-template-rows: auto 1fr auto;
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   text-decoration: none;
@@ -3409,7 +3409,7 @@
 .physTypeIconWrap {
   width: 48px;
   height: 48px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3562,7 +3562,7 @@
   font-size: 12px;
   font-weight: 600;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
   color: var(--portal-accent);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 30%, transparent);
@@ -3577,7 +3577,7 @@
   color: var(--portal-text-dim);
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 2px 8px;
 }
 
@@ -3637,7 +3637,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   text-decoration: none;
@@ -3692,7 +3692,7 @@
 }
 
 .deviceInfoCard {
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background:
     linear-gradient(135deg, rgba(108, 142, 191, 0.04) 0%, rgba(108, 142, 191, 0) 60%),
@@ -3746,7 +3746,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft, rgba(255, 255, 255, 0.02));
   border: 1px solid transparent;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -3788,7 +3788,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: rgba(108, 142, 191, 0.1);
   color: var(--portal-accent, #6c8ebf);
   flex-shrink: 0;
@@ -3903,7 +3903,7 @@
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--portal-surface-soft);
   color: var(--portal-text-dim);
   border: 1px solid var(--portal-border);
@@ -4056,7 +4056,7 @@
   background:
     radial-gradient(circle at 6% 8%, color-mix(in oklab, var(--portal-accent) 12%, transparent), transparent 52%),
     var(--portal-surface-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px;
   display: grid;
   gap: 12px;
@@ -4085,7 +4085,7 @@
 .deviceTimezoneInput {
   width: 100%;
   min-height: 38px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 92%, transparent);
   color: var(--portal-text);
@@ -4105,7 +4105,7 @@
 .deviceTimezoneSelect {
   width: 100%;
   min-height: 38px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 92%, transparent);
   color: var(--portal-text);
@@ -4127,7 +4127,7 @@
   align-items: flex-start;
   gap: 8px;
   border: 1px solid rgba(222, 158, 84, 0.55);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: rgba(222, 158, 84, 0.12);
   padding: 9px 10px;
 }
@@ -4151,7 +4151,7 @@
   gap: 7px;
   width: fit-content;
   border: 1px solid var(--portal-border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
   color: var(--portal-text-dim);
   font-size: 12px;
@@ -4166,7 +4166,7 @@
   display: grid;
   gap: 8px;
   border: 1px dashed color-mix(in oklab, var(--portal-border) 86%, transparent);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   padding: 10px;
 }
 
@@ -4227,7 +4227,7 @@
   background:
     linear-gradient(180deg, rgba(214, 106, 106, 0.1), rgba(214, 106, 106, 0.04)),
     color-mix(in oklab, var(--portal-card-bg) 97%, #a64848 3%);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 16px;
   display: grid;
   gap: 14px;
@@ -4325,7 +4325,7 @@
   display: grid;
   gap: 16px;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.28);
@@ -4347,7 +4347,7 @@
 .deviceConfirmModalIcon {
   width: 34px;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4380,7 +4380,7 @@
   display: grid;
   gap: 4px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -4410,7 +4410,7 @@
   align-items: flex-start;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(214, 106, 106, 0.2);
   background: rgba(214, 106, 106, 0.08);
 }
@@ -4434,7 +4434,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   margin-bottom: 14px;
@@ -4444,7 +4444,7 @@
   display: grid;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   margin-bottom: 10px;
@@ -4460,7 +4460,7 @@
 .rgbModuleIconWrap {
   width: 34px;
   height: 34px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4507,7 +4507,7 @@
   margin-top: 1px;
   padding: 9px 10px;
   border-top: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-card-bg) 85%, transparent);
 }
 
@@ -4552,7 +4552,7 @@
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text);
@@ -4580,7 +4580,7 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 28%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
   color: var(--portal-accent);
@@ -4674,7 +4674,7 @@
   align-items: center;
   gap: 6px;
   border: 1px solid var(--portal-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 3px 8px 3px 4px;
   background: var(--portal-surface-soft);
 }
@@ -4798,7 +4798,7 @@
   display: grid;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, #d97171 38%, var(--portal-border));
   background: color-mix(in oklab, #d97171 8%, var(--portal-surface-soft));
   animation: rgbConfirmIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -4819,7 +4819,7 @@
   width: 28px;
   height: 28px;
   flex-shrink: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4855,7 +4855,7 @@
   font-size: 12px;
   color: var(--portal-text-dim);
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
 }
@@ -4903,7 +4903,7 @@
 .rgbVerifyModal {
   width: min(100%, 500px);
   display: grid;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
   box-shadow: 0 32px 96px rgba(0, 0, 0, 0.38);
@@ -4921,7 +4921,7 @@
 .rgbVerifyIconWrap {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -5011,7 +5011,7 @@
 .rgbVerifyStepNum {
   width: 22px;
   height: 22px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -5034,7 +5034,7 @@
   display: grid;
   gap: 10px;
   padding: 16px 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, #e0a84f 35%, var(--portal-border));
   background: color-mix(in oklab, #e0a84f 8%, var(--portal-surface-soft));
 }
@@ -5086,14 +5086,14 @@
 
 .rgbVerifyCountdownBarTrack {
   height: 3px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: color-mix(in oklab, #e0a84f 22%, var(--portal-border));
   overflow: hidden;
 }
 
 .rgbVerifyCountdownBarFill {
   height: 100%;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   background: #e0a84f;
   transition: width 1s linear;
 }
@@ -5112,7 +5112,7 @@
   align-items: center;
   gap: 7px;
   padding: 8px 18px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 50%, transparent);
   background: color-mix(in oklab, var(--portal-accent) 22%, transparent);
   color: var(--portal-accent);
@@ -5137,7 +5137,7 @@
   align-items: center;
   gap: 7px;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, #d97171 40%, transparent);
   background: color-mix(in oklab, #d97171 14%, transparent);
   color: #d97171;
@@ -5161,7 +5161,7 @@
   align-items: center;
   gap: 7px;
   padding: 8px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   color: var(--portal-text-dim);
@@ -5188,7 +5188,7 @@
 
 /* Probe reading card */
 .probeCard {
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   padding: 16px 18px;
@@ -5230,7 +5230,7 @@
   justify-content: center;
   gap: 8px;
   padding: 40px 24px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px dashed var(--portal-border);
   color: var(--portal-text-dim);
   text-align: center;
@@ -5275,7 +5275,7 @@
 
 .biosystemTileDraggableWrap {
   position: relative;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
 }
 
 .biosystemTileDraggableWrapEnabled {
@@ -5292,7 +5292,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: rgba(255, 255, 255, 0.92);
   background: rgba(8, 14, 10, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.24);
@@ -5317,7 +5317,7 @@
   position: relative;
   display: grid;
   grid-template-rows: auto auto auto auto;
-  border-radius: 20px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   color: inherit;
@@ -5529,7 +5529,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
   min-width: 0;
@@ -5579,7 +5579,7 @@
   padding: 8px 12px;
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   gap: 2px;
 }
 
@@ -5684,7 +5684,7 @@
   gap: 9px;
   min-width: 0;
   padding: 7px 8px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   color: inherit;
   transition: background 150ms ease;
@@ -5747,7 +5747,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
   color: var(--portal-text-dim);
@@ -5779,7 +5779,7 @@
   height: 28px;
   flex-shrink: 0;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text-dim);
   cursor: pointer;
@@ -5822,7 +5822,7 @@
 .deviceProbeCard {
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   padding: 14px 16px;
   display: grid;
   gap: 14px;
@@ -5861,7 +5861,7 @@
 
 .deviceOpenLink {
   padding: 6px 11px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border-color: color-mix(in oklab, var(--portal-accent) 62%, #163123);
   background:
     linear-gradient(160deg, color-mix(in oklab, var(--portal-accent) 86%, #1d3b2b), color-mix(in oklab, var(--portal-accent) 74%, #163123));
@@ -5978,7 +5978,7 @@
   font-weight: 600;
   color: #3ca674;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, #3ca674 14%, transparent);
 }
 
@@ -5987,7 +5987,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 14px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -6005,7 +6005,7 @@
 
 .bsPrimaryBtnSmall {
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   gap: 5px;
 }
@@ -6023,7 +6023,7 @@
   align-items: center;
   gap: 6px;
   padding: 8px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   cursor: pointer;
   border: 1px solid var(--portal-border);
@@ -6094,7 +6094,7 @@
   box-sizing: border-box;
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   padding: 10px 12px;
   color: var(--portal-text);
   font-size: 13px;
@@ -6136,7 +6136,7 @@
   padding: 8px 10px;
   background: var(--portal-surface-soft);
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   min-height: 44px;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
@@ -6151,7 +6151,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 6px 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, var(--portal-accent) 14%, transparent);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
   font-size: 12.5px;
@@ -6183,7 +6183,7 @@
   justify-content: center;
   width: 18px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: var(--portal-text-dim);
@@ -6232,7 +6232,7 @@
   align-items: center;
   gap: 4px;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px dashed color-mix(in oklab, var(--portal-border-strong) 80%, transparent);
   background: transparent;
   color: var(--portal-text-dim);
@@ -6250,7 +6250,7 @@
 .bsTargetTableWrap {
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
 }
 
@@ -6304,7 +6304,7 @@
 .bsTargetMetric {
   width: 100%;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--portal-text);
   font-size: 13px;
@@ -6338,7 +6338,7 @@
   justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: none;
   background: transparent;
   color: var(--portal-text-dim);
@@ -6354,7 +6354,7 @@
 .bsTargetMetaNum {
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 8px;
   font-size: 12px;
   color: var(--portal-text);
@@ -6376,14 +6376,14 @@
   padding: 12px;
   text-align: center;
   border: 1px dashed var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .bsError {
   font-size: 12.5px;
   color: #e25555;
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, #e25555 10%, transparent);
   border: 1px solid color-mix(in oklab, #e25555 35%, var(--portal-border));
 }
@@ -6413,7 +6413,7 @@
   position: relative;
   width: 92px;
   height: 92px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-border) 55%, transparent);
   background: color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
   padding: 0;
@@ -6525,7 +6525,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 0;
   background: color-mix(in oklab, var(--portal-border) 30%, transparent);
   color: var(--portal-text-dim);
@@ -6547,7 +6547,7 @@
   background: transparent;
   border: 0;
   cursor: pointer;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   transition: color 160ms ease, background 160ms ease, border-color 160ms ease;
 }
 
@@ -6598,7 +6598,7 @@
 .profileAccountSection {
   padding: 20px 22px 22px;
   border: 1px solid var(--portal-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
@@ -6617,7 +6617,7 @@
   position: relative;
   width: 108px;
   height: 108px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
   padding: 0;
@@ -6756,7 +6756,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 13px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
   font-weight: 600;
   font-family: inherit;
@@ -6781,7 +6781,7 @@
   align-items: center;
   gap: 5px;
   padding: 7px 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   font-family: inherit;
@@ -6815,7 +6815,7 @@
   font-size: 12.5px;
   color: #e25555;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: color-mix(in oklab, #e25555 8%, transparent);
   border: 1px solid color-mix(in oklab, #e25555 28%, var(--portal-border));
 }
@@ -6825,7 +6825,7 @@
   align-items: center;
   gap: 12px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 35%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
   flex-wrap: wrap;
@@ -6847,7 +6847,7 @@
 .profileSecurityCard {
   padding: 20px 22px 22px;
   border: 1px solid var(--portal-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
@@ -6985,7 +6985,7 @@
   color: var(--portal-text-dim);
   text-decoration: none;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   transition: color 160ms ease, background 160ms ease;
 }
 
@@ -7007,7 +7007,7 @@
   justify-content: space-between;
   gap: 14px;
   padding: 18px 18px 16px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
 }
@@ -7100,7 +7100,7 @@
   flex-direction: column;
   gap: 8px;
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px dashed var(--portal-border);
 }
 
@@ -7165,7 +7165,7 @@
   align-items: center;
   padding: 5px 12px;
   margin-bottom: 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 14%, transparent);
   color: var(--portal-accent);
@@ -7189,7 +7189,7 @@
 
 .sceneNotice {
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, #3ca674 35%, var(--portal-border));
   background: color-mix(in oklab, #3ca674 10%, transparent);
   color: #3ca674;
@@ -7206,7 +7206,7 @@
   margin-bottom: 12px;
   padding: 10px 12px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
 }
 
@@ -7217,7 +7217,7 @@
 
 .sceneStatusBar {
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-surface-soft);
   padding: 12px;
   margin-bottom: 12px;
@@ -7239,7 +7239,7 @@
   margin: 0;
   padding: 12px;
   border: 1px solid var(--portal-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--portal-card-bg);
   max-height: 360px;
   overflow: auto;
@@ -7292,7 +7292,7 @@
   color: var(--portal-text-dim);
   text-decoration: none;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
 }
 .sceneEditorBackLink:hover {
@@ -7311,7 +7311,7 @@
   font-size: 11px;
   color: var(--portal-text-dim);
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
 }
@@ -7352,7 +7352,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   color: var(--portal-text);
@@ -7403,7 +7403,7 @@
 .sceneEditorDeviceSelect {
   padding: 4px 8px;
   border: 1px solid var(--portal-border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--portal-card-bg);
   color: var(--portal-text);
   font-size: 12px;
@@ -7415,7 +7415,7 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   color: var(--portal-text-dim);
@@ -7445,7 +7445,7 @@
   padding: 8px;
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
@@ -7480,7 +7480,7 @@
   align-items: center;
   gap: 8px;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: transparent;
   color: var(--portal-text);
@@ -7511,7 +7511,7 @@
   color: #3ca674;
   border: 1px solid color-mix(in oklab, #3ca674 35%, transparent);
   padding: 1px 5px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .sceneEditorVersionMenuItemStatus {
@@ -7562,7 +7562,7 @@
 .sceneEditorGradientPreviewBar {
   position: relative;
   height: 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-xs);
   overflow: visible;
   border: 1px solid color-mix(in oklab, var(--portal-border) 78%, #000);
   background-color: #3A4F58;
@@ -7800,7 +7800,7 @@
   width: 100%;
   padding: 8px 12px;
   margin-bottom: 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   box-sizing: border-box;
@@ -7849,7 +7849,7 @@
   background-repeat: no-repeat;
   background-position: right 9px center;
   border: 1px solid var(--portal-border);
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   padding: 5px 28px 5px 10px;
   color: var(--portal-text);
   font-size: 12px;
@@ -7925,7 +7925,7 @@
 /* ── Scene Schedule section ───────────────────────────────── */
 .scheduleSection {
   width: 100%;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   box-sizing: border-box;
@@ -7950,7 +7950,7 @@
 .rgbPanelDeviceSelect {
   width: 100%;
   border: 1px solid var(--portal-border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--portal-surface-soft);
   color: var(--portal-text);
   font: inherit;
@@ -8017,7 +8017,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-accent);
@@ -8190,7 +8190,7 @@
 .slotModal {
   width: min(100%, 420px);
   display: grid;
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-card-bg) 92%, black 8%);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.32);
@@ -8241,7 +8241,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
   color: var(--portal-text);
@@ -8262,7 +8262,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: 7px 28px 7px 10px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background-color: color-mix(in oklab, var(--portal-surface-soft) 55%, white 45%);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a0aec0' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -8299,7 +8299,7 @@
 
 .slotDayChip {
   padding: 4px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text-dim);
@@ -8330,7 +8330,7 @@
 
 .slotCancelBtn {
   padding: 7px 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text-dim);
@@ -8355,7 +8355,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 18px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   border: none;
   background: var(--portal-accent);
   color: #fff;
@@ -8395,7 +8395,7 @@
   font-size: 13px;
   color: var(--portal-text-dim);
   border: 1px dashed var(--portal-border);
-  border-radius: 14px;
+  border-radius: var(--radius-md);
 }
 
 .sceneCard {
@@ -8403,7 +8403,7 @@
   flex-direction: column;
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   overflow: hidden;
   transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
@@ -8421,7 +8421,7 @@
 .sceneStrip {
   position: relative;
   height: 54px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: linear-gradient(90deg, #1c2427, #253035);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 -18px 28px rgba(0, 0, 0, 0.18);
   cursor: crosshair;
@@ -8565,7 +8565,7 @@
   align-items: center;
   gap: 5px;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   font-size: 11px;
   font-weight: 600;
@@ -8607,7 +8607,7 @@
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--portal-border);
   background: transparent;
   color: var(--portal-text-dim);
@@ -8632,7 +8632,7 @@
   gap: 6px;
   height: 32px;
   padding: 0 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
   background: color-mix(in oklab, var(--portal-accent) 12%, transparent);
   color: var(--portal-accent);
