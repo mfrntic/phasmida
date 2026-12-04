@@ -1298,7 +1298,8 @@
 /* metric cards */
 .metricCard {
   border: 1px solid var(--portal-border);
-  background: var(--portal-card-bg);
+  background: var(--portal-tile-bg);
+  box-shadow: var(--portal-tile-shadow);
   border-radius: var(--radius-md);
   padding: 14px 16px;
   display: grid;
@@ -2921,13 +2922,13 @@
 
 .biosystemMetricsRow {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 14px;
 }
 
 .biosystemMetricsRowCompact {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 10px;
   align-items: stretch;
 }
