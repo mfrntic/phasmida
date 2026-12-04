@@ -11,7 +11,7 @@ import styles from '../portal.module.css';
 import Spinner from '../components/Spinner';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import { FILTERS } from './constants';
-import { isOnline } from './utils';
+import { isDeviceOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
 import BiosystemTable from './BiosystemTable';
 import { usePortalPolling } from '@/lib/use-portal-polling';
@@ -418,7 +418,7 @@ export default function BiosystemsPage() {
     const lastSeenMap = {};
     devices.forEach((d) => {
       if (!d.biosystem_id) return;
-      if (isOnline(d.last_seen_at)) onlineMap[d.biosystem_id] = true;
+      if (isDeviceOnline(d)) onlineMap[d.biosystem_id] = true;
       if (d.last_seen_at) {
         lastSeenMap[d.biosystem_id] = pickLatestIso(lastSeenMap[d.biosystem_id], d.last_seen_at);
       }

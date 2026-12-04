@@ -20,7 +20,6 @@ import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
 import CombinedTelemetrySection from './CombinedTelemetrySection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
-import AlertsPanel from '../../components/AlertsPanel';
 import PortalModalShell from '../../components/PortalModalShell';
 import SectionHeaderRow from '../../components/SectionHeaderRow';
 import DerivedBiosystemsList from '../DerivedBiosystemsList';
@@ -254,7 +253,6 @@ export default function BiosystemDetailPage() {
   }, [range]);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
-  const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -264,8 +262,6 @@ export default function BiosystemDetailPage() {
     setBiosystem,
     attachedDevices,
     allDevices,
-    alerts,
-    setAlerts,
     latestByDevice,
     lineageTree,
     isLoading,
@@ -398,43 +394,6 @@ export default function BiosystemDetailPage() {
     setShowAssignModal(false);
     setAssignDeviceId('');
   }
-
-  const dismissAlert = useCallback(async (alertId) => {
-    if (!alertId || !coreApiBaseUrl) return;
-    setDismissingAlertId(alertId);
-    try {
-      const response = await authedFetch(`${coreApiBaseUrl}/alerts/${alertId}`, { method: 'DELETE' });
-      if (!response.ok) {
-        const payload = await parseJsonSafe(response);
-        setError(extractErrorMessage(payload, 'Failed to dismiss alert'));
-        return;
-      }
-      setAlerts((prev) => prev.filter((alert) => alert.id !== alertId && alert._id !== alertId));
-    } catch {
-      setError('Failed to dismiss alert');
-    } finally {
-      setDismissingAlertId((prev) => (prev === alertId ? null : prev));
-    }
-  }, [authedFetch, coreApiBaseUrl, setAlerts, setError]);
-
-  const dismissAllAlerts = useCallback(async () => {
-    if (!coreApiBaseUrl || alerts.length === 0) return;
-    setDismissingAlertId('all');
-    try {
-      const responses = await Promise.all(
-        alerts.map((alert) => authedFetch(`${coreApiBaseUrl}/alerts/${alert.id}`, { method: 'DELETE' }))
-      );
-      if (!responses.every((response) => response.ok)) {
-        setError('Some alerts failed to dismiss');
-        return;
-      }
-      setAlerts([]);
-    } catch {
-      setError('Failed to dismiss all alerts');
-    } finally {
-      setDismissingAlertId(null);
-    }
-  }, [alerts, authedFetch, coreApiBaseUrl, setAlerts, setError]);
 
   const openDeleteModal = useCallback(() => {
     setDeleteError('');
@@ -622,6 +581,18 @@ export default function BiosystemDetailPage() {
 
   const hasAttachedDevices = attachedDevices.length > 0;
 
+  // One lighting block per biosystem (same model as the dashboard). If several devices
+  // have RGB enabled, the user picks one from a selector instead of seeing duplicates.
+  const lightingDevices = useMemo(
+    () => attachedDevices.filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled'),
+    [attachedDevices]
+  );
+  const [selectedLightingDeviceId, setSelectedLightingDeviceId] = useState('');
+  const selectedLightingDevice = useMemo(
+    () => lightingDevices.find((d) => String(d.id) === selectedLightingDeviceId) || lightingDevices[0] || null,
+    [lightingDevices, selectedLightingDeviceId]
+  );
+
   const parentOptions = useMemo(() => {
     const descendants = collectDescendantIds(lineageTree, biosystem?.id);
     const all = flattenTreeOptions(lineageTree, []);
@@ -755,14 +726,32 @@ export default function BiosystemDetailPage() {
         </section>
       ) : null}
 
-      {attachedDevices
-        .filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled')
-        .map((d, index) => {
-          const resolvedDeviceId = d.id || d._id || d.mac_address || `lighting-device-${index}`;
+      {selectedLightingDevice ? (() => {
+          const d = selectedLightingDevice;
+          const resolvedDeviceId = d.id || d._id || d.mac_address;
+          const deviceOnline = isDeviceOnline(d);
           return (
+          <>
+          {lightingDevices.length > 1 ? (
+            <label className={styles.rgbPanelDeviceSelectLabel}>
+              Lighting device
+              <select
+                className={styles.rgbPanelDeviceSelect}
+                value={String(resolvedDeviceId)}
+                onChange={(e) => setSelectedLightingDeviceId(e.target.value)}
+              >
+                {lightingDevices.map((device) => (
+                  <option key={device.id} value={String(device.id)}>
+                    {(device.label || device.mac_address || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <LightingControlTabs
             key={resolvedDeviceId}
             deviceId={resolvedDeviceId}
+            deviceLabel={`${d.label || d.mac_address || 'Device'}${deviceOnline ? '' : ' · offline'}`}
             authedFetch={authedFetch}
             coreApiBaseUrl={coreApiBaseUrl}
             bottomStripActive={getBottomStripState(resolvedDeviceId).active}
@@ -774,8 +763,9 @@ export default function BiosystemDetailPage() {
               void handleBottomStripApply(resolvedDeviceId, nextState);
             }}
           />
+          </>
           );
-        })}
+        })() : null}
 
       {hasAttachedDevices ? (
         <>
@@ -796,13 +786,6 @@ export default function BiosystemDetailPage() {
             isLoadingChart={isLoadingChart}
             visibleCombinedChartPoints={visibleCombinedChartPoints}
             activeTargets={activeTargets}
-          />
-
-          <AlertsPanel
-            alerts={alerts}
-            dismissingAlertId={dismissingAlertId}
-            onDismissAlert={dismissAlert}
-            onDismissAllAlerts={dismissAllAlerts}
           />
         </>
       ) : null}

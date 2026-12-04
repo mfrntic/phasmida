@@ -234,7 +234,13 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       brightness: applyBrightnessMultiplier(desired.brightness, multiplier)
     }
 
-    if (!online) {
+    const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
+
+    // Device is flagged offline: don't stream every change, but still send a periodic
+    // probe (refresh cadence). device_status.online can be stale (e.g. a late LWT after
+    // the device already reconnected); a connected device will ack the probe and the
+    // ack handler flips it back online. A truly offline device simply drops it.
+    if (!online && !shouldRefresh) {
       await runtimeCol.updateOne(
         { deviceId },
         {
@@ -246,6 +252,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             effectiveDate,
             lastTickAt: now,
             lastDesiredState: desired,
+            lastEffectiveDesiredState: desiredEffective,
             lastError: null
           }
         },
@@ -256,8 +263,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     // If active slot changed, force immediate re-send for the new scene
     const slotChanged = activeSlotId !== (runtime?.activeSlotId ?? null)
-    const shouldSend = slotChanged || !sameState(runtime?.lastSentState, desiredEffective)
-    const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
+    const shouldSend = online && (slotChanged || !sameState(runtime?.lastSentState, desiredEffective))
 
     if (!shouldSend && !shouldRefresh) {
       await runtimeCol.updateOne(
@@ -444,8 +450,10 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       { projection: { online: 1 } }
     )
     const online = statusDoc?.online === true
+    const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
 
-    if (!online) {
+    // Offline flag may be stale — still probe at refresh cadence (see processAssignment).
+    if (!online && !shouldRefresh) {
       await runtimeCol.updateOne(
         { deviceId },
         {
@@ -454,11 +462,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
             activeSlotId: null,
             lastTickAt: now,
             lastDesiredState: offState,
-            lastError: null,
-            // Device is offline so keep dispatch markers cleared.
-            lastSentState: null,
-            lastCommandAt: null,
-            lastCmdId: null
+            lastError: null
           }
         },
         { upsert: true }
@@ -466,8 +470,7 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       return
     }
 
-    const shouldSend = !sameState(runtime?.lastSentState, offState)
-    const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
+    const shouldSend = online && !sameState(runtime?.lastSentState, offState)
 
     if (!shouldSend && !shouldRefresh) {
       await runtimeCol.updateOne(

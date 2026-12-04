@@ -2,7 +2,7 @@
 
 import { FiPlus } from 'react-icons/fi';
 import styles from '../../portal.module.css';
-import TargetCard from './TargetCard';
+import TargetRow from './TargetRow';
 
 export default function TargetRangesField({ targets, availablePresets, addTarget, removeTarget, setTargetField }) {
   return (
@@ -38,16 +38,31 @@ export default function TargetRangesField({ targets, availablePresets, addTarget
           No targets defined. Add a preset above or a custom metric.
         </div>
       ) : (
-        <div className={styles.bsTargetGrid}>
-          {targets.map((target, index) => (
-            <TargetCard
-              key={index}
-              target={target}
-              index={index}
-              setTargetField={setTargetField}
-              removeTarget={removeTarget}
-            />
-          ))}
+        <div className={styles.bsTargetTableWrap}>
+          <table className={styles.bsTargetTable}>
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th>Min</th>
+                <th>Max</th>
+                <th>Unit</th>
+                <th>Factor</th>
+                <th>Precision</th>
+                <th aria-label="Actions" />
+              </tr>
+            </thead>
+            <tbody>
+              {targets.map((target, index) => (
+                <TargetRow
+                  key={index}
+                  target={target}
+                  index={index}
+                  setTargetField={setTargetField}
+                  removeTarget={removeTarget}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

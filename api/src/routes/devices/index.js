@@ -165,7 +165,7 @@ async function maybeExpireRgbVerificationSession (collection, device) {
   }
 }
 
-function toListDeviceResponse (device, apiKey = null) {
+function toListDeviceResponse (device, apiKey = null, online = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   const camera = normalizeCameraCapability(device)
   return {
@@ -193,15 +193,16 @@ function toListDeviceResponse (device, apiKey = null) {
     },
     claimed_at: device.claimed_at,
     last_seen_at: device.last_seen_at,
+    online,
     created_at: device.created_at
   }
 }
 
-function toDetailDeviceResponse (device, apiKey = null) {
+function toDetailDeviceResponse (device, apiKey = null, online = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   const camera = normalizeCameraCapability(device)
   return {
-    ...toListDeviceResponse(device, apiKey),
+    ...toListDeviceResponse(device, apiKey, online),
     capabilities: {
       ...(camera ? { camera } : {}),
       lighting: {
@@ -232,6 +233,15 @@ async function deviceRoutes (fastify) {
       { projection: { api_key: 1, bound_device_id: 1 } }
     ).toArray()
     return new Map(rows.map((row) => [String(row.bound_device_id), row.api_key || null]))
+  }
+
+  async function getOnlineByDeviceIdMap (deviceIds) {
+    if (!deviceIds || deviceIds.length === 0) return new Map()
+    const rows = await fastify.mongo.db.collection('device_status').find(
+      { device_id: { $in: deviceIds } },
+      { projection: { device_id: 1, online: 1 } }
+    ).toArray()
+    return new Map(rows.map((row) => [String(row.device_id), row.online === true]))
   }
 
   function broadcastDeviceUpdate (ownerId, deviceId, patch = {}) {
@@ -481,9 +491,17 @@ async function deviceRoutes (fastify) {
     }
 
     const docs = await col().find(filter).sort({ claimed_at: -1 }).toArray()
-    const keyMap = await getApiKeyByDeviceIdMap(docs.map((doc) => doc._id))
+    const deviceIds = docs.map((doc) => doc._id)
+    const [keyMap, onlineMap] = await Promise.all([
+      getApiKeyByDeviceIdMap(deviceIds),
+      getOnlineByDeviceIdMap(deviceIds)
+    ])
 
-    return docs.map((doc) => toListDeviceResponse(doc, keyMap.get(String(doc._id)) || null))
+    return docs.map((doc) => toListDeviceResponse(
+      doc,
+      keyMap.get(String(doc._id)) || null,
+      onlineMap.has(String(doc._id)) ? onlineMap.get(String(doc._id)) : null
+    ))
   })
 
   // GET /devices/:id — single device detail for owner/admin
@@ -513,9 +531,17 @@ async function deviceRoutes (fastify) {
     if (!device) return
 
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
-    const keyMap = await getApiKeyByDeviceIdMap([normalizedDevice._id])
+    const [keyMap, onlineMap] = await Promise.all([
+      getApiKeyByDeviceIdMap([normalizedDevice._id]),
+      getOnlineByDeviceIdMap([normalizedDevice._id])
+    ])
+    const deviceKey = String(normalizedDevice._id)
 
-    return toDetailDeviceResponse(normalizedDevice, keyMap.get(String(normalizedDevice._id)) || null)
+    return toDetailDeviceResponse(
+      normalizedDevice,
+      keyMap.get(deviceKey) || null,
+      onlineMap.has(deviceKey) ? onlineMap.get(deviceKey) : null
+    )
   })
 
   // GET /devices/:id/capabilities/lighting/settings — get lighting runtime settings for one device

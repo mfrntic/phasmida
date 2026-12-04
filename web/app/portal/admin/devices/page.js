@@ -228,7 +228,7 @@ export default function PortalAdminDevicesPage() {
   return (
     <>
       <h2 className={styles.heading}>All Devices</h2>
-      <p className={styles.subheading}>Registry pregled svih uređaja u sustavu. Device credentials prate canonical key mapping na backendu.</p>
+      <p className={styles.subheading}>Registry of all devices in the system. Device credentials follow the canonical key mapping on the backend.</p>
 
       <DevicesToolbar
         query={query}

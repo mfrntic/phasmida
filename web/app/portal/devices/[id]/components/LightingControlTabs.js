@@ -10,6 +10,7 @@ import SectionHeaderRow from '../../../components/SectionHeaderRow';
 
 export default function LightingControlTabs({
   deviceId,
+  deviceLabel,
   authedFetch,
   coreApiBaseUrl,
   canForceLight,
@@ -25,7 +26,7 @@ export default function LightingControlTabs({
   return (
     <section>
       <SectionHeaderRow
-        label="Lighting Controls"
+        label={deviceLabel ? `Lighting Controls · ${deviceLabel}` : 'Lighting Controls'}
         role="tablist"
         ariaLabel="Lighting control tabs"
         wrapperClassName={styles.lightingTabsRow}

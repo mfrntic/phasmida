@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/use-auth';
 import PortalSidebar from './components/PortalSidebar';
 import PortalUserMenu from './components/PortalUserMenu';
 import ThemeToggleIcon from './components/ThemeToggleIcon';
+import AlertsBell from './components/AlertsBell';
 import styles from './portal.module.css';
 
 const SIDEBAR_OPEN_STORAGE_KEY = 'portal_sidebar_open';
@@ -141,6 +142,7 @@ export default function PortalLayout({ children }) {
               </div>
             </div>
             <div className={styles.topbarActions}>
+              <AlertsBell />
               <ThemeToggleIcon />
               <PortalUserMenu />
             </div>

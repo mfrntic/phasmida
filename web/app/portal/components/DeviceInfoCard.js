@@ -63,7 +63,7 @@ export default function DeviceInfoCard({ device, displayName }) {
     <div className={styles.deviceInfoCard}>
       <div className={styles.deviceInfoGrid}>
         <Tile icon={FiKey} label="API Key" mono className={styles.deviceInfoApiKeyTile}>
-          <CopyableValue value={device.api_key || ''} label="API ključ" wrap />
+          <CopyableValue value={device.api_key || ''} label="API key" wrap />
         </Tile>
         <Tile icon={FiHash} label="MAC Address" mono className={styles.deviceInfoMacTile}>
           <CopyableValue value={device.mac_address || ''} label="MAC adresu" />

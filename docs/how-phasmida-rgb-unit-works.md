@@ -37,7 +37,7 @@ That means the design had to satisfy a few practical constraints:
 
 Those choices shaped the current product behavior.
 
-Phasmida devices boot with the RGB chain off by default. When the cloud sends a lighting command, the device applies a target color, a brightness level, and an optional fade duration. If needed, the device can also hold that state for a defined time. If the device stops receiving lighting commands for long enough, the firmware watchdog turns the RGB output off automatically instead of leaving it stuck on indefinitely.
+Phasmida devices boot with the RGB chain off by default. When the cloud sends a lighting command, the device applies a target color, a brightness level, and an optional fade duration. If needed, the device can also hold that state for a defined time. If the device loses its cloud connection for long enough (15 minutes by default), the firmware watchdog turns the RGB output off automatically instead of leaving it stuck on a stale color indefinitely. When the connection comes back, the cloud re-sends the current scene state within seconds.
 
 That is a small but important design decision. For a terrarium setup, reliability matters more than novelty.
 
@@ -96,7 +96,7 @@ Under the hood, the cloud sends a `set-light` command to the device. That comman
 
 For the end user, the important part is the behavior.
 
-If a fade is set, the RGB chain transitions gradually from the current visible color to the new target color. If a hold duration is set, the device keeps that color after the fade finishes. If no hold is set, the color remains active until the next lighting instruction or until the device watchdog switches it off after a longer period without updates.
+If a fade is set, the RGB chain transitions gradually from the current visible color to the new target color. If a hold duration is set, the device keeps that color after the fade finishes. If no hold is set, the color remains active until the next lighting instruction, or until the device watchdog switches it off after a longer period without a cloud connection.
 
 This makes Phasmida Lighting suitable for calm scene transitions instead of hard jumps between states.
 

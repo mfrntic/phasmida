@@ -17,7 +17,6 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from './portal.module.css';
-import AlertsPanel from './components/AlertsPanel';
 import CareLogPanel from './components/CareLogPanel';
 import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
@@ -140,7 +139,6 @@ export default function PortalHomePage() {
   const [latestByDevice, setLatestByDevice] = useState({});
   const [activeBiosystemId, setActiveBiosystemId] = useState(null);
   const [alerts, setAlerts] = useState([]);
-  const [dismissingAlertId, setDismissingAlertId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
@@ -323,44 +321,6 @@ export default function PortalHomePage() {
     refreshOnVisible: true,
   });
 
-  const dismissAlert = useCallback(async (alertId) => {
-    if (!alertId || !coreApiBaseUrl) return;
-    setDismissingAlertId(alertId);
-    try {
-      const response = await authedFetch(`${coreApiBaseUrl}/alerts/${alertId}`, { method: 'DELETE' });
-      if (!response.ok) {
-        const payload = await parseJsonSafe(response);
-        const message = payload?.error?.message || 'Failed to dismiss alert';
-        throw new Error(message);
-      }
-      setAlerts((prev) => prev.filter((alert) => alert.id !== alertId && alert._id !== alertId));
-    } catch (err) {
-      setError(err?.message || 'Failed to dismiss alert');
-    } finally {
-      setDismissingAlertId((prev) => (prev === alertId ? null : prev));
-    }
-  }, [authedFetch, coreApiBaseUrl]);
-
-  const dismissAllAlerts = useCallback(async () => {
-    if (!coreApiBaseUrl || alerts.length === 0) return;
-    setDismissingAlertId('all');
-    try {
-      const deletionPromises = alerts.map((alert) =>
-        authedFetch(`${coreApiBaseUrl}/alerts/${alert.id}`, { method: 'DELETE' })
-      );
-      const responses = await Promise.all(deletionPromises);
-      const allOk = responses.every((r) => r.ok);
-      if (!allOk) {
-        throw new Error('Some alerts failed to dismiss');
-      }
-      setAlerts([]);
-    } catch (err) {
-      setError(err?.message || 'Failed to dismiss all alerts');
-    } finally {
-      setDismissingAlertId(null);
-    }
-  }, [authedFetch, coreApiBaseUrl, alerts]);
-
   const devicesByBiosystem = useMemo(() => {
     const map = {};
     devices.forEach((d) => {
@@ -449,6 +409,17 @@ export default function PortalHomePage() {
   const onlineAttachedDevices = useMemo(
     () => activeAttachedDevices.filter((d) => isDeviceOnline(d)),
     [activeAttachedDevices]
+  );
+
+  // RGB-only units are already represented by RgbControlsPanel; skip their
+  // probe card unless they actually report probe readings.
+  const probeCardDevices = useMemo(
+    () => onlineAttachedDevices.filter((d) => {
+      const isRgbUnit = d?.capabilities?.lighting?.rgbStatus === 'enabled';
+      const hasReadings = (latestByDevice[d.id] || []).length > 0;
+      return !isRgbUnit || hasReadings;
+    }),
+    [onlineAttachedDevices, latestByDevice]
   );
 
   const activeProbeCount = useMemo(
@@ -556,9 +527,9 @@ export default function PortalHomePage() {
                       <p className={styles.noDataStateTitle}>No devices online</p>
                       <p className={styles.noDataStateSub}>Offline devices are hidden. They reappear here once they reconnect.</p>
                     </div>
-                  ) : (
+                  ) : probeCardDevices.length === 0 ? null : (
                     <div className={styles.deviceProbeStack}>
-                      {onlineAttachedDevices.map((device) => {
+                      {probeCardDevices.map((device) => {
                         const readings = latestByDevice[device.id] || [];
                         const dOnline = isDeviceOnline(device);
                         const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
@@ -649,7 +620,7 @@ export default function PortalHomePage() {
                   )}
 
                   <RgbControlsPanel
-                    devices={onlineAttachedDevices}
+                    devices={activeAttachedDevices}
                     authedFetch={authedFetch}
                     coreApiBaseUrl={coreApiBaseUrl}
                   />
@@ -710,13 +681,6 @@ export default function PortalHomePage() {
                   ) : null}
 
                   <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
-
-                  <AlertsPanel
-                    alerts={alerts}
-                    dismissingAlertId={dismissingAlertId}
-                    onDismissAlert={dismissAlert}
-                    onDismissAllAlerts={dismissAllAlerts}
-                  />
                 </div>
               </div>
             </>

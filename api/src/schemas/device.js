@@ -99,7 +99,8 @@ const deviceFields = {
     }
   },
   created_at: { type: 'string', format: 'date-time' },
-  last_seen_at: { type: 'string', format: 'date-time', nullable: true }
+  last_seen_at: { type: 'string', format: 'date-time', nullable: true },
+  online: { type: 'boolean', nullable: true, description: 'MQTT connection state from device_status (null when the device never reported a connection).' }
 }
 
 function pick (...keys) {
@@ -121,7 +122,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
 }
 
 /**
@@ -130,7 +131,7 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'created_at')
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
   }
 }
 
@@ -193,7 +194,7 @@ const deviceProvisionResponse = {
 const deviceAdminFullView = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'hide_inactive_units', 'created_at', 'last_seen_at'),
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'owner_id', 'biosystem_id', 'claimed_at', 'label', 'notes', 'hide_inactive_units', 'created_at', 'last_seen_at', 'online'),
     owner_email: { type: 'string', nullable: true, description: 'Email address of the current device owner.' }
   }
 }

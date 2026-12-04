@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import RgbLightPanel from '../devices/[id]/components/RgbLightPanel';
 import styles from '../portal.module.css';
+import { isDeviceOnline } from '../biosystems/utils';
 
 function isRgbEnabledDevice(device) {
   return device?.capabilities?.lighting?.rgbStatus === 'enabled';
@@ -52,11 +53,17 @@ export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl 
               >
                 {rgbDevices.map((device) => (
                   <option key={device.id} value={device.id}>
-                    {device.label || device.device_type || 'Device'}
+                    {(device.label || device.device_type || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
                   </option>
                 ))}
               </select>
             </label>
+          ) : null}
+
+          {selectedDevice && !isDeviceOnline(selectedDevice) ? (
+            <p style={{ fontSize: '13px', color: 'var(--portal-text-muted)', margin: '0 0 8px' }}>
+              {selectedDevice.label || 'This device'} is offline — scenes will resume once it reconnects.
+            </p>
           ) : null}
 
           {selectedDevice ? (

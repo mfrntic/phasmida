@@ -172,6 +172,10 @@
   border: 1px solid var(--portal-border);
   border-radius: 14px;
   padding: 12px 14px;
+  /* backdrop-filter creates a stacking context; lift it so header dropdowns
+     (alerts, user menu) render above page content but below the sidebar (40). */
+  position: relative;
+  z-index: 30;
 }
 
 .topbarLead {
@@ -1764,13 +1768,6 @@
 }
 
 /* alerts */
-.alertsCard {
-  border: 1px solid var(--portal-border);
-  background: var(--portal-card-bg);
-  border-radius: 14px;
-  padding: 14px 16px;
-}
-
 .alertsHead {
   display: flex;
   align-items: center;
@@ -1782,14 +1779,6 @@
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.alertsCount {
-  font-size: 12px;
-  background: var(--portal-nav-hover);
-  border-radius: 999px;
-  padding: 2px 8px;
-  color: var(--portal-text-dim);
 }
 
 .alertsDismissAllButton {
@@ -1817,20 +1806,12 @@
   color: var(--portal-text-dim);
 }
 
-.alertsList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
 .alertItem {
   display: grid;
   grid-template-columns: 28px 1fr auto auto;
   gap: 10px;
   align-items: center;
-  padding: 10px;
+  padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
@@ -1856,6 +1837,100 @@
 .alertTitle {
   font-size: 13px;
   font-weight: 600;
+}
+
+.alertRepeat {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--portal-text-dim);
+  background: color-mix(in oklab, var(--portal-text) 8%, transparent);
+  vertical-align: 1px;
+}
+
+.alertsBellWrap {
+  position: relative;
+}
+
+.alertsBellButton {
+  position: relative;
+}
+
+.alertsBellBadge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #d66a6a;
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-sizing: border-box;
+  box-shadow: 0 0 0 2px var(--portal-card-bg);
+  pointer-events: none;
+}
+
+.alertsBellDropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(440px, calc(100vw - 24px));
+  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  box-shadow: 0 16px 38px rgba(20, 20, 18, 0.18);
+  z-index: 80;
+}
+
+.alertsBellHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.alertsBellList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.alertsBellEmpty {
+  margin: 12px 0;
+  font-size: 12.5px;
+  color: var(--portal-text-dim);
+  text-align: center;
+}
+
+.alertsBellError {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: #e25555;
+}
+
+.alertsBellDropdown .alertsHint {
+  margin: 10px 0 0;
+  font-size: 11px;
+}
+
+.alertItemNew {
+  background: color-mix(in oklab, var(--portal-accent) 8%, var(--portal-surface-soft));
 }
 
 .alertDetail {
@@ -2840,10 +2915,15 @@
 }
 
 .biosystemMetricsRowCompact {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 10px;
-  align-items: start;
+  align-items: stretch;
+}
+
+.biosystemMetricsRowCompact > * {
+  width: 100%;
+  max-width: none;
 }
 
 .backLink { width: fit-content; }
@@ -3093,7 +3173,6 @@
   .miniCard,
   .videoCard,
   .chartCard,
-  .alertsCard,
   .activityCard,
   .attachedDeviceCard,
   .deviceInfoCard,
@@ -3102,7 +3181,6 @@
   .bottomStripCard,
   .probeCard,
   .deviceProbeCard,
-  .bsTargetCard,
   .profileHeaderCard,
   .profileSecurityCard,
   .profilePlanCard {
@@ -6169,46 +6247,83 @@
   background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
 }
 
-.bsTargetGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 10px;
-}
-
-.bsTargetCard {
-  position: relative;
+.bsTargetTableWrap {
   border: 1px solid var(--portal-border);
   background: var(--portal-surface-soft);
   border-radius: 12px;
-  padding: 12px 12px 12px 14px;
-  display: grid;
-  gap: 8px;
-  transition: border-color 150ms ease, background 150ms ease;
+  overflow-x: auto;
 }
 
-.bsTargetCard:hover {
-  border-color: var(--portal-border-strong);
+.bsTargetTable {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
 }
 
-.bsTargetCardHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+.bsTargetTable th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--portal-text-dim);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 10px 6px 8px;
+  border-bottom: 1px solid var(--portal-border);
+  white-space: nowrap;
+}
+
+.bsTargetTable th:first-child,
+.bsTargetTable td:first-child {
+  padding-left: 14px;
+  width: 26%;
+}
+
+.bsTargetTable th:last-child,
+.bsTargetTable td:last-child {
+  padding-right: 10px;
+  width: 36px;
+}
+
+.bsTargetTable td {
+  padding: 6px;
+  vertical-align: middle;
+}
+
+.bsTargetRow + .bsTargetRow td {
+  border-top: 1px solid var(--portal-border);
+}
+
+.bsTargetRow:hover td {
+  background: color-mix(in oklab, var(--portal-text) 3%, transparent);
+}
+
+.bsTargetActionCell {
+  text-align: right;
 }
 
 .bsTargetMetric {
-  flex: 1;
-  border: none;
+  width: 100%;
+  border: 1px solid transparent;
+  border-radius: 7px;
   background: transparent;
   color: var(--portal-text);
   font-size: 13px;
   font-weight: 600;
   font-family: inherit;
-  padding: 2px 0;
+  padding: 5px 8px;
+  box-sizing: border-box;
   outline: none;
   text-transform: lowercase;
   letter-spacing: 0.01em;
+}
+
+.bsTargetMetric:hover {
+  border-color: var(--portal-border);
+}
+
+.bsTargetMetric:focus {
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
+  background: var(--portal-card-bg);
 }
 
 .bsTargetMetric::placeholder {
@@ -6234,58 +6349,6 @@
 .bsTargetRemove:hover {
   background: color-mix(in oklab, #e25555 18%, transparent);
   color: #e25555;
-}
-
-.bsTargetRange {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr 72px;
-  gap: 6px;
-  align-items: end;
-}
-
-.bsTargetNum,
-.bsTargetUnit {
-  background: var(--portal-card-bg);
-  border: 1px solid var(--portal-border);
-  border-radius: 7px;
-  padding: 6px 8px;
-  font-size: 12.5px;
-  color: var(--portal-text);
-  font-family: inherit;
-  width: 100%;
-  box-sizing: border-box;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.bsTargetNum:focus,
-.bsTargetUnit:focus {
-  outline: none;
-  border-color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-border));
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--portal-accent) 18%, transparent);
-}
-
-.bsTargetDash {
-  font-size: 13px;
-  color: var(--portal-text-dim);
-  text-align: center;
-  padding-bottom: 7px;
-}
-
-.bsTargetMeta {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.bsTargetMetaLabel {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--portal-text-dim);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .bsTargetMetaNum {

@@ -57,6 +57,56 @@ class MqttIngestionService {
     }
   }
 
+  /**
+   * Any uplink message (events, cmd/ack) proves the device is connected right now.
+   * Refresh last_seen_at and, if device_status still says offline (e.g. a stale LWT
+   * that the broker published after the device had already reconnected), flip it back
+   * to online. Without this, the scene worker would stop dispatching to the device
+   * and the portal would show it as offline while it is actually working.
+   */
+  async _markAlive (deviceDoc, at = new Date()) {
+    try {
+      const statusCol = this.db.collection('device_status')
+      const current = await statusCol.findOne({ device_id: deviceDoc._id }, { projection: { online: 1 } })
+      const recovered = current?.online !== true
+
+      const set = { device_id: deviceDoc._id, mac_address: deviceDoc.mac_address, online: true, last_seen_at: at }
+      if (recovered) {
+        set.updated_at = at
+        set.recovered_by = 'uplink'
+      }
+      await statusCol.updateOne({ device_id: deviceDoc._id }, { $set: set }, { upsert: true })
+
+      await this.db.collection('devices').updateOne(
+        { _id: deviceDoc._id },
+        { $set: { last_seen_at: at } }
+      )
+
+      if (recovered) {
+        this.log.info({ device_id: deviceDoc._id }, 'mqtt device marked online again after uplink message')
+        if (this._alertService && deviceDoc.owner_id) {
+          void this._alertService.resolveDeviceOfflineAlert(deviceDoc._id)
+          if (this._portalUpdates) {
+            this._portalUpdates.notifyAlertResolved(
+              String(deviceDoc.owner_id),
+              { deviceId: String(deviceDoc._id), type: 'device-offline' }
+            )
+          }
+        }
+      }
+
+      if (this._portalUpdates && deviceDoc.owner_id) {
+        this._portalUpdates.notifyDeviceUpdated(
+          String(deviceDoc.owner_id),
+          String(deviceDoc._id),
+          { id: String(deviceDoc._id), last_seen_at: at, online: true }
+        )
+      }
+    } catch (err) {
+      this.log.error({ err, device_id: deviceDoc._id }, 'Failed to mark device alive after uplink message')
+    }
+  }
+
   async handleTelemetry (deviceDoc, payload, rawBytes) {
     if (rawBytes > MAX_TELEMETRY_BYTES) {
       this.log.warn({ device_id: deviceDoc._id, bytes: rawBytes }, 'mqtt telemetry payload too large, discarding')
@@ -172,22 +222,7 @@ class MqttIngestionService {
       void this._alertService.evaluateTelemetry(deviceDoc._id, deviceDoc.owner_id, measurementValues)
     }
 
-    try {
-      await this.db.collection('devices').updateOne(
-        { _id: deviceDoc._id },
-        { $set: { last_seen_at: meta.received_at } }
-      )
-
-      if (this._portalUpdates && deviceDoc.owner_id) {
-        this._portalUpdates.notifyDeviceUpdated(
-          String(deviceDoc.owner_id),
-          String(deviceDoc._id),
-          { id: String(deviceDoc._id), last_seen_at: meta.received_at }
-        )
-      }
-    } catch (err) {
-      this.log.error({ err, device_id: deviceDoc._id }, 'Failed to update devices.last_seen_at after MQTT telemetry')
-    }
+    await this._markAlive(deviceDoc, meta.received_at)
   }
 
   async handleStatus (deviceDoc, payload) {
@@ -321,6 +356,7 @@ class MqttIngestionService {
 
     await this.db.collection('device_events').insertOne(doc)
     this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events stored')
+    await this._markAlive(deviceDoc, doc.received_at)
 
     for (const evt of events) {
       if (evt?.type !== 'rgb-verification-result') continue
@@ -427,6 +463,7 @@ class MqttIngestionService {
       { $set: set },
       { upsert: true }
     )
+    await this._markAlive(deviceDoc)
 
     const commandType = commandEntry?.command_type || null
     const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
