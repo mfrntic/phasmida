@@ -264,6 +264,9 @@ export default function BiosystemsPage() {
       }));
       setBiosystems(enrichedBiosystems);
       setDevices(allDevices);
+      // Show the list now; per-device probe lookups below are slow on large
+      // telemetry histories and only add probe chips, so they load in the background.
+      setIsLoading(false);
 
       // Fetch probes for every device that belongs to a biosystem
       const devicesWithBiosystem = allDevices.filter((d) => d.biosystem_id);

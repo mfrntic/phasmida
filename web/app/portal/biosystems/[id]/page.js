@@ -726,47 +726,6 @@ export default function BiosystemDetailPage() {
         </section>
       ) : null}
 
-      {selectedLightingDevice ? (() => {
-          const d = selectedLightingDevice;
-          const resolvedDeviceId = d.id || d._id || d.mac_address;
-          const deviceOnline = isDeviceOnline(d);
-          return (
-          <>
-          {lightingDevices.length > 1 ? (
-            <label className={styles.rgbPanelDeviceSelectLabel}>
-              Lighting device
-              <select
-                className={styles.rgbPanelDeviceSelect}
-                value={String(resolvedDeviceId)}
-                onChange={(e) => setSelectedLightingDeviceId(e.target.value)}
-              >
-                {lightingDevices.map((device) => (
-                  <option key={device.id} value={String(device.id)}>
-                    {(device.label || device.mac_address || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <LightingControlTabs
-            key={resolvedDeviceId}
-            deviceId={resolvedDeviceId}
-            deviceLabel={`${d.label || d.mac_address || 'Device'}${deviceOnline ? '' : ' · offline'}`}
-            authedFetch={authedFetch}
-            coreApiBaseUrl={coreApiBaseUrl}
-            bottomStripActive={getBottomStripState(resolvedDeviceId).active}
-            bottomStripColor={getBottomStripState(resolvedDeviceId).color}
-            isBottomStripMutating={getBottomStripState(resolvedDeviceId).isMutating}
-            bottomStripError={getBottomStripState(resolvedDeviceId).error}
-            bottomStripNotice={getBottomStripState(resolvedDeviceId).notice}
-            onBottomStripApply={(nextState) => {
-              void handleBottomStripApply(resolvedDeviceId, nextState);
-            }}
-          />
-          </>
-          );
-        })() : null}
-
       {hasAttachedDevices ? (
         <>
           <ActiveProbeMetricsSection
@@ -789,6 +748,50 @@ export default function BiosystemDetailPage() {
           />
         </>
       ) : null}
+
+      {selectedLightingDevice ? (() => {
+        const d = selectedLightingDevice;
+        const resolvedDeviceId = d.id || d._id || d.mac_address;
+        const deviceOnline = isDeviceOnline(d);
+        return (
+          <section className={styles.attachedDevicesSection}>
+            <SectionHeaderRow
+              title="Light Scene"
+              rightContent={lightingDevices.length > 1 ? (
+                <label className={styles.rgbPanelDeviceSelectLabel}>
+                  Lighting device
+                  <select
+                    className={styles.rgbPanelDeviceSelect}
+                    value={String(resolvedDeviceId)}
+                    onChange={(e) => setSelectedLightingDeviceId(e.target.value)}
+                  >
+                    {lightingDevices.map((device) => (
+                      <option key={device.id} value={String(device.id)}>
+                        {(device.label || device.mac_address || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+            />
+            <LightingControlTabs
+              key={resolvedDeviceId}
+              deviceId={resolvedDeviceId}
+              deviceLabel={`${d.label || d.mac_address || 'Device'}${deviceOnline ? '' : ' · offline'}`}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+              bottomStripActive={getBottomStripState(resolvedDeviceId).active}
+              bottomStripColor={getBottomStripState(resolvedDeviceId).color}
+              isBottomStripMutating={getBottomStripState(resolvedDeviceId).isMutating}
+              bottomStripError={getBottomStripState(resolvedDeviceId).error}
+              bottomStripNotice={getBottomStripState(resolvedDeviceId).notice}
+              onBottomStripApply={(nextState) => {
+                void handleBottomStripApply(resolvedDeviceId, nextState);
+              }}
+            />
+          </section>
+        );
+      })() : null}
 
       <AttachedDevicesSection
         attachedDevices={attachedDevices}

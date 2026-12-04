@@ -28,7 +28,6 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
   const [allDevices, setAllDevices] = useState([]);
-  const [alerts, setAlerts] = useState([]);
   const [latestByDevice, setLatestByDevice] = useState({});
   const [lineageTree, setLineageTree] = useState([]);
   const [wsConnected, setWsConnected] = useState(false);
@@ -44,17 +43,14 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
     setError('');
 
     try {
-      const encodedBiosystemId = encodeURIComponent(String(biosystemId));
-      const [bsResponse, devResponse, alertsResponse, treeResponse] = await Promise.all([
+      const [bsResponse, devResponse, treeResponse] = await Promise.all([
         authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}`),
         authedFetch(`${coreApiBaseUrl}/devices/`),
-        authedFetch(`${coreApiBaseUrl}/biosystem/${encodedBiosystemId}/alerts?resolved=false&limit=200`),
         authedFetch(`${coreApiBaseUrl}/biosystem/tree`),
       ]);
 
       const bsPayload = await parseJsonSafe(bsResponse);
       const devPayload = await parseJsonSafe(devResponse);
-      const alertsPayload = await parseJsonSafe(alertsResponse);
       const treePayload = await parseJsonSafe(treeResponse);
 
       if (!bsResponse.ok) {
@@ -77,22 +73,9 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
       );
       setAttachedDevices(nextAttachedDevices);
 
-      if (alertsResponse.ok && Array.isArray(alertsPayload?.alerts)) {
-        const attachedDeviceIds = new Set(
-          nextAttachedDevices.map((device) => String(device?.id || '')).filter(Boolean)
-        );
-
-        const nextAlerts = alertsPayload.alerts
-          .filter((alert) => attachedDeviceIds.has(String(alert?.deviceId || '')))
-          .map((alert) => ({
-            ...alert,
-            id: alert?._id ?? alert?.id,
-          }));
-
-        setAlerts(nextAlerts);
-      } else {
-        setAlerts([]);
-      }
+      // Show the page now; latest-per-probe lookups are slow on large telemetry
+      // histories, so readings fill in when they arrive.
+      setIsLoading(false);
 
       const latestEntries = await Promise.all(
         nextAttachedDevices.map(async (device) => {
@@ -127,32 +110,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
   const handleWsMessage = useCallback((message) => {
     if (!message || !message.type) return;
 
-    const matchesId = (a, b) => String(a || '') === String(b || '');
-
     switch (message.type) {
-      case 'alert_dismissed': {
-        const { alertId } = message.payload || {};
-        if (!alertId) return;
-        setAlerts((prev) => prev.filter((alert) => !matchesId(alert.id, alertId) && !matchesId(alert._id, alertId)));
-        break;
-      }
-      case 'alert_resolved': {
-        const { alertId, deviceId, type } = message.payload || {};
-        setAlerts((prev) => prev.filter((alert) => {
-          if (alertId && (matchesId(alert.id, alertId) || matchesId(alert._id, alertId))) {
-            return false;
-          }
-
-          if (type === 'device-offline' && deviceId) {
-            if (String(alert.type || '') === 'device-offline' && matchesId(alert.deviceId, deviceId)) {
-              return false;
-            }
-          }
-
-          return true;
-        }));
-        break;
-      }
       case 'telemetry_update': {
         const { deviceId, readings, reading } = message.payload || {};
         const incoming = Array.isArray(readings)
@@ -307,8 +265,6 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
     setBiosystem,
     attachedDevices,
     allDevices,
-    alerts,
-    setAlerts,
     latestByDevice,
     lineageTree,
     wsConnected,
