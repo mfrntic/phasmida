@@ -856,55 +856,6 @@
   padding: 9px 10px;
 }
 
-.snapshotCamera {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--portal-border);
-  background: var(--portal-surface-soft);
-}
-
-.snapshotCameraIcon {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-md);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in oklab, var(--portal-accent) 14%, transparent);
-  color: var(--portal-accent);
-  flex-shrink: 0;
-}
-
-.snapshotCameraIcon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.snapshotCameraOffline .snapshotCameraIcon {
-  background: rgba(214, 106, 106, 0.16);
-  color: #d66a6a;
-}
-
-.snapshotCameraBody {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.snapshotCameraLabel {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--portal-text);
-}
-
-.snapshotCameraDetail {
-  font-size: 12px;
-  color: var(--portal-text-dim);
-}
-
 /* ============================================================
    Dashboard (portal home)
    ============================================================ */
@@ -1087,6 +1038,67 @@
   border-color: var(--portal-text-dim);
 }
 
+/* Optional photo banner behind the active biosystem header */
+.activeHeaderBanner {
+  position: relative;
+  isolation: isolate;
+  min-height: 200px;
+  align-items: flex-end;
+  padding: 20px 22px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.activeBanner {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.activeBanner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    color-mix(in oklab, var(--portal-card-bg) 96%, transparent) 0%,
+    color-mix(in oklab, var(--portal-card-bg) 70%, transparent) 45%,
+    transparent 100%
+  );
+}
+
+.activeBannerImage {
+  object-fit: cover;
+}
+
+/* Customize mode: header gets the same panel frame + bar as other panels */
+.activeHeaderEditing {
+  position: relative;
+  padding-top: 58px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+}
+
+.activeHeaderEditing:not(.activeHeaderBanner) {
+  padding-left: 14px;
+  padding-right: 14px;
+  padding-bottom: 14px;
+}
+
+.activeHeaderEditBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: color-mix(in oklab, var(--portal-card-bg) 90%, transparent);
+}
+
+.dashPanelHint {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
 .activeTitle {
   font-family: var(--font-display);
   font-size: 22px;
@@ -1229,9 +1241,196 @@
   gap: 14px;
 }
 
-.colWide    { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.dashColumn { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.dashPanel  { min-width: 0; }
+
+button.linkChip {
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.linkChipActive,
+.linkChipActive:hover {
+  color: var(--portal-accent);
+  border-color: var(--portal-accent);
+}
+
+/* ── Dashboard customize mode ─────────────────────────────── */
+.dashColumnEditing {
+  min-height: 120px;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  outline: 1px dashed color-mix(in oklab, var(--portal-border) 80%, transparent);
+  outline-offset: 2px;
+}
+
+.dashPanelEditing {
+  position: relative;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  background: var(--portal-card-bg);
+  cursor: grab;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+
+.dashPanelEditing:hover {
+  border-color: var(--portal-border-strong);
+}
+
+.dashPanelDragging {
+  opacity: 0.4;
+  cursor: grabbing;
+}
+
+.dashPanelDropBefore::before,
+.dashPanelDropAfter::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--portal-accent);
+}
+
+.dashPanelDropBefore::before { top: -9px; }
+.dashPanelDropAfter::after { bottom: -9px; }
+
+.dashPanelBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--portal-border);
+}
+
+.dashPanelGrip {
+  display: inline-flex;
+  color: var(--portal-text-dim);
+}
+
+.dashPanelName {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text);
+}
+
+.dashPanelActions {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.dashPanelActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+}
+
+.dashPanelActions button:hover:not(:disabled) {
+  color: var(--portal-text);
+  border-color: var(--portal-border);
+  background: var(--portal-nav-hover);
+}
+
+.dashPanelActions button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* Panel content is shown as a non-interactive, capped preview while editing */
+.dashPanelPreview {
+  max-height: 180px;
+  overflow: hidden;
+  padding: 8px;
+  opacity: 0.5;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+}
+
+.dashPanelEmpty {
+  padding: 16px 8px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.dashColumnEmpty {
+  display: grid;
+  place-items: center;
+  min-height: 100px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.dashColumnEmptyActive {
+  color: var(--portal-accent);
+  background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
+}
+
+.dashHiddenTray {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--portal-border);
+  border-radius: var(--radius-md);
+}
+
+.dashHiddenTrayLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+
+.dashHiddenTrayEmpty {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.dashHiddenChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--portal-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashHiddenChip:hover {
+  border-color: var(--portal-accent);
+  color: var(--portal-accent);
+}
 .colMetrics { display: grid; gap: 12px; align-content: start; }
-.colSide    { min-width: 0; display: grid; gap: 14px; align-content: start; }
 
 @media (max-width: 900px) {
   .dashGrid { grid-template-columns: 1fr; }
@@ -1591,6 +1790,44 @@
   width: 28px;
   height: 28px;
   margin-bottom: 4px;
+}
+
+/* Camera not available: same 4:3 footprint, rendered as a switched-off screen */
+.videoFrameOff {
+  background: #0b0d0b;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--portal-border) 60%, transparent);
+}
+
+.cameraOffState {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px;
+  text-align: center;
+  color: var(--portal-text-dim);
+}
+
+.cameraOffState svg {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 6px;
+  stroke-width: 1.4;
+  opacity: 0.45;
+}
+
+.cameraOffTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: color-mix(in oklab, var(--portal-text) 70%, transparent);
+}
+
+.cameraOffSub {
+  font-size: 13px;
+  opacity: 0.75;
 }
 
 .videoOfflineSub {

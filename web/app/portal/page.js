@@ -7,8 +7,16 @@ import {
   FiActivity,
   FiCamera,
   FiCameraOff,
+  FiCheck,
+  FiClipboard,
   FiCpu,
+  FiEye,
+  FiEyeOff,
   FiGitBranch,
+  FiImage,
+  FiLayout,
+  FiRotateCcw,
+  FiSun,
   FiThermometer,
 } from 'react-icons/fi';
 import { MdOutlineWaterDrop, MdOutlineSensors } from 'react-icons/md';
@@ -20,12 +28,15 @@ import styles from './portal.module.css';
 import CareLogPanel from './components/CareLogPanel';
 import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
+import Image from 'next/image';
+import DashboardLayout from './components/DashboardLayout';
 import TerrariumSwitcher, { DerivedSwitcher } from './components/TerrariumSwitcher';
 import VideoStreamCard from './components/VideoStreamCard';
 import Spinner from './components/Spinner';
 import RgbControlsPanel from './components/RgbControlsPanel';
 import { isDeviceOnline, isOnline, relativeTime } from './biosystems/utils';
 import { usePortalPolling } from '@/lib/use-portal-polling';
+import { useDashboardLayout } from '@/lib/use-dashboard-layout';
 import { mergeProbeReadings } from './utils/telemetry';
 import { toMetricLabel } from './utils/metrics';
 
@@ -38,6 +49,8 @@ const METRIC_ICONS = {
   temperature: FiThermometer,
   humidity: MdOutlineWaterDrop,
 };
+
+const DASHBOARD_PANEL_IDS = ['probes', 'camera', 'lighting', 'careLog'];
 
 const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
 const PROBE_PRIORITY = ['enviii', 'envpro', 'soil', 'light'];
@@ -143,6 +156,8 @@ export default function PortalHomePage() {
   const [error, setError] = useState('');
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(null);
+  const dashboardLayout = useDashboardLayout(DASHBOARD_PANEL_IDS);
+  const [isEditingLayout, setIsEditingLayout] = useState(false);
 
   const loadOverview = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
@@ -419,6 +434,9 @@ export default function PortalHomePage() {
     () => biosystems.find((b) => b.id === activeBiosystemId) || null,
     [biosystems, activeBiosystemId]
   );
+  const activeBannerUrl = dashboardLayout.showBanner
+    ? String(activeBiosystem?.hero_image_url || '').trim()
+    : '';
   const activeParentLabel = useMemo(() => {
     if (!activeBiosystem?.parent_id) return null;
     const parent = biosystems.find((b) => String(b.id) === String(activeBiosystem.parent_id));
@@ -560,7 +578,40 @@ export default function PortalHomePage() {
 
           {activeBiosystem ? (
             <>
-              <section className={styles.activeHeader}>
+              <section className={`${styles.activeHeader} ${activeBannerUrl ? styles.activeHeaderBanner : ''} ${isEditingLayout && dashboardLayout.showBanner ? styles.activeHeaderEditing : ''}`}>
+                {activeBannerUrl ? (
+                  <div className={styles.activeBanner} aria-hidden="true">
+                    <Image
+                      key={activeBannerUrl}
+                      src={activeBannerUrl}
+                      alt=""
+                      fill
+                      priority
+                      className={styles.activeBannerImage}
+                      sizes="100vw"
+                    />
+                  </div>
+                ) : null}
+                {isEditingLayout && dashboardLayout.showBanner ? (
+                  <div className={`${styles.dashPanelBar} ${styles.activeHeaderEditBar}`}>
+                    <span className={styles.dashPanelName}>
+                      <FiImage aria-hidden="true" /> Photo banner
+                    </span>
+                    {!activeBannerUrl ? (
+                      <span className={styles.dashPanelHint}>No photo on this biosystem yet</span>
+                    ) : null}
+                    <span className={styles.dashPanelActions}>
+                      <button
+                        type="button"
+                        onClick={() => dashboardLayout.setShowBanner(false)}
+                        aria-label="Hide photo banner"
+                        title="Hide panel"
+                      >
+                        <FiEyeOff aria-hidden="true" />
+                      </button>
+                    </span>
+                  </div>
+                ) : null}
                 <div>
                   <div className={styles.activeTitleRow}>
                     <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
@@ -592,148 +643,200 @@ export default function PortalHomePage() {
                   <Link href={`/portal/biosystems/${activeBiosystem.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
                     Biosystem detail <FiArrowRight aria-hidden="true" />
                   </Link>
+                  {isEditingLayout ? (
+                    <button
+                      type="button"
+                      className={styles.linkChip}
+                      onClick={() => { dashboardLayout.resetLayout(); dashboardLayout.setShowBanner(true); }}
+                      title="Restore the default panel layout"
+                    >
+                      <FiRotateCcw aria-hidden="true" /> Reset
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className={`${styles.linkChip} ${isEditingLayout ? styles.linkChipActive : ''}`}
+                    onClick={() => setIsEditingLayout((v) => !v)}
+                    aria-pressed={isEditingLayout}
+                  >
+                    {isEditingLayout
+                      ? <><FiCheck aria-hidden="true" /> Done</>
+                      : <><FiLayout aria-hidden="true" /> Customize</>}
+                  </button>
                 </div>
               </section>
 
-              <div className={styles.dashGrid}>
-                <div className={styles.colWide}>
-                  {onlineAttachedDevices.length === 0 ? (
-                    <div className={styles.noDataState}>
-                      <p className={styles.noDataStateTitle}>No devices online</p>
-                      <p className={styles.noDataStateSub}>Offline devices are hidden. They reappear here once they reconnect.</p>
-                    </div>
-                  ) : probeCardDevices.length === 0 ? null : (
-                    <div className={styles.deviceProbeStack}>
-                      {probeCardDevices.map((device) => {
-                        const readings = latestByDevice[device.id] || [];
-                        const dOnline = isDeviceOnline(device);
-                        const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
-                        const targetKeys = Object.keys(activeTargets);
-                        return (
-                          <article key={device.id} className={styles.deviceProbeCard}>
-                            <header className={styles.deviceProbeHeader}>
-                              <div className={styles.deviceProbeHeaderInfo}>
-                                <span className={`${styles.statusDot} ${dOnline ? styles.statusOnline : styles.statusOffline}`} aria-hidden="true" />
-                                <div>
-                                  <p className={styles.deviceProbeTitle}>
-                                    <FiCpu aria-hidden="true" /> {device.label || device.device_type}
-                                  </p>
-                                  <p className={styles.deviceProbeMeta}>
-                                    {device.device_type}
-                                    {device.mac_address ? <> · {device.mac_address}</> : null}
-                                    <> · {dOnline ? 'online' : 'offline'} · last seen {relativeTime(device.last_seen_at)}</>
-                                  </p>
-                                </div>
-                              </div>
-                              <Link href={`/portal/devices/${device.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
-                                Open device <FiArrowRight aria-hidden="true" />
-                              </Link>
-                            </header>
+              <DashboardLayout
+                layout={dashboardLayout.layout}
+                editing={isEditingLayout}
+                onMove={dashboardLayout.movePanel}
+                onNudge={dashboardLayout.nudgePanel}
+                onHide={dashboardLayout.hidePanel}
+                onShow={dashboardLayout.showPanel}
+                extraHidden={dashboardLayout.showBanner ? [] : [{
+                  id: 'banner',
+                  title: 'Photo banner',
+                  icon: FiImage,
+                  onShow: () => dashboardLayout.setShowBanner(true),
+                }]}
+                panels={{
+                  probes: {
+                    title: 'Sensors',
+                    icon: MdOutlineSensors,
+                    node:
+                      onlineAttachedDevices.length === 0 ? (
+                        <div className={styles.noDataState}>
+                          <p className={styles.noDataStateTitle}>No devices online</p>
+                          <p className={styles.noDataStateSub}>Offline devices are hidden. They reappear here once they reconnect.</p>
+                        </div>
+                      ) : probeCardDevices.length === 0 ? null : (
+                        <div className={styles.deviceProbeStack}>
+                          {probeCardDevices.map((device) => {
+                            const readings = latestByDevice[device.id] || [];
+                            const dOnline = isDeviceOnline(device);
+                            const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
+                            const targetKeys = Object.keys(activeTargets);
+                            return (
+                              <article key={device.id} className={styles.deviceProbeCard}>
+                                <header className={styles.deviceProbeHeader}>
+                                  <div className={styles.deviceProbeHeaderInfo}>
+                                    <span className={`${styles.statusDot} ${dOnline ? styles.statusOnline : styles.statusOffline}`} aria-hidden="true" />
+                                    <div>
+                                      <p className={styles.deviceProbeTitle}>
+                                        <FiCpu aria-hidden="true" /> {device.label || device.device_type}
+                                      </p>
+                                      <p className={styles.deviceProbeMeta}>
+                                        {device.device_type}
+                                        {device.mac_address ? <> · {device.mac_address}</> : null}
+                                        <> · {dOnline ? 'online' : 'offline'} · last seen {relativeTime(device.last_seen_at)}</>
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <Link href={`/portal/devices/${device.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
+                                    Open device <FiArrowRight aria-hidden="true" />
+                                  </Link>
+                                </header>
 
-                            {readings.length === 0 ? (
-                              isCameraDevice ? null : <p className={styles.message}>No probe readings yet.</p>
-                            ) : (
-                              <div className={styles.probeStack}>
-                                {[...readings]
-                                  .filter((reading) => isOnline(reading?.timestamp))
-                                  .sort(compareProbeReadings)
-                                  .map((reading, idx) => {
-                                  const m = extractNumericMeasurements(reading?.measurements);
-                                  const measuredKeys = Object.keys(m).sort(compareMetricKeys);
-                                  const measuredKeysLower = measuredKeys.map((k) => normalizeMetricKey(k));
-                                  const sortedTargetKeys = [...targetKeys].sort(compareMetricKeys);
-                                  const orderedKeys = [
-                                    ...sortedTargetKeys
-                                      .filter((k) => measuredKeysLower.includes(normalizeMetricKey(k)))
-                                      .map((k) => measuredKeys[measuredKeysLower.indexOf(normalizeMetricKey(k))]),
-                                    ...measuredKeys.filter((k) => !sortedTargetKeys.some((t) => normalizeMetricKey(t) === normalizeMetricKey(k))),
-                                  ];
-                                  const probeName = reading?.probe || reading?.sensorType || `Probe ${idx + 1}`;
-                                  const probeKey = `${device.id}:${reading?.probe ?? reading?.sensorType ?? '__legacy'}`;
-                                  return (
-                                    <section key={probeKey} className={styles.probeBlock}>
-                                      <div className={styles.probeBlockHeader}>
-                                        <span className={styles.probeBlockTitle}>
-                                          <MdOutlineSensors aria-hidden="true" /> {probeName}
-                                        </span>
-                                        {reading?.timestamp ? (
-                                          <span className={styles.probeBlockTime}>
-                                            {relativeTime(reading.timestamp)}
-                                          </span>
-                                        ) : null}
-                                      </div>
-                                      {orderedKeys.length === 0 ? (
-                                        <p className={styles.message}>No numeric readings.</p>
-                                      ) : (
-                                        <div className={`${styles.biosystemMetricsRow} ${styles.biosystemMetricsRowCompact}`}>
-                                          {orderedKeys.map((metric) => (
-                                            <MetricCard
-                                              key={metric}
-                                              icon={getMetricIcon(metric)}
-                                              metricKey={metric}
-                                              label={toMetricLabel(metric)}
-                                              value={m[metric]}
-                                              unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}
-                                              unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
-                                              target={activeTargets?.[metric.toLowerCase()]}
-                                              format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
-                                              variant="compact"
-                                            />
-                                          ))}
-                                        </div>
-                                      )}
-                                    </section>
-                                  );
-                                })}
-                              </div>
-                            )}
+                                {readings.length === 0 ? (
+                                  isCameraDevice ? null : <p className={styles.message}>No probe readings yet.</p>
+                                ) : (
+                                  <div className={styles.probeStack}>
+                                    {[...readings]
+                                      .filter((reading) => isOnline(reading?.timestamp))
+                                      .sort(compareProbeReadings)
+                                      .map((reading, idx) => {
+                                      const m = extractNumericMeasurements(reading?.measurements);
+                                      const measuredKeys = Object.keys(m).sort(compareMetricKeys);
+                                      const measuredKeysLower = measuredKeys.map((k) => normalizeMetricKey(k));
+                                      const sortedTargetKeys = [...targetKeys].sort(compareMetricKeys);
+                                      const orderedKeys = [
+                                        ...sortedTargetKeys
+                                          .filter((k) => measuredKeysLower.includes(normalizeMetricKey(k)))
+                                          .map((k) => measuredKeys[measuredKeysLower.indexOf(normalizeMetricKey(k))]),
+                                        ...measuredKeys.filter((k) => !sortedTargetKeys.some((t) => normalizeMetricKey(t) === normalizeMetricKey(k))),
+                                      ];
+                                      const probeName = reading?.probe || reading?.sensorType || `Probe ${idx + 1}`;
+                                      const probeKey = `${device.id}:${reading?.probe ?? reading?.sensorType ?? '__legacy'}`;
+                                      return (
+                                        <section key={probeKey} className={styles.probeBlock}>
+                                          <div className={styles.probeBlockHeader}>
+                                            <span className={styles.probeBlockTitle}>
+                                              <MdOutlineSensors aria-hidden="true" /> {probeName}
+                                            </span>
+                                            {reading?.timestamp ? (
+                                              <span className={styles.probeBlockTime}>
+                                                {relativeTime(reading.timestamp)}
+                                              </span>
+                                            ) : null}
+                                          </div>
+                                          {orderedKeys.length === 0 ? (
+                                            <p className={styles.message}>No numeric readings.</p>
+                                          ) : (
+                                            <div className={`${styles.biosystemMetricsRow} ${styles.biosystemMetricsRowCompact}`}>
+                                              {orderedKeys.map((metric) => (
+                                                <MetricCard
+                                                  key={metric}
+                                                  icon={getMetricIcon(metric)}
+                                                  metricKey={metric}
+                                                  label={toMetricLabel(metric)}
+                                                  value={m[metric]}
+                                                  unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}
+                                                  unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
+                                                  target={activeTargets?.[metric.toLowerCase()]}
+                                                  format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
+                                                  variant="compact"
+                                                />
+                                              ))}
+                                            </div>
+                                          )}
+                                        </section>
+                                      );
+                                    })}
+                                  </div>
+                                )}
 
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <RgbControlsPanel
-                    devices={activeAttachedDevices}
-                    authedFetch={authedFetch}
-                    coreApiBaseUrl={coreApiBaseUrl}
-                  />
-                </div>
-
-                <div className={styles.colSide}>
-                  <section className={styles.activityCard} aria-label="Biosystem camera">
-                    <header className={styles.alertsHead}>
-                      <p className={styles.panelTitle}><FiCamera aria-hidden="true" /> Camera</p>
-                    </header>
-
-                    <div className={`${styles.snapshotCamera} ${cameraState.online ? '' : styles.snapshotCameraOffline}`}>
-                      <span className={styles.snapshotCameraIcon}>
-                        {cameraState.online ? <FiCamera aria-hidden="true" /> : <FiCameraOff aria-hidden="true" />}
-                      </span>
-                      <div className={styles.snapshotCameraBody}>
-                        <span className={styles.snapshotCameraLabel}>{cameraState.label}</span>
-                        <span className={styles.snapshotCameraDetail}>{cameraState.detail}</span>
-                      </div>
-                    </div>
-                  </section>
-
-                  {shouldShowStreamPanel ? (
-                    <VideoStreamCard
-                      deviceId={activeCameraDevice?.id ?? null}
-                      terrarium={{
-                        label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
-                        species: activeBiosystem?.species || '',
-                      }}
-                      authedFetch={authedFetch}
-                      coreApiBaseUrl={coreApiBaseUrl}
-                      previewMode={forceCameraPreviewMode}
-                    />
-                  ) : null}
-
-                  <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
-                </div>
-              </div>
+                              </article>
+                            );
+                          })}
+                        </div>
+                      )
+                    ,
+                  },
+                  camera: {
+                    title: 'Camera',
+                    icon: FiCamera,
+                    node: (
+                      shouldShowStreamPanel ? (
+                        <VideoStreamCard
+                          deviceId={activeCameraDevice?.id ?? null}
+                          terrarium={{
+                            label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
+                            species: activeBiosystem?.species || '',
+                          }}
+                          authedFetch={authedFetch}
+                          coreApiBaseUrl={coreApiBaseUrl}
+                          previewMode={forceCameraPreviewMode}
+                        />
+                      ) : (
+                        // Same footprint as the live stream card: a dark "screen off" frame.
+                        <section className={styles.videoCard} aria-label="Biosystem camera">
+                          <div className={`${styles.videoFrame} ${styles.videoFrameOff}`}>
+                            <div className={styles.cameraOffState} role="status">
+                              <FiCameraOff aria-hidden="true" />
+                              <p className={styles.cameraOffTitle}>{cameraState.label}</p>
+                              <p className={styles.cameraOffSub}>{cameraState.detail}</p>
+                            </div>
+                          </div>
+                          <footer className={styles.videoFoot}>
+                            <div>
+                              <p className={styles.videoTitle}>{activeBiosystem?.label || activeBiosystem?.name || 'Biosystem'}</p>
+                              <p className={styles.videoSub}>{activeBiosystem?.species || ''}</p>
+                            </div>
+                          </footer>
+                        </section>
+                      )
+                    ),
+                  },
+                  lighting: {
+                    title: 'Lighting',
+                    icon: FiSun,
+                    node: (
+                      <RgbControlsPanel
+                        devices={activeAttachedDevices}
+                        authedFetch={authedFetch}
+                        coreApiBaseUrl={coreApiBaseUrl}
+                      />
+                    ),
+                  },
+                  careLog: {
+                    title: 'Care log',
+                    icon: FiClipboard,
+                    node: (
+                      <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
+                    ),
+                  },
+                }}
+              />
             </>
           ) : null}
         </>
