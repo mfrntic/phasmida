@@ -216,3 +216,39 @@ test('manual compile endpoint compiles selected date and stores plan', async () 
   assert.equal(compiled.json().effectiveDate, targetDate)
   assert.equal(compiled.json().compiledPlan.mode, 'fixed')
 })
+
+test('admin scenes list includes compiled preview points of the latest version', async () => {
+  await createVerifiedUser('scenes-preview-admin@example.com', 'admin')
+  const adminToken = await loginAs('scenes-preview-admin@example.com')
+
+  const createScene = await app.inject({
+    method: 'POST',
+    url: '/scenes',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { name: 'Preview Scene', timezone: 'UTC', scope: 'global' }
+  })
+  assert.equal(createScene.statusCode, 201)
+  const sceneId = createScene.json().id
+
+  const addVersion = await app.inject({
+    method: 'POST',
+    url: `/scenes/${sceneId}/versions`,
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { yamlSource: SCENE_YAML }
+  })
+  assert.equal(addVersion.statusCode, 201)
+
+  const list = await app.inject({
+    method: 'GET',
+    url: '/admin/scenes?q=Preview%20Scene',
+    headers: { authorization: `Bearer ${adminToken}` }
+  })
+  assert.equal(list.statusCode, 200)
+  const scene = list.json().data.find((item) => item.id === sceneId)
+  assert.ok(scene)
+  assert.equal(scene.previewVersion, 1)
+  assert.deepEqual(scene.preview, [
+    { minute: 420, color: '#112233', brightness: 42 },
+    { minute: 1260, color: '#000000', brightness: 0 }
+  ])
+})

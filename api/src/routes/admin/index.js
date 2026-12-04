@@ -11,6 +11,7 @@ const { buildAuthService } = require('../../services/auth-service')
 const { buildEmailVerificationService } = require('../../services/email-verification-service')
 const { buildApiKeyService } = require('../../services/api-key-service')
 const { PLAN_IDS, normalizePlanId } = require('../../services/plan-catalog')
+const { compileFixedScene } = require('../../services/scenes/compiler')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
@@ -263,7 +264,20 @@ async function adminRoutes (fastify) {
                   activeVersion: { type: 'integer', nullable: true },
                   ownerId: { type: 'string', nullable: true },
                   createdAt: { type: 'string', format: 'date-time' },
-                  updatedAt: { type: 'string', format: 'date-time' }
+                  updatedAt: { type: 'string', format: 'date-time' },
+                  previewVersion: { type: 'integer', nullable: true },
+                  preview: {
+                    type: 'array',
+                    description: 'Compiled schedule points (active version, else latest) for list previews.',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        minute: { type: 'integer' },
+                        color: { type: 'string' },
+                        brightness: { type: 'integer', description: '0..100' }
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -300,11 +314,60 @@ async function adminRoutes (fastify) {
       .limit(500)
       .toArray()
 
+    const previews = await loadScenePreviews(docs)
+
     return {
-      data: docs.map(serializeScene),
+      data: docs.map((doc) => ({ ...serializeScene(doc), ...previews.get(String(doc._id)) })),
       total: docs.length
     }
   })
+
+  // Compiles the active (else latest) version of each scene into lightweight
+  // schedule points so the admin list can render previews without extra requests.
+  async function loadScenePreviews (sceneDocs) {
+    const result = new Map()
+    if (sceneDocs.length === 0) return result
+
+    const versions = await fastify.mongo.db.collection('scene_versions')
+      .find(
+        { sceneId: { $in: sceneDocs.map((doc) => doc._id) } },
+        { projection: { sceneId: 1, version: 1, yamlSource: 1 } }
+      )
+      .toArray()
+
+    const bySceneId = new Map()
+    for (const v of versions) {
+      const key = String(v.sceneId)
+      if (!bySceneId.has(key)) bySceneId.set(key, [])
+      bySceneId.get(key).push(v)
+    }
+
+    const today = new Date().toISOString().slice(0, 10)
+    for (const doc of sceneDocs) {
+      const key = String(doc._id)
+      const list = bySceneId.get(key) || []
+      const chosen = list.find((v) => v.version === doc.activeVersion) ||
+        list.reduce((best, v) => (!best || v.version > best.version ? v : best), null)
+      if (!chosen?.yamlSource) {
+        result.set(key, { previewVersion: null, preview: [] })
+        continue
+      }
+      try {
+        const plan = compileFixedScene({ yamlSource: chosen.yamlSource, sceneId: doc._id, sceneVersion: chosen.version, effectiveDate: today })
+        result.set(key, {
+          previewVersion: chosen.version,
+          preview: plan.resolvedEvents.map((event) => ({
+            minute: event.resolvedMinute,
+            color: event.set.color,
+            brightness: Math.round((event.set.brightness * 100) / 255)
+          }))
+        })
+      } catch {
+        result.set(key, { previewVersion: chosen.version, preview: [] })
+      }
+    }
+    return result
+  }
 
   // GET /admin/devices/:id — single device
   fastify.get('/devices/:id', {

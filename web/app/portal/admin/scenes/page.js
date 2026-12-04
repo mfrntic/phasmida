@@ -9,7 +9,7 @@ import Spinner from '../../components/Spinner';
 import PortalModalShell from '../../components/PortalModalShell';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import ScenesToolbar from './_components/ScenesToolbar';
-import ScenesTable from './_components/ScenesTable';
+import ScenesGrid from './_components/ScenesGrid';
 import styles from '../../portal.module.css';
 
 const scopeFilters = [
@@ -227,7 +227,7 @@ export default function PortalAdminScenesPage() {
       {listNotice ? <p className={styles.message}>{listNotice}</p> : null}
       {notice ? <p className={styles.sceneNotice}>{notice}</p> : null}
 
-      <ScenesTable scenes={scenes} isLoading={isLoading} onDelete={handleOpenDeleteModal} />
+      <ScenesGrid scenes={scenes} isLoading={isLoading} onDelete={handleOpenDeleteModal} />
 
       <PortalModalShell
         isOpen={isCreateModalOpen}
