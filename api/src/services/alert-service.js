@@ -6,6 +6,13 @@ const { ObjectId } = require('mongodb')
 // Alert notifications by email are disabled for every account.
 const ALERT_EMAILS_ENABLED = false
 
+// A probe that reconnects and drops again within this window reuses its
+// existing disconnect alert instead of creating a new one.
+const PROBE_FLAP_WINDOW_MS = 24 * 60 * 60 * 1000
+// Dismissing a probe-disconnected alert silences that probe for this long,
+// so a known-broken sensor stops nagging.
+const PROBE_MUTE_MS = 7 * 24 * 60 * 60 * 1000
+
 function normalizeMetric (metric) {
   if (typeof metric !== 'string') return null
   const normalized = metric.trim().toLowerCase()
@@ -348,6 +355,16 @@ class AlertService {
   async createDeviceEventAlert (deviceId, userId, event) {
     try {
       const now = new Date()
+
+      // A probe that is unplugged or broken can flap between connected and
+      // disconnected many times an hour. Treat it as one ongoing problem:
+      // "connected" is a recovery (resolves the open disconnect alert, no new
+      // alert) and repeated "disconnected" updates a single alert per probe.
+      if (event?.type === 'probe-connected' || event?.type === 'probe-disconnected') {
+        await this._handleProbePresenceEvent(deviceId, userId, event, now)
+        return
+      }
+
       const alert = {
         userId,
         deviceId,
@@ -369,6 +386,70 @@ class AlertService {
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: createDeviceEventAlert failed')
     }
+  }
+
+  /** Called when the user dismisses a probe-disconnected alert. */
+  async muteProbeAlerts (alert) {
+    if (alert?.type !== 'probe-disconnected' || !alert.deviceId) return
+    await this.db.collection('probe_alert_mutes').updateOne(
+      { deviceId: alert.deviceId, detail: alert.detail || '' },
+      { $set: { until: new Date(Date.now() + PROBE_MUTE_MS), userId: alert.userId || null } },
+      { upsert: true }
+    )
+  }
+
+  async _handleProbePresenceEvent (deviceId, userId, event, now) {
+    const probe = typeof event?.details?.probe === 'string' ? event.details.probe : null
+    const detail = event.details ? JSON.stringify(event.details) : ''
+    const sameProbe = { deviceId, type: 'probe-disconnected', detail }
+
+    if (event.type === 'probe-connected') {
+      await this._alerts().updateMany(
+        { ...sameProbe, resolvedAt: null },
+        { $set: { resolvedAt: now } }
+      )
+      return
+    }
+
+    const muted = await this.db.collection('probe_alert_mutes').findOne({
+      deviceId, detail, until: { $gt: now }
+    })
+    if (muted) return
+
+    // Reuse the alert for this probe if it was active recently (flapping), so
+    // a broken sensor shows up once with a count instead of a new alert each time.
+    const flapWindowStart = new Date(now.getTime() - PROBE_FLAP_WINDOW_MS)
+    const reopened = await this._alerts().findOneAndUpdate(
+      { ...sameProbe, at: { $gte: flapWindowStart } },
+      {
+        $set: { at: now, resolvedAt: null, title: event.message || 'Sensor probe disconnected' },
+        $inc: { occurrences: 1 }
+      },
+      // Explicit metadata mode: alert docs have their own `value` field, so the
+      // bare-document return shape would be ambiguous.
+      { sort: { at: -1 }, returnDocument: 'after', includeResultMetadata: true }
+    )
+    if (reopened?.value) return
+
+    await this._alerts().insertOne({
+      userId,
+      deviceId,
+      ruleId: null,
+      source: 'device',
+      severity: event.severity || 'warning',
+      type: 'probe-disconnected',
+      title: event.message || 'Sensor probe disconnected',
+      detail,
+      probe,
+      metric: null,
+      value: null,
+      occurrences: 1,
+      at: now,
+      resolvedAt: null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false
+    })
   }
 
   // ── Device offline / online ─────────────────────────────────────────────────

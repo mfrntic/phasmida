@@ -73,20 +73,22 @@ export function groupAlerts(alerts) {
 export function describeAlertGroup(group) {
   const { latest, items, isToggle, stem } = group;
   const detail = formatDetail(latest.detail);
+  // One stored alert can stand for many events (a flapping probe), see `occurrences`.
+  const count = items.reduce((sum, a) => sum + (Number.isInteger(a?.occurrences) && a.occurrences > 0 ? a.occurrences : 1), 0);
 
   if (isToggle) {
     const state = (String(latest.title).match(TOGGLE_WORD)?.[0] || '').toLowerCase();
     const subject = detail ? `${stem} (${detail.replace(/^[^:]+:\s*/, '')})` : stem;
-    const summary = items.length > 1
-      ? `Now ${state} · ${items.length} changes since ${relativeTime(group.oldestAt)}`
+    const summary = count > 1
+      ? `Now ${state} · ${count} changes since ${relativeTime(group.oldestAt)}`
       : `Now ${state}`;
     return { title: subject, detail: summary };
   }
 
-  if (items.length > 1) {
+  if (count > 1) {
     return {
       title: latest.title,
-      detail: `${detail ? `Latest: ${detail} · ` : ''}${items.length} times since ${relativeTime(group.oldestAt)}`,
+      detail: `${detail ? `Latest: ${detail} · ` : ''}${count} times since ${relativeTime(group.oldestAt)}`,
     };
   }
 

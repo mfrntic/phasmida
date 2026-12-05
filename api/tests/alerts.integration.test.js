@@ -744,6 +744,49 @@ describe('Email tier gating', () => {
     assert.equal(alert.emailSent, false, 'alert emails are disabled')
     assert.equal(sent.length, 0)
   })
+
+  test('a flapping probe produces one disconnect alert with a count, no connect alerts', async () => {
+    const deviceId = new ObjectId()
+    const userId = new ObjectId()
+    const svc = new AlertService(db, noopLog, { SMTP_HOST: '', EMAIL_FROM: '' })
+    const down = { type: 'probe-disconnected', severity: 'info', message: 'Sensor probe disconnected', details: { probe: 'SOIL' } }
+    const up = { type: 'probe-connected', severity: 'info', message: 'Sensor probe connected', details: { probe: 'SOIL' } }
+
+    for (let i = 0; i < 5; i++) {
+      await svc.createDeviceEventAlert(deviceId, userId, down)
+      await svc.createDeviceEventAlert(deviceId, userId, up)
+    }
+    await svc.createDeviceEventAlert(deviceId, userId, down)
+
+    const all = await db.collection('alerts').find({ deviceId }).toArray()
+    assert.equal(all.length, 1, 'one alert for the probe')
+    assert.equal(all[0].type, 'probe-disconnected')
+    assert.equal(all[0].occurrences, 6)
+    assert.equal(all[0].resolvedAt, null, 'last event was a disconnect, so it is open')
+
+    await svc.createDeviceEventAlert(deviceId, userId, up)
+    const afterUp = await db.collection('alerts').findOne({ deviceId })
+    assert.ok(afterUp.resolvedAt, 'reconnect resolves it')
+  })
+
+  test('dismissing a probe alert mutes that probe', async () => {
+    const deviceId = new ObjectId()
+    const userId = new ObjectId()
+    const svc = new AlertService(db, noopLog, { SMTP_HOST: '', EMAIL_FROM: '' })
+    const down = { type: 'probe-disconnected', severity: 'info', message: 'Sensor probe disconnected', details: { probe: 'SOIL' } }
+
+    await svc.createDeviceEventAlert(deviceId, userId, down)
+    const alert = await db.collection('alerts').findOne({ deviceId })
+    await db.collection('alerts').deleteOne({ _id: alert._id })
+    await svc.muteProbeAlerts(alert)
+
+    await svc.createDeviceEventAlert(deviceId, userId, down)
+    assert.equal(await db.collection('alerts').countDocuments({ deviceId }), 0)
+
+    // Another probe on the same device still alerts.
+    await svc.createDeviceEventAlert(deviceId, userId, { ...down, details: { probe: 'ENV PRO' } })
+    assert.equal(await db.collection('alerts').countDocuments({ deviceId }), 1)
+  })
 })
 
 describe('HTTP telemetry alert parity', () => {

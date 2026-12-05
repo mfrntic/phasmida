@@ -268,6 +268,31 @@ async function ensureCollections (db, log) {
   await ensureCollection(db, log, 'alerts')
   await db.collection('alerts').createIndex({ userId: 1, at: -1 })
   await db.collection('alerts').createIndex({ deviceId: 1, ruleId: 1, resolvedAt: 1 })
+  await db.collection('alerts').createIndex({ deviceId: 1, type: 1, detail: 1, at: -1 })
+  await ensureCollection(db, log, 'probe_alert_mutes')
+  await db.collection('probe_alert_mutes').createIndex({ deviceId: 1, detail: 1 }, { unique: true })
+  await db.collection('probe_alert_mutes').createIndex({ until: 1 }, { expireAfterSeconds: 0 })
+
+  // Probe connect/disconnect events used to create one alert each, so a
+  // flapping sensor left hundreds behind. "Connected" is not an alert at all;
+  // collapse open "disconnected" alerts to the newest one per device + probe.
+  const probeConnectedCleanup = await db.collection('alerts').deleteMany({ type: 'probe-connected' })
+  if (probeConnectedCleanup.deletedCount > 0) {
+    log.info({ deletedCount: probeConnectedCleanup.deletedCount }, 'Removed probe-connected alerts')
+  }
+  const disconnectGroups = await db.collection('alerts').aggregate([
+    { $match: { type: 'probe-disconnected' } },
+    { $sort: { at: -1 } },
+    { $group: { _id: { deviceId: '$deviceId', detail: '$detail' }, keep: { $first: '$_id' }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
+    { $match: { count: { $gt: 1 } } }
+  ]).toArray()
+  for (const group of disconnectGroups) {
+    await db.collection('alerts').updateOne({ _id: group.keep }, { $set: { occurrences: group.count } })
+    await db.collection('alerts').deleteMany({ _id: { $in: group.ids.filter((id) => !id.equals(group.keep)) } })
+  }
+  if (disconnectGroups.length > 0) {
+    log.info({ groups: disconnectGroups.length }, 'Collapsed duplicate probe-disconnected alerts')
+  }
 
   await ensureCollection(db, log, 'care_log')
   await db.collection('care_log').createIndex({ biosystem_id: 1, occurred_at: -1 })

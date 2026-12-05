@@ -439,6 +439,10 @@ async function alertRoutes (fastify) {
     if (!alert) return sendError(reply, 404, 'ALERT_NOT_FOUND', 'Alert not found')
 
     await alertsCol().deleteOne({ _id: alert._id })
+    // Dismissing a flapping/broken probe's alert silences that probe for a while.
+    if (alert.type === 'probe-disconnected' && fastify.alertService) {
+      await fastify.alertService.muteProbeAlerts(alert)
+    }
     
     // Notify portal clients via WebSocket
     const userId = request.authUser._id.toString()

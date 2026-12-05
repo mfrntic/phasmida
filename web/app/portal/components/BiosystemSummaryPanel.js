@@ -238,12 +238,13 @@ export default function BiosystemSummaryPanel({
       const groupKey = isThreshold
         ? `metric:${normalizeMetricKey(alert.metric)}:${alert.deviceId}`
         : `event:${alert?.title}:${alert?.detail}:${alert?.deviceId}`;
+      const times = Number.isInteger(alert?.occurrences) && alert.occurrences > 0 ? alert.occurrences : 1;
       const existing = groups.get(groupKey);
       if (existing) {
-        existing.count += 1;
+        existing.count += times;
         return;
       }
-      groups.set(groupKey, { key: groupKey, latest: alert, count: 1, isThreshold });
+      groups.set(groupKey, { key: groupKey, latest: alert, count: times, isThreshold });
     });
     // Alerts come newest first, so each group's first alert is its latest.
     return [...groups.values()];
