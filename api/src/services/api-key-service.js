@@ -2,7 +2,7 @@
 
 const crypto = require('node:crypto')
 const { ObjectId } = require('mongodb')
-const { getMaxApiKeys, normalizePlanId } = require('./plan-catalog')
+const { getMaxApiKeys } = require('./plan-catalog')
 
 const API_KEY_BYTES = 32 // 32 bytes → 64 hex chars (matches existing admin device flow)
 
@@ -138,9 +138,9 @@ function buildApiKeyService (fastify) {
       bypassQuota = false
     } = opts
 
-    // Quota check (only when key is owned by a user)
+    // Fair-use limit check (only when key is owned by a user)
     if (ownerUserId && !bypassQuota) {
-      // Always re-fetch the owner's user doc so override / plan changes are honored.
+      // Always re-fetch the owner's user doc so a per-user override is honored.
       const ownerDoc = String(ownerUserId) === String(user?._id)
         ? user
         : await users().findOne({ _id: new ObjectId(ownerUserId) })
@@ -152,13 +152,9 @@ function buildApiKeyService (fastify) {
       const limit = getMaxApiKeys(ownerDoc)
       const current = await countActiveForUser(ownerUserId)
       if (current >= limit) {
-        const err = new Error('Plan quota exceeded')
-        err.code = 'PLAN_QUOTA_EXCEEDED'
-        err.details = {
-          plan: normalizePlanId(ownerDoc.subscriptionTier),
-          current,
-          limit
-        }
+        const err = new Error('API key limit reached')
+        err.code = 'API_KEY_LIMIT_REACHED'
+        err.details = { current, limit }
         throw err
       }
     }

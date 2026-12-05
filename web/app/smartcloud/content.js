@@ -46,44 +46,25 @@ export const alertItems = [
   { ok: true, label: 'Device online', sub: 'Last heartbeat 38 s ago' },
 ];
 
+// Phasmida Smart Cloud is free. Limits are fair-use guards against abuse,
+// kept in sync with api/src/services/plan-catalog.js.
 export const plans = [
   {
-    name: 'Free',
+    name: 'Smart Cloud',
     price: '0 €',
-    per: '/ month, always',
-    features: ['1 paired device', '7-day sensor history', 'Email alerts', 'Web dashboard', '1 API key for integrations'],
-    cta: { label: 'See base limits', href: '/register', variant: 'ghostDark' },
-  },
-  {
-    name: 'Hobby Keeper',
-    price: '0 €',
-    per: '/ month for Early Testers',
-    badge: 'FREE FOR EARLY TESTERS',
+    per: 'free, no subscription',
+    badge: 'FREE FOR EVERYONE',
     featured: true,
     features: [
-      'Up to 5 devices',
-      '30-day sensor history',
-      'Live camera stream',
-      'Email alerts',
-      'Automatic for everyone who registers now',
-      'Up to 3 API keys for integrations',
-    ],
-    cta: { label: 'Create account and claim Hobby', href: '/register', variant: 'primary' },
-    note: 'Early Tester accounts keep Hobby free forever.',
-  },
-  {
-    name: 'Pro Keeper',
-    price: '11,90 €',
-    per: '/ month',
-    features: [
       'Up to 20 devices',
-      '120-day sensor history',
+      'Sensor history and charts',
       'Live camera stream',
       'Email alerts',
-      'For serious breeders and collections',
-      '10 API keys for integrations included (additional keys on request)',
+      'Web dashboard and care log',
+      'Up to 20 API keys for integrations',
     ],
-    cta: { label: 'Join the waitlist', href: '/waitlist?interest=topic:pro-keeper&label=Pro%20Keeper&source=smartcloud-plan', variant: 'ghostDark' },
+    cta: { label: 'Create free account', href: '/register', variant: 'primary' },
+    note: 'No card, no trial, no paid tier. Limits are fair use only; ask us if you need more.',
   },
 ];
 

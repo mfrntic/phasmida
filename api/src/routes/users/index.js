@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs')
 const { selfUserView } = require('../../schemas/user')
 const { sendError } = require('../../utils/http-errors')
 const { buildApiKeyService } = require('../../services/api-key-service')
-const { getMaxApiKeys, normalizePlanId } = require('../../services/plan-catalog')
+const { getMaxApiKeys } = require('../../services/plan-catalog')
 const {
   deleteBlobIfExists,
   getBlobUrl,
@@ -444,7 +444,6 @@ async function userRoutes (fastify) {
         200: {
           type: 'object',
           properties: {
-            plan: { type: 'string' },
             limit: { type: 'integer' },
             active_count: { type: 'integer' },
             items: { type: 'array', items: apiKeyView }
@@ -457,7 +456,6 @@ async function userRoutes (fastify) {
     const items = await apiKeyService.listForUser(user._id)
     const active_count = items.filter((k) => k.status === 'active').length
     return {
-      plan: normalizePlanId(user.subscriptionTier),
       limit: getMaxApiKeys(user),
       active_count,
       items
@@ -503,11 +501,11 @@ async function userRoutes (fastify) {
       reply.code(201)
       return { api_key: plain_api_key, key: apiKeyService.toUserView(doc) }
     } catch (err) {
-      if (err.code === 'PLAN_QUOTA_EXCEEDED') {
+      if (err.code === 'API_KEY_LIMIT_REACHED') {
         return reply.code(403).send({
           error: {
-            code: 'PLAN_QUOTA_EXCEEDED',
-            message: 'API key quota for current plan reached',
+            code: 'API_KEY_LIMIT_REACHED',
+            message: 'API key limit reached. Revoke an unused key or contact support for a higher limit.',
             details: err.details
           }
         })

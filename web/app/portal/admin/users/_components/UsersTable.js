@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCreditCard, FiEdit2, FiKey, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
+import { FiEdit2, FiKey, FiSliders, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
-import { PLAN_LABELS } from '../../../components/plans';
 
 export default function UsersTable({
   users,
@@ -14,7 +13,7 @@ export default function UsersTable({
   onStatusToggle,
   onResendVerification,
   onEditUser,
-  onChangePlan,
+  onChangeLimit,
   onViewApiKeys,
   onDeleteUser,
 }) {
@@ -105,7 +104,7 @@ export default function UsersTable({
             <th>Email</th>
             <th>Role</th>
             <th>Status</th>
-            <th>Plan</th>
+            <th>API key limit</th>
             <th>Verified</th>
             <th>Created</th>
             <th className={styles.tableActionsHeader}>Actions</th>
@@ -135,9 +134,9 @@ export default function UsersTable({
                   </span>
                 </td>
                 <td>
-                  {PLAN_LABELS[user.plan] || 'Free'}
+                  {user.api_keys_limit ?? '—'}
                   {Number.isInteger(user.api_keys_quota_override) ? (
-                    <span style={{ opacity: 0.65 }}> · {user.api_keys_quota_override} keys (override)</span>
+                    <span style={{ opacity: 0.65 }}> (custom)</span>
                   ) : null}
                 </td>
                 <td>{user.email_verified ? 'Yes' : 'No'}</td>
@@ -185,11 +184,11 @@ export default function UsersTable({
             disabled={menuIsBusy}
             onClick={() => {
               setOpenMenuId(null);
-              onChangePlan(menuUser);
+              onChangeLimit(menuUser);
             }}
           >
-            <FiCreditCard className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Change plan
+            <FiSliders className={styles.actionMenuItemIcon} aria-hidden="true" />
+            API key limit
           </button>
 
           <button

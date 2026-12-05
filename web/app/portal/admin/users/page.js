@@ -11,8 +11,7 @@ import Spinner from '../../components/Spinner';
 import UsersToolbar from './_components/UsersToolbar';
 import UsersTable from './_components/UsersTable';
 import ListPagination from '../../components/ListPagination';
-import ChangePlanModal from './_components/ChangePlanModal';
-import { PLAN_LABELS } from '../../components/plans';
+import ApiKeyLimitModal from './_components/ApiKeyLimitModal';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -82,9 +81,9 @@ export default function PortalAdminUsersPage() {
   const [isSubmittingForm, setIsSubmittingForm] = useState(false);
   const [deleteUser, setDeleteUser] = useState(null);
   const [isDeletingUser, setIsDeletingUser] = useState(false);
-  const [planUser, setPlanUser] = useState(null);
-  const [planError, setPlanError] = useState('');
-  const [isSavingPlan, setIsSavingPlan] = useState(false);
+  const [limitUser, setLimitUser] = useState(null);
+  const [limitError, setLimitError] = useState('');
+  const [isSavingLimit, setIsSavingLimit] = useState(false);
 
   const isAdmin = auth.user?.role === 'admin';
   const coreApiBaseUrl = getCoreApiBaseUrl();
@@ -419,34 +418,36 @@ export default function PortalAdminUsersPage() {
     }
   }
 
-  const closePlanModal = useCallback(() => {
-    setPlanUser(null);
-    setPlanError('');
+  const closeLimitModal = useCallback(() => {
+    setLimitUser(null);
+    setLimitError('');
   }, []);
 
-  async function handleSavePlan(body) {
-    if (!coreApiBaseUrl || !planUser) return;
-    setIsSavingPlan(true);
-    setPlanError('');
+  async function handleSaveLimit(body) {
+    if (!coreApiBaseUrl || !limitUser) return;
+    setIsSavingLimit(true);
+    setLimitError('');
     setError('');
     setNotice('');
     try {
-      const response = await authedFetch(`${coreApiBaseUrl}/admin/users/${planUser.id}/plan`, {
+      const response = await authedFetch(`${coreApiBaseUrl}/admin/users/${limitUser.id}/limits`, {
         method: 'PATCH',
         body: JSON.stringify(body),
       });
       const payload = await parseJsonSafe(response);
       if (!response.ok) {
-        setPlanError(extractErrorMessage(payload, 'Failed to update plan'));
+        setLimitError(extractErrorMessage(payload, 'Failed to update limit'));
         return;
       }
-      setNotice(`Plan for ${planUser.email} set to ${PLAN_LABELS[payload?.plan] || payload?.plan}.`);
-      closePlanModal();
+      setNotice(body.api_keys_quota_override == null
+        ? `${limitUser.email} is back on the default API key limit (${payload?.api_keys_limit}).`
+        : `${limitUser.email} can now have ${payload?.api_keys_limit} active API keys.`);
+      closeLimitModal();
       await loadUsers();
     } catch {
-      setPlanError('Failed to update plan');
+      setLimitError('Failed to update limit');
     } finally {
-      setIsSavingPlan(false);
+      setIsSavingLimit(false);
     }
   }
 
@@ -499,7 +500,7 @@ export default function PortalAdminUsersPage() {
         onStatusToggle={handleStatusToggle}
         onResendVerification={handleResendVerification}
         onEditUser={openEditModal}
-        onChangePlan={(user) => { setPlanError(''); setPlanUser(user); }}
+        onChangeLimit={(user) => { setLimitError(''); setLimitUser(user); }}
         onViewApiKeys={(user) => router.push(`/portal/admin/api-keys?q=${encodeURIComponent(user.email)}`)}
         onDeleteUser={openDeleteModal}
       />
@@ -627,14 +628,14 @@ export default function PortalAdminUsersPage() {
         </div>
       ) : null}
 
-      {planUser ? (
-        <ChangePlanModal
-          key={planUser.id}
-          user={planUser}
-          isSaving={isSavingPlan}
-          error={planError}
-          onClose={() => { if (!isSavingPlan) closePlanModal(); }}
-          onSubmit={handleSavePlan}
+      {limitUser ? (
+        <ApiKeyLimitModal
+          key={limitUser.id}
+          user={limitUser}
+          isSaving={isSavingLimit}
+          error={limitError}
+          onClose={() => { if (!isSavingLimit) closeLimitModal(); }}
+          onSubmit={handleSaveLimit}
         />
       ) : null}
 

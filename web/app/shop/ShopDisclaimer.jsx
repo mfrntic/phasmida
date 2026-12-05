@@ -9,9 +9,9 @@ export default function ShopDisclaimer({ className = '' }) {
           <span className={styles.disclaimerBadgeDot} aria-hidden="true" />
           Early Access
         </span>
-        <h2 className={styles.disclaimerTitle}>Join early, get Hobby plan for free</h2>
+        <h2 className={styles.disclaimerTitle}>Smart Cloud is free for everyone</h2>
         <p className={styles.disclaimerLead}>
-          Register now as an early access user or tester and unlock the full cloud experience.
+          Create an account and get the full cloud experience. No subscription, no paid tier.
         </p>
       </div>
 
@@ -19,9 +19,9 @@ export default function ShopDisclaimer({ className = '' }) {
         <li className={styles.disclaimerItem}>
           <span className={styles.disclaimerIcon} aria-hidden="true">🎁</span>
           <div>
-            <strong className={styles.disclaimerItemTitle}>Free Hobby plan for all early users</strong>
+            <strong className={styles.disclaimerItemTitle}>Every cloud feature, free</strong>
             <p className={styles.disclaimerItemText}>
-              During Early Access, all testers and community members get the Hobby plan at no cost.
+              Dashboard, history, camera stream, alerts and API keys are free for every account.
               You only need to sign up and start using it.
             </p>
           </div>

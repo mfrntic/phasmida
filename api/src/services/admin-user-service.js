@@ -2,7 +2,7 @@
 
 const { ObjectId } = require('mongodb')
 const { normalizeEmail } = require('./auth-service')
-const { normalizePlanId } = require('./plan-catalog')
+const { getMaxApiKeys } = require('./plan-catalog')
 
 function escapeRegExp (value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -16,9 +16,8 @@ function toUserView (user) {
     status: user.active === false ? 'inactive' : 'active',
     email_verified: Boolean(user.email_verified),
     email_verified_at: user.email_verified_at ?? null,
-    plan: normalizePlanId(user.subscriptionTier),
     api_keys_quota_override: Number.isInteger(user.api_keys_quota_override) ? user.api_keys_quota_override : null,
-    plan_expires_at: user.plan_expires_at ?? null,
+    api_keys_limit: getMaxApiKeys(user),
     created_at: user.created_at,
     updated_at: user.updated_at
   }

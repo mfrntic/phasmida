@@ -32,13 +32,13 @@ export default function PricingSection({ plans }) {
   return (
     <section className={styles.section}>
       <div className={styles.container}>
-        <p className={styles.sectionLabel}>PLANS</p>
-        <h2 className={styles.sectionTitle}>Register now and unlock Hobby for free.</h2>
+        <p className={styles.sectionLabel}>PRICING</p>
+        <h2 className={styles.sectionTitle}>Free. All of it.</h2>
         <p className={styles.sectionBody}>
-          Everyone who registers now is treated as an Early Tester and gets the Hobby plan
-          for free, forever. No card required.
+          Smart Cloud costs nothing and has no paid tiers. You pay for hardware only,
+          or flash your own. Every account gets every feature.
         </p>
-        <div className={styles.pricingGrid}>
+        <div className={`${styles.pricingGrid} ${styles.pricingGridSingle}`}>
           {plans.map((plan) => <PricingCard key={plan.name} plan={plan} />)}
         </div>
       </div>

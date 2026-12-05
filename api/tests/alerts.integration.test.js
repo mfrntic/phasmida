@@ -711,7 +711,7 @@ describe('Email tier gating', () => {
     noopLog = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
   })
 
-  test('emailSent stays false for free-tier user even with notifyEmail rule', async () => {
+  test('email alert is sent for any user with a notifyEmail rule', async () => {
     const deviceId = new ObjectId()
     const userId = (await db.collection('users').insertOne({
       email: 'free-tier@example.com',
@@ -719,7 +719,9 @@ describe('Email tier gating', () => {
       created_at: new Date()
     })).insertedId
 
-    const svc = new AlertService(db, noopLog, { SMTP_HOST: '', EMAIL_FROM: '' })
+    const svc = new AlertService(db, noopLog, { SMTP_HOST: '', EMAIL_FROM: 'alerts@example.com' })
+    const sent = []
+    svc._transporter = { sendMail: async (message) => { sent.push(message) } }
 
     const ruleId = (await db.collection('alert_rules').insertOne({
       userId,
@@ -739,7 +741,9 @@ describe('Email tier gating', () => {
 
     const alert = await db.collection('alerts').findOne({ deviceId, ruleId })
     assert.ok(alert)
-    assert.equal(alert.emailSent, false, 'emailSent must be false for free tier')
+    assert.equal(alert.emailSent, true, 'Phasmida is free: every user gets email alerts')
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].to, 'free-tier@example.com')
   })
 })
 

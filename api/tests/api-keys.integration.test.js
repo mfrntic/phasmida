@@ -77,7 +77,7 @@ async function loginAs (email) {
 // /users/me/api-keys
 // ----------------------------------------------------------------------------
 
-test('GET /users/me/api-keys returns plan + quota for free user', async () => {
+test('GET /users/me/api-keys returns the fair-use limit', async () => {
   await createUser({ email: 'free-list@example.com', plan: 'free' })
   const token = await loginAs('free-list@example.com')
   const res = await app.inject({
@@ -87,8 +87,8 @@ test('GET /users/me/api-keys returns plan + quota for free user', async () => {
   })
   assert.equal(res.statusCode, 200)
   const body = res.json()
-  assert.equal(body.plan, 'free')
-  assert.equal(body.limit, 1)
+  assert.equal(body.plan, undefined)
+  assert.equal(body.limit, 20)
   assert.equal(body.active_count, 0)
   assert.deepEqual(body.items, [])
 })
@@ -119,8 +119,8 @@ test('POST /users/me/api-keys creates a key and returns plaintext once', async (
   assert.match(lb.items[0].api_key, /^[0-9a-f]{64}$/)
 })
 
-test('POST /users/me/api-keys enforces free quota (1)', async () => {
-  await createUser({ email: 'free-quota@example.com', plan: 'free' })
+test('POST /users/me/api-keys enforces the per-user limit', async () => {
+  await createUser({ email: 'free-quota@example.com', quotaOverride: 1 })
   const token = await loginAs('free-quota@example.com')
   const first = await app.inject({
     method: 'POST',
@@ -137,16 +137,15 @@ test('POST /users/me/api-keys enforces free quota (1)', async () => {
   })
   assert.equal(second.statusCode, 403)
   const body = second.json()
-  assert.equal(body.error.code, 'PLAN_QUOTA_EXCEEDED')
-  assert.equal(body.error.details.plan, 'free')
+  assert.equal(body.error.code, 'API_KEY_LIMIT_REACHED')
   assert.equal(body.error.details.limit, 1)
   assert.equal(body.error.details.current, 1)
 })
 
-test('POST /users/me/api-keys allows up to 3 for hobby plan', async () => {
+test('POST /users/me/api-keys allows up to 20 keys by default (fair use)', async () => {
   await createUser({ email: 'hobby-quota@example.com', plan: 'hobby' })
   const token = await loginAs('hobby-quota@example.com')
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 20; i++) {
     const res = await app.inject({
       method: 'POST',
       url: '/users/me/api-keys',
@@ -159,10 +158,10 @@ test('POST /users/me/api-keys allows up to 3 for hobby plan', async () => {
     method: 'POST',
     url: '/users/me/api-keys',
     headers: { authorization: `Bearer ${token}` },
-    payload: { label: 'k4' }
+    payload: { label: 'k21' }
   })
   assert.equal(over.statusCode, 403)
-  assert.equal(over.json().error.details.limit, 3)
+  assert.equal(over.json().error.details.limit, 20)
 })
 
 test('POST /users/me/api-keys/:id/revoke marks key revoked and frees quota', async () => {
@@ -299,7 +298,7 @@ test('User cannot revoke another user key (404)', async () => {
   assert.equal(denied.statusCode, 404)
 })
 
-test('api_keys_quota_override overrides plan limit', async () => {
+test('api_keys_quota_override overrides the default limit', async () => {
   await createUser({ email: 'override@example.com', plan: 'free', quotaOverride: 3 })
   const token = await loginAs('override@example.com')
   for (let i = 0; i < 3; i++) {
@@ -390,10 +389,10 @@ test('Admin can issue system key without owner', async () => {
 
 test('Admin issuing for user respects quota; bypass_quota overrides', async () => {
   await createUser({ email: 'admin-bp@example.com', role: 'admin' })
-  const ownerId = await createUser({ email: 'tight-free@example.com', plan: 'free' })
+  const ownerId = await createUser({ email: 'tight-free@example.com', quotaOverride: 1 })
   const adminTok = await loginAs('admin-bp@example.com')
 
-  // Fill the single free slot
+  // Fill the single allowed slot
   const ok = await app.inject({
     method: 'POST',
     url: '/admin/api-keys',
@@ -419,21 +418,21 @@ test('Admin issuing for user respects quota; bypass_quota overrides', async () =
   assert.equal(bypass.statusCode, 201)
 })
 
-test('PATCH /admin/users/:id/plan changes plan and applies new quota', async () => {
+test('PATCH /admin/users/:id/limits raises the API key limit for one user', async () => {
   await createUser({ email: 'admin-plan@example.com', role: 'admin' })
-  const targetId = await createUser({ email: 'plan-target@example.com', plan: 'free' })
+  const targetId = await createUser({ email: 'plan-target@example.com', quotaOverride: 1 })
   const adminTok = await loginAs('admin-plan@example.com')
 
-  const upgrade = await app.inject({
+  const raise = await app.inject({
     method: 'PATCH',
-    url: `/admin/users/${targetId}/plan`,
+    url: `/admin/users/${targetId}/limits`,
     headers: { authorization: `Bearer ${adminTok}` },
-    payload: { plan: 'pro' }
+    payload: { api_keys_quota_override: 4 }
   })
-  assert.equal(upgrade.statusCode, 200)
-  assert.equal(upgrade.json().plan, 'pro')
+  assert.equal(raise.statusCode, 200)
+  assert.equal(raise.json().api_keys_quota_override, 4)
+  assert.equal(raise.json().api_keys_limit, 4)
 
-  // Login as user; should be able to create more than 1 key now
   const userTok = await loginAs('plan-target@example.com')
   for (let i = 0; i < 4; i++) {
     const r = await app.inject({
@@ -444,6 +443,23 @@ test('PATCH /admin/users/:id/plan changes plan and applies new quota', async () 
     })
     assert.equal(r.statusCode, 201, `pk${i}`)
   }
+
+  const reset = await app.inject({
+    method: 'PATCH',
+    url: `/admin/users/${targetId}/limits`,
+    headers: { authorization: `Bearer ${adminTok}` },
+    payload: { api_keys_quota_override: null }
+  })
+  assert.equal(reset.statusCode, 200)
+  assert.equal(reset.json().api_keys_limit, 20)
+
+  const oldRoute = await app.inject({
+    method: 'PATCH',
+    url: `/admin/users/${targetId}/plan`,
+    headers: { authorization: `Bearer ${adminTok}` },
+    payload: { plan: 'pro' }
+  })
+  assert.equal(oldRoute.statusCode, 404)
 })
 
 test('Non-admin cannot access /admin/api-keys', async () => {

@@ -21,15 +21,3 @@ export function mapProfileToAuthUser(profile, previousUser) {
   };
 }
 
-export function getPlanMetaFromTier(tier) {
-  if (tier === 'advanced') {
-    return { key: 'advanced', label: 'Pro Keeper' };
-  }
-
-  if (tier === 'keeper') {
-    return { key: 'keeper', label: 'Hobby Keeper' };
-  }
-
-  return { key: 'free', label: 'Free' };
-}
-

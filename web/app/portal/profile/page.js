@@ -312,7 +312,7 @@ export default function PortalProfilePage() {
   return (
     <div>
       <h1 className={styles.heading}>My Profile</h1>
-      <p className={styles.subheading}>Manage your account, security and plan.</p>
+      <p className={styles.subheading}>Manage your account and security.</p>
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

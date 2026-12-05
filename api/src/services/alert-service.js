@@ -415,9 +415,10 @@ class AlertService {
 
       const user = await this.db.collection('users').findOne(
         { _id: userId },
-        { projection: { subscriptionTier: 1, email: 1 } }
+        { projection: { email: 1 } }
       )
-      if (!user || user.subscriptionTier !== 'advanced') return
+      // Email alerts are on for every account (Phasmida is free).
+      if (!user?.email) return
 
       // Email cooldown: don't send more than once per 24 hours for the same rule
       const emailCooldownMs = 24 * 60 * 60 * 1000

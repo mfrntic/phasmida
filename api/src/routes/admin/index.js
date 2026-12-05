@@ -10,7 +10,7 @@ const { buildAdminUserService, parseUserObjectId } = require('../../services/adm
 const { buildAuthService } = require('../../services/auth-service')
 const { buildEmailVerificationService } = require('../../services/email-verification-service')
 const { buildApiKeyService } = require('../../services/api-key-service')
-const { PLAN_IDS, normalizePlanId } = require('../../services/plan-catalog')
+const { getMaxApiKeys } = require('../../services/plan-catalog')
 const { compileFixedScene } = require('../../services/scenes/compiler')
 
 async function adminRoutes (fastify) {
@@ -1500,11 +1500,11 @@ async function adminRoutes (fastify) {
         key: apiKeyService.toAdminView(doc, ownerDoc)
       }
     } catch (err) {
-      if (err.code === 'PLAN_QUOTA_EXCEEDED') {
+      if (err.code === 'API_KEY_LIMIT_REACHED') {
         return reply.code(403).send({
           error: {
-            code: 'PLAN_QUOTA_EXCEEDED',
-            message: "Owner's plan quota for active API keys reached",
+            code: 'API_KEY_LIMIT_REACHED',
+            message: "Owner's API key limit reached",
             details: err.details
           }
         })
@@ -1597,11 +1597,13 @@ async function adminRoutes (fastify) {
     return { items }
   })
 
-  fastify.patch('/users/:id/plan', {
+  // Phasmida is free; the only per-user knob is the fair-use API key limit.
+  fastify.patch('/users/:id/limits', {
     preHandler: adminGuard,
     schema: {
       tags: ['Admin'],
-      summary: 'Change user subscription plan',
+      summary: "Change a user's fair-use limits",
+      description: 'Set `api_keys_quota_override` to raise or lower the active API key limit for one user; null restores the default.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -1610,11 +1612,9 @@ async function adminRoutes (fastify) {
       },
       body: {
         type: 'object',
-        required: ['plan'],
+        required: ['api_keys_quota_override'],
         additionalProperties: false,
         properties: {
-          plan: { type: 'string', enum: PLAN_IDS },
-          plan_expires_at: { type: ['string', 'null'], format: 'date-time' },
           api_keys_quota_override: { type: ['integer', 'null'], minimum: 0, maximum: 1000 }
         }
       },
@@ -1624,10 +1624,8 @@ async function adminRoutes (fastify) {
           properties: {
             id: { type: 'string' },
             email: { type: 'string' },
-            plan: { type: 'string' },
-            plan_updated_at: { type: ['string', 'null'], format: 'date-time' },
-            plan_expires_at: { type: ['string', 'null'], format: 'date-time' },
-            api_keys_quota_override: { type: ['integer', 'null'] }
+            api_keys_quota_override: { type: ['integer', 'null'] },
+            api_keys_limit: { type: 'integer' }
           }
         }
       }
@@ -1636,22 +1634,9 @@ async function adminRoutes (fastify) {
     const id = parseUserObjectId(request.params.id)
     if (!id) return sendError(reply, 400, 'INVALID_USER_ID', 'Invalid user id')
 
-    const now = new Date()
-    const set = {
-      subscriptionTier: normalizePlanId(request.body.plan),
-      plan_updated_at: now,
-      updated_at: now
-    }
-    if (Object.prototype.hasOwnProperty.call(request.body, 'plan_expires_at')) {
-      set.plan_expires_at = request.body.plan_expires_at ? new Date(request.body.plan_expires_at) : null
-    }
-    if (Object.prototype.hasOwnProperty.call(request.body, 'api_keys_quota_override')) {
-      set.api_keys_quota_override = request.body.api_keys_quota_override
-    }
-
     const result = await users().findOneAndUpdate(
       { _id: id },
-      { $set: set },
+      { $set: { api_keys_quota_override: request.body.api_keys_quota_override, updated_at: new Date() } },
       { returnDocument: 'after' }
     )
     const updated = (result && result.value) || result
@@ -1660,10 +1645,8 @@ async function adminRoutes (fastify) {
     return {
       id: String(updated._id),
       email: updated.email,
-      plan: normalizePlanId(updated.subscriptionTier),
-      plan_updated_at: updated.plan_updated_at,
-      plan_expires_at: updated.plan_expires_at ?? null,
-      api_keys_quota_override: updated.api_keys_quota_override ?? null
+      api_keys_quota_override: updated.api_keys_quota_override ?? null,
+      api_keys_limit: getMaxApiKeys(updated)
     }
   })
 }

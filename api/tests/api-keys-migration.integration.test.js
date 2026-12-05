@@ -149,8 +149,8 @@ test('Migration: existing claimed devices appear under /users/me/api-keys', asyn
   const body = res.json()
 
   // Both legacy devices belong to the same owner; one active + one revoked.
-  assert.equal(body.plan, 'hobby')
-  assert.equal(body.limit, 3)
+  // Old 'hobby' users get the same free fair-use limit as everyone.
+  assert.equal(body.limit, 20)
   // Only active count toward quota
   assert.equal(body.active_count, 1)
   assert.equal(body.items.length, 2)

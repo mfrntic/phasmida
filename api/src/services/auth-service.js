@@ -33,8 +33,6 @@ function buildAuthService (fastify) {
       phone: null,
       avatar_url: null,
       subscriptionTier: 'free',
-      plan_updated_at: now,
-      plan_expires_at: null,
       api_keys_quota_override: null,
       email_verified: emailVerified,
       email_verified_at: emailVerified ? now : null,

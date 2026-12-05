@@ -824,10 +824,11 @@
   color: #c2882a;
 }
 
-.apiKeysOverviewAction {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
+.apiKeysOverviewNote {
+  margin: 0 0 0 auto;
+  max-width: 420px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
 }
 
 .panelTitle {
@@ -6844,10 +6845,6 @@ button.linkChip {
   color: var(--portal-text-dim);
 }
 
-.profileHeaderChipPlan {
-  background: color-mix(in oklab, var(--portal-accent) 14%, transparent);
-  color: var(--portal-text);
-}
 
 .profileHeaderLinkBtn {
   display: inline-flex;

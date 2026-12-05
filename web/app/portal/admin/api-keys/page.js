@@ -164,9 +164,9 @@ export default function PortalAdminApiKeysPage() {
       });
       const payload = await parseJsonSafe(res);
       if (!res.ok) {
-        if (payload?.error?.code === 'PLAN_QUOTA_EXCEEDED') {
+        if (payload?.error?.code === 'API_KEY_LIMIT_REACHED') {
           const d = payload.error.details || {};
-          setIssueError(`${issueForm.owner?.email || 'Owner'} has reached the plan limit (${d.current}/${d.limit} on ${d.plan}). Tick "Bypass plan quota" to issue anyway.`);
+          setIssueError(`${issueForm.owner?.email || 'Owner'} already has ${d.current}/${d.limit} active keys. Tick "Ignore the API key limit" to issue anyway, or raise their limit on the Users page.`);
         } else {
           setIssueError(extractErrorMessage(payload, 'Failed to issue API key'));
         }
@@ -380,7 +380,7 @@ export default function PortalAdminApiKeysPage() {
                     checked={issueForm.bypass_quota}
                     onChange={(e) => setIssueForm((f) => ({ ...f, bypass_quota: e.target.checked }))}
                   />
-                  Bypass plan quota for this user
+                  Ignore the API key limit for this user
                 </label>
               ) : null}
 

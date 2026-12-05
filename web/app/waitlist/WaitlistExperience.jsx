@@ -13,7 +13,6 @@ import styles from './waitlist.module.css';
 
 const DEFAULT_INTERESTS = [
     { key: 'topic:smart-cloud', label: 'Smart Cloud' },
-    { key: 'topic:pro-keeper', label: 'Pro Keeper subscription' },
     { key: 'topic:general', label: 'General Phasmida updates' },
 ];
 

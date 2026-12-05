@@ -9,8 +9,8 @@ import Spinner from '../components/Spinner';
 import ApiKeysTable from '../components/ApiKeysTable';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import ApiKeysOverviewCard from '../components/ApiKeysOverviewCard';
-import { PLAN_LABELS } from '../components/plans';
 import styles from '../portal.module.css';
+import { DEFAULT_API_KEY_LIMIT } from '../components/fairUse';
 
 function parseJsonSafe(response) {
   return response.json().catch(() => null);
@@ -21,10 +21,6 @@ function extractErrorMessage(payload, fallback) {
   if (payload?.error?.message) return payload.error.message;
   if (payload?.message) return payload.message;
   return fallback;
-}
-
-function planLabel(planId) {
-  return PLAN_LABELS[planId] || planId || 'Free';
 }
 
 function maskKey(value) {
@@ -38,7 +34,7 @@ export default function PortalApiKeysPage() {
   const coreApiBaseUrl = getCoreApiBaseUrl();
   const isAuthenticated = auth.isAuthenticated;
 
-  const [data, setData] = useState({ plan: 'free', limit: 1, active_count: 0, items: [] });
+  const [data, setData] = useState({ limit: DEFAULT_API_KEY_LIMIT, active_count: 0, items: [] });
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -98,9 +94,9 @@ export default function PortalApiKeysPage() {
       });
       const payload = await parseJsonSafe(res);
       if (!res.ok) {
-        if (payload?.error?.code === 'PLAN_QUOTA_EXCEEDED') {
+        if (payload?.error?.code === 'API_KEY_LIMIT_REACHED') {
           const d = payload.error.details || {};
-          setError(`Plan limit reached (${d.current}/${d.limit} on ${planLabel(d.plan)}). Upgrade your plan to add more keys.`);
+          setError(`You have ${d.current}/${d.limit} active keys. Revoke one you no longer use, or contact support if you need more.`);
         } else {
           setError(extractErrorMessage(payload, 'Failed to create API key'));
         }
@@ -196,14 +192,13 @@ export default function PortalApiKeysPage() {
         <PrimaryActionButton
           onClick={() => { void handleCreate(); }}
           disabled={atLimit || isCreating}
-          title={atLimit ? 'Plan limit reached — upgrade or revoke an unused key' : 'Issue a new API key'}
+          title={atLimit ? 'Limit reached — revoke an unused key first' : 'Issue a new API key'}
         >
           {isCreating ? 'Creating…' : 'New API key'}
         </PrimaryActionButton>
       </header>
 
       <ApiKeysOverviewCard
-        planText={planLabel(data.plan)}
         activeCount={data.active_count}
         limit={data.limit}
         atLimit={atLimit}

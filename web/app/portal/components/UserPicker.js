@@ -4,7 +4,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
-import { PLAN_LABELS } from './plans';
 import styles from '../portal.module.css';
 
 /**
@@ -146,7 +145,7 @@ export default function UserPicker({ value, onChange, placeholder = 'Search by e
             >
               <span>{user.email}</span>
               <span className={styles.userPickerMeta}>
-                {user.role}{user.plan ? ` · ${PLAN_LABELS[user.plan] || user.plan}` : ''}
+                {user.role}
               </span>
             </li>
           ))}

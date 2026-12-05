@@ -13,7 +13,6 @@ export default function ProfileHeaderCard({
   onFileChange,
   onUpload,
   onResetSelection,
-  currentPlanLabel,
 }) {
   const fileInputRef = useRef(null);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -49,9 +48,6 @@ export default function ProfileHeaderCard({
           <div className={styles.profileHeaderChips}>
             <span className={styles.profileHeaderChip}>{displayName}</span>
             <span className={styles.profileHeaderChip}>{role}</span>
-            <span className={`${styles.profileHeaderChip} ${styles.profileHeaderChipPlan}`}>
-              {currentPlanLabel} plan
-            </span>
           </div>
         </div>
 

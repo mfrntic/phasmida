@@ -493,6 +493,11 @@
   align-items: start;
 }
 
+.pricingGridSingle {
+  grid-template-columns: minmax(0, 440px);
+  justify-content: center;
+}
+
 .pricingCard {
   background: var(--surface);
   border-radius: var(--radius-md);

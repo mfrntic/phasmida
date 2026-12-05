@@ -205,38 +205,16 @@ async function ensureCollections (db, log) {
   }
   await db.collection('users').createIndex({ email: 1 }, { unique: true })
 
-  // Plan/subscription backfill: ensure every user has a normalized plan id
-  // ('free' | 'hobby' | 'pro') and the plan-related fields used by the
-  // API key issuance flow. Historical 'advanced' value maps to 'pro'.
-  const backfillPlanAdvanced = await db.collection('users').updateMany(
-    { subscriptionTier: 'advanced' },
-    { $set: { subscriptionTier: 'pro' } }
-  )
-  if (backfillPlanAdvanced.modifiedCount > 0) {
-    log.info({ modifiedCount: backfillPlanAdvanced.modifiedCount }, "Backfilled users.subscriptionTier 'advanced' → 'pro'")
-  }
-  const backfillPlanDefault = await db.collection('users').updateMany(
-    {
-      $or: [
-        { subscriptionTier: { $exists: false } },
-        { subscriptionTier: null },
-        { subscriptionTier: '' },
-        { subscriptionTier: { $nin: ['free', 'hobby', 'pro'] } }
-      ]
-    },
+  // Phasmida is free: every account is on the single 'free' tier. Older
+  // documents may still carry 'hobby' / 'pro' / 'advanced' from the paid-plan
+  // era, so normalize them once.
+  const backfillPlanFree = await db.collection('users').updateMany(
+    { subscriptionTier: { $ne: 'free' } },
     { $set: { subscriptionTier: 'free' } }
   )
-  if (backfillPlanDefault.modifiedCount > 0) {
-    log.info({ modifiedCount: backfillPlanDefault.modifiedCount }, 'Backfilled users.subscriptionTier default to free')
+  if (backfillPlanFree.modifiedCount > 0) {
+    log.info({ modifiedCount: backfillPlanFree.modifiedCount }, "Backfilled users.subscriptionTier to 'free'")
   }
-  await db.collection('users').updateMany(
-    { plan_updated_at: { $exists: false } },
-    { $set: { plan_updated_at: null } }
-  )
-  await db.collection('users').updateMany(
-    { plan_expires_at: { $exists: false } },
-    { $set: { plan_expires_at: null } }
-  )
   await db.collection('users').updateMany(
     { api_keys_quota_override: { $exists: false } },
     { $set: { api_keys_quota_override: null } }

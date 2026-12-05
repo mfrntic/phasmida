@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FiCreditCard, FiX } from 'react-icons/fi';
+import { FiKey, FiX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
-import { PLAN_OPTIONS } from '../../../components/plans';
+import { DEFAULT_API_KEY_LIMIT } from '../../../components/fairUse';
 
-export default function ChangePlanModal({ user, isSaving, error, onClose, onSubmit }) {
-  const [plan, setPlan] = useState(user.plan || 'free');
+/**
+ * Phasmida is free; the only per-user setting is the fair-use limit on
+ * active API keys. Empty restores the default for everyone.
+ */
+export default function ApiKeyLimitModal({ user, isSaving, error, onClose, onSubmit }) {
   const [override, setOverride] = useState(
     Number.isInteger(user.api_keys_quota_override) ? String(user.api_keys_quota_override) : ''
   );
@@ -26,16 +29,14 @@ export default function ChangePlanModal({ user, isSaving, error, onClose, onSubm
     let quota = null;
     if (trimmed !== '') {
       if (!/^\d+$/.test(trimmed) || Number(trimmed) > 1000) {
-        setLocalError('Override must be an integer between 0 and 1000, or empty');
+        setLocalError('Enter a whole number between 0 and 1000, or leave empty for the default');
         return;
       }
       quota = Number(trimmed);
     }
     setLocalError('');
-    onSubmit({ plan, api_keys_quota_override: quota });
+    onSubmit({ api_keys_quota_override: quota });
   }
-
-  const selected = PLAN_OPTIONS.find((o) => o.value === plan);
 
   return (
     <div className={styles.deviceModalOverlay} role="presentation" onClick={() => !isSaving && onClose()}>
@@ -43,16 +44,16 @@ export default function ChangePlanModal({ user, isSaving, error, onClose, onSubm
         className={styles.deviceConfirmModal}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="change-plan-title"
+        aria-labelledby="api-key-limit-title"
         onClick={(event) => event.stopPropagation()}
       >
         <header className={styles.deviceConfirmModalHeader}>
           <div className={styles.deviceConfirmModalTitleWrap}>
             <span className={styles.deviceConfirmModalIcon}>
-              <FiCreditCard aria-hidden="true" />
+              <FiKey aria-hidden="true" />
             </span>
             <div>
-              <h3 id="change-plan-title">Change plan</h3>
+              <h3 id="api-key-limit-title">API key limit</h3>
               <p className={styles.deviceConfirmModalKicker}>{user.email}</p>
             </div>
           </div>
@@ -69,16 +70,7 @@ export default function ChangePlanModal({ user, isSaving, error, onClose, onSubm
 
         <form className={styles.deviceConfirmModalBody} onSubmit={handleSubmit}>
           <label className={styles.bsField}>
-            <span className={styles.bsLabel}>Plan</span>
-            <select className={styles.bsSelect} value={plan} onChange={(e) => setPlan(e.target.value)} autoFocus>
-              {PLAN_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label} ({o.keys} {o.keys === 1 ? 'key' : 'keys'})</option>
-              ))}
-            </select>
-          </label>
-
-          <label className={styles.bsField}>
-            <span className={styles.bsLabel}>API keys quota override</span>
+            <span className={styles.bsLabel}>Active API keys allowed</span>
             <input
               type="number"
               min="0"
@@ -86,8 +78,12 @@ export default function ChangePlanModal({ user, isSaving, error, onClose, onSubm
               className={styles.bsInput}
               value={override}
               onChange={(e) => setOverride(e.target.value)}
-              placeholder={`Plan default (${selected?.keys ?? 1})`}
+              placeholder={`Default (${DEFAULT_API_KEY_LIMIT})`}
+              autoFocus
             />
+            <span className={styles.bsHint}>
+              Fair-use limit, not a paid tier. Leave empty to use the default of {DEFAULT_API_KEY_LIMIT}.
+            </span>
           </label>
 
           {localError || error ? <p className={styles.bsError}>{localError || error}</p> : null}
@@ -97,7 +93,7 @@ export default function ChangePlanModal({ user, isSaving, error, onClose, onSubm
               Cancel
             </button>
             <button type="submit" className={styles.bsPrimaryBtn} disabled={isSaving}>
-              {isSaving ? 'Saving...' : 'Save plan'}
+              {isSaving ? 'Saving...' : 'Save limit'}
             </button>
           </div>
         </form>
