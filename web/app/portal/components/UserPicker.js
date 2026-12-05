@@ -4,13 +4,15 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { FiX } from 'react-icons/fi';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
+import { PLAN_LABELS } from './plans';
+import styles from '../portal.module.css';
 
 /**
  * Admin-only user selector: type part of an email, pick a user from the
  * suggestions. Calls `onChange({ id, email })` on pick and `onChange(null)`
  * when cleared or when the text no longer matches the picked user.
  */
-export default function UserPicker({ value, onChange, placeholder = 'Search by email…', inputStyle, id }) {
+export default function UserPicker({ value, onChange, placeholder = 'Search by email…', id }) {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
@@ -98,10 +100,11 @@ export default function UserPicker({ value, onChange, placeholder = 'Search by e
   }
 
   return (
-    <div ref={wrapRef} style={{ position: 'relative' }}>
+    <div ref={wrapRef} className={styles.userPicker}>
       <input
         id={id}
         type="text"
+        className={styles.bsInput}
         autoComplete="off"
         role="combobox"
         aria-expanded={isOpen}
@@ -112,54 +115,39 @@ export default function UserPicker({ value, onChange, placeholder = 'Search by e
         onChange={(e) => handleTextChange(e.target.value)}
         onFocus={() => setIsOpen(true)}
         onKeyDown={handleKeyDown}
-        style={{ ...inputStyle, paddingRight: 32 }}
       />
       {text ? (
         <button
           type="button"
+          className={styles.userPickerClear}
           aria-label="Clear user"
           onClick={() => { setText(''); setResults([]); onChange(null); }}
-          style={{
-            position: 'absolute', right: 6, bottom: 6, background: 'transparent', border: 0,
-            color: 'inherit', opacity: 0.6, cursor: 'pointer', padding: 4, display: 'flex',
-          }}
         >
           <FiX aria-hidden="true" />
         </button>
       ) : null}
 
       {isOpen && !(value && text === value.email) ? (
-        <ul
-          id={listboxId}
-          role="listbox"
-          style={{
-            position: 'absolute', zIndex: 1100, left: 0, right: 0, top: '100%', marginTop: 4,
-            listStyle: 'none', padding: 4, maxHeight: 260, overflowY: 'auto',
-            background: 'var(--surface, #1b1f1c)', border: '1px solid var(--border, #444)', borderRadius: 6,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.35)',
-          }}
-        >
+        <ul id={listboxId} role="listbox" className={styles.userPickerList}>
           {isSearching && results.length === 0 ? (
-            <li style={{ padding: '8px 10px', opacity: 0.7 }}>Searching…</li>
+            <li className={styles.userPickerEmpty}>Searching…</li>
           ) : null}
           {!isSearching && results.length === 0 ? (
-            <li style={{ padding: '8px 10px', opacity: 0.7 }}>No users found</li>
+            <li className={styles.userPickerEmpty}>No users found</li>
           ) : null}
           {results.map((user, index) => (
             <li
               key={user.id}
               role="option"
               aria-selected={index === highlight}
+              className={`${styles.userPickerOption} ${index === highlight ? styles.userPickerOptionActive : ''}`}
               onMouseDown={(e) => { e.preventDefault(); pick(user); }}
               onMouseEnter={() => setHighlight(index)}
-              style={{
-                padding: '8px 10px', borderRadius: 4, cursor: 'pointer',
-                display: 'flex', justifyContent: 'space-between', gap: 8,
-                background: index === highlight ? 'rgba(127,127,127,0.18)' : 'transparent',
-              }}
             >
               <span>{user.email}</span>
-              <span style={{ opacity: 0.6, fontSize: '0.85em' }}>{user.role}{user.plan ? ` · ${user.plan}` : ''}</span>
+              <span className={styles.userPickerMeta}>
+                {user.role}{user.plan ? ` · ${PLAN_LABELS[user.plan] || user.plan}` : ''}
+              </span>
             </li>
           ))}
         </ul>

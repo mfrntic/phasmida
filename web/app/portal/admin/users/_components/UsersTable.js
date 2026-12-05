@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCreditCard, FiEdit2, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
+import { FiCreditCard, FiEdit2, FiKey, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
-import { PLAN_LABELS } from './plans';
+import { PLAN_LABELS } from '../../../components/plans';
 
 export default function UsersTable({
   users,
@@ -15,6 +15,7 @@ export default function UsersTable({
   onResendVerification,
   onEditUser,
   onChangePlan,
+  onViewApiKeys,
   onDeleteUser,
 }) {
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -189,6 +190,18 @@ export default function UsersTable({
           >
             <FiCreditCard className={styles.actionMenuItemIcon} aria-hidden="true" />
             Change plan
+          </button>
+
+          <button
+            type="button"
+            className={styles.actionMenuItem}
+            onClick={() => {
+              setOpenMenuId(null);
+              onViewApiKeys(menuUser);
+            }}
+          >
+            <FiKey className={styles.actionMenuItemIcon} aria-hidden="true" />
+            View API keys
           </button>
 
           <button

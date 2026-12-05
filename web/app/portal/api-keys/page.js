@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiKey } from 'react-icons/fi';
+import { FiAlertTriangle, FiShieldOff, FiTrash2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -9,6 +9,7 @@ import Spinner from '../components/Spinner';
 import ApiKeysTable from '../components/ApiKeysTable';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import ApiKeysOverviewCard from '../components/ApiKeysOverviewCard';
+import { PLAN_LABELS } from '../components/plans';
 import styles from '../portal.module.css';
 
 function parseJsonSafe(response) {
@@ -23,10 +24,12 @@ function extractErrorMessage(payload, fallback) {
 }
 
 function planLabel(planId) {
-  if (planId === 'hobby') return 'Hobby Keeper';
-  if (planId === 'pro') return 'Pro Keeper';
-  if (planId === 'free') return 'Free';
-  return planId || 'free';
+  return PLAN_LABELS[planId] || planId || 'Free';
+}
+
+function maskKey(value) {
+  if (!value) return '—';
+  return value.length > 16 ? `${value.slice(0, 8)}…${value.slice(-6)}` : value;
 }
 
 export default function PortalApiKeysPage() {
@@ -168,21 +171,25 @@ export default function PortalApiKeysPage() {
   }
 
   if (isLoading) {
-    return (
-      <section className={styles.content}>
-        <div className={styles.message}><Spinner /> Loading API keys…</div>
-      </section>
-    );
+    return <Spinner />;
   }
 
+  const confirmItem = data.items.find((item) => item.id === (revokeId || deleteId));
+  const confirmKind = revokeId ? 'revoke' : 'delete';
+  const isConfirmBusy = isRevoking || isDeleting;
+  const closeConfirm = () => {
+    if (isConfirmBusy) return;
+    setRevokeId(null);
+    setDeleteId(null);
+  };
+
   return (
-    <section className={styles.content}>
-      <header className={styles.contentHeader || ''} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, marginBottom: 24 }}>
+    <>
+      <header className={styles.devicesHero}>
         <div>
-          <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <FiKey aria-hidden /> API Keys
-          </h1>
-          <p style={{ margin: '8px 0 0', opacity: 0.7 }}>
+          <p className={styles.dashEyebrow}>Smart Cloud · API Keys</p>
+          <h2 className={styles.dashTitle}>API Keys</h2>
+          <p className={styles.dashSub}>
             Use API keys to register Phasmida devices with the cloud. Each device needs its own key.
           </p>
         </div>
@@ -202,59 +209,74 @@ export default function PortalApiKeysPage() {
         atLimit={atLimit}
       />
 
-      {error ? <div className={styles.message} role="alert">{error}</div> : null}
+      {error ? <p className={styles.message} role="alert">{error}</p> : null}
 
-      <div className={styles.panel} style={{ padding: 0 }}>
+      <div className={styles.tableWrap}>
         <ApiKeysTable
           items={data.items}
-          showOwner
-          resolveOwner={() => auth.user?.email || 'You'}
-          emptyText="No API keys yet."
+          showOwner={false}
+          emptyText="No API keys yet. Create one to pair your first device."
           onRevoke={(id) => setRevokeId(id)}
           onDelete={(id) => setDeleteId(id)}
           canDelete={(item) => item.status === 'revoked' && !item.bound_device_id}
         />
       </div>
 
-      {/* Revoke confirm */}
-      {revokeId ? (
-        <div role="dialog" aria-modal="true" style={modalBackdrop}>
-          <div style={modalCard} className={styles.panel}>
-            <h3 style={{ marginTop: 0 }}>Revoke API key?</h3>
-            <p>The device using this key will no longer be able to authenticate. This cannot be undone.</p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className={styles.ghostButton} onClick={() => setRevokeId(null)} disabled={isRevoking}>Cancel</button>
-              <button type="button" className={styles.primaryButton} onClick={() => handleRevoke(revokeId)} disabled={isRevoking}>
-                {isRevoking ? 'Revoking…' : 'Revoke key'}
+      {confirmItem ? (
+        <div className={styles.deviceModalOverlay} role="presentation" onClick={closeConfirm}>
+          <section
+            className={styles.deviceConfirmModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="my-key-confirm-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <header className={styles.deviceConfirmModalHeader}>
+              <div className={styles.deviceConfirmModalTitleWrap}>
+                <span className={styles.deviceConfirmModalIcon}><FiAlertTriangle aria-hidden="true" /></span>
+                <div>
+                  <h3 id="my-key-confirm-title">{confirmKind === 'revoke' ? 'Revoke API key?' : 'Delete API key?'}</h3>
+                  <p className={styles.deviceConfirmModalKicker}>{maskKey(confirmItem.api_key)}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={styles.credentialsModalCloseIcon}
+                onClick={closeConfirm}
+                aria-label="Close dialog"
+                disabled={isConfirmBusy}
+              >
+                <FiX aria-hidden="true" />
               </button>
+            </header>
+            <div className={styles.deviceConfirmModalBody}>
+              <p className={styles.deviceConfirmModalText}>
+                {confirmKind === 'revoke'
+                  ? 'The device using this key will no longer be able to connect. This cannot be undone.'
+                  : 'This permanently removes the revoked key. This action cannot be undone.'}
+              </p>
+              <div className={styles.deviceConfirmModalActions}>
+                <button type="button" className={styles.bsSecondaryBtn} onClick={closeConfirm} disabled={isConfirmBusy}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
+                  onClick={() => { void (confirmKind === 'revoke' ? handleRevoke(confirmItem.id) : handleDelete(confirmItem.id)); }}
+                  disabled={isConfirmBusy}
+                >
+                  {confirmKind === 'revoke' ? <FiShieldOff aria-hidden="true" /> : <FiTrash2 aria-hidden="true" />}
+                  {confirmKind === 'revoke'
+                    ? (isRevoking ? 'Revoking…' : 'Revoke key')
+                    : (isDeleting ? 'Deleting…' : 'Delete key')}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Delete confirm */}
-      {deleteId ? (
-        <div role="dialog" aria-modal="true" style={modalBackdrop}>
-          <div style={modalCard} className={styles.panel}>
-            <h3 style={{ marginTop: 0 }}>Delete API key?</h3>
-            <p>This permanently removes the revoked key. This action cannot be undone.</p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-              <button type="button" className={styles.ghostButton} onClick={() => setDeleteId(null)} disabled={isDeleting}>Cancel</button>
-              <button type="button" className={styles.primaryButton} onClick={() => handleDelete(deleteId)} disabled={isDeleting}>
-                {isDeleting ? 'Deleting…' : 'Delete key'}
-              </button>
-            </div>
-          </div>
+          </section>
         </div>
       ) : null}
 
       {notice ? <div className={styles.toastNotice} role="status" aria-live="polite">{notice}</div> : null}
-    </section>
+    </>
   );
 }
-
-const modalBackdrop = {
-  position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',
-  display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
-};
-const modalCard = { width: 'min(520px, 92vw)', padding: 24 };

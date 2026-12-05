@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FiAlertTriangle, FiPlus, FiUser, FiX } from 'react-icons/fi';
+import { useRouter } from 'next/navigation';
+import { FiAlertTriangle, FiPlus, FiTrash2, FiUser, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -9,11 +10,12 @@ import styles from '../../portal.module.css';
 import Spinner from '../../components/Spinner';
 import UsersToolbar from './_components/UsersToolbar';
 import UsersTable from './_components/UsersTable';
-import UsersPagination from './_components/UsersPagination';
+import ListPagination from '../../components/ListPagination';
 import ChangePlanModal from './_components/ChangePlanModal';
-import { PLAN_LABELS } from './_components/plans';
+import { PLAN_LABELS } from '../../components/plans';
 
 const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
 
 const roleFilters = [
   { value: 'all', label: 'All roles' },
@@ -58,12 +60,14 @@ async function parseJsonSafe(response) {
 
 export default function PortalAdminUsersPage() {
   const auth = useAuth();
+  const router = useRouter();
   const authedFetch = useAuthenticatedFetch();
 
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [verifyFilter, setVerifyFilter] = useState('all');
@@ -90,15 +94,30 @@ export default function PortalAdminUsersPage() {
     params.set('limit', String(PAGE_SIZE));
     params.set('offset', String(offset));
 
-    const trimmedQuery = query.trim();
-    if (trimmedQuery) params.set('q', trimmedQuery);
+    if (debouncedQuery) params.set('q', debouncedQuery);
     if (roleFilter !== 'all') params.set('role', roleFilter);
     if (statusFilter !== 'all') params.set('status', statusFilter);
     if (verifyFilter === 'verified') params.set('email_verified', 'true');
     if (verifyFilter === 'unverified') params.set('email_verified', 'false');
 
     return params.toString();
-  }, [offset, query, roleFilter, statusFilter, verifyFilter]);
+  }, [offset, debouncedQuery, roleFilter, statusFilter, verifyFilter]);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === debouncedQuery) return undefined;
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(trimmed);
+      setOffset(0);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, debouncedQuery]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), 2600);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const loadUsers = useCallback(async () => {
     if (!isAdmin || !coreApiBaseUrl) return;
@@ -456,7 +475,7 @@ export default function PortalAdminUsersPage() {
 
       <UsersToolbar
         query={query}
-        onQueryChange={(value) => handleFilterChange(setQuery, value)}
+        onQueryChange={setQuery}
         roleFilter={roleFilter}
         roleOptions={roleFilters}
         onRoleChange={(value) => handleFilterChange(setRoleFilter, value)}
@@ -469,8 +488,7 @@ export default function PortalAdminUsersPage() {
         onCreateUser={openCreateModal}
       />
 
-      {error ? <p className={styles.message}>{error}</p> : null}
-      {notice ? <p className={styles.message}>{notice}</p> : null}
+      {error ? <p className={styles.message} role="alert">{error}</p> : null}
 
       <UsersTable
         users={users}
@@ -482,6 +500,7 @@ export default function PortalAdminUsersPage() {
         onResendVerification={handleResendVerification}
         onEditUser={openEditModal}
         onChangePlan={(user) => { setPlanError(''); setPlanUser(user); }}
+        onViewApiKeys={(user) => router.push(`/portal/admin/api-keys?q=${encodeURIComponent(user.email)}`)}
         onDeleteUser={openDeleteModal}
       />
 
@@ -671,10 +690,11 @@ export default function PortalAdminUsersPage() {
                 </button>
                 <button
                   type="button"
-                  className={styles.bsSecondaryBtn}
+                  className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`}
                   onClick={handleDeleteUser}
                   disabled={isDeletingUser}
                 >
+                  <FiTrash2 aria-hidden="true" />
                   {isDeletingUser ? 'Deleting...' : 'Delete user'}
                 </button>
               </div>
@@ -683,7 +703,8 @@ export default function PortalAdminUsersPage() {
         </div>
       ) : null}
 
-      <UsersPagination
+      <ListPagination
+        itemLabel="users"
         currentPage={currentPage}
         totalPages={totalPages}
         total={total}
@@ -693,6 +714,8 @@ export default function PortalAdminUsersPage() {
         onPrev={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
         onNext={() => setOffset((current) => (hasNext ? current + PAGE_SIZE : current))}
       />
+
+      {notice ? <div className={styles.toastNotice} role="status" aria-live="polite">{notice}</div> : null}
     </>
   );
 }

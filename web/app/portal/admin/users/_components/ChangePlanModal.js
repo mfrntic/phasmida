@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { FiCreditCard, FiX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
-import { PLAN_OPTIONS } from './plans';
+import { PLAN_OPTIONS } from '../../../components/plans';
 
 export default function ChangePlanModal({ user, isSaving, error, onClose, onSubmit }) {
   const [plan, setPlan] = useState(user.plan || 'free');

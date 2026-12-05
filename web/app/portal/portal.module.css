@@ -8966,3 +8966,101 @@ button.linkChip {
 .sceneOpenBtn:hover {
   background: color-mix(in oklab, var(--portal-accent) 22%, transparent);
 }
+
+/* ─── USER PICKER (admin email search) ───────────────── */
+.userPicker {
+  position: relative;
+}
+
+.userPicker .bsInput {
+  padding-right: 34px;
+}
+
+.userPickerClear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--portal-text-dim);
+  cursor: pointer;
+}
+
+.userPickerClear:hover {
+  color: var(--portal-text);
+}
+
+.userPickerList {
+  position: absolute;
+  z-index: 130;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+  box-shadow: 0 14px 28px rgba(20, 20, 18, 0.18);
+}
+
+.userPickerOption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--portal-text);
+  cursor: pointer;
+}
+
+.userPickerOptionActive {
+  background: var(--portal-surface-soft);
+}
+
+.userPickerMeta,
+.userPickerEmpty {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.userPickerEmpty {
+  padding: 8px 10px;
+}
+
+/* ─── ADMIN API KEYS ─────────────────────────────────── */
+.revealedKeyBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 45%, var(--portal-border));
+  background: color-mix(in oklab, var(--portal-accent) 8%, transparent);
+}
+
+.revealedKeyValue {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  word-break: break-all;
+  user-select: all;
+}
+
+.bsCheckboxRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--portal-text);
+}

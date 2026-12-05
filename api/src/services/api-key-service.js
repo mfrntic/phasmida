@@ -273,10 +273,19 @@ function buildApiKeyService (fastify) {
       const safe = String(q).trim()
       if (safe.length > 0) {
         const regex = new RegExp(safe.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
+        const matchingOwners = await users()
+          .find({ email: regex }, { projection: { _id: 1 } })
+          .limit(200)
+          .toArray()
         filter.$or = [
           { label: regex },
-          { notes: regex }
+          { notes: regex },
+          { api_key: regex },
+          { device_type: regex }
         ]
+        if (matchingOwners.length > 0) {
+          filter.$or.push({ owner_user_id: { $in: matchingOwners.map((u) => u._id) } })
+        }
       }
     }
 
