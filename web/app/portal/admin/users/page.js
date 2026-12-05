@@ -10,6 +10,8 @@ import Spinner from '../../components/Spinner';
 import UsersToolbar from './_components/UsersToolbar';
 import UsersTable from './_components/UsersTable';
 import UsersPagination from './_components/UsersPagination';
+import ChangePlanModal from './_components/ChangePlanModal';
+import { PLAN_LABELS } from './_components/plans';
 
 const PAGE_SIZE = 20;
 
@@ -76,6 +78,9 @@ export default function PortalAdminUsersPage() {
   const [isSubmittingForm, setIsSubmittingForm] = useState(false);
   const [deleteUser, setDeleteUser] = useState(null);
   const [isDeletingUser, setIsDeletingUser] = useState(false);
+  const [planUser, setPlanUser] = useState(null);
+  const [planError, setPlanError] = useState('');
+  const [isSavingPlan, setIsSavingPlan] = useState(false);
 
   const isAdmin = auth.user?.role === 'admin';
   const coreApiBaseUrl = getCoreApiBaseUrl();
@@ -395,6 +400,37 @@ export default function PortalAdminUsersPage() {
     }
   }
 
+  const closePlanModal = useCallback(() => {
+    setPlanUser(null);
+    setPlanError('');
+  }, []);
+
+  async function handleSavePlan(body) {
+    if (!coreApiBaseUrl || !planUser) return;
+    setIsSavingPlan(true);
+    setPlanError('');
+    setError('');
+    setNotice('');
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/admin/users/${planUser.id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      });
+      const payload = await parseJsonSafe(response);
+      if (!response.ok) {
+        setPlanError(extractErrorMessage(payload, 'Failed to update plan'));
+        return;
+      }
+      setNotice(`Plan for ${planUser.email} set to ${PLAN_LABELS[payload?.plan] || payload?.plan}.`);
+      closePlanModal();
+      await loadUsers();
+    } catch {
+      setPlanError('Failed to update plan');
+    } finally {
+      setIsSavingPlan(false);
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const hasPrev = offset > 0;
@@ -445,6 +481,7 @@ export default function PortalAdminUsersPage() {
         onStatusToggle={handleStatusToggle}
         onResendVerification={handleResendVerification}
         onEditUser={openEditModal}
+        onChangePlan={(user) => { setPlanError(''); setPlanUser(user); }}
         onDeleteUser={openDeleteModal}
       />
 
@@ -569,6 +606,17 @@ export default function PortalAdminUsersPage() {
             </form>
           </section>
         </div>
+      ) : null}
+
+      {planUser ? (
+        <ChangePlanModal
+          key={planUser.id}
+          user={planUser}
+          isSaving={isSavingPlan}
+          error={planError}
+          onClose={() => { if (!isSavingPlan) closePlanModal(); }}
+          onSubmit={handleSavePlan}
+        />
       ) : null}
 
       {deleteUser ? (

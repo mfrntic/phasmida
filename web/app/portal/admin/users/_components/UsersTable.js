@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiEdit2, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
+import { FiCreditCard, FiEdit2, FiMoreHorizontal, FiRefreshCw, FiShield, FiTrash2, FiUserCheck, FiUserX } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
+import { PLAN_LABELS } from './plans';
 
 export default function UsersTable({
   users,
@@ -13,6 +14,7 @@ export default function UsersTable({
   onStatusToggle,
   onResendVerification,
   onEditUser,
+  onChangePlan,
   onDeleteUser,
 }) {
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -102,6 +104,7 @@ export default function UsersTable({
             <th>Email</th>
             <th>Role</th>
             <th>Status</th>
+            <th>Plan</th>
             <th>Verified</th>
             <th>Created</th>
             <th className={styles.tableActionsHeader}>Actions</th>
@@ -110,13 +113,13 @@ export default function UsersTable({
         <tbody>
           {isLoading ? (
             <tr>
-              <td colSpan={6}>Loading users...</td>
+              <td colSpan={7}>Loading users...</td>
             </tr>
           ) : null}
 
           {!isLoading && users.length === 0 ? (
             <tr>
-              <td colSpan={6}>No users found for selected filters.</td>
+              <td colSpan={7}>No users found for selected filters.</td>
             </tr>
           ) : null}
 
@@ -129,6 +132,12 @@ export default function UsersTable({
                   <span className={`${styles.badge} ${user.status === 'active' ? styles.online : styles.offline}`}>
                     {user.status}
                   </span>
+                </td>
+                <td>
+                  {PLAN_LABELS[user.plan] || 'Free'}
+                  {Number.isInteger(user.api_keys_quota_override) ? (
+                    <span style={{ opacity: 0.65 }}> · {user.api_keys_quota_override} keys (override)</span>
+                  ) : null}
                 </td>
                 <td>{user.email_verified ? 'Yes' : 'No'}</td>
                 <td>{new Date(user.created_at).toLocaleString('hr-HR')}</td>
@@ -167,6 +176,19 @@ export default function UsersTable({
           >
             <FiEdit2 className={styles.actionMenuItemIcon} aria-hidden="true" />
             Edit user
+          </button>
+
+          <button
+            type="button"
+            className={styles.actionMenuItem}
+            disabled={menuIsBusy}
+            onClick={() => {
+              setOpenMenuId(null);
+              onChangePlan(menuUser);
+            }}
+          >
+            <FiCreditCard className={styles.actionMenuItemIcon} aria-hidden="true" />
+            Change plan
           </button>
 
           <button

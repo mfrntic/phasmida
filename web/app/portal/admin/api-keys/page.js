@@ -8,13 +8,8 @@ import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import Spinner from '../../components/Spinner';
 import ApiKeysTable from '../../components/ApiKeysTable';
 import PrimaryActionButton from '../../components/PrimaryActionButton';
+import UserPicker from '../../components/UserPicker';
 import styles from '../../portal.module.css';
-
-const PLAN_OPTIONS = [
-  { value: 'free', label: 'Free (1 key)' },
-  { value: 'hobby', label: 'Hobby Keeper (3 keys)' },
-  { value: 'pro', label: 'Pro Keeper (10 keys)' },
-];
 
 function parseJsonSafe(response) {
   return response.json().catch(() => null);
@@ -35,23 +30,17 @@ export default function PortalAdminApiKeysPage() {
 
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
-  const [filters, setFilters] = useState({ q: '', status: 'all', owner_user_id: '' });
+  const [filters, setFilters] = useState({ q: '', status: 'all', owner: null });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   // Issue key
   const [isIssueOpen, setIsIssueOpen] = useState(false);
-  const [issueForm, setIssueForm] = useState({ label: '', owner_user_id: '', device_type: '', notes: '', bypass_quota: false });
+  const [issueForm, setIssueForm] = useState(emptyIssueForm);
   const [issueError, setIssueError] = useState('');
   const [isIssuing, setIsIssuing] = useState(false);
   const [revealed, setRevealed] = useState(null);
-
-  // Change plan
-  const [isPlanOpen, setIsPlanOpen] = useState(false);
-  const [planForm, setPlanForm] = useState({ user_id: '', plan: 'free', api_keys_quota_override: '' });
-  const [planError, setPlanError] = useState('');
-  const [isSavingPlan, setIsSavingPlan] = useState(false);
 
   const load = useCallback(async () => {
     if (!coreApiBaseUrl || !isAdmin) return;
@@ -62,7 +51,7 @@ export default function PortalAdminApiKeysPage() {
       params.set('limit', '50');
       if (filters.q.trim()) params.set('q', filters.q.trim());
       if (filters.status !== 'all') params.set('status', filters.status);
-      if (filters.owner_user_id.trim()) params.set('owner_user_id', filters.owner_user_id.trim());
+      if (filters.owner?.id) params.set('owner_user_id', filters.owner.id);
       const res = await authedFetch(`${coreApiBaseUrl}/admin/api-keys?${params.toString()}`);
       const payload = await parseJsonSafe(res);
       if (!res.ok) {
@@ -98,7 +87,7 @@ export default function PortalAdminApiKeysPage() {
         notes: issueForm.notes.trim() || undefined,
         bypass_quota: issueForm.bypass_quota || undefined,
       };
-      if (issueForm.owner_user_id.trim()) body.owner_user_id = issueForm.owner_user_id.trim();
+      if (issueForm.owner?.id) body.owner_user_id = issueForm.owner.id;
       const res = await authedFetch(`${coreApiBaseUrl}/admin/api-keys`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -115,7 +104,7 @@ export default function PortalAdminApiKeysPage() {
         return;
       }
       setRevealed(payload);
-      setIssueForm({ label: '', owner_user_id: '', device_type: '', notes: '', bypass_quota: false });
+      setIssueForm(emptyIssueForm);
       setIsIssueOpen(false);
       setNotice('API key issued. Copy it now — it will not be shown again.');
       await load();
@@ -158,40 +147,6 @@ export default function PortalAdminApiKeysPage() {
     }
   }
 
-  async function handleSavePlan(event) {
-    event.preventDefault();
-    if (!planForm.user_id.trim()) {
-      setPlanError('User ID is required');
-      return;
-    }
-    setIsSavingPlan(true);
-    setPlanError('');
-    try {
-      const body = { plan: planForm.plan };
-      const ovr = planForm.api_keys_quota_override.trim();
-      if (ovr === '') body.api_keys_quota_override = null;
-      else if (/^\d+$/.test(ovr)) body.api_keys_quota_override = Number(ovr);
-      else { setPlanError('Override must be a non-negative integer or empty'); setIsSavingPlan(false); return; }
-      const res = await authedFetch(`${coreApiBaseUrl}/admin/users/${planForm.user_id.trim()}/plan`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const payload = await parseJsonSafe(res);
-      if (!res.ok) {
-        setPlanError(extractErrorMessage(payload, 'Failed to update plan'));
-        return;
-      }
-      setNotice(`Plan updated to ${payload.plan} for user ${planForm.user_id.trim()}.`);
-      setIsPlanOpen(false);
-      setPlanForm({ user_id: '', plan: 'free', api_keys_quota_override: '' });
-    } catch {
-      setPlanError('Failed to update plan');
-    } finally {
-      setIsSavingPlan(false);
-    }
-  }
-
   if (!isAdmin) {
     return <section className={styles.content}><p className={styles.message}>Admin access required.</p></section>;
   }
@@ -206,7 +161,6 @@ export default function PortalAdminApiKeysPage() {
           <p style={{ margin: '8px 0 0', opacity: 0.7 }}>Manage device API keys across all users. Total: {total}</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className={styles.ghostButton} onClick={() => { setPlanError(''); setIsPlanOpen(true); }}>Change user plan</button>
           <PrimaryActionButton onClick={() => { setRevealed(null); setIssueError(''); setIsIssueOpen(true); }}>
             Issue API key
           </PrimaryActionButton>
@@ -227,8 +181,13 @@ export default function PortalAdminApiKeysPage() {
           </select>
         </label>
         <label style={{ flex: '1 1 200px' }}>
-          Owner user ID
-          <input type="text" value={filters.owner_user_id} onChange={(e) => setFilters((f) => ({ ...f, owner_user_id: e.target.value }))} placeholder="ObjectId" style={inputStyle} />
+          Owner
+          <UserPicker
+            value={filters.owner}
+            onChange={(owner) => setFilters((f) => ({ ...f, owner }))}
+            placeholder="Any owner — search by email…"
+            inputStyle={inputStyle}
+          />
         </label>
         <button type="button" className={styles.ghostButton} onClick={load}>Apply</button>
       </div>
@@ -276,9 +235,13 @@ export default function PortalAdminApiKeysPage() {
                 <input type="text" required maxLength={120} value={issueForm.label}
                   onChange={(e) => setIssueForm((f) => ({ ...f, label: e.target.value }))} style={inputStyle} />
               </label>
-              <label>Owner user ID (optional — empty = system key)
-                <input type="text" value={issueForm.owner_user_id}
-                  onChange={(e) => setIssueForm((f) => ({ ...f, owner_user_id: e.target.value }))} placeholder="ObjectId" style={inputStyle} />
+              <label>Owner (optional — empty = system key)
+                <UserPicker
+                  value={issueForm.owner}
+                  onChange={(owner) => setIssueForm((f) => ({ ...f, owner }))}
+                  placeholder="Search user by email…"
+                  inputStyle={inputStyle}
+                />
               </label>
               <label>Device type (optional)
                 <input type="text" maxLength={60} value={issueForm.device_type}
@@ -303,40 +266,11 @@ export default function PortalAdminApiKeysPage() {
         </div>
       ) : null}
 
-      {/* Plan modal */}
-      {isPlanOpen ? (
-        <div role="dialog" aria-modal="true" style={modalBackdrop}>
-          <div style={modalCard} className={styles.panel}>
-            <header style={modalHeader}>
-              <h3 style={{ margin: 0 }}>Change user plan</h3>
-              <button type="button" className={styles.ghostButton} onClick={() => setIsPlanOpen(false)} aria-label="Close"><FiX /></button>
-            </header>
-            <form onSubmit={handleSavePlan} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <label>User ID *
-                <input type="text" required value={planForm.user_id}
-                  onChange={(e) => setPlanForm((f) => ({ ...f, user_id: e.target.value }))} placeholder="ObjectId" style={inputStyle} />
-              </label>
-              <label>Plan
-                <select value={planForm.plan} onChange={(e) => setPlanForm((f) => ({ ...f, plan: e.target.value }))} style={inputStyle}>
-                  {PLAN_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
-              </label>
-              <label>API keys quota override (optional, blank = use plan default)
-                <input type="number" min="0" value={planForm.api_keys_quota_override}
-                  onChange={(e) => setPlanForm((f) => ({ ...f, api_keys_quota_override: e.target.value }))} style={inputStyle} />
-              </label>
-              {planError ? <div role="alert" style={{ color: 'crimson' }}>{planError}</div> : null}
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" className={styles.ghostButton} onClick={() => setIsPlanOpen(false)}>Cancel</button>
-                <button type="submit" className={styles.primaryButton} disabled={isSavingPlan}>{isSavingPlan ? 'Saving…' : 'Save plan'}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
     </section>
   );
 }
+
+const emptyIssueForm = { label: '', owner: null, device_type: '', notes: '', bypass_quota: false };
 
 const modalBackdrop = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)',

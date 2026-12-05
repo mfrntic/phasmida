@@ -19,6 +19,9 @@ const userFields = {
   status: { type: 'string', enum: ['active', 'inactive'] },
   email_verified: { type: 'boolean' },
   email_verified_at: { type: 'string', format: 'date-time', nullable: true },
+  plan: { type: 'string', enum: ['free', 'hobby', 'pro'] },
+  api_keys_quota_override: { type: 'integer', nullable: true },
+  plan_expires_at: { type: 'string', format: 'date-time', nullable: true },
   created_at: { type: 'string', format: 'date-time' },
   updated_at: { type: 'string', format: 'date-time' }
 }
@@ -34,7 +37,7 @@ function pick (...keys) {
  */
 const adminUserListItem = {
   type: 'object',
-  properties: pick('id', 'email', 'role', 'status', 'email_verified', 'email_verified_at', 'created_at', 'updated_at')
+  properties: pick('id', 'email', 'role', 'status', 'email_verified', 'email_verified_at', 'plan', 'api_keys_quota_override', 'plan_expires_at', 'created_at', 'updated_at')
 }
 
 /**
@@ -42,7 +45,7 @@ const adminUserListItem = {
  */
 const adminUserDetail = {
   type: 'object',
-  properties: pick('id', 'email', 'role', 'status', 'email_verified', 'email_verified_at', 'created_at', 'updated_at')
+  properties: pick('id', 'email', 'role', 'status', 'email_verified', 'email_verified_at', 'plan', 'api_keys_quota_override', 'plan_expires_at', 'created_at', 'updated_at')
 }
 
 /**
