@@ -3,6 +3,9 @@
 const nodemailer = require('nodemailer')
 const { ObjectId } = require('mongodb')
 
+// Alert notifications by email are disabled for every account.
+const ALERT_EMAILS_ENABLED = false
+
 function normalizeMetric (metric) {
   if (typeof metric !== 'string') return null
   const normalized = metric.trim().toLowerCase()
@@ -410,6 +413,9 @@ class AlertService {
   // ── Email ───────────────────────────────────────────────────────────────────
 
   async _maybeSendEmail (alertId, alert, userId) {
+    // Alert emails are switched off: alerts live in the portal (bell +
+    // dashboard) only. Remove this return to re-enable them.
+    if (!ALERT_EMAILS_ENABLED) return
     try {
       if (!this._transporter) return
 
@@ -417,7 +423,6 @@ class AlertService {
         { _id: userId },
         { projection: { email: 1 } }
       )
-      // Email alerts are on for every account (Phasmida is free).
       if (!user?.email) return
 
       // Email cooldown: don't send more than once per 24 hours for the same rule

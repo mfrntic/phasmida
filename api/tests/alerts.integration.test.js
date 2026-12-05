@@ -711,7 +711,7 @@ describe('Email tier gating', () => {
     noopLog = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
   })
 
-  test('email alert is sent for any user with a notifyEmail rule', async () => {
+  test('no alert email is sent, even with a notifyEmail rule', async () => {
     const deviceId = new ObjectId()
     const userId = (await db.collection('users').insertOne({
       email: 'free-tier@example.com',
@@ -741,9 +741,8 @@ describe('Email tier gating', () => {
 
     const alert = await db.collection('alerts').findOne({ deviceId, ruleId })
     assert.ok(alert)
-    assert.equal(alert.emailSent, true, 'Phasmida is free: every user gets email alerts')
-    assert.equal(sent.length, 1)
-    assert.equal(sent[0].to, 'free-tier@example.com')
+    assert.equal(alert.emailSent, false, 'alert emails are disabled')
+    assert.equal(sent.length, 0)
   })
 })
 

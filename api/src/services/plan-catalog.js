@@ -18,7 +18,7 @@ const FAIR_USE_LIMITS = Object.freeze({
   maxActiveApiKeys: 20,
   maxDevices: 20,
   cameraEnabled: true,
-  emailAlertsEnabled: true
+  emailAlertsEnabled: false
 })
 
 const PLAN_CATALOG = Object.freeze({ free: FAIR_USE_LIMITS })

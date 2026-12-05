@@ -59,7 +59,7 @@ export const plans = [
       'Up to 20 devices',
       'Sensor history and charts',
       'Live camera stream',
-      'Email alerts',
+      'Range and offline alerts in the portal',
       'Web dashboard and care log',
       'Up to 20 API keys for integrations',
     ],

@@ -18,7 +18,7 @@ import styles from './page.module.css';
 
 export const metadata = {
   title: 'Smart Cloud — Phasmida',
-  description: 'Real-time terrarium monitoring from anywhere. Live sensor data, email alerts and camera stream — all in one web dashboard built for serious keepers.',
+  description: 'Real-time terrarium monitoring from anywhere. Live sensor data, alerts and camera stream — all in one web dashboard built for serious keepers.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -362,11 +362,11 @@ export default async function SmartCloudPage() {
               />
             </div>
             <div>
-              <p className={styles.sectionLabel}>EMAIL ALERTS · QUICK CARE LOG</p>
+              <p className={styles.sectionLabel}>ALERTS · QUICK CARE LOG</p>
               <h2 className={styles.sectionTitle}>Know early. Act fast. Log every intervention.</h2>
               <p className={styles.sectionBody}>
-                Set a temperature and humidity range per device. The moment a reading leaves your
-                configured window, Smart Cloud sends you an email — once per event, no spam.
+                Set a temperature and humidity range per biosystem. The moment a reading leaves your
+                configured window, Smart Cloud raises an alert in your portal.
               </p>
               <p className={styles.sectionBody} style={{ marginTop: '16px' }}>
                 Also alerts you when a device goes offline for more than 5 minutes.
