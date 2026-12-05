@@ -15,6 +15,7 @@ import DeviceTile from './DeviceTile';
 import DeviceTable from './DeviceTable';
 import ClaimDeviceModal from '../components/ClaimDeviceModal';
 import { usePortalPolling } from '@/lib/use-portal-polling';
+import { isRgbUsable } from './capabilities';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -157,7 +158,7 @@ export default function PortalDevicesPage() {
     const filteredDevices = devices.filter((d) => {
       const online = isDeviceOnline(d);
       const unassigned = !d.biosystem_id;
-      const rgbEnabled = d?.capabilities?.lighting?.rgbStatus === 'enabled';
+      const rgbEnabled = isRgbUsable(d);
       if (filter === 'online' && !online) return false;
       if (filter === 'offline' && (online || unassigned)) return false;
       if (filter === 'unclaimed' && !unassigned) return false;

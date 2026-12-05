@@ -1,0 +1,107 @@
+.liveRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--portal-border);
+  background: var(--portal-card-bg);
+}
+
+.relayBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+}
+
+.relayBadgeOn {
+  color: #e08a3c;
+  border-color: color-mix(in oklab, #e08a3c 50%, var(--portal-border));
+  background: color-mix(in oklab, #e08a3c 14%, transparent);
+}
+
+.relayBadgeWarn {
+  color: #e25555;
+  border-color: color-mix(in oklab, #e25555 50%, var(--portal-border));
+  background: color-mix(in oklab, #e25555 12%, transparent);
+}
+
+.liveTemp {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--portal-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.liveMeta {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--portal-text-dim);
+  white-space: nowrap;
+}
+
+.thresholdGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 12px;
+}
+
+@media (max-width: 520px) {
+  .thresholdGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.events {
+  display: grid;
+  gap: 8px;
+}
+
+.eventList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.eventItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--portal-text);
+}
+
+.eventItem .liveMeta {
+  margin-left: auto;
+}
+
+.eventDot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: var(--portal-text-dim);
+}
+
+.eventDotOn {
+  background: #e08a3c;
+}
+
+.eventDotWarn {
+  background: #e25555;
+}
+
+.eventText {
+  min-width: 0;
+}

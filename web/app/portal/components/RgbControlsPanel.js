@@ -5,9 +5,10 @@ import { MdOutlineLightbulb } from 'react-icons/md';
 import RgbLightPanel from '../devices/[id]/components/RgbLightPanel';
 import styles from '../portal.module.css';
 import { isDeviceOnline } from '../biosystems/utils';
+import { isRgbUsable } from '../devices/capabilities';
 
 function isRgbEnabledDevice(device) {
-  return device?.capabilities?.lighting?.rgbStatus === 'enabled';
+  return isRgbUsable(device);
 }
 
 export default function RgbControlsPanel({ devices, authedFetch, coreApiBaseUrl }) {

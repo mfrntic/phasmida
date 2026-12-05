@@ -5,6 +5,15 @@ const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { deviceClaimResponse, deviceListItem, deviceDetailItem } = require('../../schemas/device')
 const portalUpdates = require('../../services/portal-updates')
+const {
+  HEATER_MODES,
+  HEATER_MIN_C,
+  HEATER_MAX_C,
+  ACCESSORY_PORT_USES,
+  validateHeaterParams,
+  sanitizeHeaterState,
+  sanitizeAccessoryPort
+} = require('../../services/heater')
 
 const RGB_COMMAND_TTL_MS = 30000
 const RGB_CONFIRM_WINDOW_MS = 60000
@@ -165,7 +174,47 @@ async function maybeExpireRgbVerificationSession (collection, device) {
   }
 }
 
-function toListDeviceResponse (device, apiKey = null, online = null) {
+function buildHeaterCapability (device, statusRow) {
+  const reported = sanitizeHeaterState(statusRow?.heater)
+  const config = device?.capabilities?.heater && typeof device.capabilities.heater === 'object'
+    ? device.capabilities.heater
+    : null
+  if (!reported && !config) return null
+
+  return {
+    supported: Boolean(reported),
+    mode: reported?.mode ?? config?.mode ?? 'off',
+    onBelowC: reported?.onBelowC ?? config?.onBelowC ?? null,
+    offAboveC: reported?.offAboveC ?? config?.offAboveC ?? null,
+    relayOn: reported ? reported.relayOn : null,
+    reason: reported?.reason ?? null,
+    temperatureC: reported?.temperatureC ?? null,
+    reportedAt: statusRow?.heater?.reported_at ?? null,
+    configuredAt: config?.appliedAt ?? null
+  }
+}
+
+function buildAccessoryPortCapability (device, statusRow) {
+  const reported = sanitizeAccessoryPort(statusRow?.accessory_port)
+  if (!reported) return null
+  return {
+    pin: reported.pin,
+    use: reported.use,
+    reportedAt: statusRow?.accessory_port?.reported_at ?? null,
+    updatedAt: device?.capabilities?.accessoryPort?.updatedAt ?? null
+  }
+}
+
+function buildHardwareCapabilities (device, statusRow) {
+  const heater = buildHeaterCapability(device, statusRow)
+  const accessoryPort = buildAccessoryPortCapability(device, statusRow)
+  return {
+    ...(heater ? { heater } : {}),
+    ...(accessoryPort ? { accessoryPort } : {})
+  }
+}
+
+function toListDeviceResponse (device, apiKey = null, online = null, statusRow = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   const camera = normalizeCameraCapability(device)
   return {
@@ -181,8 +230,10 @@ function toListDeviceResponse (device, apiKey = null, online = null) {
     label: device.label,
     notes: device.notes,
     hide_inactive_units: device.hide_inactive_units ?? true,
+    hardware_type: statusRow?.hardware_type ?? null,
     capabilities: {
       ...(camera ? { camera } : {}),
+      ...buildHardwareCapabilities(device, statusRow),
       lighting: {
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
@@ -198,13 +249,14 @@ function toListDeviceResponse (device, apiKey = null, online = null) {
   }
 }
 
-function toDetailDeviceResponse (device, apiKey = null, online = null) {
+function toDetailDeviceResponse (device, apiKey = null, online = null, statusRow = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   const camera = normalizeCameraCapability(device)
   return {
-    ...toListDeviceResponse(device, apiKey, online),
+    ...toListDeviceResponse(device, apiKey, online, statusRow),
     capabilities: {
       ...(camera ? { camera } : {}),
+      ...buildHardwareCapabilities(device, statusRow),
       lighting: {
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
@@ -235,13 +287,13 @@ async function deviceRoutes (fastify) {
     return new Map(rows.map((row) => [String(row.bound_device_id), row.api_key || null]))
   }
 
-  async function getOnlineByDeviceIdMap (deviceIds) {
+  async function getStatusByDeviceIdMap (deviceIds) {
     if (!deviceIds || deviceIds.length === 0) return new Map()
     const rows = await fastify.mongo.db.collection('device_status').find(
       { device_id: { $in: deviceIds } },
-      { projection: { device_id: 1, online: 1 } }
+      { projection: { device_id: 1, online: 1, heater: 1, accessory_port: 1, hardware_type: 1 } }
     ).toArray()
-    return new Map(rows.map((row) => [String(row.device_id), row.online === true]))
+    return new Map(rows.map((row) => [String(row.device_id), row]))
   }
 
   function broadcastDeviceUpdate (ownerId, deviceId, patch = {}) {
@@ -492,16 +544,30 @@ async function deviceRoutes (fastify) {
 
     const docs = await col().find(filter).sort({ claimed_at: -1 }).toArray()
     const deviceIds = docs.map((doc) => doc._id)
-    const [keyMap, onlineMap] = await Promise.all([
+    const [keyMap, statusMap] = await Promise.all([
       getApiKeyByDeviceIdMap(deviceIds),
-      getOnlineByDeviceIdMap(deviceIds)
+      getStatusByDeviceIdMap(deviceIds)
     ])
 
-    return docs.map((doc) => toListDeviceResponse(
-      doc,
-      keyMap.get(String(doc._id)) || null,
-      onlineMap.has(String(doc._id)) ? onlineMap.get(String(doc._id)) : null
-    ))
+    const items = docs.map((doc) => {
+      const statusRow = statusMap.get(String(doc._id)) || null
+      return toListDeviceResponse(
+        doc,
+        keyMap.get(String(doc._id)) || null,
+        statusRow ? statusRow.online === true : null,
+        statusRow
+      )
+    })
+
+    // rgb=enabled is used for scene targeting: a CoreS3 whose shared port is not
+    // set to RGB would reject every set-light with rgb_not_supported.
+    if (request.query.rgb === 'enabled') {
+      return items.filter((item) => {
+        const use = item.capabilities?.accessoryPort?.use
+        return !use || use === 'rgb'
+      })
+    }
+    return items
   })
 
   // GET /devices/:id — single device detail for owner/admin
@@ -531,16 +597,18 @@ async function deviceRoutes (fastify) {
     if (!device) return
 
     const normalizedDevice = await maybeExpireRgbVerificationSession(col(), device)
-    const [keyMap, onlineMap] = await Promise.all([
+    const [keyMap, statusMap] = await Promise.all([
       getApiKeyByDeviceIdMap([normalizedDevice._id]),
-      getOnlineByDeviceIdMap([normalizedDevice._id])
+      getStatusByDeviceIdMap([normalizedDevice._id])
     ])
     const deviceKey = String(normalizedDevice._id)
+    const statusRow = statusMap.get(deviceKey) || null
 
     return toDetailDeviceResponse(
       normalizedDevice,
       keyMap.get(deviceKey) || null,
-      onlineMap.has(deviceKey) ? onlineMap.get(deviceKey) : null
+      statusRow ? statusRow.online === true : null,
+      statusRow
     )
   })
 
@@ -1281,6 +1349,240 @@ async function deviceRoutes (fastify) {
     }
   })
 
+  /**
+   * Shared envelope validation for simple config commands (set-heater,
+   * set-accessory-port). Mirrors the set-timezone checks exactly.
+   * Returns { cmdId, issuedAt, ttlMs } or null after replying with 400.
+   */
+  function validateCommandEnvelope (request, reply, expectedType) {
+    const cmdId = typeof request.body.cmdId === 'string' ? request.body.cmdId.trim() : ''
+    if (!cmdId) {
+      sendError(reply, 400, 'INVALID_CMD_ID', 'cmdId is required')
+      return null
+    }
+    const requestedType = request.body.type
+    if (requestedType != null && requestedType !== expectedType) {
+      sendError(reply, 400, 'INVALID_COMMAND_TYPE', `type must be ${expectedType}`)
+      return null
+    }
+    const issuedAt = Number(request.body.issuedAt)
+    const ttlMs = Number(request.body.ttlMs)
+    if (!Number.isInteger(issuedAt) || issuedAt <= 0) {
+      sendError(reply, 400, 'INVALID_ISSUED_AT', 'issuedAt must be a positive integer epoch timestamp in milliseconds')
+      return null
+    }
+    if (!Number.isInteger(ttlMs) || ttlMs <= 0 || ttlMs > 120000) {
+      sendError(reply, 400, 'INVALID_TTL_MS', 'ttlMs must be an integer in [1, 120000]')
+      return null
+    }
+    return { cmdId, issuedAt, ttlMs }
+  }
+
+  async function logAndPublishCommand ({ device, slug, commandType, envelope, params, reply }) {
+    const { cmdId, issuedAt, ttlMs } = envelope
+    const now = new Date()
+    const expiresAt = new Date(Math.max(issuedAt + ttlMs, now.getTime() + 1000))
+
+    await fastify.mongo.db.collection('command_log').updateOne(
+      { cmdId },
+      {
+        $set: {
+          device_id: device._id,
+          cmdId,
+          command_type: commandType,
+          status: 'sent',
+          params,
+          issued_at: new Date(issuedAt),
+          expires_at: expiresAt
+        }
+      },
+      { upsert: true }
+    )
+
+    try {
+      fastify.mqttClient.publish(
+        `phasmida/${slug}/cmd`,
+        JSON.stringify({ cmdId, type: commandType, issuedAt, ttlMs, params }),
+        { qos: 1, retain: false }
+      )
+    } catch (err) {
+      fastify.log.error({ err, device_id: device._id, cmdId }, `Failed to publish ${commandType} command`)
+      sendError(reply, 503, 'COMMAND_DISPATCH_FAILED', `Failed to dispatch ${commandType} command`)
+      return false
+    }
+    return true
+  }
+
+  const configCommandEnvelopeProps = {
+    cmdId: { type: 'string', minLength: 1, maxLength: 128 },
+    issuedAt: { type: 'integer' },
+    ttlMs: { type: 'integer', minimum: 1, maximum: 120000 },
+    type: { type: 'string', nullable: true }
+  }
+
+  // POST /devices/:id/commands/set-heater — configure on-device heater thermostat
+  fastify.post('/:id/commands/set-heater', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Configure heater thermostat',
+      description: `Sends heater thermostat configuration to the device. The thermostat runs on the device; the cloud never toggles the relay. All params are optional (missing ones keep the device value). Limits: ${HEATER_MIN_C} <= onBelowC, offAboveC <= ${HEATER_MAX_C}, offAboveC - onBelowC >= 0.5. Requires a device that reports \`heater\` in its status (relay enabled).`,
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      body: {
+        type: 'object',
+        required: ['cmdId', 'issuedAt', 'ttlMs', 'params'],
+        additionalProperties: false,
+        properties: {
+          ...configCommandEnvelopeProps,
+          params: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              mode: { type: 'string', enum: HEATER_MODES, description: '`off` (default), `on` (manual/test) or `auto` (thermostat).' },
+              onBelowC: { type: 'number', description: 'Turn the heater on below this temperature (°C).' },
+              offAboveC: { type: 'number', description: 'Turn the heater off above this temperature (°C).' }
+            }
+          }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: {
+              type: 'object',
+              properties: {
+                mode: { type: 'string' },
+                onBelowC: { type: 'number' },
+                offAboveC: { type: 'number' }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const envelope = validateCommandEnvelope(request, reply, 'set-heater')
+    if (!envelope) return
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1, heater: 1 } }
+    )
+
+    const current = sanitizeHeaterState(statusDoc?.heater) || device?.capabilities?.heater || {}
+    const { params, error } = validateHeaterParams(request.body.params, current)
+    if (error) {
+      return sendError(reply, 400, error.code, error.message)
+    }
+
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+    if (!statusDoc.heater) {
+      return sendError(reply, 409, 'HEATER_NOT_SUPPORTED', 'Device does not report a heater relay. On CoreS3 set the Port C accessory to "relay" first.')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-heater', envelope, params, reply })
+    if (!sent) return
+
+    reply.code(202)
+    return { deviceId: String(device._id), cmdId: envelope.cmdId, status: 'sent', params }
+  })
+
+  // POST /devices/:id/commands/set-accessory-port — choose what is plugged into a shared port (CoreS3 Port C)
+  fastify.post('/:id/commands/set-accessory-port', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Select shared accessory port use',
+      description: 'CoreS3 only: selects what is connected to the shared Port C (`none`, `rgb` strip or heater `relay`). When the value changes the device reboots right after the ack and is briefly offline. Rejected with 400 for devices that do not report `accessoryPort` in their status.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', description: 'MongoDB ObjectId of the device.' } }
+      },
+      body: {
+        type: 'object',
+        required: ['cmdId', 'issuedAt', 'ttlMs', 'params'],
+        additionalProperties: false,
+        properties: {
+          ...configCommandEnvelopeProps,
+          params: {
+            type: 'object',
+            required: ['use'],
+            additionalProperties: false,
+            properties: {
+              use: { type: 'string', enum: ACCESSORY_PORT_USES }
+            }
+          }
+        }
+      },
+      response: {
+        202: {
+          type: 'object',
+          properties: {
+            deviceId: { type: 'string' },
+            cmdId: { type: 'string' },
+            status: { type: 'string' },
+            params: { type: 'object', properties: { use: { type: 'string' } } }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const envelope = validateCommandEnvelope(request, reply, 'set-accessory-port')
+    if (!envelope) return
+
+    const use = request.body?.params?.use
+    if (!ACCESSORY_PORT_USES.includes(use)) {
+      return sendError(reply, 400, 'INVALID_ACCESSORY_PORT_USE', `params.use must be one of ${ACCESSORY_PORT_USES.join(', ')}`)
+    }
+
+    const statusDoc = await fastify.mongo.db.collection('device_status').findOne(
+      { device_id: device._id },
+      { projection: { online: 1, accessory_port: 1 } }
+    )
+    if (!sanitizeAccessoryPort(statusDoc?.accessory_port)) {
+      return sendError(reply, 400, 'ACCESSORY_PORT_NOT_APPLICABLE', 'This device has no shared accessory port')
+    }
+    if (!statusDoc?.online) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const slug = normalizeMacToSlug(device.mac_address)
+    if (!slug) {
+      return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
+    }
+
+    const params = { use }
+    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-accessory-port', envelope, params, reply })
+    if (!sent) return
+
+    reply.code(202)
+    return { deviceId: String(device._id), cmdId: envelope.cmdId, status: 'sent', params }
+  })
+
   // POST /devices/:id/commands/set-camera-quality — adjust JPEG quality & frame size for a camera device
   fastify.post('/:id/commands/set-camera-quality', {
     preHandler: fastify.verifyUserJwt,
@@ -1748,6 +2050,79 @@ async function deviceRoutes (fastify) {
       cmdId,
       status: 'sent'
     }
+  })
+
+  // GET /devices/:id/heater/events — recent heater on/off events reported by the device
+  fastify.get('/:id/heater/events', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Devices'],
+      summary: 'Recent heater relay events',
+      description: 'Returns the latest heater-on / heater-off events (newest first) reported by the device thermostat.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      querystring: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          limit: { type: 'integer', minimum: 1, maximum: 100, default: 20 }
+        }
+      },
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            items: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  type: { type: 'string', enum: ['heater-on', 'heater-off'] },
+                  severity: { type: 'string' },
+                  message: { type: 'string', nullable: true },
+                  reason: { type: 'string', nullable: true },
+                  mode: { type: 'string', nullable: true },
+                  temperatureC: { type: 'number', nullable: true },
+                  ts: { type: 'string', format: 'date-time' }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
+    if (!device) return
+
+    const limit = request.query.limit ?? 20
+    const docs = await fastify.mongo.db.collection('device_events')
+      .find({ device_id: device._id, 'events.type': { $in: ['heater-on', 'heater-off'] } })
+      .sort({ ts: -1 })
+      .limit(limit)
+      .toArray()
+
+    const items = []
+    for (const doc of docs) {
+      for (const evt of doc.events || []) {
+        if (evt?.type !== 'heater-on' && evt?.type !== 'heater-off') continue
+        const temperatureC = evt?.details?.temperatureC
+        items.push({
+          type: evt.type,
+          severity: evt.severity || 'info',
+          message: typeof evt.message === 'string' ? evt.message : null,
+          reason: typeof evt?.details?.reason === 'string' ? evt.details.reason : null,
+          mode: typeof evt?.details?.mode === 'string' ? evt.details.mode : null,
+          temperatureC: typeof temperatureC === 'number' && Number.isFinite(temperatureC) ? temperatureC : null,
+          ts: doc.ts
+        })
+      }
+    }
+    return { items: items.slice(0, limit) }
   })
 
   // GET /devices/:id/commands/:cmdId — poll command ack/result status

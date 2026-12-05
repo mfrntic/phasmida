@@ -39,6 +39,7 @@ import { usePortalPolling } from '@/lib/use-portal-polling';
 import { useDashboardLayout } from '@/lib/use-dashboard-layout';
 import { mergeProbeReadings } from './utils/telemetry';
 import { toMetricLabel } from './utils/metrics';
+import { isRgbUsable } from './devices/capabilities';
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -494,7 +495,7 @@ export default function PortalHomePage() {
   // probe card unless they actually report probe readings.
   const probeCardDevices = useMemo(
     () => onlineAttachedDevices.filter((d) => {
-      const isRgbUnit = d?.capabilities?.lighting?.rgbStatus === 'enabled';
+      const isRgbUnit = isRgbUsable(d);
       const hasReadings = (latestByDevice[d.id] || []).length > 0;
       return !isRgbUnit || hasReadings;
     }),

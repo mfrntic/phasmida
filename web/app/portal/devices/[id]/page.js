@@ -22,6 +22,9 @@ import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
 import CameraDeviceSection from './components/CameraDeviceSection';
+import HeaterPanel from './components/HeaterPanel';
+import AccessoryPortPanel from './components/AccessoryPortPanel';
+import { getAccessoryPortUse, hasHeater, isRgbPortDisabled } from '../capabilities';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
@@ -944,6 +947,9 @@ export default function PhysicalDeviceDetailPage() {
 
   const displayName = formatDeviceTypeLabel(device.device_type);
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
+  const accessoryPortUse = getAccessoryPortUse(device);
+  const rgbPortDisabled = isRgbPortDisabled(device);
+  const showHeaterPanel = !isCameraDevice && (hasHeater(device) || accessoryPortUse === 'relay');
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
   const isCameraOnline = isCameraDevice && capabilityCameraStatus === 'online';
   const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
@@ -1040,7 +1046,7 @@ export default function PhysicalDeviceDetailPage() {
         onTimezoneConfirmed={handleTimezoneConfirmed}
         showTimezonePanel={!isCameraDevice}
         showHideInactiveToggle={!isCameraDevice}
-        showRgbModule={!isCameraDevice}
+        showRgbModule={!isCameraDevice && !rgbPortDisabled}
       />
 
       {isCameraDevice ? (
@@ -1136,7 +1142,31 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      {!isCameraDevice && rgbStatus === 'enabled' ? (
+      {!isCameraDevice && accessoryPortUse ? (
+        <AccessoryPortPanel
+          deviceId={deviceId}
+          accessoryPort={device?.capabilities?.accessoryPort}
+          online={online}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          onApplied={() => { void loadData(); }}
+        />
+      ) : null}
+
+      {showHeaterPanel ? (
+        <HeaterPanel
+          deviceId={deviceId}
+          heater={device?.capabilities?.heater}
+          online={online}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          formatRelativeTime={relativeTime}
+          formatAbsoluteTime={formatAbsoluteTime}
+          onApplied={() => { void loadData(); }}
+        />
+      ) : null}
+
+      {!isCameraDevice && rgbStatus === 'enabled' && !rgbPortDisabled ? (
         <LightingControlTabs
           deviceId={deviceId}
           authedFetch={authedFetch}

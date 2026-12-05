@@ -4,6 +4,12 @@ const { randomUUID } = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { compileFixedScene, DAYS } = require('./compiler')
 
+/** True when the device has a shared accessory port that is not set to RGB. */
+function isRgbPortDisabled (statusDoc) {
+  const use = statusDoc?.accessory_port?.use
+  return typeof use === 'string' && use !== 'rgb'
+}
+
 const DEFAULT_TICK_MS = 20000
 const DEFAULT_REFRESH_BEFORE_MS = 10 * 60 * 1000
 const LIGHTING_BRIGHTNESS_MULTIPLIER_MIN = 0.1
@@ -218,9 +224,30 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     const statusDoc = await db.collection('device_status').findOne(
       { device_id: deviceId },
-      { projection: { online: 1 } }
+      { projection: { online: 1, accessory_port: 1 } }
     )
     const online = statusDoc?.online === true
+
+    // CoreS3 with the shared port not set to RGB rejects set-light (rgb_not_supported).
+    if (isRgbPortDisabled(statusDoc)) {
+      await runtimeCol.updateOne(
+        { deviceId },
+        {
+          $set: {
+            deviceId,
+            sceneAssignmentId: assignment._id,
+            sceneId: scene._id,
+            sceneVersion,
+            effectiveDate,
+            lastTickAt: now,
+            lastDesiredState: desired,
+            lastError: 'RGB_NOT_SUPPORTED'
+          }
+        },
+        { upsert: true }
+      )
+      return
+    }
 
     const runtime = await runtimeCol.findOne({ deviceId })
 
@@ -447,8 +474,9 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     const runtime = await runtimeCol.findOne({ deviceId })
     const statusDoc = await db.collection('device_status').findOne(
       { device_id: deviceId },
-      { projection: { online: 1 } }
+      { projection: { online: 1, accessory_port: 1 } }
     )
+    if (isRgbPortDisabled(statusDoc)) return
     const online = statusDoc?.online === true
     const shouldRefresh = !runtime?.lastCommandAt || (now.getTime() - new Date(runtime.lastCommandAt).getTime()) >= refreshBeforeMs
 

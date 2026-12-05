@@ -25,6 +25,7 @@ import SectionHeaderRow from '../../components/SectionHeaderRow';
 import DerivedBiosystemsList from '../DerivedBiosystemsList';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 import { toMetricLabel } from '../../utils/metrics';
+import { isRgbUsable } from '../../devices/capabilities';
 
 const RANGES = [
   { key: '1h', label: '1h', hours: 1, targetPoints: 120 },
@@ -584,7 +585,7 @@ export default function BiosystemDetailPage() {
   // One lighting block per biosystem (same model as the dashboard). If several devices
   // have RGB enabled, the user picks one from a selector instead of seeing duplicates.
   const lightingDevices = useMemo(
-    () => attachedDevices.filter((d) => d?.capabilities?.lighting?.rgbStatus === 'enabled'),
+    () => attachedDevices.filter(isRgbUsable),
     [attachedDevices]
   );
   const [selectedLightingDeviceId, setSelectedLightingDeviceId] = useState('');

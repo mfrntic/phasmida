@@ -42,6 +42,29 @@ const cameraOrientationFields = {
   appliedAt: { type: 'string', format: 'date-time', nullable: true }
 }
 
+const heaterCapabilityFields = {
+  supported: { type: 'boolean' },
+  mode: { type: 'string', enum: ['off', 'on', 'auto'] },
+  onBelowC: { type: 'number', nullable: true },
+  offAboveC: { type: 'number', nullable: true },
+  relayOn: { type: 'boolean', nullable: true },
+  reason: {
+    type: 'string',
+    nullable: true,
+    enum: ['manual', 'below-threshold', 'above-threshold', 'in-band', 'no-sensor', 'hard-max', 'not-evaluated', null]
+  },
+  temperatureC: { type: 'number', nullable: true },
+  reportedAt: { type: 'string', format: 'date-time', nullable: true },
+  configuredAt: { type: 'string', format: 'date-time', nullable: true }
+}
+
+const accessoryPortCapabilityFields = {
+  pin: { type: 'integer', nullable: true },
+  use: { type: 'string', enum: ['none', 'rgb', 'relay'] },
+  reportedAt: { type: 'string', format: 'date-time', nullable: true },
+  updatedAt: { type: 'string', format: 'date-time', nullable: true }
+}
+
 const deviceFields = {
   id: { type: 'string', description: 'MongoDB ObjectId.' },
   api_key: { type: 'string', description: 'Full device API key. Keep this secret.' },
@@ -57,6 +80,7 @@ const deviceFields = {
   label: { type: 'string', nullable: true },
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
   hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: true },
+  hardware_type: { type: 'string', nullable: true, enum: ['atoms3_lite', 'core_s3', null], description: 'Hardware model reported by firmware in its status (`deviceType`). Null until reported.' },
   capabilities: {
     type: 'object',
     nullable: true,
@@ -79,6 +103,18 @@ const deviceFields = {
             properties: cameraQualityFields
           }
         }
+      },
+      heater: {
+        type: 'object',
+        nullable: true,
+        description: 'Heater thermostat. Runs on the device; `supported` is true when the device currently reports a relay. Live fields come from the latest status, config falls back to the last acknowledged set-heater.',
+        properties: heaterCapabilityFields
+      },
+      accessoryPort: {
+        type: 'object',
+        nullable: true,
+        description: 'Shared accessory port (CoreS3 Port C). Present only on devices that report it.',
+        properties: accessoryPortCapabilityFields
       },
       lighting: {
         type: 'object',
@@ -122,7 +158,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
 }
 
 /**
@@ -131,7 +167,7 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
   }
 }
 

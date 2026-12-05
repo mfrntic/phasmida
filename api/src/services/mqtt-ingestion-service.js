@@ -4,6 +4,15 @@ const MAX_TELEMETRY_BYTES = 8192
 const DEDUP_WINDOW_MS = 5 * 60 * 1000
 const DEDUP_CLEANUP_INTERVAL_MS = 5 * 60 * 1000
 const RGB_VERIFICATION_METHOD = 'soft-hotplug'
+const {
+  ACCESSORY_PORT_USES,
+  HEATER_EVENT_TYPES,
+  HEATER_WARNING_REASONS,
+  sanitizeHeaterState,
+  sanitizeAccessoryPort,
+  sanitizeHardwareType,
+  isRoutineHeaterEvent
+} = require('./heater')
 
 function normalizeRgbVerificationResult (rawResult) {
   if (typeof rawResult !== 'string') return null
@@ -239,9 +248,12 @@ class MqttIngestionService {
       return
     }
 
-    const { state, ts, fwVersion, ip, reason } = parsed
+    const { state, ts, fwVersion, ip, reason, deviceType } = parsed
     const online = state === 'online'
     const now = new Date()
+    const heater = sanitizeHeaterState(parsed.heater)
+    const accessoryPort = sanitizeAccessoryPort(parsed.accessoryPort)
+    const hardwareType = sanitizeHardwareType(deviceType)
 
     const update = {
       $set: {
@@ -251,6 +263,23 @@ class MqttIngestionService {
         last_seen_at: ts ? new Date(ts) : now,
         updated_at: now
       }
+    }
+
+    if (hardwareType) update.$set.hardware_type = hardwareType
+
+    // heater / accessoryPort: present on online status only when the hardware
+    // supports them. An online status without the field means the feature is
+    // not enabled (e.g. CoreS3 port switched away from relay), so clear it.
+    // Offline statuses (LWT) never carry them — keep the last known value.
+    if (heater) {
+      update.$set.heater = { ...heater, reported_at: now }
+    } else if (online && parsed.heater === undefined) {
+      update.$unset = { ...(update.$unset || {}), heater: '' }
+    }
+    if (accessoryPort) {
+      update.$set.accessory_port = { ...accessoryPort, reported_at: now }
+    } else if (online && parsed.accessoryPort === undefined) {
+      update.$unset = { ...(update.$unset || {}), accessory_port: '' }
     }
 
     if (online) {
@@ -300,7 +329,12 @@ class MqttIngestionService {
           {
             id: String(deviceDoc._id),
             last_seen_at: update.$set.last_seen_at,
-            online
+            online,
+            ...(heater ? { heater: update.$set.heater } : {}),
+            ...(accessoryPort ? { accessoryPort: update.$set.accessory_port } : {}),
+            ...(update.$unset?.heater !== undefined ? { heater: null } : {}),
+            ...(update.$unset?.accessory_port !== undefined ? { accessoryPort: null } : {}),
+            ...(hardwareType ? { hardware_type: hardwareType } : {})
           }
         )
       }
@@ -344,6 +378,19 @@ class MqttIngestionService {
       this.log.debug({ device_id: deviceDoc._id, msgId }, 'mqtt events duplicate msgId, discarding')
       return
     }
+
+    // Heater safety cut-offs must surface as warnings even if firmware sent info.
+    events = events.map((evt) => (
+      evt && HEATER_EVENT_TYPES.includes(evt.type) && HEATER_WARNING_REASONS.includes(evt?.details?.reason)
+        ? {
+            ...evt,
+            severity: 'warning',
+            message: evt.details.reason === 'hard-max'
+              ? 'Heater switched off — safety cut-off at 42 °C'
+              : 'Heater switched off — no temperature reading'
+          }
+        : evt
+    ))
 
     const doc = {
       device_id: deviceDoc._id,
@@ -419,6 +466,8 @@ class MqttIngestionService {
 
     if (this._alertService && deviceDoc.owner_id) {
       for (const evt of events) {
+        // Routine thermostat on/off cycles are recorded as events only.
+        if (isRoutineHeaterEvent(evt)) continue
         void this._alertService.createDeviceEventAlert(deviceDoc._id, deviceDoc.owner_id, evt)
       }
     }
@@ -650,7 +699,102 @@ class MqttIngestionService {
       }
     }
 
+    if (ackOk && commandType === 'set-heater') {
+      await this._syncHeaterFromAck(deviceDoc, cmdId, result, commandEntry, ts)
+    }
+
+    if (ackOk && commandType === 'set-accessory-port') {
+      await this._syncAccessoryPortFromAck(deviceDoc, cmdId, result, commandEntry, ts)
+    }
+
     this.log.debug({ device_id: deviceDoc._id, cmdId, ackStatus }, 'mqtt cmd/ack stored')
+  }
+
+  async _syncHeaterFromAck (deviceDoc, cmdId, result, commandEntry, ts) {
+    // Ack result carries the full applied config; fall back to sent params.
+    const applied = sanitizeHeaterState(result) ||
+      sanitizeHeaterState({
+        mode: 'off',
+        ...(deviceDoc.capabilities?.heater || {}),
+        ...(commandEntry?.params || {})
+      })
+    if (!applied) {
+      this.log.warn({ device_id: deviceDoc._id, cmdId }, 'set-heater ack without usable result')
+      return
+    }
+
+    const appliedAt = ts ? new Date(ts) : new Date()
+    const config = {
+      mode: applied.mode,
+      onBelowC: applied.onBelowC,
+      offAboveC: applied.offAboveC,
+      appliedAt
+    }
+
+    try {
+      await this.db.collection('devices').updateOne(
+        { _id: deviceDoc._id },
+        { $set: { 'capabilities.heater': config } }
+      )
+      if (sanitizeHeaterState(result)) {
+        await this.db.collection('device_status').updateOne(
+          { device_id: deviceDoc._id },
+          { $set: { heater: { ...applied, reported_at: appliedAt } } }
+        )
+      }
+    } catch (err) {
+      this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync heater config from cmd/ack result')
+      return
+    }
+
+    if (this._portalUpdates && deviceDoc.owner_id) {
+      this._portalUpdates.notifyDeviceUpdated(
+        String(deviceDoc.owner_id),
+        String(deviceDoc._id),
+        {
+          id: String(deviceDoc._id),
+          capabilities: { heater: config },
+          ...(sanitizeHeaterState(result) ? { heater: { ...applied, reported_at: appliedAt } } : {})
+        }
+      )
+    }
+  }
+
+  async _syncAccessoryPortFromAck (deviceDoc, cmdId, result, commandEntry, ts) {
+    const use = ACCESSORY_PORT_USES.includes(result?.use)
+      ? result.use
+      : (ACCESSORY_PORT_USES.includes(commandEntry?.params?.use) ? commandEntry.params.use : null)
+    if (!use) {
+      this.log.warn({ device_id: deviceDoc._id, cmdId }, 'set-accessory-port ack without usable result')
+      return
+    }
+
+    const updatedAt = ts ? new Date(ts) : new Date()
+    try {
+      await this.db.collection('devices').updateOne(
+        { _id: deviceDoc._id },
+        { $set: { 'capabilities.accessoryPort': { use, updatedAt } } }
+      )
+      await this.db.collection('device_status').updateOne(
+        { device_id: deviceDoc._id },
+        { $set: { 'accessory_port.use': use } }
+      )
+    } catch (err) {
+      this.log.warn({ err, device_id: deviceDoc._id, cmdId }, 'failed to sync accessory port from cmd/ack result')
+      return
+    }
+
+    if (this._portalUpdates && deviceDoc.owner_id) {
+      this._portalUpdates.notifyDeviceUpdated(
+        String(deviceDoc.owner_id),
+        String(deviceDoc._id),
+        {
+          id: String(deviceDoc._id),
+          capabilities: { accessoryPort: { use, updatedAt } },
+          rebooting: result?.rebooting === true
+        }
+      )
+    }
   }
 }
 
