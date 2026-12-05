@@ -18,7 +18,7 @@ const BIOSYSTEM_TYPES = [
 ];
 
 const TARGET_PRESETS = [
-  { metric: 'temperature', min: 20, max: 30, unit: '°C', unitFactor: 2, precision: 1 },
+  { metric: 'temperature', min: 20, max: 30, unit: '°C', unitFactor: 1, precision: 1 },
   { metric: 'humidity', min: 40, max: 80, unit: '%', unitFactor: 1, precision: 0 },
   { metric: 'soilmoisture', min: 30, max: 60, unit: '%', unitFactor: 1, precision: 0 },
   { metric: 'light', min: 0, max: 1000, unit: 'lx', unitFactor: 1, precision: 0 },
