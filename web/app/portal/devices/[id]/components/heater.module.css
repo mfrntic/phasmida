@@ -1,18 +1,128 @@
-.liveRow {
+/* One "Accessories" panel; Port C and Heater are rows inside it:
+   [title] [state / description ........] [controls] */
+.hwPanel {
+  padding: 8px 14px;
+  gap: 0;
+}
+
+.hwBlock {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.hwBlock + .hwBlock {
+  border-top: 1px solid color-mix(in oklab, var(--portal-border) 70%, transparent);
+}
+
+.hwRow {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px 14px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--portal-border);
-  background: var(--portal-card-bg);
+  gap: 8px 14px;
+  min-height: 38px;
 }
 
+.hwRow > .portTitle {
+  min-width: 92px;
+}
+
+.hwMiddle {
+  flex: 1 1 240px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.hwControls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+.hwNote {
+  padding-left: 106px;
+}
+
+@media (max-width: 720px) {
+  .hwNote {
+    padding-left: 0;
+  }
+}
+
+.portTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--portal-text);
+  white-space: nowrap;
+}
+
+.portTag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--portal-text-dim);
+  border: 1px solid var(--portal-border);
+}
+
+.portChips {
+  flex-wrap: wrap;
+}
+
+.portChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portChip svg {
+  opacity: 0.75;
+}
+
+.portChip[aria-checked='true'] svg {
+  opacity: 1;
+}
+
+.portChip_rgb[aria-checked='true'] svg {
+  color: #b07cf0;
+}
+
+.portChip_relay[aria-checked='true'] svg,
+.modeChip_auto[aria-checked='true'] svg,
+.modeChip_on[aria-checked='true'] svg {
+  color: #e08a3c;
+}
+
+.portApply {
+  padding-top: 6px;
+  padding-bottom: 6px;
+  white-space: nowrap;
+}
+
+/* Narrow screens: description drops below title + controls */
+@media (max-width: 900px) {
+  .hwMiddle {
+    order: 10;
+    flex-basis: 100%;
+  }
+}
+
+/* Heater live state */
 .relayBadge {
   display: inline-flex;
   align-items: center;
-  padding: 3px 9px;
+  gap: 5px;
+  padding: 2px 8px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
@@ -36,72 +146,381 @@
 }
 
 .liveTemp {
-  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--portal-text);
   font-variant-numeric: tabular-nums;
 }
 
+.liveTemp svg {
+  color: var(--portal-text-dim);
+}
+
+.liveReason {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  min-width: 0;
+}
+
+.liveReasonWarn {
+  color: #e25555;
+}
+
 .liveMeta {
-  margin-left: auto;
-  font-size: 11.5px;
+  font-size: 11px;
   color: var(--portal-text-dim);
   white-space: nowrap;
 }
 
-.thresholdGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 220px));
-  gap: 12px;
+.thresholds {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
 }
 
-@media (max-width: 520px) {
-  .thresholdGrid {
-    grid-template-columns: 1fr;
+.thresholdField {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+  white-space: nowrap;
+}
+
+.thresholdLabel {
+  font-weight: 600;
+}
+
+.thresholdIconOn {
+  color: #5aa9e6;
+}
+
+.thresholdIconOff {
+  color: #e08a3c;
+}
+
+.thresholdInput {
+  width: 64px !important;
+  padding: 5px 8px !important;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.thresholdUnit {
+  font-size: 11px;
+}
+
+/* Recent activity (collapsible) */
+.events {
+  padding-left: 106px;
+}
+
+@media (max-width: 720px) {
+  .events {
+    padding-left: 0;
   }
 }
 
-.events {
-  display: grid;
-  gap: 8px;
+.eventsSummary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--portal-text-dim);
+  user-select: none;
+}
+
+.eventsSummary::-webkit-details-marker {
+  display: none;
+}
+
+.eventsChevron {
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.events[open] .eventsChevron {
+  transform: none;
+}
+
+.eventsCount {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  border: 1px solid var(--portal-border);
 }
 
 .eventList {
   list-style: none;
-  margin: 0;
+  margin: 6px 0 0;
   padding: 0;
   display: grid;
-  gap: 6px;
+  gap: 4px;
 }
 
 .eventItem {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12.5px;
+  gap: 8px;
+  font-size: 12px;
   color: var(--portal-text);
 }
 
-.eventItem .liveMeta {
-  margin-left: auto;
+.eventIcon {
+  flex: 0 0 auto;
+  color: var(--portal-text-dim);
 }
 
-.eventDot {
-  width: 8px;
-  height: 8px;
-  flex: 0 0 8px;
-  border-radius: 50%;
-  background: var(--portal-text-dim);
+.eventIconOn {
+  color: #e08a3c;
 }
 
-.eventDotOn {
-  background: #e08a3c;
-}
-
-.eventDotWarn {
-  background: #e25555;
+.eventIconWarn {
+  color: #e25555;
 }
 
 .eventText {
   min-width: 0;
+  font-weight: 600;
+}
+
+.eventReason {
+  font-weight: 400;
+  color: var(--portal-text-dim);
+}
+
+.eventTime {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  white-space: nowrap;
+}
+
+.eventTemp {
+  font-variant-numeric: tabular-nums;
+  color: var(--portal-text-dim);
+}
+
+/* Port C inline restart confirm */
+.confirmStrip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, #e0a03c 45%, var(--portal-border));
+  background: color-mix(in oklab, #e0a03c 10%, var(--portal-surface-soft));
+  font-size: 12px;
+  color: var(--portal-text);
+  animation: confirmIn 0.16s ease-out;
+}
+
+.confirmIcon {
+  flex: 0 0 auto;
+  color: #d18f2a;
+}
+
+.confirmText {
+  min-width: 0;
+}
+
+.confirmText strong {
+  font-weight: 700;
+}
+
+.confirmCancel,
+.confirmGo {
+  flex: 0 0 auto;
+  border: 0;
+  cursor: pointer;
+  border-radius: 999px;
+  font: inherit;
+  line-height: 1;
+}
+
+.confirmCancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: transparent;
+  color: var(--portal-text-dim);
+}
+
+.confirmCancel:hover {
+  background: color-mix(in oklab, var(--portal-text) 8%, transparent);
+  color: var(--portal-text);
+}
+
+.confirmGo {
+  padding: 7px 12px;
+  font-weight: 700;
+  color: #fff;
+  background: #d18f2a;
+  white-space: nowrap;
+}
+
+.confirmGo:hover {
+  background: #bb7d1f;
+}
+
+@keyframes confirmIn {
+  from { opacity: 0; transform: translateX(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirmStrip { animation: none; }
+}
+
+/* Port C as a secondary "wiring" setting under the Heater row */
+.hwSecondary {
+  padding: 4px 0 2px;
+}
+
+.hwBlock + .hwSecondary {
+  border-top: 1px dashed color-mix(in oklab, var(--portal-border) 80%, transparent);
+}
+
+.hwSecondary .hwRow {
+  min-height: 30px;
+}
+
+.hwSecondary .portTitle {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.hwSecondary .hwMiddle {
+  font-size: 11px;
+}
+
+.hwSecondary .portChips {
+  padding: 2px;
+  gap: 2px;
+}
+
+.hwSecondary .portChip {
+  padding: 3px 9px;
+  font-size: 11.5px;
+  gap: 5px;
+}
+
+.hwSecondary .portChip svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* Auto thresholds: a box under the mode chips, visually tied to "Auto" */
+.hwForm {
+  display: grid;
+  gap: 6px;
+}
+
+.autoRow {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.autoBox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in oklab, #e08a3c 35%, var(--portal-border));
+  background: color-mix(in oklab, #e08a3c 6%, var(--portal-card-bg));
+  animation: confirmIn 0.16s ease-out;
+}
+
+.autoLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #c97a30;
+}
+
+.autoBox .thresholdField strong {
+  color: var(--portal-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .autoBox { animation: none; }
+}
+
+/* Activity button + dialog */
+.historyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: transparent;
+  color: var(--portal-text-dim);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.historyBtn:hover {
+  color: var(--portal-text);
+  background: color-mix(in oklab, var(--portal-text) 6%, transparent);
+}
+
+.historyModal .eventList {
+  margin: 0;
+  gap: 0;
+}
+
+.historyModal .eventItem {
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.historyModal .eventItem + .eventItem {
+  border-top: 1px solid color-mix(in oklab, var(--portal-border) 60%, transparent);
+}
+
+.eventBody {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.eventBy {
+  font-size: 11px;
+  color: var(--portal-text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.eventIconConfig {
+  color: var(--portal-accent);
+}
+
+.eventItemConfig .eventText {
+  color: var(--portal-text);
 }

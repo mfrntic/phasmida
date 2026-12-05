@@ -20,7 +20,7 @@ function buildCmdId(prefix) {
  *
  * send(params) resolves to { status: 'ok' | 'rejected' | 'error' | 'timeout' | 'failed', result, error }.
  */
-export default function useDeviceCommand({ deviceId, authedFetch, coreApiBaseUrl, commandType, ackTimeoutMs = DEFAULT_ACK_TIMEOUT_MS }) {
+export default function useDeviceCommand({ deviceId, authedFetch, coreApiBaseUrl, commandType, ackTimeoutMs = DEFAULT_ACK_TIMEOUT_MS, simulate = null }) {
   const [pending, setPending] = useState(false);
   const timerRef = useRef(null);
   const resolveRef = useRef(null);
@@ -40,6 +40,13 @@ export default function useDeviceCommand({ deviceId, authedFetch, coreApiBaseUrl
   const canSend = Boolean(deviceId) && Boolean(coreApiBaseUrl) && typeof authedFetch === 'function';
 
   const send = useCallback(async (params) => {
+    // Dev mock: pretend the device acked after a short delay.
+    if (typeof simulate === 'function') {
+      setPending(true);
+      await new Promise((resolve) => { timerRef.current = setTimeout(resolve, 700); });
+      setPending(false);
+      return simulate(params);
+    }
     if (!canSend) return { status: 'failed', error: { message: 'Device is not available.' } };
 
     clearTimer();
@@ -109,7 +116,7 @@ export default function useDeviceCommand({ deviceId, authedFetch, coreApiBaseUrl
 
       timerRef.current = setTimeout(() => { void tick(); }, ACK_POLL_INTERVAL_MS);
     });
-  }, [ackTimeoutMs, authedFetch, canSend, clearTimer, commandType, coreApiBaseUrl, deviceId]);
+  }, [ackTimeoutMs, authedFetch, canSend, clearTimer, commandType, coreApiBaseUrl, deviceId, simulate]);
 
   return { send, pending, canSend };
 }

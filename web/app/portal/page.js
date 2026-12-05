@@ -26,6 +26,7 @@ import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import styles from './portal.module.css';
 import CareLogPanel from './components/CareLogPanel';
+import BiosystemSummaryPanel from './components/BiosystemSummaryPanel';
 import DashHero from './components/DashHero';
 import MetricCard from './components/MetricCard';
 import Image from 'next/image';
@@ -51,7 +52,7 @@ const METRIC_ICONS = {
   humidity: MdOutlineWaterDrop,
 };
 
-const DASHBOARD_PANEL_IDS = ['probes', 'camera', 'lighting', 'careLog'];
+const DASHBOARD_PANEL_IDS = ['probes', 'summary', 'camera', 'lighting', 'careLog'];
 
 const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
 const PROBE_PRIORITY = ['enviii', 'envpro', 'soil', 'light'];
@@ -782,6 +783,20 @@ export default function PortalHomePage() {
                         </div>
                       )
                     ,
+                  },
+                  summary: {
+                    title: 'Last 24 hours',
+                    icon: FiActivity,
+                    node: (
+                      <BiosystemSummaryPanel
+                        key={activeBiosystem?.id ?? 'none'}
+                        biosystemId={activeBiosystem?.id ?? null}
+                        devices={activeAttachedDevices}
+                        targets={activeTargets}
+                        authedFetch={authedFetch}
+                        coreApiBaseUrl={coreApiBaseUrl}
+                      />
+                    ),
                   },
                   camera: {
                     title: 'Camera',

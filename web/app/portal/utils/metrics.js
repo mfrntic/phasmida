@@ -5,6 +5,7 @@ export function normalizeMetricKey(metric) {
 
 const METRIC_LABELS = {
   iaq: 'Indoor Air Quality',
+  pressure: 'Air Pressure',
   gasresistance: 'Gas Resistance',
   co2eq: 'CO2 Equivalent',
   tvoc: 'Total VOC',

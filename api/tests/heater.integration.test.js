@@ -524,4 +524,30 @@ describe('RGB targeting and heater event list', () => {
     assert.equal(items[1].type, 'heater-on')
     assert.equal(items[1].temperatureC, 19.4)
   })
+
+  test('GET /devices/:id/heater/events includes applied setting changes with who made them', async () => {
+    const { id, token, doc } = await setupOwnedDevice({ status: { online: true, heater: REPORTED_HEATER } })
+
+    const env = envelope({ mode: 'auto', onBelowC: 21, offAboveC: 26 })
+    const res = await app.inject({ method: 'POST', url: `/devices/${id}/commands/set-heater`, headers: { authorization: `Bearer ${token}` }, payload: env })
+    assert.equal(res.statusCode, 202)
+    await service.handleCmdAck(doc, JSON.stringify({
+      cmdId: env.cmdId, status: 'ok', ts: Date.now(),
+      result: { mode: 'auto', onBelowC: 21, offAboveC: 26, relayOn: false, reason: 'in-band', temperatureC: 22 }
+    }))
+
+    // A rejected change is not activity.
+    const rejected = envelope({ mode: 'on' })
+    await app.inject({ method: 'POST', url: `/devices/${id}/commands/set-heater`, headers: { authorization: `Bearer ${token}` }, payload: rejected })
+    await service.handleCmdAck(doc, JSON.stringify({ cmdId: rejected.cmdId, status: 'rejected', error: { code: 'invalid_mode' } }))
+
+    const list = await app.inject({ method: 'GET', url: `/devices/${id}/heater/events`, headers: { authorization: `Bearer ${token}` } })
+    assert.equal(list.statusCode, 200)
+    const configs = list.json().items.filter((i) => i.type === 'heater-config')
+    assert.equal(configs.length, 1)
+    assert.equal(configs[0].mode, 'auto')
+    assert.equal(configs[0].onBelowC, 21)
+    assert.equal(configs[0].offAboveC, 26)
+    assert.match(configs[0].by, /^user-heater-\d+@example\.com$/)
+  })
 })

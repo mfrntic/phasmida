@@ -11,7 +11,7 @@ import styles from '../portal.module.css';
 import Spinner from '../components/Spinner';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import { FILTERS } from './constants';
-import { isDeviceOnline } from './utils';
+import { isDeviceOnline, isOnline } from './utils';
 import BiosystemTile from './BiosystemTile';
 import BiosystemTable from './BiosystemTable';
 import { usePortalPolling } from '@/lib/use-portal-polling';
@@ -166,6 +166,15 @@ function buildFilteredLineageTree(items, predicate) {
   return roots.map(pruneTree).filter(Boolean);
 }
 
+// A probe counts only while it reports: the API's is_active flag (server
+// received_at) wins; fall back to our own 5-minute window on last_seen_at.
+function isProbeReporting(entry) {
+  if (typeof entry?.is_active === 'boolean') {
+    return entry.is_active && isOnline(entry?.last_seen_at);
+  }
+  return isOnline(entry?.last_seen_at);
+}
+
 export default function BiosystemsPage() {
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
@@ -268,8 +277,8 @@ export default function BiosystemsPage() {
       // telemetry histories and only add probe chips, so they load in the background.
       setIsLoading(false);
 
-      // Fetch probes for every device that belongs to a biosystem
-      const devicesWithBiosystem = allDevices.filter((d) => d.biosystem_id);
+      // Fetch probes for every live (non-revoked) device that belongs to a biosystem
+      const devicesWithBiosystem = allDevices.filter((d) => d.biosystem_id && d.status !== 'revoked');
       const probeEntries = await Promise.all(
         devicesWithBiosystem.map(async (d) => {
           try {
@@ -298,7 +307,8 @@ export default function BiosystemsPage() {
                 .map((entry) => ({
                   probe: entry.probe,
                   sensorType: entry.sensorType || null,
-                  last_seen_at: entry.timestamp || entry.last_seen_at || null,
+                  last_seen_at: entry.received_at || entry.timestamp || entry.last_seen_at || null,
+                  is_active: entry.is_active,
                   deviceLabel: d.label,
                   deviceId: d.id,
                   deviceMac: d.mac_address,
@@ -330,12 +340,18 @@ export default function BiosystemsPage() {
                 ...entry,
                 sensorType: existing?.sensorType || entry?.sensorType || null,
                 probe: existing?.probe || entry?.probe || null,
+                // Inactive if either source says so (server clock decides).
+                is_active: existing?.is_active === false || entry?.is_active === false
+                  ? false
+                  : (existing?.is_active ?? entry?.is_active),
               });
             });
 
+            // Only probes that reported recently are shown; unplugged sensors
+            // stay in telemetry history but not on the list.
             return {
               biosystem_id: d.biosystem_id,
-              probes: [...mergedByProbe.values()],
+              probes: [...mergedByProbe.values()].filter(isProbeReporting),
               sensorTypes: latestSensorTypes,
             };
           } catch {
@@ -419,8 +435,16 @@ export default function BiosystemsPage() {
   const biosystemsWithStatus = useMemo(() => {
     const onlineMap = {};
     const lastSeenMap = {};
+    const deviceCountMap = {};
+    const devicesOnlineMap = {};
     devices.forEach((d) => {
       if (!d.biosystem_id) return;
+      if (d.status !== 'revoked') {
+        deviceCountMap[d.biosystem_id] = (deviceCountMap[d.biosystem_id] || 0) + 1;
+        if (isDeviceOnline(d)) {
+          devicesOnlineMap[d.biosystem_id] = (devicesOnlineMap[d.biosystem_id] || 0) + 1;
+        }
+      }
       if (isDeviceOnline(d)) onlineMap[d.biosystem_id] = true;
       if (d.last_seen_at) {
         lastSeenMap[d.biosystem_id] = pickLatestIso(lastSeenMap[d.biosystem_id], d.last_seen_at);
@@ -428,6 +452,8 @@ export default function BiosystemsPage() {
     });
     return biosystems.map((bs) => ({
       ...bs,
+      device_count: deviceCountMap[bs.id] ?? bs.device_count ?? 0,
+      _devices_online: devicesOnlineMap[bs.id] ?? 0,
       _online: onlineMap[bs.id] ?? false,
       _last_seen_at: lastSeenMap[bs.id] || null,
       _activity_at: pickLatestIso(bs.updated_at, lastSeenMap[bs.id] || null),

@@ -1378,7 +1378,7 @@ async function deviceRoutes (fastify) {
     return { cmdId, issuedAt, ttlMs }
   }
 
-  async function logAndPublishCommand ({ device, slug, commandType, envelope, params, reply }) {
+  async function logAndPublishCommand ({ device, slug, commandType, envelope, params, reply, issuedBy = null }) {
     const { cmdId, issuedAt, ttlMs } = envelope
     const now = new Date()
     const expiresAt = new Date(Math.max(issuedAt + ttlMs, now.getTime() + 1000))
@@ -1393,7 +1393,8 @@ async function deviceRoutes (fastify) {
           status: 'sent',
           params,
           issued_at: new Date(issuedAt),
-          expires_at: expiresAt
+          expires_at: expiresAt,
+          ...(issuedBy?._id ? { issued_by: { user_id: issuedBy._id, email: issuedBy.email || null } } : {})
         }
       },
       { upsert: true }
@@ -1499,7 +1500,7 @@ async function deviceRoutes (fastify) {
       return sendError(reply, 503, 'DEVICE_OFFLINE', 'Device is currently offline and cannot accept commands')
     }
 
-    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-heater', envelope, params, reply })
+    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-heater', envelope, params, reply, issuedBy: request.authUser })
     if (!sent) return
 
     reply.code(202)
@@ -1576,7 +1577,7 @@ async function deviceRoutes (fastify) {
     }
 
     const params = { use }
-    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-accessory-port', envelope, params, reply })
+    const sent = await logAndPublishCommand({ device, slug, commandType: 'set-accessory-port', envelope, params, reply, issuedBy: request.authUser })
     if (!sent) return
 
     reply.code(202)
@@ -2057,8 +2058,8 @@ async function deviceRoutes (fastify) {
     preHandler: fastify.verifyUserJwt,
     schema: {
       tags: ['Devices'],
-      summary: 'Recent heater relay events',
-      description: 'Returns the latest heater-on / heater-off events (newest first) reported by the device thermostat.',
+      summary: 'Recent heater activity',
+      description: 'Returns the latest heater activity (newest first): heater-on / heater-off events reported by the device thermostat, plus applied heater and Port C setting changes (set-heater / set-accessory-port) with who made them.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -2081,8 +2082,12 @@ async function deviceRoutes (fastify) {
               items: {
                 type: 'object',
                 properties: {
-                  type: { type: 'string', enum: ['heater-on', 'heater-off'] },
+                  type: { type: 'string', enum: ['heater-on', 'heater-off', 'heater-config', 'port-config'] },
                   severity: { type: 'string' },
+                  onBelowC: { type: 'number', nullable: true },
+                  offAboveC: { type: 'number', nullable: true },
+                  use: { type: 'string', nullable: true },
+                  by: { type: 'string', nullable: true },
                   message: { type: 'string', nullable: true },
                   reason: { type: 'string', nullable: true },
                   mode: { type: 'string', nullable: true },
@@ -2122,6 +2127,49 @@ async function deviceRoutes (fastify) {
         })
       }
     }
+
+    // Applied setting changes (acked ok by the device), with who made them.
+    const commands = await fastify.mongo.db.collection('command_log')
+      .find({
+        device_id: device._id,
+        command_type: { $in: ['set-heater', 'set-accessory-port'] },
+        ack_status: { $in: ['ok', 'success'] }
+      })
+      .sort({ acked_at: -1 })
+      .limit(limit)
+      .toArray()
+
+    const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+    for (const cmd of commands) {
+      const params = cmd.params || {}
+      const result = cmd.result && typeof cmd.result === 'object' ? cmd.result : {}
+      const base = {
+        severity: 'info',
+        message: null,
+        reason: null,
+        temperatureC: null,
+        by: typeof cmd.issued_by?.email === 'string' ? cmd.issued_by.email : null,
+        ts: cmd.acked_at || cmd.issued_at
+      }
+      if (cmd.command_type === 'set-heater') {
+        items.push({
+          ...base,
+          type: 'heater-config',
+          mode: typeof (result.mode ?? params.mode) === 'string' ? (result.mode ?? params.mode) : null,
+          onBelowC: finite(result.onBelowC ?? params.onBelowC),
+          offAboveC: finite(result.offAboveC ?? params.offAboveC)
+        })
+      } else {
+        items.push({
+          ...base,
+          type: 'port-config',
+          mode: null,
+          use: typeof params.use === 'string' ? params.use : null
+        })
+      }
+    }
+
+    items.sort((a, b) => new Date(b.ts).getTime() - new Date(a.ts).getTime())
     return { items: items.slice(0, limit) }
   })
 

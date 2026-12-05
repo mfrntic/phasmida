@@ -24,7 +24,10 @@ import LightingControlTabs from './components/LightingControlTabs';
 import CameraDeviceSection from './components/CameraDeviceSection';
 import HeaterPanel from './components/HeaterPanel';
 import AccessoryPortPanel from './components/AccessoryPortPanel';
+import DeviceTargetRangesPanel from './components/DeviceTargetRangesPanel';
+import heaterStyles from './components/heater.module.css';
 import { getAccessoryPortUse, hasHeater, isRgbPortDisabled } from '../capabilities';
+import { applyMockToDevice, buildMockState, readMockScenario, simulateCommand } from './devMock';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
 import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
@@ -196,6 +199,10 @@ export default function PhysicalDeviceDetailPage() {
   );
   useEffect(() => { localStorage.setItem('portal_chart_range', range); }, [range]);
   const [device, setDevice] = useState(null);
+  // Dev-only hardware mock (?mock=atoms3 | cores3-none | cores3-relay | cores3-rgb | hard-max)
+  const [mockState, setMockState] = useState(null);
+  const [mockOffline, setMockOffline] = useState(false);
+  const mockStateRef = useRef(null);
   const [biosystem, setBiosystem] = useState(null);
   const [latestReadings, setLatestReadings] = useState([]);
   const [probeLastSeenByKey, setProbeLastSeenByKey] = useState({});
@@ -257,6 +264,28 @@ export default function PhysicalDeviceDetailPage() {
         },
       };
     });
+  }, []);
+
+  useEffect(() => {
+    const scenario = readMockScenario();
+    if (!scenario) return;
+    queueMicrotask(() => {
+      const initial = buildMockState(scenario);
+      mockStateRef.current = initial;
+      setMockState(initial);
+    });
+  }, []);
+
+  const runMockCommand = useCallback((commandType, params) => {
+    const { outcome, nextState } = simulateCommand(mockStateRef.current, commandType, params);
+    mockStateRef.current = nextState;
+    setMockState(nextState);
+    if (outcome.status === 'ok' && outcome.result?.rebooting) {
+      // Simulate the reboot: device drops offline for a few seconds.
+      setTimeout(() => setMockOffline(true), 400);
+      setTimeout(() => setMockOffline(false), 4000);
+    }
+    return outcome;
   }, []);
 
   const loadData = useCallback(async () => {
@@ -947,9 +976,13 @@ export default function PhysicalDeviceDetailPage() {
 
   const displayName = formatDeviceTypeLabel(device.device_type);
   const isCameraDevice = String(device?.device_type || '').toLowerCase() === 'camera';
-  const accessoryPortUse = getAccessoryPortUse(device);
-  const rgbPortDisabled = isRgbPortDisabled(device);
-  const showHeaterPanel = !isCameraDevice && (hasHeater(device) || accessoryPortUse === 'relay');
+  const hwDevice = mockState ? applyMockToDevice(device, mockState, !mockOffline) : device;
+  const hwOnline = mockState ? !mockOffline : online;
+  const accessoryPortUse = getAccessoryPortUse(hwDevice);
+  const rgbPortDisabled = isRgbPortDisabled(hwDevice);
+  const showHeaterPanel = !isCameraDevice && (hasHeater(hwDevice) || accessoryPortUse === 'relay');
+  const simulateHeater = mockState ? (params) => runMockCommand('set-heater', params) : null;
+  const simulatePort = mockState ? (params) => runMockCommand('set-accessory-port', params) : null;
   const capabilityCameraStatus = device?.capabilities?.camera?.status;
   const isCameraOnline = isCameraDevice && capabilityCameraStatus === 'online';
   const capabilityCameraStreamState = device?.capabilities?.camera?.stream?.state;
@@ -1142,28 +1175,38 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      {!isCameraDevice && accessoryPortUse ? (
-        <AccessoryPortPanel
-          deviceId={deviceId}
-          accessoryPort={device?.capabilities?.accessoryPort}
-          online={online}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-          onApplied={() => { void loadData(); }}
-        />
-      ) : null}
+      {(!isCameraDevice && accessoryPortUse) || showHeaterPanel ? (
+        <section className={`${styles.deviceTimezonePanel} ${heaterStyles.hwPanel}`} aria-label="Accessories">
+          {showHeaterPanel ? (
+            <HeaterPanel
+              deviceId={deviceId}
+              heater={hwDevice?.capabilities?.heater}
+              online={hwOnline}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+              formatRelativeTime={relativeTime}
+              formatAbsoluteTime={formatAbsoluteTime}
+              onApplied={() => { if (!mockState) void loadData(); }}
+              simulate={simulateHeater}
+              mockEvents={mockState ? mockState.events : null}
+              mockTag={Boolean(mockState)}
+              portLabel={accessoryPortUse === 'relay' ? 'Port C' : null}
+            />
+          ) : null}
 
-      {showHeaterPanel ? (
-        <HeaterPanel
-          deviceId={deviceId}
-          heater={device?.capabilities?.heater}
-          online={online}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-          formatRelativeTime={relativeTime}
-          formatAbsoluteTime={formatAbsoluteTime}
-          onApplied={() => { void loadData(); }}
-        />
+          {!isCameraDevice && accessoryPortUse ? (
+            <AccessoryPortPanel
+              deviceId={deviceId}
+              accessoryPort={hwDevice?.capabilities?.accessoryPort}
+              online={hwOnline}
+              authedFetch={authedFetch}
+              coreApiBaseUrl={coreApiBaseUrl}
+              onApplied={() => { if (!mockState) void loadData(); }}
+              simulate={simulatePort}
+              secondary={showHeaterPanel}
+            />
+          ) : null}
+        </section>
       ) : null}
 
       {!isCameraDevice && rgbStatus === 'enabled' && !rgbPortDisabled ? (
@@ -1180,6 +1223,15 @@ export default function PhysicalDeviceDetailPage() {
           onBottomStripApply={(nextState) => {
             void handleBottomStripApply(nextState);
           }}
+        />
+      ) : null}
+
+      {!isCameraDevice && biosystem?.id ? (
+        <DeviceTargetRangesPanel
+          biosystem={biosystem}
+          authedFetch={authedFetch}
+          coreApiBaseUrl={coreApiBaseUrl}
+          onSaved={(next) => setBiosystem((prev) => ({ ...prev, ...next }))}
         />
       ) : null}
 

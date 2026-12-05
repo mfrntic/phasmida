@@ -6,6 +6,7 @@ import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
 import TargetRangesField from './TargetRangesField';
+import { TARGET_PRESETS } from './targetPresets';
 import BiosystemHeroBanner from './BiosystemHeroBanner';
 
 const BIOSYSTEM_TYPES = [
@@ -15,17 +16,6 @@ const BIOSYSTEM_TYPES = [
   { value: 'arboreal', label: 'Arboreal' },
   { value: 'aquatic', label: 'Aquatic' },
   { value: 'desert', label: 'Desert' },
-];
-
-const TARGET_PRESETS = [
-  { metric: 'temperature', min: 20, max: 30, unit: '°C', unitFactor: 1, precision: 1 },
-  { metric: 'humidity', min: 40, max: 80, unit: '%', unitFactor: 1, precision: 0 },
-  { metric: 'soilmoisture', min: 30, max: 60, unit: '%', unitFactor: 1, precision: 0 },
-  { metric: 'light', min: 0, max: 1000, unit: 'lx', unitFactor: 1, precision: 0 },
-  { metric: 'pressure', min: 90000, max: 120000, unit: 'hPa', unitFactor: 0.01, precision: 2 },
-  { metric: 'gasresistance', min: 0, max: 0, unit: 'kOhm', unitFactor: 0.01, precision: 2 },
-  { metric: 'iaq', min: 0, max: 0, unit: '', unitFactor: 1, precision: 0 },
-
 ];
 
 function parseOneSpecies(part) {

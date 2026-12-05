@@ -1060,12 +1060,25 @@
   content: '';
   position: absolute;
   inset: 0;
+  /* Dark scrim at the bottom keeps the photo visible and the text legible */
   background: linear-gradient(
     to top,
-    color-mix(in oklab, var(--portal-card-bg) 96%, transparent) 0%,
-    color-mix(in oklab, var(--portal-card-bg) 70%, transparent) 45%,
-    transparent 100%
+    rgba(6, 12, 8, 0.72) 0%,
+    rgba(6, 12, 8, 0.38) 40%,
+    transparent 75%
   );
+}
+
+.activeHeaderBanner .activeTitle,
+.activeHeaderBanner .activeSub,
+.activeHeaderBanner .activeLineage {
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.activeHeaderBanner .activeSub,
+.activeHeaderBanner .activeLineage {
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .activeBannerImage {
@@ -3836,6 +3849,12 @@ button.linkChip {
   border: 1px solid color-mix(in oklab, var(--portal-accent) 30%, transparent);
 }
 
+/* Offline part of the "n online / m offline" device chip */
+.deviceCountBadgeDim {
+  opacity: 0.55;
+  font-weight: 500;
+}
+
 /* Biosystem type tag */
 .biosystemTypeTag {
   display: inline-block;
@@ -4328,6 +4347,32 @@ button.linkChip {
   padding: 14px;
   display: grid;
   gap: 12px;
+}
+
+.deviceTargetsHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deviceTargetsTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text);
+}
+
+.deviceTargetsCount {
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--portal-text-dim);
 }
 
 .deviceTimezoneHint {
@@ -9063,4 +9108,190 @@ button.linkChip {
   gap: 8px;
   font-size: 13px;
   color: var(--portal-text);
+}
+
+/* Dashboard: last-24h biosystem summary panel */
+.summaryPanel {
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  background: var(--portal-card-bg);
+}
+
+.summaryHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.summaryTitle {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--portal-text);
+}
+
+.summaryAlertBadge,
+.summaryOkBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: var(--radius-sm);
+}
+
+.summaryAlertBadge {
+  color: #c25555;
+  background: rgba(214, 106, 106, 0.1);
+  border: 1px solid rgba(214, 106, 106, 0.3);
+}
+
+.summaryOkBadge {
+  color: var(--portal-accent);
+  background: color-mix(in oklab, var(--portal-accent) 10%, transparent);
+  border: 1px solid color-mix(in oklab, var(--portal-accent) 28%, transparent);
+}
+
+.summaryAlertList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.summaryAlertList li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed var(--portal-border);
+}
+
+.summaryAlertList li > span:last-child {
+  margin-left: auto;
+}
+
+.summaryMuted {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.summaryTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summaryTable th,
+.summaryTable td {
+  padding: 7px 8px;
+  text-align: right;
+  border-bottom: 1px solid color-mix(in oklab, var(--portal-border) 70%, transparent);
+  white-space: nowrap;
+}
+
+.summaryTable thead th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.summaryTable th[scope='row'],
+.summaryTable thead th:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+
+.summaryTable tbody tr:last-child th,
+.summaryTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.summaryInRange {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.summaryBar {
+  position: relative;
+  width: 56px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--portal-border) 80%, transparent);
+  overflow: hidden;
+}
+
+.summaryBar > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.summaryGood { color: var(--portal-accent); }
+.summaryWarn { color: #c99a2e; }
+.summaryBad { color: #c25555; }
+
+/* Secondary chips (Derive, Customize) on the photo banner: light glass so they
+   stay visible on a dark photo instead of dark text on dark background. */
+.activeHeaderBanner .linkChip:not(.deviceOpenLink) {
+  color: rgba(255, 255, 255, 0.92);
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(10, 16, 12, 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.activeHeaderBanner .linkChip:not(.deviceOpenLink):hover {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(10, 16, 12, 0.5);
+}
+
+.activeHeaderBanner .linkChipActive:not(.deviceOpenLink) {
+  color: #b9f2d3;
+  border-color: #b9f2d3;
+}
+
+.summaryAlertWhat {
+  font-weight: 600;
+}
+
+.summaryAlertCount {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: #c25555;
+  background: rgba(214, 106, 106, 0.1);
+}
+
+.summaryHelp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: help;
+}
+
+.summaryTarget {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--portal-text-dim);
 }

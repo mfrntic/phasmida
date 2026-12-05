@@ -9,7 +9,7 @@ export const DASHBOARD_COLUMNS = ['left', 'right'];
 
 export const DEFAULT_DASHBOARD_LAYOUT = {
   left: ['probes', 'camera'],
-  right: ['lighting', 'careLog'],
+  right: ['summary', 'lighting', 'careLog'],
   hidden: [],
 };
 

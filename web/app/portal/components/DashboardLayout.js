@@ -135,6 +135,12 @@ export default function DashboardLayout({
     );
   };
 
+  // Outside customize mode, an empty column would leave half the screen blank
+  // (e.g. camera, lighting and care log hidden). Then stack every visible panel
+  // in one full-width column so cards can spread across the whole row.
+  const visibleIn = (column) => layout[column].filter((id) => panels[id]?.node);
+  const collapseToSingle = !editing && DASHBOARD_COLUMNS.some((column) => visibleIn(column).length === 0);
+
   return (
     <>
       {editing ? (
@@ -169,6 +175,11 @@ export default function DashboardLayout({
         </div>
       ) : null}
 
+      {collapseToSingle ? (
+        <div className={styles.dashColumn}>
+          {DASHBOARD_COLUMNS.flatMap((column) => layout[column].map((id, index) => renderPanel(id, column, index)))}
+        </div>
+      ) : (
       <div className={styles.dashGrid}>
         {DASHBOARD_COLUMNS.map((column) => (
           <div
@@ -188,6 +199,7 @@ export default function DashboardLayout({
           </div>
         ))}
       </div>
+      )}
     </>
   );
 }

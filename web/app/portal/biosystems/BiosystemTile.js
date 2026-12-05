@@ -57,6 +57,9 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
       .map((p) => normalizeProbeName(p.probe))
       .filter(Boolean)
   )];
+  const deviceTotal = Number(bs.device_count) || 0;
+  const devicesOnline = Math.min(Number(bs._devices_online) || 0, deviceTotal);
+  const devicesOffline = deviceTotal - devicesOnline;
   const typeLabel = BIOSYSTEM_TYPE_LABELS[bs.biosystem_type] || bs.biosystem_type || '—';
   const [imageLoaded, setImageLoaded] = useState(!heroImageUrl);
   const coverClassName = `${styles.biosystemTileCover} ${heroImageUrl ? styles.biosystemTileCoverWithImage : ''}`;
@@ -110,9 +113,10 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
             {bs._child_count} derived
           </span>
         ) : null}
-        <span className={styles.deviceCountBadge}>
+        <span className={styles.deviceCountBadge} title={`${deviceTotal} ${deviceTotal === 1 ? 'device' : 'devices'}`}>
           <FiCpu aria-hidden="true" size={11} />
-          {bs.device_count} {bs.device_count === 1 ? 'device' : 'devices'}
+          {devicesOnline} online
+          <span className={styles.deviceCountBadgeDim}>/ {devicesOffline} offline</span>
         </span>
         {probes.length > 0 ? (
           <span className={styles.deviceCountBadge}>

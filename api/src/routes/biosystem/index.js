@@ -704,7 +704,7 @@ async function biosystemRoutes (fastify) {
       return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
     }
 
-    const device_count = await devices().countDocuments({ owner_id, biosystem_id: biosystemId })
+    const device_count = await devices().countDocuments({ owner_id, biosystem_id: biosystemId, status: { $ne: 'revoked' } })
     const child_count = await systems().countDocuments({ owner_id, parent_id: biosystemId })
 
     const ancestors = []
@@ -1294,7 +1294,7 @@ async function deviceCountsByBiosystem (devicesCollection, owner_id, biosystemId
   }
 
   const grouped = await devicesCollection.aggregate([
-    { $match: { owner_id, biosystem_id: { $in: biosystemIds } } },
+    { $match: { owner_id, biosystem_id: { $in: biosystemIds }, status: { $ne: 'revoked' } } },
     { $group: { _id: '$biosystem_id', count: { $sum: 1 } } }
   ]).toArray()
 
