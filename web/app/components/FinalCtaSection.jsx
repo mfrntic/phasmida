@@ -17,9 +17,6 @@ export default function FinalCtaSection() {
           <Button variant="ghostLight" size="lg" href="/register">
             Get a free API key
           </Button>
-          <Button variant="ghostLight" size="lg" href="/shop">
-            Have a look around
-          </Button>
         </div>
       </div>
     </section>

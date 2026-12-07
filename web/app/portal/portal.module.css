@@ -4369,6 +4369,21 @@ button.linkChip {
   color: var(--portal-text);
 }
 
+.deviceTargetsHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.deviceTargetsHint a {
+  color: var(--portal-accent);
+  font-weight: 600;
+}
+
+.deviceTargetsTitle {
+  display: flex;
+}
+
 .deviceTargetsCount {
   font-weight: 500;
   letter-spacing: 0.02em;

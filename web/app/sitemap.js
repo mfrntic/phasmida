@@ -33,12 +33,6 @@ export default function sitemap() {
       priority: 0.8,
     },
     {
-      url: `${siteUrl}/shop`,
-      lastModified: now,
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
       url: `${siteUrl}/waitlist`,
       lastModified: now,
       changeFrequency: "weekly",

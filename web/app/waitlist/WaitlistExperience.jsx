@@ -423,11 +423,7 @@ export default function WaitlistExperience({
                                                 <Button variant="ghostDark" size="md" onClick={handleJoinAnother}>
                                                     Reserve another
                                                 </Button>
-                                            ) : (
-                                                <Button variant="ghostDark" size="md" href="/shop">
-                                                    Back to shop
-                                                </Button>
-                                            )}
+                                            ) : null}
                                             <Button variant="primary" size="md" href="/smartcloud">
                                                 Explore Smart Cloud
                                             </Button>

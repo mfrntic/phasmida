@@ -95,7 +95,7 @@ export default function DeviceTargetRangesPanel({ biosystem, authedFetch, coreAp
               {count === 0 ? 'none set' : `${count} ${count === 1 ? 'metric' : 'metrics'}`}
             </span>
           </p>
-          <p className={styles.deviceTimezoneHint}>
+          <p className={styles.deviceTargetsHint}>
             Shared by all devices in{' '}
             <Link href={`/portal/biosystems/${biosystem.id}`}>{biosystemName}</Link>.
           </p>

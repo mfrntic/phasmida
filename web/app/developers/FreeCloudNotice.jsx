@@ -1,8 +1,8 @@
-import styles from './ShopDisclaimer.module.css';
+import styles from './FreeCloudNotice.module.css';
 
-export default function ShopDisclaimer({ className = '' }) {
+export default function FreeCloudNotice({ className = '' }) {
   return (
-    <section className={`${styles.disclaimer} ${className}`.trim()} aria-label="Shop disclaimer">
+    <section className={`${styles.disclaimer} ${className}`.trim()} aria-label="Smart Cloud is free">
       <div className={styles.disclaimerGlow} aria-hidden="true" />
       <div className={styles.disclaimerHeader}>
         <span className={styles.disclaimerBadge}>
@@ -29,22 +29,11 @@ export default function ShopDisclaimer({ className = '' }) {
         <li className={styles.disclaimerItem}>
           <span className={styles.disclaimerIcon} aria-hidden="true">🔧</span>
           <div>
-            <strong className={styles.disclaimerItemTitle}>Everything is free except hardware</strong>
+            <strong className={styles.disclaimerItemTitle}>Bring your own hardware</strong>
             <p className={styles.disclaimerItemText}>
               Phasmida is an open source project and all core features are available for free.
-              You can order compatible hardware yourself, flash firmware from our public GitHub,
+              Get compatible M5Stack hardware, flash firmware from our public GitHub,
               claim your device, and connect it with your own API keys.
-            </p>
-          </div>
-        </li>
-        <li className={styles.disclaimerItem}>
-          <span className={styles.disclaimerIcon} aria-hidden="true">🚀</span>
-          <div>
-            <strong className={styles.disclaimerItemTitle}>Pick DIY or plug-and-play bundles</strong>
-            <p className={styles.disclaimerItemText}>
-              If you prefer out-of-the-box, we can order M5Stack hardware, provision device claim,
-              install firmware with a bundled API key, pack it, and ship it ready to use.
-              If you enjoy tinkering, you can do the same flow yourself with a bit of effort and technical know-how.
             </p>
           </div>
         </li>

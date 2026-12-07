@@ -4,7 +4,7 @@ import PageHero from '@/app/components/PageHero';
 import Button from '@/app/components/Button';
 import page from '../page.module.css';
 import s from './developers.module.css';
-import ShopDisclaimer from '../shop/ShopDisclaimer';
+import FreeCloudNotice from './FreeCloudNotice';
 
 export const metadata = {
   title: 'For Developers — Phasmida Exotics',
@@ -110,7 +110,7 @@ export default function DevelopersPage() {
 
         <section className={`${page.sectionAlt} ${s.topSection}`}>
           <div className={page.container}>
-            <ShopDisclaimer className={s.disclaimerFlush} />
+            <FreeCloudNotice className={s.disclaimerFlush} />
 
             <div className={page.split}>
               <div>

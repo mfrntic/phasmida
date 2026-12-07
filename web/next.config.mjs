@@ -19,6 +19,13 @@ const nextConfig = {
       },
     ],
   },
+  // The shop was removed; send old links and bookmarks to Smart Cloud.
+  async redirects() {
+    return [
+      { source: '/shop', destination: '/smartcloud', permanent: true },
+      { source: '/shop/:path*', destination: '/smartcloud', permanent: true },
+    ];
+  },
   turbopack: {
     root: configDir,
   },

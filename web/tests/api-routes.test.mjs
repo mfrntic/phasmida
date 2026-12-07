@@ -142,32 +142,6 @@ test('GET /api/v1/blog/posts/[slug] resolves async params and returns a post', a
   assert.equal(payload.data.locale, 'en');
 });
 
-test('GET /api/v1/products returns success with data', async () => {
-  const response = await fetch(`${baseUrl}/api/v1/products`);
-  assert.equal(response.status, 200);
-
-  const payload = await response.json();
-  assert.equal(payload.status, 'success');
-  assert.ok(Array.isArray(payload.data));
-  assert.ok(payload.data.length > 0);
-});
-
-test('GET /api/v1/products/[id] resolves async params and returns a product', async () => {
-  const productsResponse = await fetch(`${baseUrl}/api/v1/products`);
-  assert.equal(productsResponse.status, 200);
-
-  const productsPayload = await productsResponse.json();
-  const firstProduct = productsPayload.data[0];
-  assert.ok(firstProduct?._id);
-
-  const response = await fetch(`${baseUrl}/api/v1/products/${firstProduct._id}?locale=en`);
-  assert.equal(response.status, 200);
-
-  const payload = await response.json();
-  assert.equal(payload.status, 'success');
-  assert.equal(payload.data._id, firstProduct._id);
-});
-
 test('GET /api/v1/blog/posts?search=... returns 200', async () => {
   const response = await fetch(`${baseUrl}/api/v1/blog/posts?search=cultivation`);
   assert.equal(response.status, 200);
@@ -195,15 +169,6 @@ test('GET /api/v1/blog/posts/[slug] returns 400 for invalid locale', async () =>
   const payload = await response.json();
   assert.equal(payload.status, 'error');
   assert.equal(payload.error.code, 'INVALID_LOCALE');
-});
-
-test('GET /api/v1/products/[id] returns 400 for invalid ObjectId', async () => {
-  const response = await fetch(`${baseUrl}/api/v1/products/not-a-valid-object-id?locale=en`);
-  assert.equal(response.status, 400);
-
-  const payload = await response.json();
-  assert.equal(payload.status, 'error');
-  assert.equal(payload.error.code, 'INVALID_ID');
 });
 
 test('POST /api/v1/forms/waitlist creates a submission', async () => {

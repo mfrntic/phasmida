@@ -18,7 +18,7 @@ const cinzel = Cinzel({
 
 export const metadata = {
   title: "Phasmida - Smart Terrarium Monitoring",
-  description: "Public platform for Phasmida Smart Cloud, Bio Shop, and developer ecosystem.",
+  description: "Public platform for Phasmida Smart Cloud and its developer ecosystem.",
 };
 
 export default function RootLayout({ children }) {

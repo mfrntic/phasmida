@@ -2,7 +2,6 @@ import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
 import { getDatabase } from '@/lib/mongo';
-import { buildWaitlistHref } from '@/lib/waitlist';
 import {
   dashboardFeatures,
   plans,
@@ -113,30 +112,7 @@ const DEFAULT_PAIRING_STEPS = [
 
 // ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
 
-function formatPriceLabel(product) {
-  if (typeof product.price === 'number') {
-    return `${product.price.toFixed(2)} ${product.currency || 'EUR'}`;
-  }
-
-  if (product.priceLabel) {
-    return product.priceLabel;
-  }
-
-  if (product.pricingMessage) {
-    return product.pricingMessage;
-  }
-
-  return '';
-}
-
 function mapCoreHub(product) {
-  const waitlistHref = buildWaitlistHref({
-    interestKey: `product:${String(product.sku || '').toLowerCase()}`,
-    interestLabel: product.name,
-    productRef: product.sku,
-    source: 'smartcloud-featured',
-  });
-
   return {
     sku: product.sku,
     name: product.name,
@@ -144,38 +120,23 @@ function mapCoreHub(product) {
     desc: product.longDescription || product.description || '',
     bullets: Array.isArray(product.bullets) ? product.bullets : [],
     specs: Array.isArray(product.specs) ? product.specs : [],
-    price: formatPriceLabel(product),
     img: product.image,
     images: Array.isArray(product.images) ? product.images : [],
     imgs: Array.isArray(product.imgs) ? product.imgs : [],
     badge: product.badge,
-    href: product.waitlistOnly ? waitlistHref : `/shop/${encodeURIComponent(product.sku)}`,
-    available: Boolean(product.available),
-    waitlistOnly: Boolean(product.waitlistOnly),
   };
 }
 
 function mapGadget(product) {
-  const waitlistHref = buildWaitlistHref({
-    interestKey: `product:${String(product.sku || '').toLowerCase()}`,
-    interestLabel: product.name,
-    productRef: product.sku,
-    source: 'smartcloud-rail',
-  });
-
   return {
     sku: product.sku,
     name: product.name,
     desc: product.longDescription || product.description || '',
     bullets: Array.isArray(product.bullets) ? product.bullets : [],
     specs: Array.isArray(product.specs) ? product.specs : [],
-    price: formatPriceLabel(product),
     img: product.image,
     images: Array.isArray(product.images) ? product.images : [],
     imgs: Array.isArray(product.imgs) ? product.imgs : [],
-    href: product.waitlistOnly ? waitlistHref : `/shop/${encodeURIComponent(product.sku)}`,
-    available: Boolean(product.available),
-    waitlistOnly: Boolean(product.waitlistOnly),
   };
 }
 
@@ -306,9 +267,6 @@ export default async function SmartCloudPage() {
           <GadgetRailSlider>
               {componentProducts.map((product) => <SmartProductCard key={product.sku} product={product} variant="rail" />)}
           </GadgetRailSlider>
-          <div style={{ marginTop: '40px', textAlign: 'center' }}>
-            <Button variant="ghostLight" size="lg" href="/shop">See all hardware in the shop</Button>
-          </div>
         </div>
       </section>
       {/* ── THE DASHBOARD SHOWCASE ──────────────── */}
@@ -392,7 +350,7 @@ export default async function SmartCloudPage() {
           </p>
           <div className={styles.ctaRow}>
             <Button variant="primary" size="lg" href="/register">Create free account</Button>
-            <Button variant="ghostLight" size="lg" href="/shop">Browse hardware</Button>
+            <Button variant="ghostLight" size="lg" href="/developers">Build your own setup</Button>
           </div>
           <p className={styles.ctaNote}>
             Beta launching Autumn 2026 · EU infrastructure · GDPR compliant · Built in Croatia

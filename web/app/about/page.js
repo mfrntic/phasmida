@@ -32,13 +32,6 @@ const IconCode = () => (
   </svg>
 );
 
-const IconLeaf = () => (
-  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
-    <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
-  </svg>
-);
-
 const IconSpark = () => (
   <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4" />
@@ -91,19 +84,13 @@ const whatWeDo = [
     icon: <IconChip />,
     title: 'Smart Hardware',
     body: 'Sensors and devices engineered for the real conditions inside an enclosure — humidity, heat, biology.',
-    link: { label: 'Browse hardware →', href: '/shop' },
+    link: { label: 'See compatible hardware →', href: '/smartcloud' },
   },
   {
     icon: <IconCode />,
     title: 'Open API & BYOH',
     body: 'A documented platform for developers and tinkerers — connect your own hardware and extend the system.',
     link: { label: 'For developers →', href: '/developers' },
-  },
-  {
-    icon: <IconLeaf />,
-    title: 'Bio Shop & Knowledge',
-    body: 'Curated bioactive products and field-tested guidance, paired with the platform to close the loop.',
-    link: { label: 'Visit the shop →', href: '/shop' },
   },
 ];
 

@@ -5,7 +5,6 @@ import WhyBuiltSection from '@/app/components/WhyBuiltSection';
 import AudienceSection from '@/app/components/AudienceSection';
 import SmartCloudSection from '@/app/components/SmartCloudSection';
 import HardwareSection from '@/app/components/HardwareSection';
-import BioShopSection from '@/app/components/BioShopSection';
 import DevelopersSection from '@/app/components/DevelopersSection';
 import AboutSection from '@/app/components/AboutSection';
 import TrustBarSection from '@/app/components/TrustBarSection';
@@ -19,26 +18,20 @@ export const revalidate = 3600;
 export default async function HomePage() {
   // Fetch live data from MongoDB directly (server component - no HTTP round-trip)
   let products = [];
-  let bioProducts = [];
   let homeDataAvailable = true;
 
   try {
     const db = await getDatabase();
-    const [smartComponents, bioShop] = await Promise.all([
-      db
-        .collection('web.products')
-        .find({
-          category: 'smart-components',
-          locale: 'en',
-          $or: [{ available: true }, { waitlistOnly: true }],
-        })
-        .sort({ sortOrder: 1, createdAt: -1 })
-        .limit(6)
-        .toArray(),
-      db.collection('web.products').find({ category: 'bio-shop', available: true }).limit(4).toArray(),
-    ]);
-    products = smartComponents;
-    bioProducts = bioShop;
+    products = await db
+      .collection('web.products')
+      .find({
+        category: 'smart-components',
+        locale: 'en',
+        $or: [{ available: true }, { waitlistOnly: true }],
+      })
+      .sort({ sortOrder: 1, createdAt: -1 })
+      .limit(6)
+      .toArray();
   } catch (error) {
     homeDataAvailable = false;
     console.error('[HomePage] Failed to load MongoDB homepage data:', error?.message || error);
@@ -54,7 +47,6 @@ export default async function HomePage() {
         <AudienceSection />
         {/* <SmartCloudSection /> */}
         <HardwareSection products={products} homeDataAvailable={homeDataAvailable} />
-        <BioShopSection bioProducts={bioProducts} homeDataAvailable={homeDataAvailable} />
         <DevelopersSection />
         <AboutSection />
         <TrustBarSection />
