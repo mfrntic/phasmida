@@ -18,10 +18,10 @@
     linear-gradient(164deg, rgba(77, 189, 136, 0.12), transparent 34%),
     var(--portal-sidebar-bg);
   border-right: 1px solid var(--portal-border);
-  width: 320px;
+  width: 248px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 22px 18px 24px;
+  padding: 14px 12px 16px;
   position: fixed;
   left: 0;
   top: 0;
@@ -52,8 +52,8 @@
 .brandLockup {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 10px;
   min-width: 0;
   flex: 1;
 }
@@ -61,8 +61,8 @@
 .brandMark {
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 40px;
+  height: 40px;
   border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 24%, var(--portal-border));
   background:
@@ -72,8 +72,8 @@
 }
 
 .brandMarkImage {
-  width: 42px;
-  height: 42px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
 
@@ -93,18 +93,19 @@
 .title {
   font-family: var(--font-display);
   letter-spacing: 0.04em;
-  font-size: 34px;
+  font-size: 24px;
   margin: 0;
 }
 
 .nav {
   display: grid;
-  gap: 8px;
+  gap: 2px;
 }
 
 .navSection {
-  margin-top: 10px;
-  margin-bottom: 6px;
+  margin-top: 12px;
+  margin-bottom: 4px;
+  padding-left: 10px;
   font-size: 11px;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -115,11 +116,11 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  padding: 11px 13px;
+  padding: 7px 10px;
   border-radius: var(--radius-md);
   border: 1px solid transparent;
   color: var(--portal-text);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .navIcon {
@@ -148,14 +149,14 @@
 
 .main {
   min-width: 0;
-  padding: 18px 22px 22px;
+  padding: 10px 14px 14px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  gap: 14px;
+  gap: 10px;
 }
 
 .mainWithSidebar {
-  margin-left: 320px;
+  margin-left: 248px;
 }
 
 .mainWithoutSidebar {
@@ -171,7 +172,7 @@
   backdrop-filter: blur(10px);
   border: 1px solid var(--portal-border);
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  padding: 6px 10px;
   /* backdrop-filter creates a stacking context; lift it so header dropdowns
      (alerts, user menu) render above page content but below the sidebar (40). */
   position: relative;
@@ -212,8 +213,8 @@
 }
 
 .topbarSidebarToggle {
-  width: 36px;
-  height: 36px;
+  width: 32px;
+  height: 32px;
 }
 
 .toggleIconDesktop {
@@ -248,7 +249,7 @@
 
 .topbarBrandTitle {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1;
@@ -257,7 +258,7 @@
 }
 
 .topbarBrandMeta {
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: color-mix(in oklab, var(--portal-text-dim) 84%, var(--portal-accent));
@@ -413,22 +414,22 @@
   background: var(--portal-card-bg);
   border: 1px solid var(--portal-border);
   border-radius: var(--radius-md);
-  padding: clamp(16px, 2vw, 26px);
+  padding: clamp(12px, 1.3vw, 18px);
   overflow-y: auto;
   overflow-x: auto;
 }
 
 .heading {
-  font-size: clamp(30px, 2.7vw, 44px);
+  font-size: clamp(22px, 1.8vw, 28px);
   letter-spacing: 0.01em;
   line-height: 1.15;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
 }
 
 .subheading {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--portal-text-dim);
-  margin-bottom: 22px;
+  margin-bottom: 14px;
 }
 
 .stats {
@@ -863,18 +864,23 @@
 
 .dashboard {
   display: grid;
-  gap: 18px;
+  gap: 12px;
   min-width: 0;
   width: 100%;
   max-width: 100%;
 }
 
+/* Biosystem banner sits directly under the biosystem tabs */
+.dashboard > .probeTabs {
+  margin-bottom: -10px;
+}
+
 .dashHero {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  padding: 22px 24px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
   border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   border-left: 3px solid var(--portal-accent);
@@ -886,20 +892,20 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--portal-accent);
-  margin-bottom: 6px;
+  margin-bottom: 2px;
 }
 
 .dashTitle {
   font-family: var(--font-display);
-  font-size: clamp(28px, 2.4vw, 38px);
+  font-size: clamp(20px, 1.6vw, 26px);
   letter-spacing: 0.01em;
   line-height: 1.15;
-  margin: 0 0 6px;
+  margin: 0 0 2px;
 }
 
 .dashSub {
   color: var(--portal-text-dim);
-  font-size: 14px;
+  font-size: 13px;
   max-width: 60ch;
 }
 
@@ -912,25 +918,25 @@
 }
 
 .heroStat {
-  min-width: 110px;
-  padding: 12px 14px;
+  min-width: 96px;
+  padding: 6px 12px;
   border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   background: var(--portal-card-bg);
   display: grid;
-  gap: 4px;
+  gap: 0;
   text-align: center;
 }
 
 .heroStatLabel {
-  font-size: 11px;
+  font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--portal-text-dim);
 }
 
 .heroStatValue {
-  font-size: 26px;
+  font-size: 20px;
   font-weight: 700;
   font-family: var(--font-display);
 }
@@ -938,7 +944,7 @@
 .heroStatDim {
   color: var(--portal-text-dim);
   font-weight: 500;
-  font-size: 18px;
+  font-size: 14px;
 }
 
 /* terrarium switcher */
@@ -1043,9 +1049,9 @@
 .activeHeaderBanner {
   position: relative;
   isolation: isolate;
-  min-height: 200px;
+  min-height: 132px;
   align-items: flex-end;
-  padding: 20px 22px;
+  padding: 12px 16px;
   border: 1px solid var(--portal-border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -2276,15 +2282,15 @@ button.linkChip {
 
 .devicesPage {
   display: grid;
-  gap: 18px;
+  gap: 12px;
 }
 
 .devicesHero {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  padding: 22px 24px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
   border-radius: var(--radius-md);
   border: 1px solid var(--portal-border);
   border-left: 3px solid var(--portal-accent);
@@ -2295,7 +2301,7 @@ button.linkChip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 18px;
+  padding: 8px 14px;
   border-radius: var(--radius-md);
   border: 1px solid color-mix(in oklab, var(--portal-accent) 62%, #163123);
   background:
@@ -2397,7 +2403,7 @@ button.linkChip {
   flex-wrap: nowrap;
   gap: 2px;
   border-bottom: 2px solid var(--portal-border);
-  margin-bottom: 20px;
+  margin-bottom: 4px;
   max-width: 100%;
   min-width: 0;
 }
@@ -5672,8 +5678,8 @@ button.linkChip {
 /* Cover — taller, richer gradient */
 .biosystemTileCover {
   position: relative;
-  padding: 22px 24px 20px;
-  min-height: 220px;
+  padding: 14px 16px 14px;
+  min-height: 160px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
