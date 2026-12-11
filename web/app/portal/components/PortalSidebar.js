@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiBell, FiFeather, FiFileText, FiGlobe, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiBell, FiCpu, FiFeather, FiFileText, FiGlobe, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function navClass(pathname, href, alsoActiveFor = []) {
@@ -33,6 +33,7 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
     { href: '/portal/admin/users', label: 'All Users', icon: FiUsers },
     { href: '/portal/admin/api-keys', label: 'All API Keys', icon: FiKey },
     { href: '/portal/admin/devices', label: 'All Devices', icon: FiServer },
+    { href: '/portal/admin/firmware', label: 'Firmware', icon: FiCpu },
     { href: '/portal/admin/scenes', label: 'RGB Scene Builder', icon: FiTool },
     { href: '/portal/admin/blog', label: 'Blog CMS', icon: FiFileText },
     { href: '/portal/admin/products', label: 'Products CMS', icon: FiPackage },

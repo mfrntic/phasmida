@@ -13,6 +13,7 @@ const {
   sanitizeHardwareType,
   isRoutineHeaterEvent
 } = require('./heater')
+const { sanitizeFwString } = require('./firmware/constants')
 
 function normalizeRgbVerificationResult (rawResult) {
   if (typeof rawResult !== 'string') return null
@@ -41,6 +42,7 @@ class MqttIngestionService {
     this.log = log
     this._alertService = alertService || null
     this._portalUpdates = portalUpdates || null
+    this._firmwareTracker = null
     this._dedup = new Map()
     this._cleanupTimer = setInterval(() => this._cleanupDedup(), DEDUP_CLEANUP_INTERVAL_MS)
     this._cleanupTimer.unref()
@@ -48,6 +50,20 @@ class MqttIngestionService {
 
   stop () {
     clearInterval(this._cleanupTimer)
+  }
+
+  /** OTA rollout service; gets acks, ota-* events and online status (spec-ota §9). */
+  setFirmwareTracker (tracker) {
+    this._firmwareTracker = tracker || null
+  }
+
+  async _trackFirmware (method, deviceDoc, arg) {
+    if (!this._firmwareTracker) return
+    try {
+      await this._firmwareTracker[method](deviceDoc, arg)
+    } catch (err) {
+      this.log.error({ err, device_id: deviceDoc._id }, `firmware tracker ${method} failed`)
+    }
   }
 
   _isDuplicate (deviceId, msgId) {
@@ -287,8 +303,15 @@ class MqttIngestionService {
       update.$unset = { ...(update.$unset || {}), accessory_port: '' }
     }
 
+    // fwTarget / fwBuild (spec-ota §3): keep the last reported value when an
+    // online status omits them (older firmware), so rollouts keep matching.
+    const fwTarget = sanitizeFwString(parsed.fwTarget, 32)
+    const fwBuild = sanitizeFwString(parsed.fwBuild, 64)
     if (online) {
       if (fwVersion !== undefined) update.$set.fw_version = fwVersion
+      if (fwTarget) update.$set.fw_target = fwTarget
+      if (fwBuild) update.$set.fw_build = fwBuild
+      if (fwVersion !== undefined || fwTarget) update.$set.fw_reported_at = now
       if (ip !== undefined) update.$set.ip = ip
     } else {
       update.$set.last_offline_at = ts ? new Date(ts) : now
@@ -306,6 +329,8 @@ class MqttIngestionService {
       { upsert: true }
     )
     this.log.debug({ device_id: deviceDoc._id, state }, 'mqtt status upserted')
+
+    await this._trackFirmware('handleStatus', deviceDoc, { online, fwVersion, fwTarget })
 
     if (this._alertService && deviceDoc.owner_id) {
       if (online) {
@@ -341,7 +366,10 @@ class MqttIngestionService {
             ...(accessoryPort ? { accessoryPort: update.$set.accessory_port } : {}),
             ...(update.$unset?.heater !== undefined ? { heater: null } : {}),
             ...(update.$unset?.accessory_port !== undefined ? { accessoryPort: null } : {}),
-            ...(hardwareType ? { hardware_type: hardwareType } : {})
+            ...(hardwareType ? { hardware_type: hardwareType } : {}),
+            ...(online && (fwVersion !== undefined || fwTarget)
+              ? { firmware: { version: update.$set.fw_version ?? null, target: fwTarget, build: fwBuild } }
+              : {})
           }
         )
       }
@@ -413,6 +441,12 @@ class MqttIngestionService {
     await this._markAlive(deviceDoc, doc.received_at)
 
     for (const evt of events) {
+      if (evt?.type === 'ota-progress' || evt?.type === 'ota-result') {
+        await this._trackFirmware('handleEvent', deviceDoc, evt)
+      }
+    }
+
+    for (const evt of events) {
       if (evt?.type !== 'rgb-verification-result') continue
 
       const sessionId = typeof evt.sessionId === 'string' && evt.sessionId.length > 0
@@ -475,6 +509,20 @@ class MqttIngestionService {
       for (const evt of events) {
         // Routine thermostat on/off cycles are recorded as events only.
         if (isRoutineHeaterEvent(evt)) continue
+        // OTA progress is shown live on the device page; only outcomes may alert.
+        if (evt?.type === 'ota-progress') continue
+        if (evt?.type === 'ota-result') {
+          const result = evt?.details?.result
+          if (result !== 'failed' && result !== 'rolled-back') continue
+          void this._alertService.createDeviceEventAlert(deviceDoc._id, deviceDoc.owner_id, {
+            ...evt,
+            severity: 'warning',
+            message: result === 'failed'
+              ? 'Firmware update failed — the device kept its previous version'
+              : 'Firmware update rolled back — the new version did not start correctly'
+          })
+          continue
+        }
         void this._alertService.createDeviceEventAlert(deviceDoc._id, deviceDoc.owner_id, evt)
       }
     }
@@ -523,6 +571,10 @@ class MqttIngestionService {
 
     const commandType = commandEntry?.command_type || null
     const ackOk = !ackStatus || ackStatus === 'ok' || ackStatus === 'success'
+
+    if (commandType === 'firmware-update' || !commandEntry) {
+      await this._trackFirmware('handleCmdAck', deviceDoc, { cmdId, status: ackStatus, result, error, ts })
+    }
 
     if (commandType === 'set-light' && ackStatus === 'rejected' && error?.code === 'local_override_active') {
       try {
