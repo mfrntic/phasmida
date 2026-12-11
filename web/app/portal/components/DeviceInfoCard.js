@@ -1,27 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FiCpu, FiHash, FiKey, FiActivity, FiCheckCircle, FiClock, FiCopy } from 'react-icons/fi';
-import styles from '../portal.module.css';
+import { FiCopy, FiEye, FiEyeOff } from 'react-icons/fi';
+import { settingsStyles as s } from './SettingsList';
 
-function Tile({ icon: Icon, label, children, mono = false, full = false, className = '' }) {
-  return (
-    <div className={`${styles.deviceInfoTile} ${full ? styles.deviceInfoTileFull : ''} ${className}`}>
-      <span className={styles.deviceInfoTileIcon}><Icon aria-hidden="true" /></span>
-      <div className={styles.deviceInfoTileBody}>
-        <span className={styles.deviceInfoTileLabel}>{label}</span>
-        <div className={`${styles.deviceInfoTileValue} ${mono ? styles.deviceInfoValMono : ''}`}>
-          {children}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function CopyableValue({ value, label, wrap = false }) {
+function CopyButton({ value, label }) {
   const [copied, setCopied] = useState(false);
-  const hasValue = Boolean(value);
-  const display = value || '—';
 
   useEffect(() => {
     if (!copied) return undefined;
@@ -30,7 +14,7 @@ function CopyableValue({ value, label, wrap = false }) {
   }, [copied]);
 
   async function handleCopy() {
-    if (!hasValue) return;
+    if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
@@ -40,55 +24,81 @@ function CopyableValue({ value, label, wrap = false }) {
   }
 
   return (
-    <div className={styles.deviceInfoCopyRow}>
-      <span className={`${styles.deviceInfoCopyValue} ${wrap ? styles.deviceInfoCopyValueWrap : ''}`}>{display}</span>
-      <button
-        type="button"
-        className={`${styles.tableMacCopyButton} ${styles.deviceInfoCopyButton}`}
-        onClick={handleCopy}
-        disabled={!hasValue}
-        aria-label={copied ? `${label} kopiran` : `Kopiraj ${label}`}
-        title={copied ? 'Kopirano' : `Kopiraj ${label}`}
-      >
-        {copied ? 'Kopirano' : <FiCopy aria-hidden="true" />}
-      </button>
-    </div>
+    <button
+      type="button"
+      className={s.iconButton}
+      onClick={handleCopy}
+      disabled={!value}
+      aria-label={copied ? `${label} copied` : `Copy ${label}`}
+      title={copied ? 'Copied' : `Copy ${label}`}
+    >
+      {copied ? <span className={s.copied}>Copied</span> : <FiCopy size={13} aria-hidden="true" />}
+    </button>
   );
 }
 
-export default function DeviceInfoCard({ device, displayName }) {
+function formatDateTime(value) {
+  return value ? new Date(value).toLocaleString('hr-HR') : '—';
+}
+
+/** Compact device facts for the settings screen. */
+export default function DeviceInfoCard({ device, displayName, ownershipAction = null }) {
+  const [showKey, setShowKey] = useState(false);
   if (!device) return null;
 
+  const apiKey = device.api_key || '';
+  const maskedKey = apiKey ? `${apiKey.slice(0, 6)}${'•'.repeat(10)}${apiKey.slice(-4)}` : '—';
+  const isActive = String(device.status || '').toLowerCase() === 'active';
+
   return (
-    <div className={styles.deviceInfoCard}>
-      <div className={styles.deviceInfoGrid}>
-        <Tile icon={FiKey} label="API Key" mono className={styles.deviceInfoApiKeyTile}>
-          <CopyableValue value={device.api_key || ''} label="API key" wrap />
-        </Tile>
-        <Tile icon={FiHash} label="MAC Address" mono className={styles.deviceInfoMacTile}>
-          <CopyableValue value={device.mac_address || ''} label="MAC adresu" />
-        </Tile>
-
-        <div className={styles.deviceInfoMetaRow}>
-          <Tile icon={FiKey} label="Pairing Code" mono className={styles.deviceInfoPairingTile}>
-            <CopyableValue value={device.pairing_code || ''} label="pairing code" />
-          </Tile>
-          <Tile icon={FiKey} label="Key Type" className={styles.deviceInfoKeyTypeTile}>{device.key_type || '—'}</Tile>
-          <Tile icon={FiCheckCircle} label="Claimed" className={styles.deviceInfoClaimedTile}>
-            {device.claimed_at ? new Date(device.claimed_at).toLocaleString('hr-HR') : '—'}
-          </Tile>
-        </div>
-
-        <div className={styles.deviceInfoBiosystemRow}>
-          <Tile icon={FiCpu} label="Model" className={styles.deviceInfoBiosystemTile}>
-            {displayName || '—'}
-          </Tile>
-          <Tile icon={FiActivity} label="Status">{device.status || '—'}</Tile>
-          <Tile icon={FiClock} label="Last Seen" className={styles.deviceInfoLastSeenTile}>
-            {device.last_seen_at ? new Date(device.last_seen_at).toLocaleString('hr-HR') : '—'}
-          </Tile>
-        </div>
+    <dl className={s.info}>
+      <div>
+        <dt>Model</dt>
+        <dd>{displayName || '—'}</dd>
       </div>
-    </div>
+      <div>
+        <dt>Status</dt>
+        <dd><span className={`${s.pill} ${isActive ? s.pillOn : ''}`}>{device.status || '—'}</span></dd>
+      </div>
+      <div>
+        <dt>Claimed</dt>
+        <dd>{ownershipAction || formatDateTime(device.claimed_at)}</dd>
+      </div>
+      <div>
+        <dt>MAC address</dt>
+        <dd>
+          <span className={s.mono}>{device.mac_address || '—'}</span>
+          <CopyButton value={device.mac_address || ''} label="MAC address" />
+        </dd>
+      </div>
+      <div>
+        <dt>Pairing code</dt>
+        <dd>
+          <span className={s.mono}>{device.pairing_code || '—'}</span>
+          <CopyButton value={device.pairing_code || ''} label="pairing code" />
+        </dd>
+      </div>
+      <div>
+        <dt>Last seen</dt>
+        <dd>{formatDateTime(device.last_seen_at)}</dd>
+      </div>
+      <div className={s.infoWide}>
+        <dt>API key{device.key_type ? ` · ${device.key_type}` : ''}</dt>
+        <dd>
+          <span className={s.mono}>{showKey ? apiKey || '—' : maskedKey}</span>
+          <button
+            type="button"
+            className={s.iconButton}
+            onClick={() => setShowKey((v) => !v)}
+            disabled={!apiKey}
+            aria-label={showKey ? 'Hide API key' : 'Show API key'}
+            title={showKey ? 'Hide' : 'Show'}
+          >
+            {showKey ? <FiEyeOff size={13} aria-hidden="true" /> : <FiEye size={13} aria-hidden="true" />}
+          </button>
+          <CopyButton value={apiKey} label="API key" />
+        </dd>
+      </div>
+    </dl>
   );
 }

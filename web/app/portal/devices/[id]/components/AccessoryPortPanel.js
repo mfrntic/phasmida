@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheckCircle, FiRefreshCw, FiRotateCw, FiSlash, FiX, FiZap } from 'react-icons/fi';
-import { MdOutlineColorLens, MdOutlineLocalFireDepartment, MdOutlineSettingsInputComponent } from 'react-icons/md';
+import { FiAlertCircle, FiCheckCircle, FiRefreshCw, FiSlash } from 'react-icons/fi';
+import { MdOutlineColorLens, MdOutlineLocalFireDepartment } from 'react-icons/md';
+import { SettingsRow, settingsStyles as st } from '../../../components/SettingsList';
 import useDeviceCommand from './useDeviceCommand';
 import styles from '../../../portal.module.css';
 import heaterStyles from './heater.module.css';
@@ -18,8 +19,9 @@ const DEVICE_REJECT_TEXT = {
   not_applicable: 'This device has no shared accessory port.',
 };
 
-export default function AccessoryPortPanel({ deviceId, accessoryPort, online, authedFetch, coreApiBaseUrl, onApplied, simulate = null, secondary = false, rgbStatus = 'unknown', onVerifyRgb = null }) {
-  const currentUse = accessoryPort?.use || 'none';
+export default function AccessoryPortPanel({ deviceId, accessoryPort, online, authedFetch, coreApiBaseUrl, onApplied, simulate = null, rgbStatus = 'unknown' }) {
+  // '' while the device has not reported its Port C setting yet.
+  const currentUse = accessoryPort?.use || '';
   const [selected, setSelected] = useState(currentUse);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -144,69 +146,50 @@ export default function AccessoryPortPanel({ deviceId, accessoryPort, online, au
       </span>
     );
   }
-  const showVerifyButton = needsRgbVerification && !confirming && !pending && !isRestarting && !error
-    && typeof onVerifyRgb === 'function';
+  // Firmware that can switch Port C reports it in its status; older firmware does not.
+  if (currentUse === '') {
+    return (
+      <SettingsRow
+        label="Port C accessory"
+        description="This firmware cannot switch Port C. Update the firmware to choose RGB strip or heater relay."
+      >
+        <span className={`${st.pill} ${st.pillWarn}`}>Firmware update needed</span>
+      </SettingsRow>
+    );
+  }
 
   return (
-    <div className={`${heaterStyles.hwBlock} ${secondary ? heaterStyles.hwSecondary : ''}`}>
-      <div className={heaterStyles.hwRow}>
-        <span id="device-accessory-port-title" className={heaterStyles.portTitle}>
-          <MdOutlineSettingsInputComponent size={secondary ? 13 : 15} aria-hidden="true" />
-          {secondary ? 'Port C' : 'Port C accessory'}
-          {simulate && !secondary ? <span className={heaterStyles.portTag}>Mock</span> : null}
-        </span>
-        {confirming ? (
-          <div className={heaterStyles.hwMiddle}>
-            <div className={heaterStyles.confirmStrip} role="alert">
-              <FiRotateCw size={13} className={heaterStyles.confirmIcon} aria-hidden="true" />
-              <span className={heaterStyles.confirmText}>
-                Switch to <strong>{selectedOption.label}</strong>? The device restarts (~15 s).
-              </span>
-              <button type="button" className={heaterStyles.confirmCancel} onClick={cancelSelect} aria-label="Cancel">
-                <FiX size={14} aria-hidden="true" />
-              </button>
-              <button type="button" className={heaterStyles.confirmGo} onClick={() => { void confirmSelect(); }}>
-                Restart &amp; apply
-              </button>
-            </div>
-          </div>
-        ) : (
-          <p className={`${styles.deviceTimezoneHelperSmall} ${heaterStyles.hwMiddle}`} aria-live="polite">
-            {status || selectedOption.hint}
-          </p>
-        )}
-        {showVerifyButton ? (
-          <button
-            type="button"
-            className={heaterStyles.verifyRgbBtn}
-            onClick={onVerifyRgb}
-            disabled={!online}
-            title={online ? 'Run the RGB verification for this strip' : 'Device is offline'}
-          >
-            <FiZap size={13} aria-hidden="true" />
-            <span>{rgbStatus === 'pending_verification' ? 'Open verification' : 'Verify RGB'}</span>
+    <SettingsRow
+      label={(
+        <>
+          Port C accessory
+          {simulate ? <span className={heaterStyles.portTag}>Mock</span> : null}
+        </>
+      )}
+      description={confirming
+        ? <span className={st.statusWarn}>The device restarts to switch to {selectedOption.label} (about 15 s).</span>
+        : status ? <span aria-live="polite">{status}</span> : null}
+    >
+      <select
+        className={st.select}
+        value={selected}
+        onChange={(event) => handleSelect(event.target.value)}
+        disabled={!canEdit}
+        aria-label="Port C accessory"
+        title={selectedOption.hint}
+      >
+        {USE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+      </select>
+      {confirming ? (
+        <>
+          <button type="button" className={st.button} onClick={cancelSelect}>Cancel</button>
+          <button type="button" className={`${st.button} ${st.buttonPrimary}`} onClick={() => { void confirmSelect(); }}>
+            Restart &amp; apply
           </button>
-        ) : null}
-        <div className={heaterStyles.hwControls}>
-          <div className={`${styles.filterChips} ${heaterStyles.portChips}`} role="radiogroup" aria-label="Port C accessory">
-            {USE_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                role="radio"
-                aria-checked={selected === option.value}
-                title={option.hint}
-                className={`${styles.filterChip} ${heaterStyles.portChip} ${heaterStyles[`portChip_${option.value}`] || ''} ${selected === option.value ? styles.filterChipActive : ''}`}
-                onClick={() => handleSelect(option.value)}
-                disabled={!canEdit}
-              >
-                <option.Icon size={14} aria-hidden="true" />
-                <span>{option.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+        </>
+      ) : null}
+    </SettingsRow>
   );
 }

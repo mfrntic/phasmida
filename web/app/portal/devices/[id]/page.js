@@ -20,14 +20,12 @@ import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
 import DeviceSetupChecklist from './components/DeviceSetupChecklist';
-import RgbModuleCard from './components/RgbModuleCard';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
 import CameraDeviceSection from './components/CameraDeviceSection';
 import HeaterPanel from './components/HeaterPanel';
-import AccessoryPortPanel from './components/AccessoryPortPanel';
 import heaterStyles from './components/heater.module.css';
-import { getAccessoryPortUse, hasHeater, isRgbPortDisabled } from '../capabilities';
+import { getAccessoryPortUse, hasHeater, isRgbPortDisabled, isRgbUsable, isCoreS3 } from '../capabilities';
 import { applyMockToDevice, buildMockState, readMockScenario, simulateCommand } from './devMock';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
@@ -205,6 +203,9 @@ export default function PhysicalDeviceDetailPage() {
   const [mockOffline, setMockOffline] = useState(false);
   const mockStateRef = useRef(null);
   const [biosystem, setBiosystem] = useState(null);
+  // Other devices in the same biosystem that drive the light (verified RGB).
+  // A CoreS3 often has no strip of its own while an AtomS3 handles the light.
+  const [biosystemLightDevices, setBiosystemLightDevices] = useState([]);
   const [latestReadings, setLatestReadings] = useState([]);
   const [probeLastSeenByKey, setProbeLastSeenByKey] = useState({});
   const [probeIsActiveByKey, setProbeIsActiveByKey] = useState({});
@@ -213,7 +214,6 @@ export default function PhysicalDeviceDetailPage() {
   const [wsConnected, setWsConnected] = useState(false);
   const inFlightRef = useRef(false);
   const [activeProbeKey, setActiveProbeKey] = useState(null);
-  const [showDetails, setShowDetails] = useState(false);
   const [hideInactiveUnits, setHideInactiveUnits] = useState(true);
   const [isHideInactiveMutating, setIsHideInactiveMutating] = useState(false);
   const [isClaimMutating, setIsClaimMutating] = useState(false);
@@ -336,13 +336,28 @@ export default function PhysicalDeviceDetailPage() {
       setDevice(found);
       setHideInactiveUnits(found.hide_inactive_units !== false);
 
-      const [bsResponse, latestResponse, probesResponse] = await Promise.all([
+      const [bsResponse, latestResponse, probesResponse, siblingsResponse] = await Promise.all([
         found.biosystem_id
           ? authedFetch(`${coreApiBaseUrl}/biosystem/${found.biosystem_id}`)
           : Promise.resolve(null),
         authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/telemetry/latest`),
         authedFetch(`${coreApiBaseUrl}/devices/${deviceId}/telemetry/probes`),
+        found.biosystem_id
+          ? authedFetch(`${coreApiBaseUrl}/devices/`).catch(() => null)
+          : Promise.resolve(null),
       ]);
+
+      if (siblingsResponse?.ok) {
+        const siblingsPayload = await parseJsonSafe(siblingsResponse);
+        const siblings = Array.isArray(siblingsPayload) ? siblingsPayload : [];
+        setBiosystemLightDevices(siblings.filter((d) => (
+          String(d.id) !== String(found.id)
+          && String(d.biosystem_id || '') === String(found.biosystem_id)
+          && isRgbUsable(d)
+        )));
+      } else {
+        setBiosystemLightDevices([]);
+      }
 
       if (bsResponse) {
         const bsPayload = await parseJsonSafe(bsResponse);
@@ -1024,6 +1039,14 @@ export default function PhysicalDeviceDetailPage() {
     setRgbError('');
   };
   const showRgbModule = !isCameraDevice && !rgbPortDisabled;
+  // When this device has no verified strip but another device in the biosystem
+  // does, lighting is already handled: say so instead of asking for a check.
+  const lightingProvider = rgbStatus !== 'enabled' && rgbStatus !== 'pending_verification' && biosystemLightDevices.length > 0
+    ? {
+      id: biosystemLightDevices[0].id,
+      name: biosystemLightDevices[0].label || biosystemLightDevices[0].device_type || 'another device',
+    }
+    : null;
   const setupSteps = [
     {
       key: 'claim',
@@ -1045,7 +1068,13 @@ export default function PhysicalDeviceDetailPage() {
       calloutText: 'Open the biosystem this device lives in and use Assign device.',
       action: { label: 'Choose a biosystem', href: '/portal/biosystems' },
     },
-    showRgbModule && (rgbStatus === 'enabled' || !isRgbSetupSkipped) ? {
+    showRgbModule && lightingProvider ? {
+      key: 'rgb',
+      title: 'Lighting',
+      done: true,
+      doneText: `Runs on ${lightingProvider.name}`,
+    } : null,
+    showRgbModule && !lightingProvider && (rgbStatus === 'enabled' || !isRgbSetupSkipped) ? {
       key: 'rgb',
       title: 'Light strip verified',
       done: rgbStatus === 'enabled',
@@ -1072,10 +1101,7 @@ export default function PhysicalDeviceDetailPage() {
       action: {
         label: 'Set the clock',
         onClick: () => {
-          setShowDetails(true);
-          setTimeout(() => {
-            document.getElementById('device-timezone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 300);
+          document.getElementById('device-timezone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         },
       },
     } : null,
@@ -1119,25 +1145,16 @@ export default function PhysicalDeviceDetailPage() {
         badgeClass={badgeClass}
         lastSeenText={relativeTime(device.last_seen_at)}
         online={online}
-        showDetails={showDetails}
-        onToggleDetails={() => setShowDetails((v) => !v)}
       />
 
       <DeviceSetupChecklist steps={setupSteps} />
 
       <DeviceDetailsSection
-        showDetails={showDetails}
         isClaimMutating={isClaimMutating}
         isClaimed={Boolean(device?.claimed_at)}
         onClaimToggle={() => {
           void handleClaimToggle();
         }}
-        canUnassign={Boolean(device?.biosystem_id)}
-        isUnassignMutating={isUnassignMutating}
-        onUnassignOpen={() => setShowUnassignModal(true)}
-        canUnbind={Boolean(device?.mac_address)}
-        isUnbindMutating={isUnbindMutating}
-        onUnbindOpen={() => setShowUnbindModal(true)}
         hideInactiveUnits={hideInactiveUnits}
         isHideInactiveMutating={isHideInactiveMutating}
         onHideInactiveToggle={(checked) => {
@@ -1167,7 +1184,30 @@ export default function PhysicalDeviceDetailPage() {
         onTimezoneConfirmed={handleTimezoneConfirmed}
         showTimezonePanel={!isCameraDevice}
         showHideInactiveToggle={!isCameraDevice}
-        showRgbModule={false}
+        showRgbModule={showRgbModule}
+        lightingProvider={lightingProvider}
+        accessoryPort={!isCameraDevice && (isCoreS3(hwDevice) || String(device?.device_type || '').toLowerCase().includes('core')) ? (hwDevice?.capabilities?.accessoryPort || {}) : null}
+        accessoryOnline={hwOnline}
+        onAccessoryApplied={() => { if (!mockState) void loadData(); }}
+        simulateAccessoryPort={simulatePort}
+        biosystemLink={!isCameraDevice && biosystem?.id ? {
+          id: biosystem.id,
+          name: biosystemTitle || 'Biosystem',
+          showLighting: (rgbStatus === 'enabled' && !rgbPortDisabled) || Boolean(lightingProvider),
+        } : null}
+        dangerZone={{
+          isClaimed: Boolean(device?.claimed_at),
+          isClaimMutating,
+          onClaimToggle: () => {
+            void handleClaimToggle();
+          },
+          canUnassign: Boolean(device?.biosystem_id),
+          isUnassignMutating,
+          onUnassignOpen: () => setShowUnassignModal(true),
+          canUnbind: Boolean(device?.mac_address),
+          isUnbindMutating,
+          onUnbindOpen: () => setShowUnbindModal(true),
+        }}
       />
 
       {isCameraDevice ? (
@@ -1263,76 +1303,22 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      {showRgbModule ? (
-        <RgbModuleCard
-          rgbStatus={rgbStatus}
-          onOpen={openRgbModal}
-          onWithdraw={() => {
-            void handleCancelRgbVerification();
-          }}
-          isWithdrawing={isRgbCancelling}
-          onReset={() => {
-            void handleResetRgbCapability();
-          }}
-          isResetting={isRgbResetting}
-        />
-      ) : null}
-
-      {(!isCameraDevice && accessoryPortUse) || showHeaterPanel ? (
+      {showHeaterPanel ? (
         <section className={`${styles.deviceTimezonePanel} ${heaterStyles.hwPanel}`} aria-label="Accessories">
-          {showHeaterPanel ? (
-            <HeaterPanel
-              deviceId={deviceId}
-              heater={hwDevice?.capabilities?.heater}
-              online={hwOnline}
-              authedFetch={authedFetch}
-              coreApiBaseUrl={coreApiBaseUrl}
-              formatRelativeTime={relativeTime}
-              formatAbsoluteTime={formatAbsoluteTime}
-              onApplied={() => { if (!mockState) void loadData(); }}
-              simulate={simulateHeater}
-              mockEvents={mockState ? mockState.events : null}
-              mockTag={Boolean(mockState)}
-              portLabel={accessoryPortUse === 'relay' ? 'Port C' : null}
-            />
-          ) : null}
-
-          {!isCameraDevice && accessoryPortUse ? (
-            <AccessoryPortPanel
-              deviceId={deviceId}
-              accessoryPort={hwDevice?.capabilities?.accessoryPort}
-              online={hwOnline}
-              authedFetch={authedFetch}
-              coreApiBaseUrl={coreApiBaseUrl}
-              onApplied={() => { if (!mockState) void loadData(); }}
-              simulate={simulatePort}
-              secondary={showHeaterPanel}
-              rgbStatus={rgbStatus}
-              onVerifyRgb={() => {
-                setShowRgbModal(true);
-                setRgbError('');
-              }}
-            />
-          ) : null}
-        </section>
-      ) : null}
-
-      {!isCameraDevice && biosystem?.id ? (
-        <section className={styles.noDataState}>
-          <p className={styles.noDataStateTitle}>Readings and lighting live in {biosystemTitle || 'the biosystem'}</p>
-          <p className={styles.noDataStateSub}>
-            Target ranges, light scenes and brightness are set on the biosystem, so every device in it follows the same plan.
-          </p>
-          <span style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
-            {rgbStatus === 'enabled' && !rgbPortDisabled ? (
-              <Link href={`/portal/biosystems/${biosystem.id}#lighting`} className={styles.linkChip}>
-                Lighting <FiArrowRight aria-hidden="true" />
-              </Link>
-            ) : null}
-            <Link href={`/portal/biosystems/${biosystem.id}#settings`} className={styles.linkChip}>
-              Target ranges <FiArrowRight aria-hidden="true" />
-            </Link>
-          </span>
+          <HeaterPanel
+            deviceId={deviceId}
+            heater={hwDevice?.capabilities?.heater}
+            online={hwOnline}
+            authedFetch={authedFetch}
+            coreApiBaseUrl={coreApiBaseUrl}
+            formatRelativeTime={relativeTime}
+            formatAbsoluteTime={formatAbsoluteTime}
+            onApplied={() => { if (!mockState) void loadData(); }}
+            simulate={simulateHeater}
+            mockEvents={mockState ? mockState.events : null}
+            mockTag={Boolean(mockState)}
+            portLabel={accessoryPortUse === 'relay' ? 'Port C' : null}
+          />
         </section>
       ) : null}
 

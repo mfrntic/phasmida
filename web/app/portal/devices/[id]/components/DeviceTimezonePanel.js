@@ -1,8 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheckCircle, FiChevronDown, FiChevronUp, FiClock } from 'react-icons/fi';
-import SectionHeaderRow from '../../../components/SectionHeaderRow';
+import { SettingsRow, settingsStyles as st } from '../../../components/SettingsList';
 import {
   DEFAULT_LOCAL_POSIX,
   mapIanaToPosix,
@@ -10,7 +9,6 @@ import {
   SUPPORTED_LOCAL_TIMEZONES,
   isKnownPosixTimezone,
 } from '../../../../../lib/timezone-mapping';
-import styles from '../../../portal.module.css';
 
 const ACK_POLL_INTERVAL_MS = 600;
 const ACK_TIMEOUT_MS = 12000;
@@ -213,60 +211,66 @@ export default function DeviceTimezonePanel({
     }
   }, [authedFetch, canInteract, coreApiBaseUrl, deviceId, draftPosixTz, scheduleAckPoll, selectedLocalTimezone, selectedMode]);
 
+  const statusText = error ? (
+    <span className={st.statusError}>{error}</span>
+  ) : notice ? (
+    <span className={st.statusOk}>{notice}</span>
+  ) : !isTimezoneInitialized ? (
+    <span className={st.statusWarn}>Device clock is not synchronized yet. Apply a time zone.</span>
+  ) : isTimezoneConfirmed ? (
+    'Synchronized'
+  ) : (
+    'Not applied yet'
+  );
+
   return (
-    <section className={styles.deviceTimezonePanel} aria-labelledby="device-timezone-title">
-      <SectionHeaderRow
-        title="Apply Device Time"
-        rightContent={<span className={styles.deviceTimezoneHint}><FiClock size={12} aria-hidden="true" /><span>Clock</span></span>}
-      />
-
-      <form className={styles.deviceTimezoneForm} onSubmit={handleSubmit}>
-        {!isTimezoneInitialized ? (
-          <div className={styles.deviceTimezoneWarningBox} role="status" aria-live="polite">
-            <span className={styles.deviceTimezoneWarningIcon}><FiAlertCircle size={14} aria-hidden="true" /></span>
-            <p className={styles.deviceTimezoneWarningText}>
-              Device clock is not synchronized yet. Apply the selected time to align the clock.
-            </p>
-          </div>
-        ) : null}
-
-        <label className={styles.deviceTimezoneLabel} htmlFor="device-timezone-local-select">Select timezone</label>
-        <select
-          id="device-timezone-local-select"
-          className={styles.deviceTimezoneSelect}
-          value={selectedLocalTimezone}
-          onChange={(event) => {
-            setSelectedMode('local');
-            setSelectedLocalTimezone(event.target.value);
-            if (error) setError('');
-            if (notice) setNotice('');
-          }}
-          disabled={!canInteract}
+    <form id="device-timezone" onSubmit={handleSubmit}>
+        <SettingsRow
+          label="Time zone"
+          description={(
+            <>
+              <span aria-live="polite">{statusText}</span>
+              {' · '}
+              <button
+                type="button"
+                className={st.linkButton}
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                disabled={!canInteract}
+                aria-expanded={showAdvanced}
+              >
+                {showAdvanced ? 'Hide POSIX' : 'POSIX'}
+              </button>
+            </>
+          )}
         >
-          {SUPPORTED_LOCAL_TIMEZONES.map((tz) => (
-            <option key={tz} value={tz}>{tz}</option>
-          ))}
-        </select>
-        <p className={styles.deviceTimezoneHelper}>Choosing a city automatically applies the correct device time rule. Current choice: {selectedLocalTimezone}</p>
-
-        <button
-          type="button"
-          className={styles.deviceTimezoneAdvancedToggle}
-          onClick={() => setShowAdvanced((prev) => !prev)}
-          disabled={!canInteract}
-          aria-expanded={showAdvanced}
-        >
-          {showAdvanced ? <FiChevronUp size={13} aria-hidden="true" /> : <FiChevronDown size={13} aria-hidden="true" />}
-          <span>Advanced timezone settings (POSIX)</span>
-        </button>
+          <select
+            id="device-timezone-local-select"
+            className={st.select}
+            value={selectedLocalTimezone}
+            onChange={(event) => {
+              setSelectedMode('local');
+              setSelectedLocalTimezone(event.target.value);
+              if (error) setError('');
+              if (notice) setNotice('');
+            }}
+            disabled={!canInteract}
+            aria-label="Time zone"
+          >
+            {SUPPORTED_LOCAL_TIMEZONES.map((tz) => (
+              <option key={tz} value={tz}>{tz}</option>
+            ))}
+          </select>
+          <button type="submit" className={`${st.button} ${st.buttonPrimary}`} disabled={!canInteract}>
+            {pending ? 'Applying…' : 'Apply'}
+          </button>
+        </SettingsRow>
 
         {showAdvanced ? (
-          <div className={styles.deviceTimezoneAdvancedSection}>
-            <label className={styles.deviceTimezoneLabel} htmlFor="device-timezone-input">Manual POSIX timezone</label>
+          <SettingsRow label="POSIX time zone" description="Only if your time zone is not in the list.">
             <input
               id="device-timezone-input"
               type="text"
-              className={styles.deviceTimezoneInput}
+              className={st.input}
               value={draftPosixTz}
               onChange={(event) => {
                 setSelectedMode('manual');
@@ -277,39 +281,10 @@ export default function DeviceTimezonePanel({
               placeholder={DEFAULT_LOCAL_POSIX}
               maxLength={64}
               disabled={!canInteract}
+              aria-label="POSIX time zone"
             />
-            <p className={styles.deviceTimezoneHelperSmall}>Use this only if your timezone is not in the local list above.</p>
-          </div>
+          </SettingsRow>
         ) : null}
-
-        <div className={styles.deviceTimezoneFooter}>
-          <div className={styles.deviceTimezoneStatus} aria-live="polite">
-            {error ? (
-              <span className={styles.deviceTimezoneStatusError}>
-                <FiAlertCircle size={13} aria-hidden="true" />
-                <span>{error}</span>
-              </span>
-            ) : notice ? (
-              <span className={styles.deviceTimezoneStatusOk}>
-                <FiCheckCircle size={13} aria-hidden="true" />
-                <span>{notice}</span>
-              </span>
-            ) : isTimezoneConfirmed ? (
-              <span className={styles.deviceTimezoneStatusMuted}>Selected device time is synchronized</span>
-            ) : (
-              <span className={styles.deviceTimezoneStatusMuted}>Selected device time is waiting to be applied</span>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            className={`${styles.primaryButton} ${styles.deviceTimezoneActionButton}`}
-            disabled={!canInteract}
-          >
-            {pending ? 'Applying...' : (selectedMode === 'manual' ? 'Apply Manual Time' : 'Apply Selected Time')}
-          </button>
-        </div>
-      </form>
-    </section>
+    </form>
   );
 }
