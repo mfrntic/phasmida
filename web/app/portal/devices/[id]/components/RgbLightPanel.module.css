@@ -500,10 +500,42 @@
 }
 
 .brightnessValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: 12px;
   font-weight: 700;
   color: var(--portal-text);
   font-variant-numeric: tabular-nums;
+}
+
+.brightnessInput {
+  width: 44px;
+  padding: 2px 4px;
+  font: inherit;
+  text-align: right;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.brightnessInput::-webkit-outer-spin-button,
+.brightnessInput::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.brightnessInput:hover {
+  border-color: var(--portal-border, rgba(0, 0, 0, 0.15));
+}
+
+.brightnessInput:focus {
+  outline: none;
+  border-color: var(--portal-accent, #3fae7a);
+  background: var(--portal-surface, #fff);
 }
 
 .brightnessSliderRow {

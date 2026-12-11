@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePortalWebSocket } from '@/lib/use-portal-websocket';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { mergeProbeReadings } from '../../utils/telemetry';
@@ -24,6 +24,23 @@ function resolveEntityId(entity) {
   return entity?.id ?? entity?._id ?? null;
 }
 
+// Apply a partial device patch from a device_updated event. Capabilities are merged
+// one level deep so e.g. { capabilities: { lighting: { brightnessMultiplier } } }
+// keeps the rest of the lighting capability and the other capabilities intact.
+function mergeDevicePatch(entry, patch) {
+  const next = { ...entry, ...patch, id: entry.id };
+  if (patch.capabilities && typeof patch.capabilities === 'object') {
+    const capabilities = { ...(entry.capabilities || {}) };
+    for (const [key, value] of Object.entries(patch.capabilities)) {
+      capabilities[key] = value && typeof value === 'object' && !Array.isArray(value)
+        ? { ...(capabilities[key] || {}), ...value }
+        : value;
+    }
+    next.capabilities = capabilities;
+  }
+  return next;
+}
+
 export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseUrl, biosystemId }) {
   const [biosystem, setBiosystem] = useState(null);
   const [attachedDevices, setAttachedDevices] = useState([]);
@@ -36,10 +53,14 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
   const [assignError, setAssignError] = useState('');
   const [isAssignMutating, setIsAssignMutating] = useState(false);
 
+  const hasLoadedRef = useRef(false);
+
   const loadBiosystemAndDevices = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl || !biosystemId) return;
 
-    setIsLoading(true);
+    // Only the first load replaces the page with a spinner. Background reloads
+    // (live updates) refresh data in place so open panels keep their state.
+    if (!hasLoadedRef.current) setIsLoading(true);
     setError('');
 
     try {
@@ -72,6 +93,7 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
         (device) => String(device?.biosystem_id || '') === String(biosystemId || '')
       );
       setAttachedDevices(nextAttachedDevices);
+      hasLoadedRef.current = true;
 
       // Show the page now; latest-per-probe lookups are slow on large telemetry
       // histories, so readings fill in when they arrive.
@@ -134,21 +156,21 @@ export default function useBiosystemDetailData({ auth, authedFetch, coreApiBaseU
 
         const patch = device && typeof device === 'object' ? device : {};
 
-        const maybePartialUpdate =
-          Object.prototype.hasOwnProperty.call(patch, 'last_seen_at') ||
-          Object.prototype.hasOwnProperty.call(patch, 'online') ||
-          Object.keys(patch).length === 0;
+        // Patches that only touch connection state or capabilities are applied in
+        // place; anything else (e.g. biosystem reassignment) needs a reload.
+        const IN_PLACE_KEYS = new Set(['id', 'last_seen_at', 'online', 'capabilities', 'heater', 'accessoryPort', 'hardware_type']);
+        const isInPlaceUpdate = Object.keys(patch).every((key) => IN_PLACE_KEYS.has(key));
 
-        if (maybePartialUpdate) {
+        if (isInPlaceUpdate) {
           setAllDevices((prev) => prev.map((entry) => (
             String(entry?.id || '') === String(deviceId || '')
-              ? { ...entry, ...patch, id: entry.id }
+              ? mergeDevicePatch(entry, patch)
               : entry
           )));
 
           setAttachedDevices((prev) => prev.map((entry) => (
             String(entry?.id || '') === String(deviceId || '')
-              ? { ...entry, ...patch, id: entry.id }
+              ? mergeDevicePatch(entry, patch)
               : entry
           )));
           break;

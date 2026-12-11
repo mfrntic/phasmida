@@ -1094,6 +1094,21 @@ export default function RgbLightPanel({
     scheduleBrightnessSave(next);
   }, [scheduleBrightnessSave]);
 
+  // Typed percentage: null while not editing, otherwise the raw text in the field.
+  const [brightnessDraft, setBrightnessDraft] = useState(null);
+
+  const commitBrightnessDraft = useCallback(() => {
+    if (brightnessDraft === null) return;
+    const percent = Number.parseFloat(String(brightnessDraft).replace(',', '.'));
+    setBrightnessDraft(null);
+    if (!Number.isFinite(percent)) return;
+    const clamped = Math.min(brightnessRange.max, Math.max(brightnessRange.min, percent / 100));
+    const next = Math.round(clamped * 100) / 100;
+    if (next === brightnessMultiplier) return;
+    setBrightnessMultiplier(next);
+    scheduleBrightnessSave(next);
+  }, [brightnessDraft, brightnessMultiplier, brightnessRange, scheduleBrightnessSave]);
+
   // Stable key: sorted scene IDs joined — effect re-runs only when the scene ID set changes
   const scheduleSlotSceneIdsKey = useMemo(() => {
     return Array.from(new Set(
@@ -1779,7 +1794,29 @@ export default function RgbLightPanel({
       <div className={styles.brightnessSection}>
         <div className={styles.brightnessHeader}>
           <span className={styles.brightnessLabel}>Global brightness</span>
-          <span className={styles.brightnessValue}>{Math.round(brightnessMultiplier * 100)}%</span>
+          <label className={styles.brightnessValue}>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={Math.round(brightnessRange.min * 100)}
+              max={Math.round(brightnessRange.max * 100)}
+              step="1"
+              value={brightnessDraft ?? Math.round(brightnessMultiplier * 100)}
+              onChange={(event) => setBrightnessDraft(event.target.value)}
+              onBlur={commitBrightnessDraft}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.currentTarget.blur();
+                } else if (event.key === 'Escape') {
+                  setBrightnessDraft(null);
+                  event.currentTarget.blur();
+                }
+              }}
+              className={styles.brightnessInput}
+              aria-label="Global brightness percentage"
+            />
+            %
+          </label>
         </div>
         <div className={styles.brightnessSliderRow}>
           <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
