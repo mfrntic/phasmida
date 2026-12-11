@@ -327,7 +327,14 @@ async function biosystemRoutes (fastify) {
       return { periodDays: PERIODS[request.query.period || '30d'], metrics, summary: {}, previous: {}, daily: [], months: [], profile: [], dayWindow: biosystem.climate_day_window || DEFAULT_DAY_WINDOW, timezone, dataFrom: null }
     }
 
-    return climateService.getClimate({
+    // Is the one-off history backfill still walking back through this period?
+    const backfill = await fastify.mongo.db.collection('climate_rollup_state').findOne({ _id: 'backfill' })
+    const history = {
+      complete: backfill?.done === true,
+      processedFrom: backfill?.cursor ? new Date(backfill.cursor).toISOString() : null
+    }
+
+    const climate = await climateService.getClimate({
       deviceIds,
       probes,
       period: request.query.period || '30d',
@@ -336,6 +343,7 @@ async function biosystemRoutes (fastify) {
       targets,
       metrics
     })
+    return { ...climate, history }
   })
 
   fastify.get('/:id/alerts', {

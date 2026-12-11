@@ -72,6 +72,43 @@ function formatDate(iso, opts = { day: 'numeric', month: 'short' }) {
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('hr-HR', opts);
 }
 
+function localIsoDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// Whole local days in the period with no readings at all, as ranges of dates.
+// The first (partial) day of the period is skipped.
+function findGaps(daily, fromIso, toIso) {
+  const have = new Set((daily || []).map((d) => d.date));
+  const start = new Date(fromIso);
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() + 1);
+  const end = new Date(toIso);
+  const gaps = [];
+  let current = null;
+  for (const day = new Date(start); day <= end; day.setDate(day.getDate() + 1)) {
+    const iso = localIsoDate(day);
+    if (have.has(iso)) {
+      current = null;
+    } else if (current) {
+      current.to = iso;
+      current.days += 1;
+    } else {
+      current = { from: iso, to: iso, days: 1 };
+      gaps.push(current);
+    }
+  }
+  return gaps;
+}
+
+function formatGap(gap) {
+  if (gap.from === gap.to) return formatDate(gap.from);
+  return `${formatDate(gap.from)} – ${formatDate(gap.to)}`;
+}
+
 function formatMonth(ym) {
   const [y, m] = ym.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('hr-HR', { month: 'long', year: 'numeric' });
@@ -378,7 +415,19 @@ export default function ClimateSection({
   const isStale = result && result.key !== fetchKey;
   const periodLabel = PERIODS.find((p) => p.key === period)?.label || period;
   const dayWindow = result?.dayWindow || { start: '08:00', end: '20:00' };
-  const partialHistory = result?.dataFrom && result?.from && new Date(result.dataFrom) - new Date(result.from) > 36 * 60 * 60 * 1000;
+  // Two different things: history the server is still rolling up, and days
+  // the devices simply did not report (offline, unplugged).
+  const isProcessing = Boolean(result?.history && !result.history.complete && result.history.processedFrom && result?.from
+    && new Date(result.history.processedFrom) > new Date(result.from));
+  const gaps = useMemo(() => {
+    if (!result?.from || !result?.to) return [];
+    const all = findGaps(result.daily, result.from, result.to);
+    if (!isProcessing) return all;
+    // Days not processed yet are not gaps.
+    const processedFrom = localIsoDate(new Date(result.history.processedFrom));
+    return all.filter((g) => g.from > processedFrom);
+  }, [result, isProcessing]);
+  const missingDays = gaps.reduce((sum, g) => sum + g.days, 0);
 
   return (
     <section className={portalStyles.attachedDevicesSection}>
@@ -413,12 +462,21 @@ export default function ClimateSection({
         <p className={portalStyles.message}>No climate history for the last {periodLabel} yet.</p>
       ) : result ? (
         <div className={`${styles.body} ${isStale ? styles.stale : ''}`}>
-          {partialHistory ? (
+          {isProcessing ? (
             <p className={styles.note} role="status">
               <FiAlertTriangle className={styles.noteIcon} aria-hidden="true" />
               <span>
-                <strong>History starts {formatDate(result.dataFrom.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '')}.</strong>{' '}
-                Older data is still being processed or was not recorded.
+                <strong>Older history is still being processed.</strong>{' '}
+                Ready back to {formatDate(localIsoDate(new Date(result.history.processedFrom)), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '')}; the rest fills in over the next minutes.
+              </span>
+            </p>
+          ) : null}
+          {missingDays > 0 ? (
+            <p className={styles.note} role="status">
+              <FiAlertTriangle className={styles.noteIcon} aria-hidden="true" />
+              <span>
+                <strong>No readings on {missingDays} {missingDays === 1 ? 'day' : 'days'}</strong>{' '}
+                ({gaps.slice(0, 3).map(formatGap).join(', ')}{gaps.length > 3 ? ', …' : ''}). Averages cover the days with data.
               </span>
             </p>
           ) : null}
