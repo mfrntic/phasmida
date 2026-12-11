@@ -450,6 +450,28 @@ function getSlotMarkerPercent(slot, timezone, now) {
   return Math.max(0, Math.min(100, (elapsed / duration) * 100));
 }
 
+function buildSlotAxisTicks(slot) {
+  const duration = getSlotDurationMinutes(slot);
+  if (duration <= 0) return [];
+  const startMinute = minuteFromHhMm(slot.startTime);
+  const step = duration <= 6 * 60 ? 60 : duration <= 12 * 60 ? 120 : 180;
+  const ticks = [];
+  const first = Math.ceil(startMinute / step) * step;
+  for (let abs = first; abs <= startMinute + duration; abs += step) {
+    const offset = abs - startMinute;
+    const percent = (offset / duration) * 100;
+    // Keep labels off the very edges, where they would clip or crowd the range ends.
+    if (percent < 4 || percent > 96) continue;
+    const hour = Math.floor((abs % 1440) / 60);
+    ticks.push({ percent, label: String(hour).padStart(2, '0') });
+  }
+  return [
+    { percent: 0, label: slot.startTime, edge: 'start' },
+    ...ticks,
+    { percent: 100, label: slot.endTime, edge: 'end' },
+  ];
+}
+
 function buildSlotGradientForPlan(compiledPlan, slot) {
   const duration = getSlotDurationMinutes(slot);
   if (duration <= 0) return { gradient: 'linear-gradient(90deg, #314049 0%, #3a4f58 100%)', isAllOff: false };
@@ -618,6 +640,7 @@ export default function RgbLightPanel({
   coreApiBaseUrl,
   onHeaderStatusChange,
   canForceLight = false,
+  children = null,
 }) {
   const [scenes, setScenes] = useState([]);
   const [isScenesLoading, setIsScenesLoading] = useState(false);
@@ -1528,6 +1551,7 @@ export default function RgbLightPanel({
         slotId: slot.slotId,
         sceneName: scene?.name || 'Scene',
         range: formatSlotRange(slot),
+        axisTicks: buildSlotAxisTicks(slot),
         enabled: slot?.enabled !== false,
         activeNow,
         slotActiveNow,
@@ -1545,6 +1569,7 @@ export default function RgbLightPanel({
       };
     });
   }, [clockNeedsSync, clockTick, compiledBySceneId, deviceTimezoneIana, isActive, scheduleSlots, scenes]);
+  const liveRow = timelineRows.find((row) => row.slotActiveNow) || null;
 
   return (
     <>
@@ -1606,233 +1631,280 @@ export default function RgbLightPanel({
         </section>
       ) : null}
 
-      <div className={styles.scheduleSectionHeader}>
-        {actionError ? (
-          <span className={styles.rgbBarError}>{actionError}</span>
-        ) : null}
+      <div className={styles.lsLayout}>
+        <section className={styles.lsCard} aria-live="polite">
+          <header className={styles.lsCardHead}>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              aria-label={isActive ? 'Stop light scenes' : 'Start light scenes'}
+              className={`${styles.rgbBarToggle} ${isActive ? styles.rgbBarToggleOn : ''}`}
+              onClick={() => { void handleToggle(!isActive); }}
+              disabled={isMutating || !canToggle}
+            >
+              {isMutating ? <Spinner size={10} /> : <span className={styles.rgbBarToggleThumb} />}
+            </button>
+            <h4 className={styles.lsCardTitle}>Light scene</h4>
+            <span className={`${styles.lsStatusPill} ${isActive ? styles.lsStatusPillOn : ''}`}>
+              {isActive ? 'On' : 'Off'}
+            </span>
+            <button
+              type="button"
+              className={`${styles.rgbBarInfoBtn} ${styles.lsCardHeadEnd}`}
+              aria-label="About RGB light scenes"
+              onClick={() => setShowInfo(true)}
+            >
+              <FiInfo size={14} aria-hidden="true" />
+            </button>
+          </header>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isActive}
-          aria-label={isActive ? 'Stop light scenes' : 'Start light scenes'}
-          className={`${styles.rgbBarToggle} ${isActive ? styles.rgbBarToggleOn : ''}`}
-          onClick={() => { void handleToggle(!isActive); }}
-          disabled={isMutating || !canToggle}
-        >
-          {isMutating ? <Spinner size={10} /> : <span className={styles.rgbBarToggleThumb} />}
-        </button>
-        <span className={styles.scheduleSectionLabel}>{isActive ? 'Light Scene ON' : 'LightScene OFF'}</span>
+          {actionError ? <p className={styles.lsError}>{actionError}</p> : null}
 
-        <button
-          type="button"
-          className={styles.rgbBarInfoBtn}
-          aria-label="About RGB light scenes"
-          onClick={() => setShowInfo(true)}
-        >
-          <FiInfo size={13} aria-hidden="true" />
-        </button>
-      </div>
+          <dl className={styles.lsStats}>
+            <div>
+              <dt>Scene now</dt>
+              <dd>{isActive && liveRow ? liveRow.sceneName : 'None'}</dd>
+            </div>
+            <div>
+              <dt>Colour now</dt>
+              <dd className={styles.lsStatInline}>
+                {isActive && liveRow && !liveRow.sceneOffDuringSlot ? (
+                  <>
+                    <span className={styles.rgbTimelineColorSwatch} style={{ backgroundColor: liveRow.currentColor }} aria-hidden="true" />
+                    {liveRow.currentColor}
+                  </>
+                ) : 'Off'}
+              </dd>
+            </div>
+            <div>
+              <dt>Device time</dt>
+              <dd
+                className={liveRow?.clockNeedsSync ? styles.lsStatWarn : undefined}
+                title={liveRow?.clockNeedsSync ? 'Device clock not synchronized yet' : undefined}
+              >
+                {liveRow?.currentTime || timelineRows[0]?.currentTime || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt>Brightness</dt>
+              <dd>{Math.round(brightnessMultiplier * 100)}%</dd>
+            </div>
+          </dl>
+        </section>
 
-      {scheduleError ? <p className={styles.scheduleError}>{scheduleError}</p> : null}
-      {brightnessError ? <p className={styles.scheduleError}>{brightnessError}</p> : null}
-      {requestedCompiledSceneCount > 0 && compiledError ? <p className={styles.scheduleError}>{compiledError}</p> : null}
+        <section className={styles.lsCard}>
+          <header className={styles.lsCardHead}>
+            <h4 className={styles.lsCardTitle}>Schedule</h4>
+            {timelineRows[0]?.timezone ? <span className={styles.lsCardMeta}>{timelineRows[0].timezone}</span> : null}
+            {scenes.length > 0 ? (
+              <button
+                type="button"
+                className={`${styles.scheduleAddBtn} ${styles.lsCardHeadEnd}`}
+                onClick={handleAddRow}
+                disabled={pendingRowId === '__new__' || pendingRowId === '__reorder__'}
+              >
+                {pendingRowId === '__new__' ? <Spinner size={10} /> : <FiPlus size={12} aria-hidden="true" />}
+                Add scene
+              </button>
+            ) : null}
+          </header>
 
-      <section className={styles.rgbTimelinePanel} aria-live="polite">
-        <div className={styles.rgbTimelinePanelHead}>
-          <p className={styles.rgbTimelineTitle}>Scene Timelines</p>
-          <p className={styles.rgbTimelineSubtitle}>Interpolated lighting preview for each configured scene</p>
-        </div>
+          {scheduleError ? <p className={styles.lsError}>{scheduleError}</p> : null}
+          {requestedCompiledSceneCount > 0 && compiledError ? <p className={styles.lsError}>{compiledError}</p> : null}
 
-        {isCompiledLoading && timelineRows.length === 0 ? (
-          <div className={styles.rgbTimelineLoading}><Spinner size={12} /></div>
-        ) : (
-          timelineRows.length > 0 ? (
-            <div className={styles.rgbTimelineRows}>
-              {timelineRows.map((row) => (
-                <div
-                  key={row.slotId}
-                  className={`${styles.rgbTimelineRow} ${row.activeNow ? styles.rgbTimelineRowActive : ''} ${!row.enabled ? styles.rgbTimelineRowDisabled : ''} ${row.sceneOffDuringSlot ? styles.rgbTimelineRowOff : ''}`}
-                >
-                  <div className={styles.rgbTimelineRowMeta}>
-                    <span className={styles.rgbTimelineRowName}>{row.sceneName}</span>
-                    <span className={styles.rgbTimelineRowRange}>{row.range}</span>
-                  </div>
-                  <div className={styles.rgbTimelineRowTrackWrap}>
-                    <div className={styles.rgbTimelineRowTrack} style={{ backgroundImage: row.sceneOffDuringSlot ? undefined : row.gradient }} />
-                    {row.slotActiveNow ? (
-                      <div className={`${styles.rgbTimelineRowMarkerGroup} ${row.markerOutOfSchedule ? styles.rgbTimelineRowMarkerOutOfSchedule : ''}`} style={{ left: `${row.markerPercent}%` }}>
-                        <div className={styles.rgbTimelineRowMarker} />
-                        <span
-                          className={`${styles.rgbTimelineRowMarkerTime}${row.clockNeedsSync ? ` ${styles.rgbTimelineRowMarkerTimeUnsynced}` : ''}`}
-                          title={row.clockNeedsSync ? 'Device clock not synchronized yet' : undefined}
-                        >
-                          {row.currentTime}
-                          {row.showUtcSuffix ? ' UTC' : ''}
-                        </span>
+          <div className={styles.rgbTimelinePanel} aria-live="polite">
+            {isCompiledLoading && timelineRows.length === 0 ? (
+              <div className={styles.rgbTimelineLoading}><Spinner size={12} /></div>
+            ) : timelineRows.length > 0 ? (
+              <div className={styles.rgbTimelineRows}>
+                {timelineRows.map((row) => (
+                  <div
+                    key={row.slotId}
+                    className={`${styles.rgbTimelineRow} ${row.activeNow ? styles.rgbTimelineRowActive : ''} ${!row.enabled ? styles.rgbTimelineRowDisabled : ''} ${row.sceneOffDuringSlot ? styles.rgbTimelineRowOff : ''}`}
+                  >
+                    <div className={styles.rgbTimelineRowMeta}>
+                      <span className={styles.rgbTimelineRowName}>{row.sceneName}</span>
+                      <span className={styles.rgbTimelineRowRange}>
+                        {[
+                          row.axisTicks.length === 0 ? row.range : null,
+                          row.sceneOffDuringSlot ? 'Lights off' : row.isCompiledPending ? 'Loading' : !row.hasCompiled ? 'Preview unavailable' : null,
+                        ].filter(Boolean).join(' · ')}
+                      </span>
+                    </div>
+                    <div className={styles.rgbTimelineRowTrackWrap}>
+                      <div className={styles.rgbTimelineRowTrack} style={{ backgroundImage: row.sceneOffDuringSlot ? undefined : row.gradient }}>
+                        {row.axisTicks.filter((tick) => !tick.edge).map((tick) => (
+                          <span key={tick.percent} className={styles.rgbTimelineTick} style={{ left: `${tick.percent}%` }} aria-hidden="true" />
+                        ))}
+                      </div>
+                      {row.slotActiveNow ? (
+                        <div className={`${styles.rgbTimelineRowMarkerGroup} ${row.markerOutOfSchedule ? styles.rgbTimelineRowMarkerOutOfSchedule : ''}`} style={{ left: `${row.markerPercent}%` }}>
+                          <div className={styles.rgbTimelineRowMarker} />
+                          <span
+                            className={`${styles.rgbTimelineRowMarkerTime}${row.clockNeedsSync ? ` ${styles.rgbTimelineRowMarkerTimeUnsynced}` : ''}`}
+                            title={row.clockNeedsSync ? 'Device clock not synchronized yet' : undefined}
+                          >
+                            {row.currentTime}
+                            {row.showUtcSuffix ? ' UTC' : ''}
+                          </span>
+                        </div>
+                      ) : null}
+                    </div>
+                    {row.axisTicks.length > 0 ? (
+                      <div className={styles.rgbTimelineAxis} aria-hidden="true">
+                        {row.axisTicks.map((tick) => (
+                          <span
+                            key={`${tick.edge || 'h'}-${tick.percent}`}
+                            className={`${styles.rgbTimelineAxisLabel} ${tick.edge === 'start' ? styles.rgbTimelineAxisStart : tick.edge === 'end' ? styles.rgbTimelineAxisEnd : ''}`}
+                            style={{ left: `${tick.percent}%` }}
+                          >
+                            {tick.label}
+                          </span>
+                        ))}
                       </div>
                     ) : null}
                   </div>
-                  <div className={styles.rgbTimelineRowFoot}>
-                    <span>{row.timezone}</span>
-                    <span className={styles.rgbTimelineReadoutItem}>
-                      {row.sceneOffDuringSlot ? (
-                        <span style={{ fontSize: '9px', color: 'var(--portal-text-dim)' }}>Lights off during this slot</span>
-                      ) : (
-                        <>
-                          <span
-                            className={styles.rgbTimelineColorSwatch}
-                            style={{ backgroundColor: row.currentColor }}
-                            aria-hidden="true"
-                          />
-                          {row.currentColor}
-                          {row.isCompiledPending ? ' (loading)' : !row.hasCompiled ? ' (fallback)' : ''}
-                        </>
-                      )}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className={styles.rgbTimelineEmpty}>Add scene rows to render timeline preview.</p>
-          )
-        )}
-      </section>
-
-        {isScheduleLoading || isScenesLoading ? (
-          <div className={styles.scheduleEmpty}><Spinner size={14} /></div>
-        ) : scenes.length === 0 ? (
-          <p className={styles.scheduleEmpty}>No active scenes available.</p>
-        ) : scheduleSlots.length === 0 ? (
-          <div className={styles.scheduleEmpty}><Spinner size={14} /></div>
-        ) : (
-          <ul className={styles.rgbSceneList}>
-            {scheduleSlots.map(slot => {
-              const activeNow = isActive && isSlotActiveNow(slot);
-              const rowDisabled = pendingRowId === slot.slotId || pendingRowId === '__reorder__';
-              return (
-                <li
-                  key={slot.slotId}
-                  className={`${styles.rgbSceneRow} ${activeNow ? styles.rgbSceneRowActive : ''} ${draggingSlotId === slot.slotId ? styles.rgbSceneRowDragging : ''} ${dragOverSlotId === slot.slotId && draggingSlotId !== slot.slotId ? styles.rgbSceneRowDragOver : ''}`}
-                  onDragOver={(event) => handleRowDragOver(event, slot.slotId)}
-                  onDrop={(event) => { void handleRowDrop(event, slot.slotId); }}
-                >
-                  <button
-                    type="button"
-                    className={styles.rgbSceneRowHandle}
-                    aria-label="Drag to reorder scene row"
-                    title="Drag to reorder"
-                    draggable={!rowDisabled}
-                    disabled={rowDisabled}
-                    onDragStart={(event) => handleRowDragStart(event, slot.slotId)}
-                    onDragEnd={handleRowDragEnd}
-                  >
-                    <FiMoreVertical size={13} aria-hidden="true" />
-                  </button>
-
-                  <select
-                    className={styles.rgbSceneRowSelect}
-                    value={String(slot.sceneId ?? scenes[0]?.id ?? '')}
-                    onChange={(e) => { void handleSceneChange(slot.slotId, e.target.value); }}
-                    disabled={rowDisabled}
-                    aria-label="Scene"
-                  >
-                    {scenes.map(s => (
-                      <option key={s.id} value={s.id}>{s.name}</option>
-                    ))}
-                  </select>
-
-                  <>
-                    <input
-                      type="time"
-                      className={styles.rgbSceneRowTime}
-                      value={slot.startTime}
-                      onChange={(e) => updateRow(slot.slotId, { startTime: e.target.value })}
-                      disabled={rowDisabled}
-                      aria-label="From"
-                    />
-                    <input
-                      type="time"
-                      className={styles.rgbSceneRowTime}
-                      value={slot.endTime}
-                      onChange={(e) => updateRow(slot.slotId, { endTime: e.target.value })}
-                      disabled={rowDisabled}
-                      aria-label="Until"
-                    />
-                  </>
-
-                  <button
-                    type="button"
-                    className={styles.rgbSceneRowDelete}
-                    aria-label="Remove scene row"
-                    onClick={() => handleDeleteRow(slot.slotId)}
-                    disabled={rowDisabled || isSingleRow}
-                  >
-                    {pendingRowId === slot.slotId ? <Spinner size={10} /> : <FiTrash2 size={13} aria-hidden="true" />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {scenes.length > 0 ? (
-          <div className={styles.rgbSceneAddRow}>
-            <button
-              type="button"
-              className={styles.scheduleAddBtn}
-              onClick={handleAddRow}
-              disabled={pendingRowId === '__new__' || pendingRowId === '__reorder__'}
-            >
-              {pendingRowId === '__new__' ? <Spinner size={10} /> : <FiPlus size={12} aria-hidden="true" />}
-              Add scene
-            </button>
+                ))}
+              </div>
+            ) : (
+              <p className={styles.rgbTimelineEmpty}>Add a scene to see its timeline.</p>
+            )}
           </div>
-        ) : null}
 
-      <div className={styles.brightnessSection}>
-        <div className={styles.brightnessHeader}>
-          <span className={styles.brightnessLabel}>Global brightness</span>
-          <label className={styles.brightnessValue}>
+          {isScheduleLoading || isScenesLoading ? (
+            <div className={styles.scheduleEmpty}><Spinner size={14} /></div>
+          ) : scenes.length === 0 ? (
+            <p className={styles.scheduleEmpty}>No active scenes available.</p>
+          ) : scheduleSlots.length === 0 ? (
+            <div className={styles.scheduleEmpty}><Spinner size={14} /></div>
+          ) : (
+            <div className={styles.lsSlots}>
+              <div className={styles.lsSlotsHead} aria-hidden="true">
+                <span />
+                <span>Scene</span>
+                <span>From</span>
+                <span>Until</span>
+                <span />
+              </div>
+              <ul className={styles.rgbSceneList}>
+                {scheduleSlots.map(slot => {
+                  const activeNow = isActive && isSlotActiveNow(slot);
+                  const rowDisabled = pendingRowId === slot.slotId || pendingRowId === '__reorder__';
+                  return (
+                    <li
+                      key={slot.slotId}
+                      className={`${styles.rgbSceneRow} ${activeNow ? styles.rgbSceneRowActive : ''} ${draggingSlotId === slot.slotId ? styles.rgbSceneRowDragging : ''} ${dragOverSlotId === slot.slotId && draggingSlotId !== slot.slotId ? styles.rgbSceneRowDragOver : ''}`}
+                      onDragOver={(event) => handleRowDragOver(event, slot.slotId)}
+                      onDrop={(event) => { void handleRowDrop(event, slot.slotId); }}
+                    >
+                      <button
+                        type="button"
+                        className={styles.rgbSceneRowHandle}
+                        aria-label="Drag to reorder scene row"
+                        title="Drag to reorder"
+                        draggable={!rowDisabled}
+                        disabled={rowDisabled}
+                        onDragStart={(event) => handleRowDragStart(event, slot.slotId)}
+                        onDragEnd={handleRowDragEnd}
+                      >
+                        <FiMoreVertical size={13} aria-hidden="true" />
+                      </button>
+
+                      <select
+                        className={styles.rgbSceneRowSelect}
+                        value={String(slot.sceneId ?? scenes[0]?.id ?? '')}
+                        onChange={(e) => { void handleSceneChange(slot.slotId, e.target.value); }}
+                        disabled={rowDisabled}
+                        aria-label="Scene"
+                      >
+                        {scenes.map(s => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="time"
+                        className={styles.rgbSceneRowTime}
+                        value={slot.startTime}
+                        onChange={(e) => updateRow(slot.slotId, { startTime: e.target.value })}
+                        disabled={rowDisabled}
+                        aria-label="From"
+                      />
+                      <input
+                        type="time"
+                        className={styles.rgbSceneRowTime}
+                        value={slot.endTime}
+                        onChange={(e) => updateRow(slot.slotId, { endTime: e.target.value })}
+                        disabled={rowDisabled}
+                        aria-label="Until"
+                      />
+
+                      <button
+                        type="button"
+                        className={styles.rgbSceneRowDelete}
+                        aria-label="Remove scene row"
+                        onClick={() => handleDeleteRow(slot.slotId)}
+                        disabled={rowDisabled || isSingleRow}
+                      >
+                        {pendingRowId === slot.slotId ? <Spinner size={10} /> : <FiTrash2 size={13} aria-hidden="true" />}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
+        </section>
+
+        <section className={styles.lsCard}>
+          <header className={styles.lsCardHead}>
+            <h4 className={styles.lsCardTitle}>Global brightness</h4>
+            {isBrightnessSaving ? <Spinner size={10} /> : null}
+            <label className={`${styles.brightnessValue} ${styles.lsCardHeadEnd}`}>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={Math.round(brightnessRange.min * 100)}
+                max={Math.round(brightnessRange.max * 100)}
+                step="1"
+                value={brightnessDraft ?? Math.round(brightnessMultiplier * 100)}
+                onChange={(event) => setBrightnessDraft(event.target.value)}
+                onBlur={commitBrightnessDraft}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.currentTarget.blur();
+                  } else if (event.key === 'Escape') {
+                    setBrightnessDraft(null);
+                    event.currentTarget.blur();
+                  }
+                }}
+                className={styles.brightnessInput}
+                aria-label="Global brightness percentage"
+              />
+              <span className={styles.unitDim}>%</span>
+            </label>
+          </header>
+
+          {brightnessError ? <p className={styles.lsError}>{brightnessError}</p> : null}
+
+          <div className={styles.brightnessSliderRow}>
+            <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
             <input
-              type="number"
-              inputMode="numeric"
-              min={Math.round(brightnessRange.min * 100)}
-              max={Math.round(brightnessRange.max * 100)}
-              step="1"
-              value={brightnessDraft ?? Math.round(brightnessMultiplier * 100)}
-              onChange={(event) => setBrightnessDraft(event.target.value)}
-              onBlur={commitBrightnessDraft}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  event.currentTarget.blur();
-                } else if (event.key === 'Escape') {
-                  setBrightnessDraft(null);
-                  event.currentTarget.blur();
-                }
-              }}
-              className={styles.brightnessInput}
-              aria-label="Global brightness percentage"
+              type="range"
+              min={brightnessRange.min}
+              max={brightnessRange.max}
+              step="0.01"
+              value={brightnessMultiplier}
+              onChange={handleBrightnessChange}
+              className={styles.brightnessSlider}
+              aria-label="Global brightness multiplier"
             />
-            %
-          </label>
-        </div>
-        <div className={styles.brightnessSliderRow}>
-          <span className={styles.brightnessMin}>{Math.round(brightnessRange.min * 100)}%</span>
-          <input
-            type="range"
-            min={brightnessRange.min}
-            max={brightnessRange.max}
-            step="0.01"
-            value={brightnessMultiplier}
-            onChange={handleBrightnessChange}
-            className={styles.brightnessSlider}
-            aria-label="Global brightness multiplier"
-          />
-          <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
-          {isBrightnessSaving ? <Spinner size={10} /> : null}
-        </div>
+            <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
+          </div>
+        </section>
+
+        {children}
       </div>
 
       {showInfo ? <RgbInfoModal onClose={() => setShowInfo(false)} /> : null}

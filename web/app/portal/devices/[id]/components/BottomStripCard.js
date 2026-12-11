@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import styles from '../../../portal.module.css';
+import panelStyles from './RgbLightPanel.module.css';
 
 const DEFAULT_COLOR = '#1E90FF';
 
@@ -36,27 +37,29 @@ export default function BottomStripCard({
   };
 
   return (
-    <div className={styles.bottomStripBody}>
-      {error ? <p className={styles.bottomStripError}>{error}</p> : null}
-
-      <div className={styles.bottomStripStatusRow}>
+    <section className={panelStyles.lsCard}>
+      <header className={panelStyles.lsCardHead}>
         <button
           type="button"
           role="switch"
           aria-checked={active}
           aria-label={active ? 'Turn bottom strip off' : 'Turn bottom strip on'}
-          className={`${styles.rgbBarToggle} ${active ? styles.rgbBarToggleOn : ''}`}
+          className={`${panelStyles.rgbBarToggle} ${active ? panelStyles.rgbBarToggleOn : ''}`}
           onClick={() => { void handleToggle(!active); }}
           disabled={isMutating}
         >
-          <span className={styles.rgbBarToggleThumb} />
+          <span className={panelStyles.rgbBarToggleThumb} />
         </button>
-        <span className={styles.scheduleSectionLabel}>{active ? 'Bottom Strip LED ON' : 'Bottom Strip LED OFF'}</span>
-      </div>
+        <h4 className={panelStyles.lsCardTitle}>Bottom strip LED</h4>
+        <span className={`${panelStyles.lsStatusPill} ${active ? panelStyles.lsStatusPillOn : ''}`}>
+          {active ? 'On' : 'Off'}
+        </span>
+      </header>
 
-      <div className={styles.bottomStripColorRow}>
-        <span className={styles.bottomStripColorLabel}>Change LED display color</span>
+      {error ? <p className={panelStyles.lsError}>{error}</p> : null}
 
+      <div className={panelStyles.lsStripRow}>
+        <span className={panelStyles.lsStripLabel}>Colour</span>
         <div className={styles.bottomStripColorInput}>
           <input
             type="color"
@@ -77,17 +80,17 @@ export default function BottomStripCard({
             aria-label="Bottom strip color value"
           />
         </div>
-
         <button
           type="button"
-          className={styles.scheduleAddBtn}
+          className={`${panelStyles.scheduleAddBtn} ${panelStyles.lsCardHeadEnd}`}
           onClick={() => { void handleSubmit(); }}
           disabled={isMutating}
         >
-          <span>{isMutating ? 'Applying...' : 'Apply'}</span>
+          {isMutating ? 'Applying…' : 'Apply'}
         </button>
       </div>
- 
-    </div>
+
+      {notice && !error ? <p className={panelStyles.lsNotice}>{notice}</p> : null}
+    </section>
   );
 }
