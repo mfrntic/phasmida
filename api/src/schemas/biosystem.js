@@ -41,6 +41,15 @@ const biosystemFields = {
   description: { type: 'string', nullable: true, description: 'Optional notes for this system.' },
   hero_image_url: { type: 'string', nullable: true, description: 'Azure Blob Storage URL for hero banner image.' },
   order_index: { type: 'integer', nullable: true, minimum: 0, description: 'Manual display order index for dashboard lists.' },
+  climate_day_window: {
+    type: 'object',
+    nullable: true,
+    description: 'Local hours counted as "day" in climate statistics (lights on). Default 08:00–20:00.',
+    properties: {
+      start: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
+      end: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }
+    }
+  },
   created_at: { type: 'string', format: 'date-time' },
   updated_at: { type: 'string', format: 'date-time' },
   device_count: { type: 'integer', minimum: 0 }
@@ -54,13 +63,13 @@ function pick (...keys) {
 
 const biosystemListItem = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'order_index', 'device_count', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'climate_day_window', 'order_index', 'device_count', 'created_at', 'updated_at')
 }
 
 const biosystemDetail = {
   type: 'object',
   properties: {
-    ...pick('id', 'owner_id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'order_index', 'device_count', 'created_at', 'updated_at'),
+    ...pick('id', 'owner_id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'climate_day_window', 'order_index', 'device_count', 'created_at', 'updated_at'),
     ancestors: {
       type: 'array',
       items: {
@@ -80,7 +89,7 @@ const biosystemDetail = {
 
 const biosystemMutationResponse = {
   type: 'object',
-  properties: pick('id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'order_index', 'created_at', 'updated_at')
+  properties: pick('id', 'label', 'name', 'parent_id', 'derived_at', 'derivation_note', 'child_count', 'species', 'targets', 'biosystem_type', 'description', 'hero_image_url', 'climate_day_window', 'order_index', 'created_at', 'updated_at')
 }
 
 module.exports = {

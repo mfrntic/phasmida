@@ -23,6 +23,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./plugins/mongodb'))
   await fastify.register(require('./plugins/mqtt-client'))
   await fastify.register(require('./plugins/scene-worker'))
+  await fastify.register(require('./plugins/climate-worker'))
   await fastify.register(require('./plugins/user-auth'))
   await fastify.register(require('./plugins/device-auth'))
   await fastify.register(require('./plugins/websocket'))

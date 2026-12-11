@@ -153,9 +153,64 @@ const aggregatedTelemetryRecord = {
     measurements: {
       type: 'object',
       additionalProperties: { type: 'number' }
+    },
+    measurementsMin: {
+      type: 'object',
+      additionalProperties: { type: 'number' }
+    },
+    measurementsMax: {
+      type: 'object',
+      additionalProperties: { type: 'number' }
     }
   },
   required: ['timestamp', 'probe', 'measurements']
+}
+
+const metricSummary = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    count: { type: 'integer' },
+    sum: { type: 'number' },
+    sumSq: { type: 'number' },
+    min: { type: 'number' },
+    max: { type: 'number' },
+    inTarget: { type: 'integer' },
+    belowTarget: { type: 'integer' }
+  },
+  required: ['count', 'sum', 'sumSq', 'min', 'max']
+}
+
+const summaryResponse = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    from: { type: 'string', format: 'date-time' },
+    to: { type: 'string', format: 'date-time' },
+    timezone: { type: 'string' },
+    metrics: { type: 'object', additionalProperties: metricSummary },
+    hourly: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          hour: { type: 'integer' },
+          metrics: {
+            type: 'object',
+            additionalProperties: {
+              type: 'object',
+              additionalProperties: false,
+              properties: { count: { type: 'integer' }, sum: { type: 'number' } },
+              required: ['count', 'sum']
+            }
+          }
+        },
+        required: ['hour', 'metrics']
+      }
+    }
+  },
+  required: ['from', 'to', 'timezone', 'metrics', 'hourly']
 }
 
 const aggregatedRangeResponse = {
@@ -203,5 +258,6 @@ module.exports = {
   rangeResponseExpanded,
   aggregatedTelemetryRecord,
   aggregatedRangeResponse,
+  summaryResponse,
   errorResponse
 }

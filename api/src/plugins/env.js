@@ -114,6 +114,10 @@ const schema = {
       type: 'boolean',
       default: true
     },
+    CLIMATE_ROLLUP_ENABLED: {
+      type: 'boolean',
+      default: true
+    },
     SCENES_TICK_MS: {
       type: 'integer',
       default: 5000

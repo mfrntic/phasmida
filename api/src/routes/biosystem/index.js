@@ -5,12 +5,14 @@ const { sendError } = require('../../utils/http-errors')
 const { biosystemListItem, biosystemDetail, biosystemMutationResponse } = require('../../schemas/biosystem')
 const portalUpdates = require('../../services/portal-updates')
 const crypto = require('node:crypto')
+const { createClimateReadService, PERIODS, DEFAULT_DAY_WINDOW } = require('../../services/climate-read-service')
 
 async function biosystemRoutes (fastify) {
   const systems = () => fastify.mongo.db.collection('bioactive_systems')
   const devices = () => fastify.mongo.db.collection('devices')
   const alerts = () => fastify.mongo.db.collection('alerts')
   const alertService = fastify.alertService
+  const climateService = createClimateReadService(fastify.mongo.db)
   const {
     deleteBlobIfExists,
     getContainerName,
@@ -209,6 +211,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: doc.biosystem_type ?? null,
       description: doc.description ?? null,
       hero_image_url: doc.hero_image_url ?? null,
+      climate_day_window: doc.climate_day_window ?? null,
       order_index: normalizeOrderIndex(doc.order_index),
       device_count: deviceCount,
       created_at: doc.created_at,
@@ -238,6 +241,102 @@ async function biosystemRoutes (fastify) {
 
     return nodes
   }
+
+  /**
+   * GET /biosystem/:id/climate
+   * Climatology from the hourly rollups: day/night means, daily extremes, time
+   * in target, months and a typical day, plus the previous period for comparison.
+   */
+  fastify.get('/:id/climate', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Biosystem'],
+      summary: 'Climate statistics for a biosystem',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id'],
+        properties: {
+          id: { type: 'string', description: 'MongoDB ObjectId of the biosystem.' }
+        }
+      },
+      querystring: {
+        type: 'object',
+        properties: {
+          period: { type: 'string', enum: Object.keys(PERIODS), default: '30d' },
+          timezone: { type: 'string', description: 'IANA timezone for local days. Default UTC.' },
+          probes: { type: 'string', description: 'Optional comma-separated deviceId:probe pairs (probe __legacy for unnamed). Default: all probes of the biosystem devices.' },
+          metrics: { type: 'string', description: 'Optional comma-separated metrics. Default: target metrics plus temperature and humidity.' }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    const biosystemId = parseBiosystemId(request.params.id, reply)
+    if (!biosystemId) return
+
+    const owner_id = request.authUser._id
+    const biosystem = await systems().findOne(
+      { _id: biosystemId, owner_id },
+      { projection: { targets: 1, climate_day_window: 1 } }
+    )
+    if (!biosystem) {
+      return sendError(reply, 404, 'BIOSYSTEM_NOT_FOUND', 'Biosystem not found')
+    }
+
+    const timezone = typeof request.query.timezone === 'string' && request.query.timezone ? request.query.timezone : 'UTC'
+    try {
+      Intl.DateTimeFormat('en-US', { timeZone: timezone })
+    } catch {
+      return sendError(reply, 400, 'INVALID_TIMEZONE', 'Unknown timezone')
+    }
+
+    const biosystemDevices = await devices()
+      .find({ owner_id, biosystem_id: biosystemId }, { projection: { _id: 1 } })
+      .toArray()
+    const deviceIds = biosystemDevices.map((d) => d._id)
+    const deviceIdSet = new Set(deviceIds.map(String))
+
+    let probes = null
+    if (typeof request.query.probes === 'string' && request.query.probes.trim()) {
+      probes = request.query.probes.split(',').map((pair) => {
+        const idx = pair.indexOf(':')
+        const deviceId = idx > 0 ? pair.slice(0, idx) : ''
+        const probe = idx > 0 ? pair.slice(idx + 1) : ''
+        if (!deviceIdSet.has(deviceId)) return null
+        return { deviceId: new ObjectId(deviceId), probe: probe === '' || probe === '__legacy' ? null : probe }
+      }).filter(Boolean)
+    }
+
+    const targets = {}
+    for (const t of Array.isArray(biosystem.targets) ? biosystem.targets : []) {
+      if (t?.metric && Number.isFinite(t.min) && Number.isFinite(t.max) && !(t.min === 0 && t.max === 0)) {
+        targets[String(t.metric).toLowerCase()] = { min: t.min, max: t.max }
+      }
+    }
+
+    let metrics = typeof request.query.metrics === 'string'
+      ? request.query.metrics.split(',').map((m) => m.trim()).filter((m) => /^[A-Za-z0-9_]+$/.test(m))
+      : []
+    if (metrics.length === 0) {
+      metrics = [...new Set([...Object.keys(targets), 'temperature', 'humidity'])]
+    }
+    metrics = metrics.slice(0, 8)
+
+    if (deviceIds.length === 0) {
+      return { periodDays: PERIODS[request.query.period || '30d'], metrics, summary: {}, previous: {}, daily: [], months: [], profile: [], dayWindow: biosystem.climate_day_window || DEFAULT_DAY_WINDOW, timezone, dataFrom: null }
+    }
+
+    return climateService.getClimate({
+      deviceIds,
+      probes,
+      period: request.query.period || '30d',
+      timezone,
+      dayWindow: biosystem.climate_day_window || DEFAULT_DAY_WINDOW,
+      targets,
+      metrics
+    })
+  })
 
   fastify.get('/:id/alerts', {
     preHandler: fastify.verifyUserJwt,
@@ -752,6 +851,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: biosystem.biosystem_type ?? null,
       description: biosystem.description ?? null,
       hero_image_url: biosystem.hero_image_url ?? null,
+      climate_day_window: biosystem.climate_day_window ?? null,
       order_index: normalizeOrderIndex(biosystem.order_index),
       device_count,
       ancestors,
@@ -803,7 +903,17 @@ async function biosystemRoutes (fastify) {
           order_index: { type: 'integer', nullable: true, minimum: 0 },
           parent_id: { type: 'string', nullable: true },
           derived_at: { type: 'string', format: 'date-time', nullable: true },
-          derivation_note: { type: 'string', minLength: 1, maxLength: 500, nullable: true }
+          derivation_note: { type: 'string', minLength: 1, maxLength: 500, nullable: true },
+          climate_day_window: {
+            type: 'object',
+            nullable: true,
+            additionalProperties: false,
+            required: ['start', 'end'],
+            properties: {
+              start: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' },
+              end: { type: 'string', pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }
+            }
+          }
         }
       },
       response: {
@@ -869,6 +979,13 @@ async function biosystemRoutes (fastify) {
     if (Object.prototype.hasOwnProperty.call(request.body, 'derivation_note')) {
       updates.derivation_note = request.body.derivation_note
     }
+    if (Object.prototype.hasOwnProperty.call(request.body, 'climate_day_window')) {
+      const window = request.body.climate_day_window
+      if (window && window.start === window.end) {
+        return sendError(reply, 400, 'INVALID_DAY_WINDOW', 'Day start and end must differ')
+      }
+      updates.climate_day_window = window ? { start: window.start, end: window.end } : null
+    }
 
     if (parentChanged && !Object.prototype.hasOwnProperty.call(request.body, 'order_index')) {
       updates.order_index = await getNextOrderIndex(owner_id, resolvedParentId)
@@ -916,6 +1033,7 @@ async function biosystemRoutes (fastify) {
       biosystem_type: result.biosystem_type ?? null,
       description: result.description ?? null,
       hero_image_url: result.hero_image_url ?? null,
+      climate_day_window: result.climate_day_window ?? null,
       order_index: normalizeOrderIndex(result.order_index),
       created_at: result.created_at,
       updated_at: result.updated_at

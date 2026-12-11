@@ -10,12 +10,15 @@ const {
   rangeResponseCompact,
   rangeResponseExpanded,
   aggregatedRangeResponse,
+  summaryResponse,
   errorResponse
 } = require('../../schemas/telemetry')
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000
 const DEFAULT_RANGE_MS = 6 * ONE_DAY_MS
 const MAX_RANGE_MS = 30 * ONE_DAY_MS
+// Bucketed/summary queries stay small however long the range, so they allow a year.
+const MAX_AGGREGATED_RANGE_MS = 366 * ONE_DAY_MS
 const DEFAULT_LIMIT = 500
 const MAX_LIMIT = 5000
 const DEFAULT_TARGET_POINTS = 1000
@@ -276,9 +279,10 @@ async function telemetryRoutes (fastify) {
           from: { type: 'string', format: 'date-time', description: 'Query start time (ISO 8601). Default: 6 hours ago.' },
           to: { type: 'string', format: 'date-time', description: 'Query end time (ISO 8601). Default: now.' },
           probe: { type: 'string', description: 'Optional probe name filter. Omit to get all probes.' },
+          probes: { type: 'string', description: 'Optional comma-separated probe names. Use __legacy for readings without a probe.' },
           metrics: {
             type: 'string',
-            description: 'Optional comma-separated metric keys to include (e.g. temperature,humidity).'
+            description: 'Optional comma-separated metric keys to include (e.g. temperature,humidity). When given, each point also carries measurementsMin/measurementsMax.'
           },
           targetPoints: {
             type: 'integer',
@@ -302,7 +306,7 @@ async function telemetryRoutes (fastify) {
   }, async (request, reply) => {
     try {
       const { id } = request.params
-      const { from, to, probe, targetPoints, metrics } = request.query
+      const { from, to, probe, probes, targetPoints, metrics } = request.query
       await verifyDeviceAccess(id, request.authUser)
 
       const now = new Date()
@@ -318,8 +322,8 @@ async function telemetryRoutes (fastify) {
       }
 
       const rangeMsactual = toDate.getTime() - fromDate.getTime()
-      if (rangeMsactual > MAX_RANGE_MS) {
-        return sendError(reply, 400, 'RANGE_TOO_LARGE', `Time range exceeds maximum of 30 days (requested: ${Math.ceil(rangeMsactual / ONE_DAY_MS)} days)`)
+      if (rangeMsactual > MAX_AGGREGATED_RANGE_MS) {
+        return sendError(reply, 400, 'RANGE_TOO_LARGE', `Time range exceeds maximum of 366 days (requested: ${Math.ceil(rangeMsactual / ONE_DAY_MS)} days)`)
       }
 
       const parsedTargetPoints = targetPoints === undefined
@@ -337,6 +341,7 @@ async function telemetryRoutes (fastify) {
         from: fromDate.toISOString(),
         to: toDate.toISOString(),
         probe,
+        probes: splitList(probes),
         targetPoints: parsedTargetPoints,
         metrics: metricsList
       })
@@ -352,6 +357,117 @@ async function telemetryRoutes (fastify) {
       throw err
     }
   })
+
+  /**
+   * GET /devices/:id/telemetry/summary
+   * Climate statistics for a range: per-metric totals, time in target and an
+   * hour-of-day profile. Totals (count/sum/sumSq) let clients merge devices.
+   */
+  fastify.get('/summary', {
+    preHandler: fastify.verifyUserJwt,
+    schema: {
+      tags: ['Telemetry'],
+      summary: 'Climate statistics for a time range',
+      description: 'Returns per-metric count/sum/sumSq/min/max, readings within target ranges, and an hour-of-day profile.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: 'Device MongoDB ObjectId' }
+        }
+      },
+      querystring: {
+        type: 'object',
+        properties: {
+          from: { type: 'string', format: 'date-time', description: 'Start (ISO 8601). Default: 24 hours ago.' },
+          to: { type: 'string', format: 'date-time', description: 'End (ISO 8601). Default: now.' },
+          probes: { type: 'string', description: 'Optional comma-separated probe names. Use __legacy for readings without a probe.' },
+          metrics: { type: 'string', description: 'Comma-separated metric keys (e.g. temperature,humidity).' },
+          timezone: { type: 'string', description: 'IANA timezone for the hour-of-day profile. Default: UTC.' },
+          targets: { type: 'string', description: 'Optional target ranges, e.g. temperature:20:30,humidity:60:85 (raw sensor units).' }
+        },
+        required: ['metrics']
+      },
+      response: {
+        200: { description: 'Range summary', ...summaryResponse },
+        400: { description: 'Invalid parameters', ...errorResponse },
+        401: { description: 'Unauthorized', ...errorResponse },
+        404: { description: 'Device not found or not owned', ...errorResponse }
+      }
+    }
+  }, async (request, reply) => {
+    try {
+      const { id } = request.params
+      const { from, to, probes, metrics, timezone, targets } = request.query
+      await verifyDeviceAccess(id, request.authUser)
+
+      const now = new Date()
+      const fromDate = from ? new Date(from) : new Date(now - ONE_DAY_MS)
+      const toDate = to ? new Date(to) : now
+      if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+        return sendError(reply, 400, 'INVALID_RANGE', 'Invalid date format in from/to. Use ISO 8601 format.')
+      }
+      if (fromDate > toDate) {
+        return sendError(reply, 400, 'INVALID_RANGE', 'from must be before to')
+      }
+      if (toDate.getTime() - fromDate.getTime() > MAX_AGGREGATED_RANGE_MS) {
+        return sendError(reply, 400, 'RANGE_TOO_LARGE', 'Time range exceeds maximum of 366 days')
+      }
+
+      const tz = typeof timezone === 'string' && timezone ? timezone : 'UTC'
+      if (!isValidTimezone(tz)) {
+        return sendError(reply, 400, 'INVALID_TIMEZONE', 'Unknown timezone')
+      }
+
+      const metricsList = splitList(metrics) || []
+      if (metricsList.length === 0 || metricsList.length > 10 || metricsList.some((m) => !/^[A-Za-z0-9_]+$/.test(m))) {
+        return sendError(reply, 400, 'INVALID_METRICS', 'metrics must be 1–10 comma-separated metric keys')
+      }
+
+      return await service.summarizeRange(new ObjectId(id), {
+        from: fromDate.toISOString(),
+        to: toDate.toISOString(),
+        probes: splitList(probes),
+        metrics: metricsList,
+        timezone: tz,
+        targets: parseTargets(targets)
+      })
+    } catch (err) {
+      if (err.message === 'INVALID_DEVICE_ID') {
+        return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid device id')
+      }
+      if (err.message === 'DEVICE_NOT_FOUND') {
+        return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found or not owned by you')
+      }
+      throw err
+    }
+  })
+}
+
+function splitList (value) {
+  if (typeof value !== 'string') return null
+  const items = value.split(',').map((item) => item.trim())
+  return items.length > 0 ? items : null
+}
+
+function parseTargets (value) {
+  const result = {}
+  ;(splitList(value) || []).forEach((entry) => {
+    const [metric, min, max] = entry.split(':')
+    const lo = Number(min)
+    const hi = Number(max)
+    if (metric && Number.isFinite(lo) && Number.isFinite(hi) && lo <= hi) result[metric] = { min: lo, max: hi }
+  })
+  return result
+}
+
+function isValidTimezone (tz) {
+  try {
+    Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return true
+  } catch {
+    return false
+  }
 }
 
 module.exports = telemetryRoutes
