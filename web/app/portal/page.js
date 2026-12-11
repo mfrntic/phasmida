@@ -1,862 +1,293 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  FiArrowRight,
-  FiActivity,
-  FiCamera,
-  FiCameraOff,
-  FiCheck,
-  FiClipboard,
-  FiCpu,
-  FiEye,
-  FiEyeOff,
-  FiGitBranch,
-  FiImage,
-  FiLayout,
-  FiRotateCcw,
-  FiSun,
-  FiThermometer,
-} from 'react-icons/fi';
-import { MdOutlineWaterDrop, MdOutlineSensors } from 'react-icons/md';
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FiArrowRight, FiCheck, FiCpu, FiFeather, FiLink2 } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
-import { usePortalWebSocket } from '@/lib/use-portal-websocket';
-import styles from './portal.module.css';
-import CareLogPanel from './components/CareLogPanel';
-import BiosystemSummaryPanel from './components/BiosystemSummaryPanel';
-import DashHero from './components/DashHero';
-import MetricCard from './components/MetricCard';
-import Image from 'next/image';
-import DashboardLayout from './components/DashboardLayout';
-import TerrariumSwitcher, { DerivedSwitcher } from './components/TerrariumSwitcher';
-import VideoStreamCard from './components/VideoStreamCard';
+import portalStyles from './portal.module.css';
+import styles from './setup-guide.module.css';
 import Spinner from './components/Spinner';
-import RgbControlsPanel from './components/RgbControlsPanel';
-import { isDeviceOnline, isOnline, relativeTime } from './biosystems/utils';
-import { usePortalPolling } from '@/lib/use-portal-polling';
-import { useDashboardLayout } from '@/lib/use-dashboard-layout';
-import { mergeProbeReadings } from './utils/telemetry';
-import { toMetricLabel } from './utils/metrics';
-import { isRgbUsable } from './devices/capabilities';
+import ClaimDeviceModal from './components/ClaimDeviceModal';
+import BiosystemDetailsForm from './biosystems/[id]/BiosystemDetailsForm';
+import { extractErrorMessage, parseJsonSafe } from './utils/api';
 
-const DEFAULT_TARGETS = {
-  temperature: { min: 20, max: 30, unit: '°C' },
-  humidity: { min: 40, max: 80, unit: '%' },
-};
+/*
+ * The portal entry point. Once the user has a biosystem with a device in it,
+ * this page simply forwards to the Biosystems list, the real home screen. Until then it is a step-by-step guide: create the biosystem, pair
+ * the device, put the device in the biosystem.
+ */
 
-const METRIC_ICONS = {
-  temperature: FiThermometer,
-  humidity: MdOutlineWaterDrop,
-};
-
-const DASHBOARD_PANEL_IDS = ['probes', 'summary', 'camera', 'lighting', 'careLog'];
-
-const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
-const PROBE_PRIORITY = ['enviii', 'envpro', 'soil', 'light'];
-
-function getMetricIcon(metric) {
-  return METRIC_ICONS[metric] ?? FiActivity;
+function deviceName(device) {
+  return device?.label || device?.device_type || device?.mac_address || 'Device';
 }
 
-function normalizeMetricKey(metric) {
-  if (typeof metric !== 'string') return '';
-  return metric.replace(/[\s_.-]+/g, '').toLowerCase();
+function StepMarker({ state, number }) {
+  return (
+    <span className={`${styles.marker} ${styles[`marker_${state}`]}`} aria-hidden="true">
+      {state === 'done' ? <FiCheck /> : number}
+    </span>
+  );
 }
 
-function compareMetricKeys(a, b) {
-  const na = normalizeMetricKey(a);
-  const nb = normalizeMetricKey(b);
-  const ia = METRIC_PRIORITY.indexOf(na);
-  const ib = METRIC_PRIORITY.indexOf(nb);
-  const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
-  const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
-  if (ra !== rb) return ra - rb;
-  return na.localeCompare(nb);
-}
-
-function normalizeProbeText(value) {
-  if (typeof value !== 'string') return '';
-  return value.replace(/[^a-z0-9]+/gi, '').toLowerCase();
-}
-
-function getProbePriority(reading) {
-  const probe = normalizeProbeText(reading?.probe || '');
-  const sensorType = normalizeProbeText(reading?.sensorType || '');
-  const merged = `${probe} ${sensorType}`;
-  for (let i = 0; i < PROBE_PRIORITY.length; i += 1) {
-    if (merged.includes(PROBE_PRIORITY[i])) return i;
-  }
-  return Number.MAX_SAFE_INTEGER;
-}
-
-function compareProbeReadings(a, b) {
-  const pa = getProbePriority(a);
-  const pb = getProbePriority(b);
-  if (pa !== pb) return pa - pb;
-  const na = String(a?.probe || a?.sensorType || '').toLowerCase();
-  const nb = String(b?.probe || b?.sensorType || '').toLowerCase();
-  return na.localeCompare(nb);
-}
-
-function isHiddenSoilAuxMetric(metric) {
-  const normalized = normalizeMetricKey(metric);
-  return normalized === 'soilmoistureraw' || normalized === 'soilmoisturedry';
-}
-
-async function parseJsonSafe(response) {
-  try { return await response.json(); } catch { return null; }
-}
-
-function extractNumericMeasurements(measurements) {
-  if (!measurements || typeof measurements !== 'object') return {};
-  const out = {};
-  for (const [k, v] of Object.entries(measurements)) {
-    if (isHiddenSoilAuxMetric(k)) continue;
-    if (typeof v === 'number') out[k] = v;
-    else if (v && typeof v === 'object' && typeof v.value === 'number') out[k] = v.value;
-  }
-  return out;
-}
-
-function buildTargets(biosystem) {
-  if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
-    return DEFAULT_TARGETS;
-  }
-  const result = {};
-  for (const t of biosystem.targets) {
-    if (!t.metric) continue;
-    result[t.metric.toLowerCase()] = {
-      min: t.min ?? null,
-      max: t.max ?? null,
-      unit: t.unit ?? '',
-      ...(t.unitFactor != null && { unitFactor: t.unitFactor }),
-      ...(t.precision != null && { precision: t.precision }),
-    };
-  }
-  for (const [metric, defaults] of Object.entries(DEFAULT_TARGETS)) {
-    if (!result[metric]) result[metric] = defaults;
-  }
-  return result;
-}
-
-export default function PortalHomePage() {
-  const forceCameraPreviewMode = false;
-
+export default function PortalSetupPage() {
+  const router = useRouter();
   const auth = useAuth();
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
   const [biosystems, setBiosystems] = useState([]);
   const [devices, setDevices] = useState([]);
-  const [latestByDevice, setLatestByDevice] = useState({});
-  const [activeBiosystemId, setActiveBiosystemId] = useState(null);
-  const [alerts, setAlerts] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
   const [error, setError] = useState('');
-  const [wsConnected, setWsConnected] = useState(false);
-  const inFlightRef = useRef(null);
-  const dashboardLayout = useDashboardLayout(DASHBOARD_PANEL_IDS);
-  const [isEditingLayout, setIsEditingLayout] = useState(false);
+  const [showClaimModal, setShowClaimModal] = useState(false);
+  const [isClaiming, setIsClaiming] = useState(false);
+  const [claimError, setClaimError] = useState('');
+  const [assigningDeviceId, setAssigningDeviceId] = useState('');
+  const [targetBiosystemId, setTargetBiosystemId] = useState('');
 
-  const loadOverview = useCallback(async () => {
-    if (!auth.user || !coreApiBaseUrl) return;
-    if (inFlightRef.current) return inFlightRef.current;
-
-    const run = async () => {
-      try {
-        const [bsRes, devRes, alertsRes] = await Promise.all([
-          authedFetch(`${coreApiBaseUrl}/biosystem/`),
-          authedFetch(`${coreApiBaseUrl}/devices/`),
-          authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=20`),
-        ]);
-
-        const [bsPayload, devPayload, alertsPayload] = await Promise.all([
-          parseJsonSafe(bsRes),
-          parseJsonSafe(devRes),
-          parseJsonSafe(alertsRes),
-        ]);
-
-        const bsList = bsRes.ok && Array.isArray(bsPayload) ? bsPayload : null;
-        const devList = devRes.ok && Array.isArray(devPayload) ? devPayload : null;
-        const alertsList = alertsRes.ok && Array.isArray(alertsPayload?.alerts)
-          ? alertsPayload.alerts.map((a) => ({ ...a, id: a._id }))
-          : null;
-
-        if (bsList) {
-          setBiosystems(bsList);
-          if (bsList.length > 0) {
-            const ids = new Set(bsList.map((b) => String(b.id)));
-            const firstRoot = bsList.find((b) => !b.parent_id || !ids.has(String(b.parent_id))) || bsList[0];
-            setActiveBiosystemId((prev) => (prev && bsList.find((b) => b.id === prev)) ? prev : firstRoot.id);
-          }
-        }
-
-        if (devList) {
-          setDevices(devList);
-
-          const attached = devList.filter((d) => d.biosystem_id);
-          const entries = await Promise.all(
-            attached.map(async (d) => {
-              try {
-                const r = await authedFetch(`${coreApiBaseUrl}/devices/${d.id}/telemetry/latest`);
-                const p = await parseJsonSafe(r);
-                return [d.id, r.ok && Array.isArray(p) ? p : []];
-              } catch { return [d.id, []]; }
-            })
-          );
-          setLatestByDevice(Object.fromEntries(entries));
-        }
-
-        if (alertsList) {
-          setAlerts(alertsList);
-        }
-
-        if (!bsRes.ok && !devRes.ok && !alertsRes.ok) {
-          setError('Failed to load dashboard');
-          return;
-        }
-
-        setError('');
-      } catch {
-        setError('Failed to load dashboard');
-      } finally {
-        inFlightRef.current = null;
-      }
-    };
-
-    inFlightRef.current = run();
-    return inFlightRef.current;
+  const loadState = useCallback(async () => {
+    if (!auth.user || !coreApiBaseUrl) return null;
+    try {
+      const [bsRes, devRes] = await Promise.all([
+        authedFetch(`${coreApiBaseUrl}/biosystem/`),
+        authedFetch(`${coreApiBaseUrl}/devices/`),
+      ]);
+      const [bsPayload, devPayload] = await Promise.all([parseJsonSafe(bsRes), parseJsonSafe(devRes)]);
+      const bsList = bsRes.ok && Array.isArray(bsPayload) ? bsPayload : [];
+      const devList = devRes.ok && Array.isArray(devPayload) ? devPayload : [];
+      setBiosystems(bsList);
+      setDevices(devList);
+      setError(!bsRes.ok && !devRes.ok ? 'Could not load your setup. Please refresh the page.' : '');
+      return { bsList, devList };
+    } catch {
+      setError('Could not load your setup. Please refresh the page.');
+      return null;
+    } finally {
+      setHasLoaded(true);
+    }
   }, [auth.user, authedFetch, coreApiBaseUrl]);
 
-  const refreshOverview = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      await loadOverview();
-    } finally {
-      setIsLoading(false);
-    }
-  }, [loadOverview]);
-
+  // Set up already? Go straight to the biosystem(s).
   useEffect(() => {
     if (!auth.user) return;
-    queueMicrotask(() => {
-      void refreshOverview();
+    let cancelled = false;
+    queueMicrotask(async () => {
+      const state = await loadState();
+      if (cancelled || !state) return;
+      const { bsList, devList } = state;
+      const isSetUp = bsList.length > 0 && devList.some((d) => d.biosystem_id);
+      if (!isSetUp) return;
+      setIsRedirecting(true);
+      router.replace('/portal/biosystems');
     });
-  }, [auth.user, refreshOverview]);
+    return () => { cancelled = true; };
+  }, [auth.user, loadState, router]);
 
-  // WebSocket for real-time updates
-  const handleWsMessage = useCallback((message) => {
-    if (!message || !message.type) return;
-
-    const matchesId = (a, b) => String(a || '') === String(b || '');
-
-    switch (message.type) {
-      case 'alert_dismissed': {
-        const { alertId } = message.payload || {};
-        if (alertId) {
-          setAlerts((prev) => prev.filter((a) => a.id !== alertId && a._id !== alertId));
-        }
-        break;
-      }
-      case 'alert_resolved': {
-        const { alertId, deviceId, type } = message.payload || {};
-        setAlerts((prev) => prev.filter((alert) => {
-          if (alertId && (matchesId(alert.id, alertId) || matchesId(alert._id, alertId))) {
-            return false;
-          }
-
-          if (type && type === 'device-offline' && deviceId) {
-            if (String(alert.type || '') === 'device-offline' && matchesId(alert.deviceId, deviceId)) {
-              return false;
-            }
-          }
-
-          return true;
-        }));
-        break;
-      }
-      case 'telemetry_update': {
-        const { deviceId, readings, reading } = message.payload || {};
-        const incoming = Array.isArray(readings)
-          ? readings
-          : (reading && typeof reading === 'object' ? [reading] : []);
-
-        if (deviceId && incoming.length > 0) {
-          setLatestByDevice((prev) => ({
-            ...prev,
-            [deviceId]: mergeProbeReadings(prev[deviceId], incoming),
-          }));
-        }
-        break;
-      }
-      case 'care_log_added': {
-        // Handled in CareLogPanel component
-        break;
-      }
-      case 'device_updated': {
-        // If device state changed significantly, refresh
-        void refreshOverview();
-        break;
-      }
-      case 'biosystem_updated': {
-        // If biosystem changed, refresh
-        void refreshOverview();
-        break;
-      }
-      default:
-        break;
-    }
-  }, [refreshOverview]);
-
-  usePortalWebSocket({
-    enabled: !!auth.user && !!auth.token && biosystems.length > 0,
-    token: auth.token || '',
-    onMessage: handleWsMessage,
-    onConnect: () => {
-      setWsConnected(true);
-    },
-    onDisconnect: () => {
-      setWsConnected(false);
-    },
-    reconnectOnVisible: true,
-    maxReconnectAttempts: 10,
-  });
-
-  // Fallback polling (disabled if WS is connected)
-  usePortalPolling({
-    enabled: !!auth.user && biosystems.length > 0 && !wsConnected,
-    intervalMs: 30000,
-    label: 'portal-home',
-    run: useCallback(async () => {
-      try {
-        await refreshOverview();
-      } finally {
-        // no-op
-      }
-    }, [refreshOverview]),
-    refreshOnVisible: true,
-  });
-
-  const devicesByBiosystem = useMemo(() => {
-    const map = {};
-    devices.forEach((d) => {
-      if (!d.biosystem_id) return;
-      (map[d.biosystem_id] = map[d.biosystem_id] || []).push(d);
-    });
-    return map;
-  }, [devices]);
-
-  const switcherItems = useMemo(() => {
-    return biosystems.map((bs) => {
-      const attached = devicesByBiosystem[bs.id] || [];
-      const online = attached.some((d) => isDeviceOnline(d));
-      let temperature = null;
-      let humidity = null;
-      attached.forEach((d) => {
-        const probes = latestByDevice[d.id] || [];
-        probes.forEach((p) => {
-          const m = extractNumericMeasurements(p?.measurements);
-          if (temperature === null && typeof m.temperature === 'number') temperature = m.temperature;
-          if (humidity === null && typeof m.humidity === 'number') humidity = m.humidity;
-        });
+  const handleClaim = useCallback(async (pairingCode) => {
+    if (!coreApiBaseUrl) return;
+    setIsClaiming(true);
+    setClaimError('');
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/devices/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pairing_code: pairingCode }),
       });
-      const targets = buildTargets(bs);
-      const tempFactor = Number.isFinite(targets.temperature?.unitFactor) ? targets.temperature.unitFactor : 1;
-      const humFactor = Number.isFinite(targets.humidity?.unitFactor) ? targets.humidity.unitFactor : 1;
-      return {
-        id: bs.id,
-        parentId: bs.parent_id ? String(bs.parent_id) : null,
-        label: bs.label || bs.name || 'Biosystem',
-        status: online ? 'online' : 'offline',
-        current: {
-          temperature: temperature != null ? Number((temperature * tempFactor).toFixed(1)) : '—',
-          humidity: humidity != null ? Math.round(humidity * humFactor) : '—',
-        },
-      };
-    });
-  }, [biosystems, devicesByBiosystem, latestByDevice]);
-
-  // Lineage: the main switcher lists only source (root) biosystems. Derived
-  // biosystems are reachable only through their source, in a secondary row.
-  const lineage = useMemo(() => {
-    const byId = new Map(switcherItems.map((item) => [String(item.id), item]));
-    const childrenById = new Map();
-    const roots = [];
-    switcherItems.forEach((item) => {
-      // Orphans (parent not visible to this user) are treated as roots.
-      if (item.parentId && byId.has(item.parentId) && item.parentId !== String(item.id)) {
-        const list = childrenById.get(item.parentId) || [];
-        list.push(item);
-        childrenById.set(item.parentId, list);
-      } else {
-        roots.push(item);
+      const payload = await parseJsonSafe(response);
+      if (!response.ok) {
+        setClaimError(extractErrorMessage(payload, 'Failed to pair device'));
+        return;
       }
-    });
-
-    const rootIdById = new Map();
-    const descendantsByRoot = new Map();
-    roots.forEach((root) => {
-      const flat = [];
-      const visited = new Set([String(root.id)]);
-      rootIdById.set(String(root.id), String(root.id));
-      const walk = (parentId, depth) => {
-        (childrenById.get(parentId) || []).forEach((child) => {
-          const childId = String(child.id);
-          if (visited.has(childId)) return;
-          visited.add(childId);
-          rootIdById.set(childId, String(root.id));
-          flat.push({ ...child, depth });
-          walk(childId, depth + 1);
-        });
-      };
-      walk(String(root.id), 1);
-      descendantsByRoot.set(String(root.id), flat);
-    });
-
-    return {
-      roots: roots.map((root) => ({
-        ...root,
-        derivedCount: (descendantsByRoot.get(String(root.id)) || []).length,
-      })),
-      rootIdById,
-      descendantsByRoot,
-    };
-  }, [switcherItems]);
-
-  const activeRootId = activeBiosystemId != null
-    ? (lineage.rootIdById.get(String(activeBiosystemId)) ?? null)
-    : null;
-  const activeRoot = lineage.roots.find((r) => String(r.id) === activeRootId) || null;
-  const activeDerivedItems = activeRootId ? (lineage.descendantsByRoot.get(activeRootId) || []) : [];
-
-  const activeBiosystem = useMemo(
-    () => biosystems.find((b) => b.id === activeBiosystemId) || null,
-    [biosystems, activeBiosystemId]
-  );
-  const activeBannerUrl = dashboardLayout.showBanner
-    ? String(activeBiosystem?.hero_image_url || '').trim()
-    : '';
-  const activeParentLabel = useMemo(() => {
-    if (!activeBiosystem?.parent_id) return null;
-    const parent = biosystems.find((b) => String(b.id) === String(activeBiosystem.parent_id));
-    return parent ? (parent.label || parent.name || 'Biosystem') : null;
-  }, [biosystems, activeBiosystem]);
-
-  const activeAttachedDevices = useMemo(
-    () => {
-      const items = activeBiosystem ? (devicesByBiosystem[activeBiosystem.id] || []) : [];
-      return [...items].sort((a, b) => {
-        const aOnline = isDeviceOnline(a) ? 0 : 1;
-        const bOnline = isDeviceOnline(b) ? 0 : 1;
-        if (aOnline !== bOnline) return aOnline - bOnline;
-
-        const aLabel = String(a?.label || a?.device_type || '').toLowerCase();
-        const bLabel = String(b?.label || b?.device_type || '').toLowerCase();
-        return aLabel.localeCompare(bLabel);
-      });
-    },
-    [activeBiosystem, devicesByBiosystem]
-  );
-
-  const activeCameraDevice = useMemo(
-    () => {
-      const cameraDevices = activeAttachedDevices.filter((d) => (d?.device_type || '').toLowerCase() === 'camera');
-      return cameraDevices.find((d) => isDeviceOnline(d))
-        || cameraDevices[0]
-        || activeAttachedDevices.find((d) => isDeviceOnline(d))
-        || activeAttachedDevices[0]
-        || null;
-    },
-    [activeAttachedDevices]
-  );
-
-  const shouldShowStreamPanel = useMemo(() => {
-    if (!activeCameraDevice) return false;
-    const isCamera = (activeCameraDevice?.device_type || '').toLowerCase() === 'camera';
-    if (!isCamera) return false;
-    return isDeviceOnline(activeCameraDevice);
-  }, [activeCameraDevice]);
-
-  const activeIsOnline = activeAttachedDevices.some((d) => isDeviceOnline(d));
-  const activeTargets = useMemo(() => buildTargets(activeBiosystem), [activeBiosystem]);
-  const activeOnlineCount = useMemo(
-    () => activeAttachedDevices.filter((d) => isDeviceOnline(d)).length,
-    [activeAttachedDevices]
-  );
-
-  const onlineAttachedDevices = useMemo(
-    () => activeAttachedDevices.filter((d) => isDeviceOnline(d)),
-    [activeAttachedDevices]
-  );
-
-  // RGB-only units are already represented by RgbControlsPanel; skip their
-  // probe card unless they actually report probe readings.
-  const probeCardDevices = useMemo(
-    () => onlineAttachedDevices.filter((d) => {
-      const isRgbUnit = isRgbUsable(d);
-      const hasReadings = (latestByDevice[d.id] || []).length > 0;
-      return !isRgbUnit || hasReadings;
-    }),
-    [onlineAttachedDevices, latestByDevice]
-  );
-
-  const activeProbeCount = useMemo(
-    () => activeAttachedDevices.reduce((total, device) => {
-      const probeCount = (latestByDevice[device.id] || []).filter((reading) => isOnline(reading?.timestamp)).length;
-      return total + probeCount;
-    }, 0),
-    [activeAttachedDevices, latestByDevice]
-  );
-
-  const cameraState = useMemo(() => {
-    if (!activeCameraDevice) {
-      return { online: false, label: 'No camera device', detail: 'Add a camera to unlock the live stream.' };
+      setShowClaimModal(false);
+      await loadState();
+    } catch {
+      setClaimError('Failed to pair device');
+    } finally {
+      setIsClaiming(false);
     }
-    if (isDeviceOnline(activeCameraDevice)) {
-      return { online: true, label: 'Camera online', detail: 'Live stream is active for this biosystem.' };
-    }
-    return { online: false, label: 'Camera offline', detail: 'Telemetry and care actions stay available.' };
-  }, [activeCameraDevice]);
+  }, [authedFetch, coreApiBaseUrl, loadState]);
 
-  // Latest reading timestamp across all probes of active biosystem
-  const latestActivityIso = useMemo(() => {
-    let latest = 0;
-    activeAttachedDevices.forEach((d) => {
-      (latestByDevice[d.id] || []).forEach((r) => {
-        const ts = r?.timestamp ? new Date(r.timestamp).getTime() : 0;
-        if (ts > latest) latest = ts;
+  const handleAssign = useCallback(async (deviceId, biosystemId) => {
+    if (!coreApiBaseUrl || !deviceId || !biosystemId) return;
+    setAssigningDeviceId(deviceId);
+    setError('');
+    try {
+      const response = await authedFetch(`${coreApiBaseUrl}/biosystem/${biosystemId}/devices`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: deviceId }),
       });
-    });
-    return latest > 0 ? new Date(latest).toISOString() : null;
-  }, [activeAttachedDevices, latestByDevice]);
+      const payload = await parseJsonSafe(response);
+      if (!response.ok) {
+        setError(extractErrorMessage(payload, 'Failed to add the device to the biosystem'));
+        return;
+      }
+      setIsRedirecting(true);
+      router.push(`/portal/biosystems/${biosystemId}`);
+    } catch {
+      setError('Failed to add the device to the biosystem');
+    } finally {
+      setAssigningDeviceId('');
+    }
+  }, [authedFetch, coreApiBaseUrl, router]);
 
-  if (auth.isLoading) return <Spinner />;
+  const hasBiosystem = biosystems.length > 0;
+  const hasDevice = devices.length > 0;
+  const unassignedDevices = useMemo(() => devices.filter((d) => !d.biosystem_id), [devices]);
+  const chosenBiosystemId = targetBiosystemId || String(biosystems[0]?.id || '');
+  const chosenBiosystem = biosystems.find((b) => String(b.id) === chosenBiosystemId) || null;
 
-  const onlineCount = switcherItems.filter((s) => s.status === 'online').length;
-  const openAlerts = alerts.length;
-  const lastSeenLocal = latestActivityIso ? new Date(latestActivityIso).toLocaleString('hr-HR') : '—';
+  const currentStep = !hasBiosystem ? 1 : !hasDevice ? 2 : 3;
+  const stepState = (n) => (n < currentStep ? 'done' : n === currentStep ? 'current' : 'upcoming');
+
+  if (auth.isLoading || !hasLoaded || isRedirecting) {
+    return <div className={styles.loading}><Spinner /></div>;
+  }
 
   return (
-    <div className={styles.dashboard}>
-      <DashHero
-        onlineCount={onlineCount}
-        totalCount={switcherItems.length}
-        openAlerts={openAlerts}
-      />
+    <div className={styles.page}>
+      <header className={styles.hero}>
+        <p className={styles.eyebrow}>Welcome to Phasmida</p>
+        <h1 className={styles.title}>Let&apos;s set up your first biosystem</h1>
+        <p className={styles.lead}>
+          Three short steps and your terrarium is live: readings, alerts and lighting all in one place.
+        </p>
+        <ol className={styles.progress} aria-label="Setup progress">
+          {['Create biosystem', 'Pair device', 'Connect them'].map((label, i) => (
+            <li key={label} className={`${styles.progressItem} ${styles[`progress_${stepState(i + 1)}`]}`}>
+              <StepMarker state={stepState(i + 1)} number={i + 1} />
+              <span>{label}</span>
+            </li>
+          ))}
+        </ol>
+      </header>
 
-      {error ? <p className={styles.message}>{error}</p> : null}
+      {error ? <p className={portalStyles.message}>{error}</p> : null}
 
-      {isLoading && switcherItems.length === 0 ? (
-        <Spinner />
-      ) : switcherItems.length === 0 ? (
-        <div className={styles.noDataState}>
-          <p className={styles.noDataStateTitle}>No biosystems yet</p>
-          <p className={styles.noDataStateSub}>
-            Create a biosystem and pair a device to start streaming live telemetry.
-          </p>
-          <Link href="/portal/biosystems" className={styles.linkChip}>
-            Manage biosystems <FiArrowRight aria-hidden="true" />
-          </Link>
-        </div>
-      ) : (
-        <>
-          <TerrariumSwitcher
-            terraria={lineage.roots}
-            activeId={activeRootId}
-            onSelect={setActiveBiosystemId}
-          />
-
-          {activeRoot && activeDerivedItems.length > 0 ? (
-            <DerivedSwitcher
-              root={activeRoot}
-              items={activeDerivedItems}
-              activeId={activeBiosystemId}
-              onSelect={setActiveBiosystemId}
-            />
+      <ol className={styles.steps}>
+        {/* Step 1: create the biosystem */}
+        <li className={`${styles.step} ${styles[`step_${stepState(1)}`]}`} aria-current={currentStep === 1 ? 'step' : undefined}>
+          <div className={styles.stepHead}>
+            <StepMarker state={stepState(1)} number={1} />
+            <div className={styles.stepCopy}>
+              <h2 className={styles.stepTitle}><FiFeather aria-hidden="true" /> Create your biosystem</h2>
+              <p className={styles.stepText}>
+                {hasBiosystem
+                  ? <>Done: <strong>{biosystems[0].label || biosystems[0].name}</strong>.</>
+                  : 'A biosystem is one habitat: a terrarium, a culture box, a rack. Give it a name and tell us what lives in it.'}
+              </p>
+            </div>
+          </div>
+          {currentStep === 1 ? (
+            <div className={styles.stepBody}>
+              <BiosystemDetailsForm
+                biosystem={null}
+                mode="create"
+                parentOptions={[]}
+                onSaved={() => { void loadState(); }}
+              />
+            </div>
           ) : null}
+        </li>
 
-          {activeBiosystem ? (
-            <>
-              <section className={`${styles.activeHeader} ${activeBannerUrl ? styles.activeHeaderBanner : ''} ${isEditingLayout && dashboardLayout.showBanner ? styles.activeHeaderEditing : ''}`}>
-                {activeBannerUrl ? (
-                  <div className={styles.activeBanner} aria-hidden="true">
-                    <Image
-                      key={activeBannerUrl}
-                      src={activeBannerUrl}
-                      alt=""
-                      fill
-                      priority
-                      className={styles.activeBannerImage}
-                      sizes="100vw"
-                    />
-                  </div>
-                ) : null}
-                {isEditingLayout && dashboardLayout.showBanner ? (
-                  <div className={`${styles.dashPanelBar} ${styles.activeHeaderEditBar}`}>
-                    <span className={styles.dashPanelName}>
-                      <FiImage aria-hidden="true" /> Photo banner
+        {/* Step 2: pair the device */}
+        <li className={`${styles.step} ${styles[`step_${stepState(2)}`]}`} aria-current={currentStep === 2 ? 'step' : undefined}>
+          <div className={styles.stepHead}>
+            <StepMarker state={stepState(2)} number={2} />
+            <div className={styles.stepCopy}>
+              <h2 className={styles.stepTitle}><FiCpu aria-hidden="true" /> Pair your device</h2>
+              <p className={styles.stepText}>
+                {hasDevice
+                  ? <>Done: <strong>{deviceName(devices[0])}</strong>{devices.length > 1 ? ` and ${devices.length - 1} more` : ''}.</>
+                  : 'Plug the device in and let it connect to Wi-Fi. Then scan its QR code or type its pairing code to link it to your account.'}
+              </p>
+            </div>
+          </div>
+          {currentStep === 2 ? (
+            <div className={styles.stepBody}>
+              <button
+                type="button"
+                className={portalStyles.primaryButton}
+                onClick={() => { setClaimError(''); setShowClaimModal(true); }}
+              >
+                <FiLink2 aria-hidden="true" /> Pair a device
+              </button>
+            </div>
+          ) : null}
+        </li>
+
+        {/* Step 3: put the device in the biosystem */}
+        <li className={`${styles.step} ${styles[`step_${stepState(3)}`]}`} aria-current={currentStep === 3 ? 'step' : undefined}>
+          <div className={styles.stepHead}>
+            <StepMarker state={stepState(3)} number={3} />
+            <div className={styles.stepCopy}>
+              <h2 className={styles.stepTitle}><FiArrowRight aria-hidden="true" /> Connect the device to the biosystem</h2>
+              <p className={styles.stepText}>
+                Its readings, alerts and light then show up in the biosystem. The device page guides you through the light strip and clock afterwards.
+              </p>
+            </div>
+          </div>
+          {currentStep === 3 ? (
+            <div className={styles.stepBody}>
+              {biosystems.length > 1 ? (
+                <label className={styles.selectLabel}>
+                  Biosystem
+                  <select
+                    className={portalStyles.bsSelect}
+                    value={chosenBiosystemId}
+                    onChange={(e) => setTargetBiosystemId(e.target.value)}
+                  >
+                    {biosystems.map((b) => (
+                      <option key={b.id} value={String(b.id)}>{b.label || b.name}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
+              <ul className={styles.deviceList}>
+                {unassignedDevices.map((d) => (
+                  <li key={d.id} className={styles.deviceRow}>
+                    <span className={styles.deviceName}>
+                      <FiCpu aria-hidden="true" /> {deviceName(d)}
                     </span>
-                    {!activeBannerUrl ? (
-                      <span className={styles.dashPanelHint}>No photo on this biosystem yet</span>
-                    ) : null}
-                    <span className={styles.dashPanelActions}>
-                      <button
-                        type="button"
-                        onClick={() => dashboardLayout.setShowBanner(false)}
-                        aria-label="Hide photo banner"
-                        title="Hide panel"
-                      >
-                        <FiEyeOff aria-hidden="true" />
-                      </button>
-                    </span>
-                  </div>
-                ) : null}
-                <div>
-                  <div className={styles.activeTitleRow}>
-                    <h3 className={styles.activeTitle}>{activeBiosystem.label || activeBiosystem.name}</h3>
-                  </div>
-                  {activeParentLabel ? (
-                    <p className={styles.activeLineage}>
-                      <FiGitBranch aria-hidden="true" size={12} /> Derived from {activeParentLabel}
-                    </p>
-                  ) : null}
-                  <p className={styles.activeSub}>
-                    {activeBiosystem.species ? (
-                      <>
-                        <span className={styles.italicSpecies}>{activeBiosystem.species}</span>
-                        <span className={styles.dotSep}>·</span>
-                      </>
-                    ) : null}
-                    <span>{activeOnlineCount}/{activeAttachedDevices.length} {activeAttachedDevices.length === 1 ? 'device' : 'devices'} online</span>
-                    <span className={styles.dotSep}>·</span>
-                    <span>{activeProbeCount} {activeProbeCount === 1 ? 'probe' : 'probes'}</span>
-                    <span className={styles.dotSep}>·</span>
-                    <span title={lastSeenLocal}>Last reading {latestActivityIso ? relativeTime(latestActivityIso) : '—'}</span>
-                  </p>
-                </div>
-                <div className={styles.activeChips}>
-                  <span className={`${styles.statusPill} ${activeIsOnline ? styles.statusPillOnline : styles.statusPillOffline}`}>
-                    <span className={`${styles.statusDot} ${activeIsOnline ? styles.statusOnline : styles.statusOffline}`} />
-                    {activeIsOnline ? 'online' : 'offline'}
-                  </span>
-                  <Link href={`/portal/biosystems/${activeBiosystem.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
-                    Biosystem detail <FiArrowRight aria-hidden="true" />
-                  </Link>
-                  {isEditingLayout ? (
                     <button
                       type="button"
-                      className={styles.linkChip}
-                      onClick={() => { dashboardLayout.resetLayout(); dashboardLayout.setShowBanner(true); }}
-                      title="Restore the default panel layout"
+                      className={portalStyles.primaryButton}
+                      onClick={() => { void handleAssign(d.id, chosenBiosystemId); }}
+                      disabled={Boolean(assigningDeviceId)}
                     >
-                      <FiRotateCcw aria-hidden="true" /> Reset
+                      {assigningDeviceId === d.id
+                        ? 'Adding…'
+                        : <>Add to {chosenBiosystem?.label || chosenBiosystem?.name || 'biosystem'} <FiArrowRight aria-hidden="true" /></>}
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className={`${styles.linkChip} ${isEditingLayout ? styles.linkChipActive : ''}`}
-                    onClick={() => setIsEditingLayout((v) => !v)}
-                    aria-pressed={isEditingLayout}
-                  >
-                    {isEditingLayout
-                      ? <><FiCheck aria-hidden="true" /> Done</>
-                      : <><FiLayout aria-hidden="true" /> Customize</>}
-                  </button>
-                </div>
-              </section>
-
-              <DashboardLayout
-                layout={dashboardLayout.layout}
-                editing={isEditingLayout}
-                onMove={dashboardLayout.movePanel}
-                onNudge={dashboardLayout.nudgePanel}
-                onHide={dashboardLayout.hidePanel}
-                onShow={dashboardLayout.showPanel}
-                extraHidden={dashboardLayout.showBanner ? [] : [{
-                  id: 'banner',
-                  title: 'Photo banner',
-                  icon: FiImage,
-                  onShow: () => dashboardLayout.setShowBanner(true),
-                }]}
-                panels={{
-                  probes: {
-                    title: 'Sensors',
-                    icon: MdOutlineSensors,
-                    node:
-                      onlineAttachedDevices.length === 0 ? (
-                        <div className={styles.noDataState}>
-                          <p className={styles.noDataStateTitle}>No devices online</p>
-                          <p className={styles.noDataStateSub}>Offline devices are hidden. They reappear here once they reconnect.</p>
-                        </div>
-                      ) : probeCardDevices.length === 0 ? null : (
-                        <div className={styles.deviceProbeStack}>
-                          {probeCardDevices.map((device) => {
-                            const readings = latestByDevice[device.id] || [];
-                            const dOnline = isDeviceOnline(device);
-                            const isCameraDevice = (device?.device_type || '').toLowerCase() === 'camera';
-                            const targetKeys = Object.keys(activeTargets);
-                            return (
-                              <article key={device.id} className={styles.deviceProbeCard}>
-                                <header className={styles.deviceProbeHeader}>
-                                  <div className={styles.deviceProbeHeaderInfo}>
-                                    <span className={`${styles.statusDot} ${dOnline ? styles.statusOnline : styles.statusOffline}`} aria-hidden="true" />
-                                    <div>
-                                      <p className={styles.deviceProbeTitle}>
-                                        <FiCpu aria-hidden="true" /> {device.label || device.device_type}
-                                      </p>
-                                      <p className={styles.deviceProbeMeta}>
-                                        {device.device_type}
-                                        {device.mac_address ? <> · {device.mac_address}</> : null}
-                                        <> · {dOnline ? 'online' : 'offline'} · last seen {relativeTime(device.last_seen_at)}</>
-                                      </p>
-                                    </div>
-                                  </div>
-                                  <Link href={`/portal/devices/${device.id}`} className={`${styles.linkChip} ${styles.deviceOpenLink}`}>
-                                    Open device <FiArrowRight aria-hidden="true" />
-                                  </Link>
-                                </header>
-
-                                {readings.length === 0 ? (
-                                  isCameraDevice ? null : <p className={styles.message}>No probe readings yet.</p>
-                                ) : (
-                                  <div className={styles.probeStack}>
-                                    {[...readings]
-                                      .filter((reading) => isOnline(reading?.timestamp))
-                                      .sort(compareProbeReadings)
-                                      .map((reading, idx) => {
-                                      const m = extractNumericMeasurements(reading?.measurements);
-                                      const measuredKeys = Object.keys(m).sort(compareMetricKeys);
-                                      const measuredKeysLower = measuredKeys.map((k) => normalizeMetricKey(k));
-                                      const sortedTargetKeys = [...targetKeys].sort(compareMetricKeys);
-                                      const orderedKeys = [
-                                        ...sortedTargetKeys
-                                          .filter((k) => measuredKeysLower.includes(normalizeMetricKey(k)))
-                                          .map((k) => measuredKeys[measuredKeysLower.indexOf(normalizeMetricKey(k))]),
-                                        ...measuredKeys.filter((k) => !sortedTargetKeys.some((t) => normalizeMetricKey(t) === normalizeMetricKey(k))),
-                                      ];
-                                      const probeName = reading?.probe || reading?.sensorType || `Probe ${idx + 1}`;
-                                      const probeKey = `${device.id}:${reading?.probe ?? reading?.sensorType ?? '__legacy'}`;
-                                      return (
-                                        <section key={probeKey} className={styles.probeBlock}>
-                                          <div className={styles.probeBlockHeader}>
-                                            <span className={styles.probeBlockTitle}>
-                                              <MdOutlineSensors aria-hidden="true" /> {probeName}
-                                            </span>
-                                            {reading?.timestamp ? (
-                                              <span className={styles.probeBlockTime}>
-                                                {relativeTime(reading.timestamp)}
-                                              </span>
-                                            ) : null}
-                                          </div>
-                                          {orderedKeys.length === 0 ? (
-                                            <p className={styles.message}>No numeric readings.</p>
-                                          ) : (
-                                            <div className={`${styles.biosystemMetricsRow} ${styles.biosystemMetricsRowCompact}`}>
-                                              {orderedKeys.map((metric) => (
-                                                <MetricCard
-                                                  key={metric}
-                                                  icon={getMetricIcon(metric)}
-                                                  metricKey={metric}
-                                                  label={toMetricLabel(metric)}
-                                                  value={m[metric]}
-                                                  unit={activeTargets?.[metric.toLowerCase()]?.unit ?? ''}
-                                                  unitFactor={activeTargets?.[metric.toLowerCase()]?.unitFactor ?? 1}
-                                                  target={activeTargets?.[metric.toLowerCase()]}
-                                                  format={activeTargets?.[metric.toLowerCase()]?.precision ?? 1}
-                                                  variant="compact"
-                                                />
-                                              ))}
-                                            </div>
-                                          )}
-                                        </section>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-
-                              </article>
-                            );
-                          })}
-                        </div>
-                      )
-                    ,
-                  },
-                  summary: {
-                    title: 'Last 24 hours',
-                    icon: FiActivity,
-                    node: (
-                      <BiosystemSummaryPanel
-                        key={activeBiosystem?.id ?? 'none'}
-                        biosystemId={activeBiosystem?.id ?? null}
-                        devices={activeAttachedDevices}
-                        targets={activeTargets}
-                        authedFetch={authedFetch}
-                        coreApiBaseUrl={coreApiBaseUrl}
-                      />
-                    ),
-                  },
-                  camera: {
-                    title: 'Camera',
-                    icon: FiCamera,
-                    node: (
-                      shouldShowStreamPanel ? (
-                        <VideoStreamCard
-                          deviceId={activeCameraDevice?.id ?? null}
-                          terrarium={{
-                            label: activeBiosystem?.label || activeBiosystem?.name || 'Biosystem',
-                            species: activeBiosystem?.species || '',
-                          }}
-                          authedFetch={authedFetch}
-                          coreApiBaseUrl={coreApiBaseUrl}
-                          previewMode={forceCameraPreviewMode}
-                        />
-                      ) : (
-                        // Same footprint as the live stream card: a dark "screen off" frame.
-                        <section className={styles.videoCard} aria-label="Biosystem camera">
-                          <div className={`${styles.videoFrame} ${styles.videoFrameOff}`}>
-                            <div className={styles.cameraOffState} role="status">
-                              <FiCameraOff aria-hidden="true" />
-                              <p className={styles.cameraOffTitle}>{cameraState.label}</p>
-                              <p className={styles.cameraOffSub}>{cameraState.detail}</p>
-                            </div>
-                          </div>
-                          <footer className={styles.videoFoot}>
-                            <div>
-                              <p className={styles.videoTitle}>{activeBiosystem?.label || activeBiosystem?.name || 'Biosystem'}</p>
-                              <p className={styles.videoSub}>{activeBiosystem?.species || ''}</p>
-                            </div>
-                          </footer>
-                        </section>
-                      )
-                    ),
-                  },
-                  lighting: {
-                    title: 'Lighting',
-                    icon: FiSun,
-                    node: (
-                      <RgbControlsPanel
-                        devices={activeAttachedDevices}
-                        authedFetch={authedFetch}
-                        coreApiBaseUrl={coreApiBaseUrl}
-                      />
-                    ),
-                  },
-                  careLog: {
-                    title: 'Care log',
-                    icon: FiClipboard,
-                    node: (
-                      <CareLogPanel biosystemId={activeBiosystem?.id ?? null} />
-                    ),
-                  },
-                }}
-              />
-            </>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
-        </>
-      )}
+        </li>
+      </ol>
+
+      <p className={styles.footnote}>
+        Already have everything? <Link href="/portal/biosystems">Go to your biosystems</Link>
+      </p>
+
+      <ClaimDeviceModal
+        isOpen={showClaimModal}
+        onClose={() => {
+          if (isClaiming) return;
+          setShowClaimModal(false);
+          setClaimError('');
+        }}
+        onSubmit={(pairingCode) => { void handleClaim(pairingCode); }}
+        isSubmitting={isClaiming}
+        error={claimError}
+        initialPairingCode=""
+        pairingCodePreview=""
+      />
     </div>
   );
 }

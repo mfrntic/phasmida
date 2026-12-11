@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiActivity, FiAlertTriangle, FiArrowLeft, FiGitBranch, FiInfo, FiThermometer, FiTrash2 } from 'react-icons/fi';
+import { FiActivity, FiAlertTriangle, FiArrowLeft, FiClipboard, FiGitBranch, FiGrid, FiInfo, FiSettings, FiSun, FiThermometer, FiTrash2 } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
@@ -13,27 +13,38 @@ import styles from '../../portal.module.css';
 import { isDeviceOnline, isOnline, relativeTime } from '../utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
+import BiosystemHeroBanner from './BiosystemHeroBanner';
+import CareLogPanel from '../../components/CareLogPanel';
+import BiosystemSummaryPanel from '../../components/BiosystemSummaryPanel';
 import LightingControlTabs from '../../devices/[id]/components/LightingControlTabs';
 import Spinner from '../../components/Spinner';
 import useBiosystemDetailData from './useBiosystemDetailData';
 import ActiveProbeMetricsSection from './ActiveProbeMetricsSection';
-import CombinedTelemetrySection from './CombinedTelemetrySection';
+import ClimateSection from './ClimateSection';
 import AttachedDevicesSection from './AttachedDevicesSection';
 import AssignDeviceModal from './AssignDeviceModal';
 import PortalModalShell from '../../components/PortalModalShell';
 import SectionHeaderRow from '../../components/SectionHeaderRow';
 import DerivedBiosystemsList from '../DerivedBiosystemsList';
-import { useIncrementalChartData } from '../../utils/useIncrementalChartData';
 import { toMetricLabel } from '../../utils/metrics';
 import { isRgbUsable } from '../../devices/capabilities';
 
-const RANGES = [
-  { key: '1h', label: '1h', hours: 1, targetPoints: 120 },
-  { key: '3h', label: '3h', hours: 3, targetPoints: 240 },
-  { key: '6h', label: '6h', hours: 6, targetPoints: 360 },
-  { key: '24h', label: '24h', hours: 24, targetPoints: 720 },
-  { key: '7d', label: '7d', hours: 24 * 7, targetPoints: 1000 },
+// The biosystem page is the hub for one habitat; each tab owns one job so the
+// same panel never appears twice. The active tab lives in the URL hash so links
+// like /portal/biosystems/<id>#lighting open the right tab.
+const BIOSYSTEM_TABS = [
+  { key: 'overview', label: 'Overview', icon: FiGrid },
+  { key: 'climate', label: 'Climate', icon: FiThermometer },
+  { key: 'lighting', label: 'Lighting', icon: FiSun },
+  { key: 'care', label: 'Care log', icon: FiClipboard },
+  { key: 'settings', label: 'Settings', icon: FiSettings },
 ];
+
+function readTabFromHash() {
+  if (typeof window === 'undefined') return 'overview';
+  const hash = window.location.hash.replace('#', '');
+  return BIOSYSTEM_TABS.some((tab) => tab.key === hash) ? hash : 'overview';
+}
 
 const DEFAULT_TARGETS = {
   temperature: { min: 20, max: 30, unit: '°C' },
@@ -92,24 +103,6 @@ function extractNumericMeasurements(measurements) {
   return result;
 }
 
-function buildChartPoints(records, allowedProbes) {
-  if (!Array.isArray(records)) return [];
-
-  return records
-    .filter((record) => {
-      if (!record?.timestamp) return false;
-      if (!allowedProbes || allowedProbes.size === 0) return true;
-      const probeKey = record?.probe ?? record?.meta?.probe ?? '__legacy';
-      return allowedProbes.has(probeKey);
-    })
-    .map((record) => ({
-      timestamp: record.timestamp,
-      ...extractNumericMeasurements(record.measurements),
-    }))
-    .filter((point) => Object.keys(point).length > 1)
-    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-}
-
 function buildTargets(biosystem) {
   if (!biosystem || !Array.isArray(biosystem.targets) || biosystem.targets.length === 0) {
     return DEFAULT_TARGETS;
@@ -132,68 +125,6 @@ function buildTargets(biosystem) {
   }
 
   return result;
-}
-
-function buildCombinedChartPoints(seriesList) {
-  const grouped = new Map();
-
-  for (const points of seriesList) {
-    for (const point of points) {
-      if (!point?.timestamp) continue;
-
-      const bucket = grouped.get(point.timestamp) ?? {
-        timestamp: point.timestamp,
-        temperatureSum: 0,
-        temperatureCount: 0,
-        humiditySum: 0,
-        humidityCount: 0,
-      };
-
-      if (typeof point.temperature === 'number') {
-        bucket.temperatureSum += point.temperature;
-        bucket.temperatureCount += 1;
-      }
-
-      if (typeof point.humidity === 'number') {
-        bucket.humiditySum += point.humidity;
-        bucket.humidityCount += 1;
-      }
-
-      grouped.set(point.timestamp, bucket);
-    }
-  }
-
-  return Array.from(grouped.values())
-    .map((bucket) => ({
-      timestamp: bucket.timestamp,
-      ...(bucket.temperatureCount > 0
-        ? { temperature: Number((bucket.temperatureSum / bucket.temperatureCount).toFixed(2)) }
-        : {}),
-      ...(bucket.humidityCount > 0
-        ? { humidity: Number((bucket.humiditySum / bucket.humidityCount).toFixed(2)) }
-        : {}),
-    }))
-    .filter((point) => typeof point.temperature === 'number' || typeof point.humidity === 'number')
-    .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-}
-
-function mergeCombinedChartPoints(existingPoints, incomingPoints, fromIso) {
-  const fromMs = new Date(fromIso).getTime();
-  const merged = new Map();
-
-  for (const point of existingPoints || []) {
-    const timestampMs = new Date(point.timestamp).getTime();
-    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
-    merged.set(point.timestamp, point);
-  }
-
-  for (const point of incomingPoints || []) {
-    const timestampMs = new Date(point.timestamp).getTime();
-    if (!Number.isFinite(timestampMs) || timestampMs < fromMs) continue;
-    merged.set(point.timestamp, point);
-  }
-
-  return Array.from(merged.values()).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 }
 
 function collectDescendantIds(nodes, targetId) {
@@ -246,18 +177,27 @@ export default function BiosystemDetailPage() {
   const authedFetch = useAuthenticatedFetch();
   const coreApiBaseUrl = getCoreApiBaseUrl();
 
-  const [range, setRange] = useState(
-    () => (typeof window !== 'undefined' && localStorage.getItem('portal_chart_range')) || '24h'
-  );
-  useEffect(() => {
-    localStorage.setItem('portal_chart_range', range);
-  }, [range]);
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignDeviceId, setAssignDeviceId] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [bottomStripUiByDevice, setBottomStripUiByDevice] = useState({});
+  const [activeTab, setActiveTab] = useState(readTabFromHash);
+  const selectTab = useCallback((key) => {
+    setActiveTab(key);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', key === 'overview' ? window.location.pathname : `#${key}`);
+    }
+  }, []);
+  useEffect(() => {
+    // Client-side navigation may set the hash after the first render; sync once
+    // after mount and whenever the hash changes (e.g. a #lighting link).
+    const syncFromHash = () => setActiveTab(readTabFromHash());
+    queueMicrotask(syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
+  }, []);
   const {
     biosystem,
     setBiosystem,
@@ -461,20 +401,6 @@ export default function BiosystemDetailPage() {
     });
   }, [activeTargets, attachedDevices, latestByDevice]);
 
-  const lastActiveProbeReading = useMemo(() => {
-    const timestamps = activeProbeEntries
-      .map((entry) => (entry.timestamp ? new Date(entry.timestamp).getTime() : Number.NaN))
-      .filter((value) => Number.isFinite(value));
-
-    if (timestamps.length === 0) return null;
-    return new Date(Math.max(...timestamps)).toISOString();
-  }, [activeProbeEntries]);
-
-  const rangeConfig = useMemo(
-    () => RANGES.find((entry) => entry.key === range) || RANGES[3],
-    [range]
-  );
-
   const devicesWithActiveProbes = useMemo(() => {
     return attachedDevices
       .map((device) => ({
@@ -487,90 +413,6 @@ export default function BiosystemDetailPage() {
       .filter((entry) => entry.activeProbeKeys.length > 0);
   }, [attachedDevices, latestByDevice]);
 
-  const chartFetchKey = useMemo(() => {
-    const probesKey = devicesWithActiveProbes
-      .map((entry) => `${entry.deviceId}:${entry.activeProbeKeys.join(',')}`)
-      .sort()
-      .join('|');
-    return `${range}|${probesKey}`;
-  }, [devicesWithActiveProbes, range]);
-
-  const getChartFromIso = useCallback(
-    () => new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString(),
-    [rangeConfig.hours]
-  );
-
-  const fullFetchCombinedTelemetry = useCallback(async () => {
-    const fromIso = getChartFromIso();
-    const seriesList = await Promise.all(
-      devicesWithActiveProbes.map(async ({ deviceId, activeProbeKeys }) => {
-        try {
-          const url = `${coreApiBaseUrl}/devices/${deviceId}/telemetry/aggregated?from=${encodeURIComponent(fromIso)}&targetPoints=${rangeConfig.targetPoints}`;
-          const response = await authedFetch(url);
-          const payload = await parseJsonSafe(response);
-          const records = response.ok && Array.isArray(payload?.data) ? payload.data : [];
-          return buildChartPoints(records, new Set(activeProbeKeys));
-        } catch {
-          return [];
-        }
-      })
-    );
-
-    return buildCombinedChartPoints(seriesList);
-  }, [authedFetch, coreApiBaseUrl, devicesWithActiveProbes, getChartFromIso, rangeConfig.targetPoints]);
-
-  const incrementalCombinedPoints = useMemo(() => {
-    if (devicesWithActiveProbes.length === 0) return null;
-
-    const incrementalSeriesList = devicesWithActiveProbes.map(({ deviceId, activeProbeKeys }) => {
-      const activeProbeSet = new Set(activeProbeKeys);
-      const readings = latestByDevice[deviceId] || [];
-
-      return readings
-        .filter((reading) => {
-          if (!isOnline(reading?.timestamp)) return false;
-          const probeKey = reading?.probe ?? '__legacy';
-          return activeProbeSet.has(probeKey);
-        })
-        .map((reading) => ({
-          timestamp: reading?.timestamp,
-          ...extractNumericMeasurements(reading?.measurements),
-        }))
-        .filter((point) => point?.timestamp);
-    });
-
-    const incomingPoints = buildCombinedChartPoints(incrementalSeriesList);
-    return incomingPoints.length > 0 ? incomingPoints : null;
-  }, [devicesWithActiveProbes, latestByDevice]);
-
-  const hasIncrementalCombinedPoints = useCallback(
-    (incoming) => Array.isArray(incoming) && incoming.length > 0,
-    []
-  );
-
-  const mergeIncrementalCombinedPoints = useCallback(
-    (previous, incoming) => {
-      const fromIso = new Date(Date.now() - rangeConfig.hours * 60 * 60 * 1000).toISOString();
-      return mergeCombinedChartPoints(previous, incoming, fromIso);
-    },
-    [rangeConfig.hours]
-  );
-
-  const {
-    data: combinedChartPoints,
-    isLoading: isLoadingChart,
-  } = useIncrementalChartData({
-    enabled: !!coreApiBaseUrl && attachedDevices.length > 0 && devicesWithActiveProbes.length > 0,
-    fetchKey: chartFetchKey,
-    fullFetch: fullFetchCombinedTelemetry,
-    incrementalData: incrementalCombinedPoints,
-    hasIncrementalData: hasIncrementalCombinedPoints,
-    mergeData: mergeIncrementalCombinedPoints,
-    initialData: [],
-    showLoaderOnFirstLoad: true,
-  });
-
-  const visibleCombinedChartPoints = activeProbeEntries.length > 0 ? combinedChartPoints : [];
 
   const cameraDevice = useMemo(() => {
     return attachedDevices.find((device) => device?.device_type === 'camera');
@@ -708,102 +550,174 @@ export default function BiosystemDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
-      <BiosystemDetailsForm
+      <BiosystemHeroBanner
+        biosystemId={biosystem.id}
         biosystem={biosystem}
-        onSaved={(updated) => setBiosystem((prev) => ({ ...prev, ...updated }))}
+        authedFetch={authedFetch}
+        coreApiBaseUrl={coreApiBaseUrl}
+        heroImageUrl={biosystem.hero_image_url}
+        onUploadSuccess={(url) => setBiosystem((prev) => ({ ...prev, hero_image_url: url }))}
         cameraDevice={cameraDevice}
-        parentOptions={parentOptions}
       />
 
-      {derivedChildren.length > 0 ? (
-        <section className={styles.attachedDevicesSection}>
-          <SectionHeaderRow
-            title="Derived Biosystems"
-            rightContent={(
-              <span className={styles.deviceCountBadge}>{derivedChildren.length} derived</span>
-            )}
-          />
-          <DerivedBiosystemsList items={derivedChildren} />
-        </section>
-      ) : null}
+      <div className={styles.probeTabs} role="tablist" aria-label="Biosystem sections">
+        {BIOSYSTEM_TABS.map((tab) => {
+          const TabIcon = tab.icon;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              className={`${styles.probeTab} ${activeTab === tab.key ? styles.probeTabActive : ''}`}
+              onClick={() => selectTab(tab.key)}
+            >
+              <span className={styles.probeTabIcon}><TabIcon aria-hidden="true" /></span>
+              <span className={styles.probeTabLabel}>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-      {hasAttachedDevices ? (
+      {activeTab === 'overview' ? (
         <>
-          <ActiveProbeMetricsSection
-            activeProbeEntries={activeProbeEntries}
-            activeTargets={activeTargets}
-            getMetricIcon={getMetricIcon}
-            toMetricLabel={toMetricLabel}
-            relativeTime={relativeTime}
-          />
+          {hasAttachedDevices ? (
+            <>
+              <ActiveProbeMetricsSection
+                activeProbeEntries={activeProbeEntries}
+                activeTargets={activeTargets}
+                getMetricIcon={getMetricIcon}
+                toMetricLabel={toMetricLabel}
+                relativeTime={relativeTime}
+              />
 
-          <CombinedTelemetrySection
-            activeProbeEntries={activeProbeEntries}
-            lastActiveProbeReading={lastActiveProbeReading}
-            ranges={RANGES}
-            range={range}
-            onChangeRange={setRange}
-            isLoadingChart={isLoadingChart}
-            visibleCombinedChartPoints={visibleCombinedChartPoints}
-            activeTargets={activeTargets}
-          />
+              <BiosystemSummaryPanel
+                key={biosystem.id}
+                biosystemId={biosystem.id}
+                devices={attachedDevices}
+                targets={activeTargets}
+                authedFetch={authedFetch}
+                coreApiBaseUrl={coreApiBaseUrl}
+              />
+            </>
+          ) : null}
+
+        <AttachedDevicesSection
+          attachedDevices={attachedDevices}
+          biosystem={biosystem}
+          onOpenAssignModal={() => {
+            clearAssignError();
+            setShowAssignModal(true);
+          }}
+          isDeviceOnline={isDeviceOnline}
+          relativeTime={relativeTime}
+        />
         </>
       ) : null}
 
-      {selectedLightingDevice ? (() => {
-        const d = selectedLightingDevice;
-        const resolvedDeviceId = d.id || d._id || d.mac_address;
-        const deviceOnline = isDeviceOnline(d);
-        return (
-          <section className={styles.attachedDevicesSection}>
-            <SectionHeaderRow
-              title="Light Scene"
-              rightContent={lightingDevices.length > 1 ? (
-                <label className={styles.rgbPanelDeviceSelectLabel}>
-                  Lighting device
-                  <select
-                    className={styles.rgbPanelDeviceSelect}
-                    value={String(resolvedDeviceId)}
-                    onChange={(e) => setSelectedLightingDeviceId(e.target.value)}
-                  >
-                    {lightingDevices.map((device) => (
-                      <option key={device.id} value={String(device.id)}>
-                        {(device.label || device.mac_address || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : null}
-            />
-            <LightingControlTabs
-              key={resolvedDeviceId}
-              deviceId={resolvedDeviceId}
-              deviceLabel={`${d.label || d.mac_address || 'Device'}${deviceOnline ? '' : ' · offline'}`}
+      {activeTab === 'climate' ? (
+        hasAttachedDevices ? (
+          <>
+            <ClimateSection
               authedFetch={authedFetch}
               coreApiBaseUrl={coreApiBaseUrl}
-              bottomStripActive={getBottomStripState(resolvedDeviceId).active}
-              bottomStripColor={getBottomStripState(resolvedDeviceId).color}
-              isBottomStripMutating={getBottomStripState(resolvedDeviceId).isMutating}
-              bottomStripError={getBottomStripState(resolvedDeviceId).error}
-              bottomStripNotice={getBottomStripState(resolvedDeviceId).notice}
-              onBottomStripApply={(nextState) => {
-                void handleBottomStripApply(resolvedDeviceId, nextState);
-              }}
+              biosystemId={biosystemId}
+              devicesWithActiveProbes={devicesWithActiveProbes}
+              activeTargets={activeTargets}
             />
-          </section>
-        );
-      })() : null}
+          </>
+        ) : (
+          <div className={styles.noDataState}>
+            <p className={styles.noDataStateTitle}>No devices in this biosystem</p>
+            <p className={styles.noDataStateSub}>Assign a device on the Overview tab to start recording climate.</p>
+          </div>
+        )
+      ) : null}
 
-      <AttachedDevicesSection
-        attachedDevices={attachedDevices}
-        biosystem={biosystem}
-        onOpenAssignModal={() => {
-          clearAssignError();
-          setShowAssignModal(true);
-        }}
-        isDeviceOnline={isDeviceOnline}
-        relativeTime={relativeTime}
-      />
+      {activeTab === 'lighting' ? (
+        selectedLightingDevice ? (
+          <>
+          {(() => {
+            const d = selectedLightingDevice;
+            const resolvedDeviceId = d.id || d._id || d.mac_address;
+            const deviceOnline = isDeviceOnline(d);
+            return (
+              <section className={styles.attachedDevicesSection}>
+                <SectionHeaderRow
+                  title="Light Scene"
+                  rightContent={lightingDevices.length > 1 ? (
+                    <label className={styles.rgbPanelDeviceSelectLabel}>
+                      Lighting device
+                      <select
+                        className={styles.rgbPanelDeviceSelect}
+                        value={String(resolvedDeviceId)}
+                        onChange={(e) => setSelectedLightingDeviceId(e.target.value)}
+                      >
+                        {lightingDevices.map((device) => (
+                          <option key={device.id} value={String(device.id)}>
+                            {(device.label || device.mac_address || 'Device') + (isDeviceOnline(device) ? '' : ' (offline)')}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : null}
+                />
+                <LightingControlTabs
+                  key={resolvedDeviceId}
+                  deviceId={resolvedDeviceId}
+                  deviceLabel={`${d.label || d.mac_address || 'Device'}${deviceOnline ? '' : ' · offline'}`}
+                  authedFetch={authedFetch}
+                  coreApiBaseUrl={coreApiBaseUrl}
+                  bottomStripActive={getBottomStripState(resolvedDeviceId).active}
+                  bottomStripColor={getBottomStripState(resolvedDeviceId).color}
+                  isBottomStripMutating={getBottomStripState(resolvedDeviceId).isMutating}
+                  bottomStripError={getBottomStripState(resolvedDeviceId).error}
+                  bottomStripNotice={getBottomStripState(resolvedDeviceId).notice}
+                  onBottomStripApply={(nextState) => {
+                    void handleBottomStripApply(resolvedDeviceId, nextState);
+                  }}
+                />
+              </section>
+            );
+          })()}
+          </>
+        ) : (
+          <div className={styles.noDataState}>
+            <p className={styles.noDataStateTitle}>No light in this biosystem</p>
+            <p className={styles.noDataStateSub}>
+              Lighting appears here once a device with a verified RGB strip is assigned. Open the device to run its light strip check.
+            </p>
+          </div>
+        )
+      ) : null}
+
+      {activeTab === 'care' ? (
+        <CareLogPanel biosystemId={biosystem.id} />
+      ) : null}
+
+      {activeTab === 'settings' ? (
+        <>
+        <BiosystemDetailsForm
+          biosystem={biosystem}
+          onSaved={(updated) => setBiosystem((prev) => ({ ...prev, ...updated }))}
+          cameraDevice={cameraDevice}
+          showHero={false}
+          parentOptions={parentOptions}
+        />
+
+        {derivedChildren.length > 0 ? (
+          <section className={styles.attachedDevicesSection}>
+            <SectionHeaderRow
+              title="Derived Biosystems"
+              rightContent={(
+                <span className={styles.deviceCountBadge}>{derivedChildren.length} derived</span>
+              )}
+            />
+            <DerivedBiosystemsList items={derivedChildren} />
+          </section>
+        ) : null}
+        </>
+      ) : null}
 
       <AssignDeviceModal
         show={showAssignModal}

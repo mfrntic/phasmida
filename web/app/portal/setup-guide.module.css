@@ -1,0 +1,253 @@
+.loading {
+  display: flex;
+  justify-content: center;
+  padding: 48px 0;
+}
+
+.page {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 8px 0 32px;
+}
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  padding: 32px 32px 26px;
+  color: rgba(255, 255, 255, 0.94);
+  background:
+    radial-gradient(ellipse at 85% 5%, rgba(255, 255, 255, 0.14), transparent 50%),
+    radial-gradient(ellipse at 10% 90%, rgba(255, 255, 255, 0.07), transparent 45%),
+    linear-gradient(155deg, color-mix(in oklab, var(--portal-accent) 65%, #0c1a10) 0%, #0b1a0e 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(198, 244, 220, 0.9);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+}
+
+.lead {
+  margin: 0;
+  max-width: 560px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.progress {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.progressItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.progress_current,
+.progress_done {
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.progress_current {
+  font-weight: 600;
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step {
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  background: var(--portal-card-bg);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.step_current {
+  border-color: var(--portal-border-strong);
+  box-shadow: 0 6px 20px rgba(17, 37, 28, 0.08);
+}
+
+.step_upcoming {
+  opacity: 0.6;
+}
+
+.stepHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.stepCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stepTitle {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.stepText {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--portal-text-dim);
+}
+
+.stepBody {
+  padding-left: 46px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.stepBody > form {
+  width: 100%;
+}
+
+.marker {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid var(--portal-border);
+  color: var(--portal-text-dim);
+  background: var(--portal-surface-soft);
+}
+
+.progressItem .marker {
+  width: 24px;
+  height: 24px;
+  font-size: 12px;
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: inherit;
+}
+
+.marker_current {
+  border-color: var(--portal-accent);
+  background: var(--portal-accent);
+  color: #fff;
+}
+
+.marker_done {
+  border-color: color-mix(in oklab, var(--portal-accent) 60%, transparent);
+  background: color-mix(in oklab, var(--portal-accent) 16%, var(--portal-card-bg));
+  color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-text));
+}
+
+.progressItem .marker_current {
+  border-color: #c6f4dc;
+  background: #c6f4dc;
+  color: #0b1a0e;
+}
+
+.progressItem .marker_done {
+  border-color: rgba(198, 244, 220, 0.6);
+  background: rgba(77, 189, 136, 0.3);
+  color: #c6f4dc;
+}
+
+.selectLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--portal-text-dim);
+}
+
+.deviceList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.deviceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  background: var(--portal-surface-soft);
+}
+
+.deviceName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.footnote {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--portal-text-dim);
+}
+
+@media (max-width: 640px) {
+  .hero {
+    padding: 24px 20px 20px;
+  }
+
+  .stepBody {
+    padding-left: 0;
+  }
+}

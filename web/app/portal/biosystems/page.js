@@ -168,6 +168,21 @@ function buildFilteredLineageTree(items, predicate) {
 
 // A probe counts only while it reports: the API's is_active flag (server
 // received_at) wins; fall back to our own 5-minute window on last_seen_at.
+// Latest numeric value per metric from probes that are reporting right now.
+function extractLiveValues(latestEntries) {
+  const values = {};
+  latestEntries.forEach((entry) => {
+    const reporting = isProbeReporting({ ...entry, last_seen_at: entry?.received_at || entry?.timestamp || entry?.last_seen_at });
+    if (!reporting || !entry?.measurements || typeof entry.measurements !== 'object') return;
+    Object.entries(entry.measurements).forEach(([metric, raw]) => {
+      const key = metric.toLowerCase();
+      const value = typeof raw === 'number' ? raw : (typeof raw?.value === 'number' ? raw.value : null);
+      if (value != null && values[key] === undefined) values[key] = value;
+    });
+  });
+  return values;
+}
+
 function isProbeReporting(entry) {
   if (typeof entry?.is_active === 'boolean') {
     return entry.is_active && isOnline(entry?.last_seen_at);
@@ -187,6 +202,9 @@ export default function BiosystemsPage() {
   const [biosystems, setBiosystems] = useState([]);
   const [devices, setDevices] = useState([]);
   const [probesByBiosystem, setProbesByBiosystem] = useState({});
+  // Live readings load after the list is shown, so they never block it.
+  const [liveByBiosystem, setLiveByBiosystem] = useState({});
+  const [isLiveLoaded, setIsLiveLoaded] = useState(false);
   const [availableSensorTypesByBiosystem, setAvailableSensorTypesByBiosystem] = useState({});
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -353,15 +371,18 @@ export default function BiosystemsPage() {
               biosystem_id: d.biosystem_id,
               probes: [...mergedByProbe.values()].filter(isProbeReporting),
               sensorTypes: latestSensorTypes,
+              live: latestResponse.ok && Array.isArray(latestPayload) ? extractLiveValues(latestPayload) : {},
             };
           } catch {
-            return { biosystem_id: d.biosystem_id, probes: [], sensorTypes: [] };
+            return { biosystem_id: d.biosystem_id, probes: [], sensorTypes: [], live: {} };
           }
         })
       );
       const pbsMap = {};
       const sensorTypesMap = {};
-      probeEntries.forEach(({ biosystem_id, probes, sensorTypes }) => {
+      const liveMap = {};
+      probeEntries.forEach(({ biosystem_id, probes, sensorTypes, live }) => {
+        liveMap[biosystem_id] = { ...(live || {}), ...(liveMap[biosystem_id] || {}) };
         if (!pbsMap[biosystem_id]) pbsMap[biosystem_id] = [];
         pbsMap[biosystem_id].push(...probes);
 
@@ -371,6 +392,8 @@ export default function BiosystemsPage() {
         });
       });
       setProbesByBiosystem(pbsMap);
+      setLiveByBiosystem(liveMap);
+      setIsLiveLoaded(true);
       setAvailableSensorTypesByBiosystem(
         Object.fromEntries(
           Object.entries(sensorTypesMap).map(([biosystemId, set]) => [biosystemId, [...set]])
@@ -458,9 +481,11 @@ export default function BiosystemsPage() {
       _last_seen_at: lastSeenMap[bs.id] || null,
       _activity_at: pickLatestIso(bs.updated_at, lastSeenMap[bs.id] || null),
       _probes: probesByBiosystem[bs.id] || [],
+      _live: liveByBiosystem[bs.id] || {},
+      _liveLoaded: isLiveLoaded,
       _available_probe_types: availableSensorTypesByBiosystem[bs.id] || [],
     }));
-  }, [biosystems, devices, probesByBiosystem, availableSensorTypesByBiosystem]);
+  }, [biosystems, devices, probesByBiosystem, availableSensorTypesByBiosystem, liveByBiosystem, isLiveLoaded]);
 
   const matchesFilter = useCallback((bs) => {
       const online = bs._online;

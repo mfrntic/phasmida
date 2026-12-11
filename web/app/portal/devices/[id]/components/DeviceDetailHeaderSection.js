@@ -35,10 +35,11 @@ export default function DeviceDetailHeaderSection({
         <button
           className={`${styles.detailsToggle}${showDetails ? ` ${styles.detailsToggleActive}` : ''}`}
           onClick={onToggleDetails}
-          aria-label="Toggle device configuration panels"
           aria-expanded={showDetails}
+          style={{ gap: '6px', fontSize: '13px' }}
         >
           <FiSettings size={14} aria-hidden="true" />
+          <span>{showDetails ? 'Hide details' : 'Details & settings'}</span>
         </button>
       </div>
     </section>

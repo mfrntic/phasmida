@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { FiArrowLeft, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight, FiCheck, FiEdit2, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -19,12 +19,13 @@ import RgbVerificationModal from '../../components/RgbVerificationModal';
 import Spinner from '../../components/Spinner';
 import DeviceDetailHeaderSection from './components/DeviceDetailHeaderSection';
 import DeviceDetailsSection from './components/DeviceDetailsSection';
+import DeviceSetupChecklist from './components/DeviceSetupChecklist';
+import RgbModuleCard from './components/RgbModuleCard';
 import DeviceTelemetrySection from './components/DeviceTelemetrySection';
 import LightingControlTabs from './components/LightingControlTabs';
 import CameraDeviceSection from './components/CameraDeviceSection';
 import HeaterPanel from './components/HeaterPanel';
 import AccessoryPortPanel from './components/AccessoryPortPanel';
-import DeviceTargetRangesPanel from './components/DeviceTargetRangesPanel';
 import heaterStyles from './components/heater.module.css';
 import { getAccessoryPortUse, hasHeater, isRgbPortDisabled } from '../capabilities';
 import { applyMockToDevice, buildMockState, readMockScenario, simulateCommand } from './devMock';
@@ -240,6 +241,29 @@ export default function PhysicalDeviceDetailPage() {
   const [rgbMaxWindowMs, setRgbMaxWindowMs] = useState(25000);
   const [rgbRemainingMs, setRgbRemainingMs] = useState(60000);
   const rgbStatus = getRgbStatus(device);
+
+  // "No strip connected" answer from the setup checklist, remembered per device in
+  // this browser so the light step stops asking. Verifying the strip later still works.
+  const rgbSkipStorageKey = deviceId ? `phasmida:device-setup:no-rgb:${deviceId}` : null;
+  // The checklist only renders after the device loads on the client, so reading
+  // localStorage in the initializer cannot cause a hydration mismatch.
+  const [isRgbSetupSkipped, setIsRgbSetupSkipped] = useState(() => {
+    if (!rgbSkipStorageKey || typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem(rgbSkipStorageKey) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const skipRgbSetup = useCallback(() => {
+    setIsRgbSetupSkipped(true);
+    if (!rgbSkipStorageKey) return;
+    try {
+      window.localStorage.setItem(rgbSkipStorageKey, '1');
+    } catch {
+      // storage unavailable: the step stays hidden for this visit only
+    }
+  }, [rgbSkipStorageKey]);
 
   const confirmedPosixTz = typeof device?.capabilities?.lighting?.timezonePosix === 'string'
     ? device.capabilities.lighting.timezonePosix.trim()
@@ -995,6 +1019,68 @@ export default function PhysicalDeviceDetailPage() {
     ? capabilityCameraStreamState
     : (isCameraOnline ? 'running' : 'unknown');
   const biosystemTitle = biosystem?.label || biosystem?.name || null;
+  const openRgbModal = () => {
+    setShowRgbModal(true);
+    setRgbError('');
+  };
+  const showRgbModule = !isCameraDevice && !rgbPortDisabled;
+  const setupSteps = [
+    {
+      key: 'claim',
+      title: 'Claimed',
+      done: Boolean(device?.claimed_at),
+      doneText: 'Linked to your account',
+      todoText: 'Link it to your account',
+      calloutTitle: 'Claim this device',
+      calloutText: 'Enter the pairing code shown on the device to link it to your account.',
+      action: { label: 'Claim device', onClick: () => { void handleClaimToggle(); }, disabled: isClaimMutating },
+    },
+    {
+      key: 'biosystem',
+      title: 'In a biosystem',
+      done: Boolean(device?.biosystem_id),
+      doneText: biosystem?.label || biosystem?.name || 'Assigned',
+      todoText: 'Readings and controls belong to a biosystem',
+      calloutTitle: 'Add this device to a biosystem',
+      calloutText: 'Open the biosystem this device lives in and use Assign device.',
+      action: { label: 'Choose a biosystem', href: '/portal/biosystems' },
+    },
+    showRgbModule && (rgbStatus === 'enabled' || !isRgbSetupSkipped) ? {
+      key: 'rgb',
+      title: 'Light strip verified',
+      done: rgbStatus === 'enabled',
+      doneText: 'Scenes and brightness are available',
+      todoText: 'A short check unlocks scenes and brightness',
+      calloutTitle: rgbStatus === 'pending_verification' ? 'Light strip check in progress' : 'Is a light strip connected?',
+      calloutText: rgbStatus === 'pending_verification'
+        ? 'Open the check to confirm the strip responded, or withdraw it.'
+        : 'Run a short check to confirm the strip responds. Light scenes and brightness appear right after.',
+      action: {
+        label: rgbStatus === 'pending_verification' ? 'Open the check' : 'Start the check',
+        onClick: openRgbModal,
+      },
+      secondaryAction: rgbStatus === 'pending_verification' ? null : { label: 'No strip connected', onClick: skipRgbSetup },
+    } : null,
+    !isCameraDevice ? {
+      key: 'clock',
+      title: 'Device clock set',
+      done: isTimezoneInitialized,
+      doneText: 'Scenes run on local time',
+      todoText: 'Scenes and schedules run on local time',
+      calloutTitle: 'Set the device clock',
+      calloutText: 'Pick the time zone the device runs in so scenes switch at the right hour.',
+      action: {
+        label: 'Set the clock',
+        onClick: () => {
+          setShowDetails(true);
+          setTimeout(() => {
+            document.getElementById('device-timezone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 300);
+        },
+      },
+    } : null,
+  ];
+
   const titleLabel = (typeof device.label === 'string' && device.label.trim().length > 0)
     ? device.label.trim()
     : (biosystemTitle || displayName);
@@ -1036,6 +1122,8 @@ export default function PhysicalDeviceDetailPage() {
         showDetails={showDetails}
         onToggleDetails={() => setShowDetails((v) => !v)}
       />
+
+      <DeviceSetupChecklist steps={setupSteps} />
 
       <DeviceDetailsSection
         showDetails={showDetails}
@@ -1079,7 +1167,7 @@ export default function PhysicalDeviceDetailPage() {
         onTimezoneConfirmed={handleTimezoneConfirmed}
         showTimezonePanel={!isCameraDevice}
         showHideInactiveToggle={!isCameraDevice}
-        showRgbModule={!isCameraDevice && !rgbPortDisabled}
+        showRgbModule={false}
       />
 
       {isCameraDevice ? (
@@ -1175,6 +1263,21 @@ export default function PhysicalDeviceDetailPage() {
 
       {error ? <p className={styles.message}>{error}</p> : null}
 
+      {showRgbModule ? (
+        <RgbModuleCard
+          rgbStatus={rgbStatus}
+          onOpen={openRgbModal}
+          onWithdraw={() => {
+            void handleCancelRgbVerification();
+          }}
+          isWithdrawing={isRgbCancelling}
+          onReset={() => {
+            void handleResetRgbCapability();
+          }}
+          isResetting={isRgbResetting}
+        />
+      ) : null}
+
       {(!isCameraDevice && accessoryPortUse) || showHeaterPanel ? (
         <section className={`${styles.deviceTimezonePanel} ${heaterStyles.hwPanel}`} aria-label="Accessories">
           {showHeaterPanel ? (
@@ -1214,7 +1317,26 @@ export default function PhysicalDeviceDetailPage() {
         </section>
       ) : null}
 
-      {!isCameraDevice && rgbStatus === 'enabled' && !rgbPortDisabled ? (
+      {!isCameraDevice && biosystem?.id ? (
+        <section className={styles.noDataState}>
+          <p className={styles.noDataStateTitle}>Readings and lighting live in {biosystemTitle || 'the biosystem'}</p>
+          <p className={styles.noDataStateSub}>
+            Target ranges, light scenes and brightness are set on the biosystem, so every device in it follows the same plan.
+          </p>
+          <span style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', justifyContent: 'center' }}>
+            {rgbStatus === 'enabled' && !rgbPortDisabled ? (
+              <Link href={`/portal/biosystems/${biosystem.id}#lighting`} className={styles.linkChip}>
+                Lighting <FiArrowRight aria-hidden="true" />
+              </Link>
+            ) : null}
+            <Link href={`/portal/biosystems/${biosystem.id}#settings`} className={styles.linkChip}>
+              Target ranges <FiArrowRight aria-hidden="true" />
+            </Link>
+          </span>
+        </section>
+      ) : null}
+
+      {!isCameraDevice && !biosystem?.id && rgbStatus === 'enabled' && !rgbPortDisabled ? (
         <LightingControlTabs
           deviceId={deviceId}
           authedFetch={authedFetch}
@@ -1228,15 +1350,6 @@ export default function PhysicalDeviceDetailPage() {
           onBottomStripApply={(nextState) => {
             void handleBottomStripApply(nextState);
           }}
-        />
-      ) : null}
-
-      {!isCameraDevice && biosystem?.id ? (
-        <DeviceTargetRangesPanel
-          biosystem={biosystem}
-          authedFetch={authedFetch}
-          coreApiBaseUrl={coreApiBaseUrl}
-          onSaved={(next) => setBiosystem((prev) => ({ ...prev, ...next }))}
         />
       ) : null}
 

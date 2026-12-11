@@ -2,11 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiFeather, FiFileText, FiGlobe, FiGrid, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiBell, FiFeather, FiFileText, FiGlobe, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
-function navClass(pathname, href) {
-  const isActive = href === '/portal' ? pathname === href : pathname === href || pathname?.startsWith(`${href}/`);
+function navClass(pathname, href, alsoActiveFor = []) {
+  const matches = (target) => (target === '/portal'
+    ? pathname === target
+    : pathname === target || pathname?.startsWith(`${target}/`));
+  const isActive = matches(href) || alsoActiveFor.some(matches);
   return isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem;
 }
 
@@ -18,11 +21,12 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
   };
 
   const navItems = [
-    { href: '/portal', label: 'Dashboard', icon: FiGrid },
-    { href: '/portal/biosystems', label: 'My Biosystems', icon: FiFeather },
-    { href: '/portal/devices', label: 'My Devices', icon: FiMonitor },
-    { href: '/portal/profile', label: 'My Profile', icon: FiUser },
-    { href: '/portal/api-keys', label: 'API Keys', icon: FiKey },
+    // /portal is the setup guide that forwards to Biosystems once set up.
+    { href: '/portal/biosystems', label: 'Biosystems', icon: FiFeather, alsoActiveFor: ['/portal'] },
+    { href: '/portal/devices', label: 'Devices', icon: FiMonitor },
+    { href: '/portal/alerts', label: 'Alerts', icon: FiBell },
+    // Profile and API keys are one "Account" area with tabs (AccountTabs).
+    { href: '/portal/profile', label: 'Account', icon: FiUser, alsoActiveFor: ['/portal/api-keys'] },
   ];
 
   const adminItems = [
@@ -56,8 +60,8 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
 
       <nav className={styles.nav}>
         <p className={styles.navSection}>My Space</p>
-        {navItems.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={handleNavClick}>
+        {navItems.map(({ href, label, icon: Icon, alsoActiveFor }) => (
+          <Link key={href} href={href} className={navClass(pathname, href, alsoActiveFor)} aria-label={label} title={label} onClick={handleNavClick}>
             <Icon aria-hidden="true" className={styles.navIcon} />
             <span className={styles.navText}>{label}</span>
           </Link>

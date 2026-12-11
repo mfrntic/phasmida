@@ -93,6 +93,7 @@ export default function DeviceDetailsSection({
       ) : null}
 
       {showTimezonePanel ? (
+        <div id="device-timezone">
         <DeviceTimezonePanel
           deviceId={deviceId}
           authedFetch={authedFetch}
@@ -102,6 +103,7 @@ export default function DeviceDetailsSection({
           isTimezoneConfirmed={isTimezoneConfirmed}
           onTimezoneConfirmed={onTimezoneConfirmed}
         />
+        </div>
       ) : null}
 
       {hasDangerActions ? (

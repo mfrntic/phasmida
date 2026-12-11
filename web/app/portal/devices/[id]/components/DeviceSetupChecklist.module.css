@@ -1,0 +1,122 @@
+.card {
+  background: var(--portal-card-bg);
+  border: 1px solid var(--portal-border);
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 12px;
+}
+
+.title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--portal-text-dim);
+}
+
+.sub {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.step {
+  border: 1px solid var(--portal-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stepNext {
+  border: 2px solid var(--portal-accent);
+  padding: 11px 13px;
+  background: color-mix(in oklab, var(--portal-accent) 8%, var(--portal-card-bg));
+}
+
+.stepState {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.stepState_done {
+  color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-text));
+}
+
+.stepState_next {
+  color: color-mix(in oklab, var(--portal-accent) 60%, var(--portal-text));
+}
+
+.stepState_todo {
+  color: var(--portal-text-dim);
+}
+
+.stepTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.stepText {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--portal-text-dim);
+}
+
+.callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  background: var(--portal-surface-soft);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.calloutCopy {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.calloutTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--portal-text);
+}
+
+.calloutText {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--portal-text-dim);
+}
+
+.calloutActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

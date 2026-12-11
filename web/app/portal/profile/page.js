@@ -13,6 +13,7 @@ import {
   resolveAvatarUrl,
 } from './profile-utils';
 import styles from '../portal.module.css';
+import AccountTabs from '../components/AccountTabs';
 
 function parseJsonSafe(response) {
   return response.json().catch(() => null);
@@ -311,6 +312,7 @@ export default function PortalProfilePage() {
 
   return (
     <div>
+      <AccountTabs active="/portal/profile" />
       <h1 className={styles.heading}>My Profile</h1>
       <p className={styles.subheading}>Manage your account and security.</p>
 

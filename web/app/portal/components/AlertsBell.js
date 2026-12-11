@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { FiAlertTriangle, FiBell, FiInfo, FiX, FiZap, FiTrash2 } from 'react-icons/fi';
@@ -7,7 +8,7 @@ import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalPolling } from '@/lib/use-portal-polling';
-import { alertTime, describeAlertGroup, groupAlerts, relativeTime } from '../utils/alerts';
+import { alertTime, describeAlertGroup, groupAlerts, humanizeAlertTitle, relativeTime } from '../utils/alerts';
 import styles from '../portal.module.css';
 
 const SEVERITY = {
@@ -199,7 +200,7 @@ export default function AlertsBell() {
                     <span className={styles.alertIcon}><Icon aria-hidden="true" /></span>
                     <div className={styles.alertBody}>
                       <p className={styles.alertTitle}>
-                        {title}
+                        {humanizeAlertTitle(title)}
                         {group.items.length > 1 ? (
                           <span className={styles.alertRepeat}>×{group.items.length}</span>
                         ) : null}
@@ -225,7 +226,9 @@ export default function AlertsBell() {
             </ul>
           )}
 
-          <p className={styles.alertsHint}>Offline alerts close automatically when the device reconnects.</p>
+          <p className={styles.alertsHint}>
+            Offline alerts close automatically when the device reconnects. <Link href="/portal/alerts">See all alerts</Link>
+          </p>
         </div>
       ) : null}
     </div>

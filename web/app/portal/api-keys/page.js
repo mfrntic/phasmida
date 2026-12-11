@@ -10,6 +10,7 @@ import ApiKeysTable from '../components/ApiKeysTable';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import ApiKeysOverviewCard from '../components/ApiKeysOverviewCard';
 import styles from '../portal.module.css';
+import AccountTabs from '../components/AccountTabs';
 import { DEFAULT_API_KEY_LIMIT } from '../components/fairUse';
 
 function parseJsonSafe(response) {
@@ -181,6 +182,7 @@ export default function PortalApiKeysPage() {
 
   return (
     <>
+      <AccountTabs active="/portal/api-keys" />
       <header className={styles.devicesHero}>
         <div>
           <p className={styles.dashEyebrow}>Smart Cloud · API Keys</p>

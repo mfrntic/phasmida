@@ -94,3 +94,15 @@ export function describeAlertGroup(group) {
 
   return { title: latest.title, detail };
 }
+
+// Some backend events are stored with machine titles (e.g. "rgb-verification-result").
+const ALERT_TITLE_LABELS = {
+  'rgb-verification-result': 'Light strip check finished',
+};
+
+export function humanizeAlertTitle(title) {
+  const raw = String(title || '').trim();
+  if (ALERT_TITLE_LABELS[raw]) return ALERT_TITLE_LABELS[raw];
+  const text = /^[a-z0-9]+(?:[-_][a-z0-9]+)+$/.test(raw) ? raw.replace(/[-_]+/g, ' ') : raw;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}

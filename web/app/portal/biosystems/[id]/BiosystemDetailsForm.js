@@ -53,6 +53,8 @@ function buildInitialState(biosystem) {
     speciesList: parseSpecies(biosystem?.species),
     biosystem_type: biosystem?.biosystem_type || '',
     description: biosystem?.description || '',
+    dayStart: biosystem?.climate_day_window?.start || '08:00',
+    dayEnd: biosystem?.climate_day_window?.end || '20:00',
     targets: Array.isArray(biosystem?.targets)
       ? biosystem.targets.map((t) => ({
         metric: t.metric ?? '',
@@ -77,6 +79,7 @@ export default function BiosystemDetailsForm({
   onSaved,
   onCancel,
   cameraDevice,
+  showHero = true,
   mode = 'edit',
   parentOptions = [],
   lineageBanner = '',
@@ -210,6 +213,11 @@ export default function BiosystemDetailsForm({
       biosystem_type: form.biosystem_type || null,
       description: form.description.trim() || null,
       targets: cleanedTargets,
+      // Day/night split for climate statistics (lights on). Edit mode only:
+      // the create endpoint does not take it.
+      ...(!isCreateMode && form.dayStart && form.dayEnd && form.dayStart !== form.dayEnd
+        ? { climate_day_window: { start: form.dayStart, end: form.dayEnd } }
+        : {}),
     };
 
     setIsSaving(true);
@@ -281,7 +289,7 @@ export default function BiosystemDetailsForm({
   return (
     <form onSubmit={handleSubmit} className={`${styles.bsForm} ${styles.bsFormFlushTop}`}>
       <div className={styles.bsBody}>
-        {!isCreateMode ? (
+        {!isCreateMode && showHero ? (
           <BiosystemHeroBanner
             biosystemId={biosystem?.id}
             biosystem={biosystem}
@@ -436,6 +444,32 @@ export default function BiosystemDetailsForm({
                 placeholder="Optional notes about substrate, plants, location…"
               />
             </div>
+
+            {!isCreateMode ? (
+              <div className={styles.bsRow2}>
+                <div className={styles.bsField}>
+                  <label className={styles.bsLabel} htmlFor="bs-day-start">Day starts (lights on)</label>
+                  <input
+                    id="bs-day-start"
+                    type="time"
+                    className={styles.bsInput}
+                    value={form.dayStart}
+                    onChange={(e) => setField('dayStart', e.target.value)}
+                  />
+                </div>
+                <div className={styles.bsField}>
+                  <label className={styles.bsLabel} htmlFor="bs-day-end">Night starts (lights off)</label>
+                  <input
+                    id="bs-day-end"
+                    type="time"
+                    className={styles.bsInput}
+                    value={form.dayEnd}
+                    onChange={(e) => setField('dayEnd', e.target.value)}
+                  />
+                  <span className={styles.bsHint}>Used to split day and night averages on the Climate tab.</span>
+                </div>
+              </div>
+            ) : null}
           </>
         ) : (
           <TargetRangesField
