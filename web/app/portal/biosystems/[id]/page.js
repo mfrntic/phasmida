@@ -4,12 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { FiActivity, FiAlertTriangle, FiArrowLeft, FiClipboard, FiGitBranch, FiGrid, FiInfo, FiSettings, FiSun, FiThermometer, FiTrash2 } from 'react-icons/fi';
+import { FiActivity, FiAlertTriangle, FiArrowLeft, FiClipboard, FiCpu, FiGitBranch, FiGrid, FiInfo, FiSettings, FiSun, FiThermometer, FiTrash2 } from 'react-icons/fi';
 import { MdOutlineWaterDrop } from 'react-icons/md';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import styles from '../../portal.module.css';
+import headerStyles from './BiosystemHeader.module.css';
+import { BIOSYSTEM_TYPE_LABELS } from '../constants';
 import { isDeviceOnline, isOnline, relativeTime } from '../utils';
 import { extractErrorMessage, parseJsonSafe } from '../../utils/api';
 import BiosystemDetailsForm from './BiosystemDetailsForm';
@@ -495,18 +497,39 @@ export default function BiosystemDetailPage() {
       </Link>
 
       <section className={`${styles.activeHeader} ${styles.biosystemHeader}`}>
-        <div>
-          <h3 className={styles.activeTitle}>{biosystem.label || biosystem.name}</h3>
-          {biosystem.description ? (
-            <p className={styles.activeSub}>{biosystem.description}</p>
-          ) : null}
-          {Array.isArray(biosystem.ancestors) && biosystem.ancestors.length > 0 ? (
-            <p className={styles.activeSub}>
-              Lineage: {biosystem.ancestors.map((item) => item.label).join(' > ')} {'>'} {biosystem.label || biosystem.name}
+        <div className={headerStyles.titleBlock}>
+          {speciesBadges.length > 0 ? (
+            <p className={headerStyles.species}>
+              {speciesBadges.map((species) => species.common ? `${species.latin} (${species.common})` : species.latin).join(' · ')}
             </p>
-          ) : (
-            <p className={styles.activeSub}>Lineage: Root biosystem</p>
-          )}
+          ) : null}
+          <div className={headerStyles.titleRow}>
+            <h3 className={styles.activeTitle}>{biosystem.label || biosystem.name}</h3>
+            <ul className={headerStyles.badges}>
+              {biosystem.biosystem_type ? (
+                <li className={headerStyles.badge}>
+                  {BIOSYSTEM_TYPE_LABELS[biosystem.biosystem_type] || biosystem.biosystem_type.replace(/_/g, ' ')}
+                </li>
+              ) : null}
+              <li className={headerStyles.badge}>
+                <FiCpu aria-hidden="true" /> {attachedDevices.length} {attachedDevices.length === 1 ? 'device' : 'devices'}
+              </li>
+              {Array.isArray(biosystem.ancestors) && biosystem.ancestors.length > 0 ? (
+                <li className={headerStyles.badge}>
+                  <FiGitBranch aria-hidden="true" /> from{' '}
+                  {biosystem.ancestors.map((item, index) => (
+                    <span key={item.id}>
+                      {index > 0 ? ' › ' : ''}
+                      <Link href={`/portal/biosystems/${item.id}`}>{item.label}</Link>
+                    </span>
+                  ))}
+                </li>
+              ) : null}
+              {typeof biosystem.child_count === 'number' && biosystem.child_count > 0 ? (
+                <li className={headerStyles.badge}><FiGitBranch aria-hidden="true" /> {biosystem.child_count} derived</li>
+              ) : null}
+            </ul>
+          </div>
         </div>
         <div className={styles.activeChips}>
           <button
@@ -532,21 +555,15 @@ export default function BiosystemDetailPage() {
           >
             {isDeleting ? '...' : <FiTrash2 aria-hidden="true" />}
           </button>
-          {typeof biosystem.child_count === 'number' && biosystem.child_count > 0 ? (
-            <span className={styles.deviceCountBadge}>{biosystem.child_count} derived</span>
-          ) : null}
-          {speciesBadges.length > 0 ? (
-            <>
-            {speciesBadges.map((species, index) => (
-              <span key={species.key || `species-${index}`} className={styles.activeSpeciesBadge}>
-                <span className={styles.speciesLatin}>{species.latin}</span>
-                {species.common ? <span className={styles.speciesCommon}>{species.common}</span> : null}
-              </span>
-            ))}
-            </>
-          ) : null}
         </div>
       </section>
+
+      {biosystem.description ? (
+        <p className={headerStyles.description}>
+          <FiInfo aria-hidden="true" className={headerStyles.descriptionIcon} />
+          <span>{biosystem.description}</span>
+        </p>
+      ) : null}
 
       {error ? <p className={styles.message}>{error}</p> : null}
 

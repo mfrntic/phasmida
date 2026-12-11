@@ -1,0 +1,77 @@
+.titleBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.species {
+  margin: 0;
+  font-style: italic;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  color: var(--portal-text-dim);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.titleRow h3 {
+  margin: 0;
+}
+
+.badges {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--portal-border);
+  background: var(--portal-surface-soft);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--portal-text-dim);
+  white-space: nowrap;
+}
+
+.badge a {
+  color: var(--portal-text);
+  text-decoration: underline;
+  text-decoration-color: var(--portal-border-strong);
+  text-underline-offset: 2px;
+}
+
+.description {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--portal-border);
+  border-radius: var(--radius-md);
+  background: var(--portal-surface-soft);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--portal-text);
+  white-space: pre-line;
+}
+
+.descriptionIcon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  color: var(--portal-text-dim);
+}
