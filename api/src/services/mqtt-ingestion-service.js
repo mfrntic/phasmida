@@ -260,10 +260,15 @@ class MqttIngestionService {
         device_id: deviceDoc._id,
         mac_address: deviceDoc.mac_address,
         online,
-        last_seen_at: ts ? new Date(ts) : now,
         updated_at: now
       }
     }
+
+    // Only an online status proves the device is reachable right now. An offline
+    // status (LWT) is published by the broker after the device has gone silent, so
+    // it must not refresh last_seen_at — otherwise the portal's last_seen_at
+    // fallback keeps a dead device "online" for another few minutes.
+    if (online) update.$set.last_seen_at = ts ? new Date(ts) : now
 
     if (hardwareType) update.$set.hardware_type = hardwareType
 
@@ -317,10 +322,12 @@ class MqttIngestionService {
     }
 
     try {
-      await this.db.collection('devices').updateOne(
-        { _id: deviceDoc._id },
-        { $set: { last_seen_at: update.$set.last_seen_at } }
-      )
+      if (online) {
+        await this.db.collection('devices').updateOne(
+          { _id: deviceDoc._id },
+          { $set: { last_seen_at: update.$set.last_seen_at } }
+        )
+      }
 
       if (this._portalUpdates && deviceDoc.owner_id) {
         this._portalUpdates.notifyDeviceUpdated(
@@ -328,7 +335,7 @@ class MqttIngestionService {
           String(deviceDoc._id),
           {
             id: String(deviceDoc._id),
-            last_seen_at: update.$set.last_seen_at,
+            ...(online ? { last_seen_at: update.$set.last_seen_at } : {}),
             online,
             ...(heater ? { heater: update.$set.heater } : {}),
             ...(accessoryPort ? { accessoryPort: update.$set.accessory_port } : {}),

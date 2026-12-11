@@ -54,6 +54,10 @@ async function alertRoutes (fastify) {
     const cameraStatus = device?.capabilities?.camera?.status
     if (cameraStatus === 'online') return true
 
+    // The broker explicitly reported the device offline: a recent last_seen_at
+    // does not override that.
+    if (status && status.online === false) return false
+
     const lastSeenAt = device?.last_seen_at
     if (!lastSeenAt) return false
 

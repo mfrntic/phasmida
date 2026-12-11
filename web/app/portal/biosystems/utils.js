@@ -23,12 +23,14 @@ export function isDeviceOnline(device) {
     return device?.capabilities?.camera?.status === 'online';
   }
 
-  // Prefer the real MQTT connection state (device_status.online). A device that only
-  // drives lighting sends no telemetry, so last_seen_at alone would make it look
-  // offline a few minutes after connecting. Fall back to last_seen_at only when the
-  // connection state is unknown.
+  // Trust the real MQTT connection state (device_status.online) when known. A device
+  // that only drives lighting sends no telemetry, so last_seen_at alone would make it
+  // look offline a few minutes after connecting; conversely, once the broker reports
+  // it offline (LWT) a recent last_seen_at must not keep it "online". A stale LWT
+  // after a reconnect is corrected server-side by the next uplink message.
+  // Fall back to last_seen_at only when the connection state is unknown.
   if (typeof device.online === 'boolean') {
-    return device.online || isOnline(device.last_seen_at);
+    return device.online;
   }
 
   return isOnline(device.last_seen_at);
