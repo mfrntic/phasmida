@@ -1054,6 +1054,15 @@ Ugovor: `docs/spec-ota-firmware-update.md` u firmware repou (§3 status, §4 kom
 - Rute: `/admin/firmware/{config,releases,fleet,rollouts}` (admin), `GET /devices/:id/firmware` (vlasnik/admin), `POST /devices/:id/firmware/update` i `/cancel` (admin).
 - Env: `OTA_SIGNING_PUBKEY_PEM`, `OTA_SIGNING_PUBKEY2_PEM` (rotacija), `OTA_ALLOW_HTTP_URLS` (samo lab, dev buildovi), `OTA_ROLLOUT_TICK_MS`.
 
+### Device enrollment (API ključ bez builda)
+
+Da jedan OTA image po targetu odgovara svim uređajima, firmware ne smije imati API ključ upečen u build. Umjesto toga:
+
+- Korisnik u Wi-Fi captive portalu uređaja upiše **pairing code**; uređaj nakon spajanja pozove `POST /devices/enroll` `{ mac, pairingCode, fwTarget?, fwVersion? }` preko HTTPS-a i dobije `{ deviceId, apiKey, mqttUsername, boundNow }`. Ključ sprema u NVS i koristi kao MQTT password (username = MAC slug).
+- Prvi enroll veže MAC (isto pravilo kao prvi MQTT connect). Nakon toga kod radi samo za isti MAC → ponovni enroll nakon factory reseta vraća isti ključ; drugi MAC dobije `409 MAC_MISMATCH`, MAC vezan uz drugi zapis `409 MAC_IN_USE`, opozvan uređaj `403`.
+- Bez logina, rate-limit po IP-u: `DEVICE_ENROLL_RATE_LIMIT_MAX` (default 10) u `DEVICE_ENROLL_RATE_LIMIT_WINDOW_MS` (default 600000). Svaki enroll se upisuje u `api_key_audit_log` (`action: 'enrolled'`) i `devices.last_enroll`.
+- Procurjeli pairing code poništava se s `PATCH /admin/devices/:id/pairing-code` (reissue).
+
 ---
 
 ## Mongo kolekcije i indeksi

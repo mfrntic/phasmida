@@ -35,6 +35,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./routes/users'), { prefix: '/users' })
   await fastify.register(require('./routes/devices'), { prefix: '/devices' })
   await fastify.register(require('./routes/firmware/device'), { prefix: '/devices' })
+  await fastify.register(require('./routes/devices/enroll'), { prefix: '/devices' })
   await fastify.register(require('./routes/cameras'), { prefix: '/cameras' })
   await fastify.register(require('./routes/cameras/ws'), { prefix: '/ws/camera' })
   await fastify.register(require('./routes/portal'), { prefix: '/ws/portal' })

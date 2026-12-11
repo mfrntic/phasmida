@@ -163,5 +163,6 @@ async function findOrAutoRegisterDevice ({
 }
 
 module.exports = {
-  findOrAutoRegisterDevice
+  findOrAutoRegisterDevice,
+  slugToDisplayUpper
 }
