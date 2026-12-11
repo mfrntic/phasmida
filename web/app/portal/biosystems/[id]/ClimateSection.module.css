@@ -23,9 +23,23 @@
 }
 
 .note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(222, 158, 84, 0.55);
+  border-left: 3px solid #c2882a;
+  border-radius: var(--radius-md);
+  background: rgba(222, 158, 84, 0.12);
   font-size: 13px;
-  color: var(--portal-text-dim);
+  color: var(--portal-text);
+}
+
+.noteIcon {
+  flex: none;
+  margin-top: 2px;
+  color: #c2882a;
 }
 
 .cardRow {

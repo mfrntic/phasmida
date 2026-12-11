@@ -13,7 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { FiArrowDownRight, FiArrowUpRight, FiMinus, FiMoon, FiSun } from 'react-icons/fi';
+import { FiAlertTriangle, FiArrowDownRight, FiArrowUpRight, FiMinus, FiMoon, FiSun } from 'react-icons/fi';
 import portalStyles from '../../portal.module.css';
 import styles from './ClimateSection.module.css';
 import SectionHeaderRow from '../../components/SectionHeaderRow';
@@ -414,8 +414,12 @@ export default function ClimateSection({
       ) : result ? (
         <div className={`${styles.body} ${isStale ? styles.stale : ''}`}>
           {partialHistory ? (
-            <p className={styles.note}>
-              History starts {formatDate(result.dataFrom.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}. Older data is still being processed or was not recorded.
+            <p className={styles.note} role="status">
+              <FiAlertTriangle className={styles.noteIcon} aria-hidden="true" />
+              <span>
+                <strong>History starts {formatDate(result.dataFrom.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '')}.</strong>{' '}
+                Older data is still being processed or was not recorded.
+              </span>
             </p>
           ) : null}
 
