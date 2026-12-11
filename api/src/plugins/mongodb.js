@@ -316,6 +316,28 @@ async function ensureCollections (db, log) {
 
   await ensureCollection(db, log, 'scene_runtime')
   await db.collection('scene_runtime').createIndex({ deviceId: 1 }, { unique: true })
+
+  // OTA firmware updates (spec-ota-firmware-update.md §9)
+  await db.collection('device_status').createIndex({ fw_target: 1, fw_version: 1 })
+
+  await ensureCollection(db, log, 'firmware_releases')
+  await db.collection('firmware_releases').createIndex({ fw_target: 1, version: 1 }, { unique: true })
+  await db.collection('firmware_releases').createIndex({ fw_target: 1, created_at: -1 })
+
+  await ensureCollection(db, log, 'firmware_rollouts')
+  await db.collection('firmware_rollouts').createIndex({ state: 1, created_at: -1 })
+  await db.collection('firmware_rollouts').createIndex({ release_id: 1 })
+
+  await ensureCollection(db, log, 'firmware_rollout_devices')
+  await db.collection('firmware_rollout_devices').createIndex({ rollout_id: 1, batch: 1, state: 1 })
+  await db.collection('firmware_rollout_devices').createIndex({ device_id: 1, queued_at: -1 })
+  await db.collection('firmware_rollout_devices').createIndex({ cmd_ids: 1 })
+  await db.collection('firmware_rollout_devices').createIndex({ state: 1, deadline_at: 1 })
+  // At most one update in progress per device, across all rollouts.
+  await db.collection('firmware_rollout_devices').createIndex(
+    { device_id: 1 },
+    { unique: true, partialFilterExpression: { active: true }, name: 'device_id_active_unique' }
+  )
 }
 
 module.exports = fp(

@@ -137,6 +137,36 @@ const schema = {
     CAMERA_STREAM_FRAME_POLL_MS: {
       type: 'integer',
       default: 150
+    },
+    // POST /devices/enroll (firmware exchanges its pairing code for the API key).
+    DEVICE_ENROLL_RATE_LIMIT_MAX: {
+      type: 'integer',
+      default: 10
+    },
+    DEVICE_ENROLL_RATE_LIMIT_WINDOW_MS: {
+      type: 'integer',
+      default: 600000
+    },
+    // OTA (spec-ota-firmware-update.md §9). Public keys only: the backend never
+    // holds the signing key. When set, a release whose signature does not
+    // verify is refused at registration. "\n" escapes are accepted.
+    OTA_SIGNING_PUBKEY_PEM: {
+      type: 'string',
+      default: ''
+    },
+    OTA_SIGNING_PUBKEY2_PEM: {
+      type: 'string',
+      default: ''
+    },
+    // Lab only: allow http:// release URLs (devices built with PHASMIDA_OTA_DEV=1).
+    OTA_ALLOW_HTTP_URLS: {
+      type: 'boolean',
+      default: false
+    },
+    // Rollout worker tick; 0 disables the timer (tests drive it by hand).
+    OTA_ROLLOUT_TICK_MS: {
+      type: 'integer',
+      default: 15000
     }
   }
 }

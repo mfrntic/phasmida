@@ -7,6 +7,7 @@ import RgbModuleCard from './RgbModuleCard';
 import AccessoryPortPanel from './AccessoryPortPanel';
 import DeviceTimezonePanel from './DeviceTimezonePanel';
 import DeviceDangerZone from './DeviceDangerZone';
+import FirmwarePanel from './FirmwarePanel';
 
 /** Device settings: compact facts on the left, settings rows on the right, danger actions below. */
 export default function DeviceDetailsSection({
@@ -41,6 +42,7 @@ export default function DeviceDetailsSection({
   simulateAccessoryPort = null,
   dangerZone = null,
   biosystemLink = null,
+  showFirmware = true,
 }) {
   const ownershipAction = isClaimed ? null : (
     <button type="button" className={`${st.button} ${st.buttonPrimary}`} onClick={onClaimToggle} disabled={isClaimMutating}>
@@ -97,6 +99,9 @@ export default function DeviceDetailsSection({
               isResetting={isRgbResetting}
               lightingProvider={lightingProvider}
             />
+          ) : null}
+          {showFirmware ? (
+            <FirmwarePanel deviceId={deviceId} authedFetch={authedFetch} coreApiBaseUrl={coreApiBaseUrl} />
           ) : null}
           {showHideInactiveToggle ? (
             <SettingsRow label="Hide inactive units">

@@ -22,6 +22,7 @@ async function mqttClientPlugin (fastify) {
   const ingestion = new MqttIngestionService(db, log, alertService, portalUpdates)
 
   fastify.decorate('alertService', alertService)
+  fastify.decorate('mqttIngestion', ingestion)
 
   const client = mqtt.connect(fastify.config.MQTT_BROKER_URL, {
     username: 'phasmida',

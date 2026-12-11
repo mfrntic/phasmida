@@ -214,6 +214,17 @@ function buildHardwareCapabilities (device, statusRow) {
   }
 }
 
+/** Last firmware the device reported in an online status (spec-ota §3). */
+function buildFirmwareInfo (statusRow) {
+  if (!statusRow?.fw_version && !statusRow?.fw_target) return null
+  return {
+    version: statusRow.fw_version ?? null,
+    target: statusRow.fw_target ?? null,
+    build: statusRow.fw_build ?? null,
+    reportedAt: statusRow.fw_reported_at ?? null
+  }
+}
+
 function toListDeviceResponse (device, apiKey = null, online = null, statusRow = null) {
   const lighting = normalizeLightingCapabilities(device?.capabilities?.lighting)
   const camera = normalizeCameraCapability(device)
@@ -231,6 +242,7 @@ function toListDeviceResponse (device, apiKey = null, online = null, statusRow =
     notes: device.notes,
     hide_inactive_units: device.hide_inactive_units ?? true,
     hardware_type: statusRow?.hardware_type ?? null,
+    firmware: buildFirmwareInfo(statusRow),
     capabilities: {
       ...(camera ? { camera } : {}),
       ...buildHardwareCapabilities(device, statusRow),
@@ -291,7 +303,7 @@ async function deviceRoutes (fastify) {
     if (!deviceIds || deviceIds.length === 0) return new Map()
     const rows = await fastify.mongo.db.collection('device_status').find(
       { device_id: { $in: deviceIds } },
-      { projection: { device_id: 1, online: 1, heater: 1, accessory_port: 1, hardware_type: 1 } }
+      { projection: { device_id: 1, online: 1, heater: 1, accessory_port: 1, hardware_type: 1, fw_version: 1, fw_target: 1, fw_build: 1, fw_reported_at: 1 } }
     ).toArray()
     return new Map(rows.map((row) => [String(row.device_id), row]))
   }

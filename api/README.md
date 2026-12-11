@@ -1042,6 +1042,27 @@ Lookup uređaja: po `mac_address` u `devices` kolekciji, prihvaća više normali
 
 > Detaljan ugovor između firmware-a i broker-a/backend-a je u [api/docs/MQTT-PROTOCOL-v1.md](api/docs/MQTT-PROTOCOL-v1.md). Setup brokera (Mosquitto + go-auth)
 
+### Remote firmware update (OTA)
+
+Ugovor: `docs/spec-ota-firmware-update.md` u firmware repou (§3 status, §4 komanda, §5 eventi, §9 backend).
+
+- `status: online` sprema `fw_version`, `fw_target`, `fw_build` u `device_status` (zadnja poznata vrijednost ostaje ako polje izostane). Uređaji se uvijek uparuju po `fw_target`, nikad po hardveru (`atoms3_lite` ≠ `atoms3_lite_portabc`).
+- `firmware_releases` — registar slika: `fw_target` + `version` (unique), `url`, `size`, `sha256`, `signature` (base64 DER iz `tools/ota_sign.py`), `channel` (`dev`/`beta`/`stable`), `notes`, `revoked`. Backend **nema privatni ključ**; s postavljenim `OTA_SIGNING_PUBKEY_PEM` provjerava potpis već pri registraciji. Opozvani release se ne šalje, a njegovi otvoreni rolloutovi se zaustavljaju.
+- `firmware_rollouts` + `firmware_rollout_devices` — rollout jednog releasea na odabir uređaja (`single`/`list`/`all` za target), u batchevima (opcionalno canary od 1 uređaja). Stanje po uređaju: `queued → sent → accepted → downloading → success | failed | rolled-back | timeout` (+ `cancelled`, `skipped`). Pokreću ga `cmd/ack`, `ota-progress`/`ota-result` i novi `fwVersion` u statusu (fallback). Najviše jedan aktivni update po uređaju (unique partial index).
+- Pravila: šalje se samo online uređajima s istim `fwTarget`; offline ostaju `queued` i dobiju novi `cmdId`/`issuedAt` kad se jave; `ttlMs` 300000; nepotvrđena komanda se nakon TTL + 30 s ponovno šalje (max 5 pokušaja); `timeout` 10 min nakon `accepted`; batch s više od `failureThresholdPct` % (default 20) `failed`/`rolled-back`/`timeout` **pauzira** rollout (`paused_reason: failure_threshold`), resume nastavlja sa sljedećim batchem.
+- Worker (`plugins/firmware-rollouts.js`) tickа svakih `OTA_ROLLOUT_TICK_MS` (default 15000, `0` = isključeno).
+- Rute: `/admin/firmware/{config,releases,fleet,rollouts}` (admin), `GET /devices/:id/firmware` (vlasnik/admin), `POST /devices/:id/firmware/update` i `/cancel` (admin).
+- Env: `OTA_SIGNING_PUBKEY_PEM`, `OTA_SIGNING_PUBKEY2_PEM` (rotacija), `OTA_ALLOW_HTTP_URLS` (samo lab, dev buildovi), `OTA_ROLLOUT_TICK_MS`.
+
+### Device enrollment (API ključ bez builda)
+
+Da jedan OTA image po targetu odgovara svim uređajima, firmware ne smije imati API ključ upečen u build. Umjesto toga:
+
+- Korisnik u Wi-Fi captive portalu uređaja upiše **pairing code**; uređaj nakon spajanja pozove `POST /devices/enroll` `{ mac, pairingCode, fwTarget?, fwVersion? }` preko HTTPS-a i dobije `{ deviceId, apiKey, mqttUsername, boundNow }`. Ključ sprema u NVS i koristi kao MQTT password (username = MAC slug).
+- Prvi enroll veže MAC (isto pravilo kao prvi MQTT connect). Nakon toga kod radi samo za isti MAC → ponovni enroll nakon factory reseta vraća isti ključ; drugi MAC dobije `409 MAC_MISMATCH`, MAC vezan uz drugi zapis `409 MAC_IN_USE`, opozvan uređaj `403`.
+- Bez logina, rate-limit po IP-u: `DEVICE_ENROLL_RATE_LIMIT_MAX` (default 10) u `DEVICE_ENROLL_RATE_LIMIT_WINDOW_MS` (default 600000). Svaki enroll se upisuje u `api_key_audit_log` (`action: 'enrolled'`) i `devices.last_enroll`.
+- Procurjeli pairing code poništava se s `PATCH /admin/devices/:id/pairing-code` (reissue).
+
 ---
 
 ## Mongo kolekcije i indeksi

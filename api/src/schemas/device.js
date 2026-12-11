@@ -81,6 +81,17 @@ const deviceFields = {
   notes: { type: 'string', nullable: true, description: 'Internal admin notes about the device.' },
   hide_inactive_units: { type: 'boolean', description: 'Whether inactive probe units should be hidden in UI.', default: true },
   hardware_type: { type: 'string', nullable: true, enum: ['atoms3_lite', 'core_s3', null], description: 'Hardware model reported by firmware in its status (`deviceType`). Null until reported.' },
+  firmware: {
+    type: 'object',
+    nullable: true,
+    description: 'Firmware the device last reported in an online status. `target` is the build target (PlatformIO env) that OTA releases are matched on; `atoms3_lite` and `atoms3_lite_portabc` share hardware but not images.',
+    properties: {
+      version: { type: 'string', nullable: true },
+      target: { type: 'string', nullable: true },
+      build: { type: 'string', nullable: true },
+      reportedAt: { type: 'string', format: 'date-time', nullable: true }
+    }
+  },
   capabilities: {
     type: 'object',
     nullable: true,
@@ -158,7 +169,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
 }
 
 /**
@@ -167,7 +178,7 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
   }
 }
 
