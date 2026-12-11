@@ -1204,6 +1204,11 @@ export default function PhysicalDeviceDetailPage() {
               onApplied={() => { if (!mockState) void loadData(); }}
               simulate={simulatePort}
               secondary={showHeaterPanel}
+              rgbStatus={rgbStatus}
+              onVerifyRgb={() => {
+                setShowRgbModal(true);
+                setRgbError('');
+              }}
             />
           ) : null}
         </section>

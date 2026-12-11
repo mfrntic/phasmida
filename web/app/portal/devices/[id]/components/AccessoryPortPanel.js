@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiAlertCircle, FiCheckCircle, FiRefreshCw, FiRotateCw, FiSlash, FiX } from 'react-icons/fi';
+import { FiAlertCircle, FiCheckCircle, FiRefreshCw, FiRotateCw, FiSlash, FiX, FiZap } from 'react-icons/fi';
 import { MdOutlineColorLens, MdOutlineLocalFireDepartment, MdOutlineSettingsInputComponent } from 'react-icons/md';
 import useDeviceCommand from './useDeviceCommand';
 import styles from '../../../portal.module.css';
@@ -9,7 +9,7 @@ import heaterStyles from './heater.module.css';
 
 const USE_OPTIONS = [
   { value: 'none', label: 'Nothing', Icon: FiSlash, hint: 'Port C is unused. Neither RGB nor the heater works.' },
-  { value: 'rgb', label: 'RGB strip', Icon: MdOutlineColorLens, hint: 'Drives an addressable RGB strip. Lighting controls and scenes are available.' },
+  { value: 'rgb', label: 'RGB strip', Icon: MdOutlineColorLens, hint: 'Drives an addressable RGB strip. Lighting controls and scenes are available once the strip is verified.' },
   { value: 'relay', label: 'Heater relay', Icon: MdOutlineLocalFireDepartment, hint: 'Switches a heater relay. Lighting controls and scenes are disabled.' },
 ];
 
@@ -18,7 +18,7 @@ const DEVICE_REJECT_TEXT = {
   not_applicable: 'This device has no shared accessory port.',
 };
 
-export default function AccessoryPortPanel({ deviceId, accessoryPort, online, authedFetch, coreApiBaseUrl, onApplied, simulate = null, secondary = false }) {
+export default function AccessoryPortPanel({ deviceId, accessoryPort, online, authedFetch, coreApiBaseUrl, onApplied, simulate = null, secondary = false, rgbStatus = 'unknown', onVerifyRgb = null }) {
   const currentUse = accessoryPort?.use || 'none';
   const [selected, setSelected] = useState(currentUse);
   const [error, setError] = useState('');
@@ -129,6 +129,24 @@ export default function AccessoryPortPanel({ deviceId, accessoryPort, online, au
     status = <span className={styles.deviceTimezoneStatusMuted}>Device is offline.</span>;
   }
 
+  // Port C on RGB only lets the firmware drive the strip; the portal still
+  // needs the soft-hotplug verification before it offers lighting and scenes.
+  const needsRgbVerification = currentUse === 'rgb' && selected === 'rgb' && rgbStatus !== 'enabled';
+  if (!status && needsRgbVerification) {
+    status = (
+      <span className={styles.deviceTimezoneStatusMuted}>
+        <FiAlertCircle size={12} aria-hidden="true" />
+        <span>
+          {rgbStatus === 'pending_verification'
+            ? 'RGB verification is running. Confirm on the device when the test pattern shows.'
+            : 'RGB strip not verified yet. Lighting controls and scenes unlock after verification.'}
+        </span>
+      </span>
+    );
+  }
+  const showVerifyButton = needsRgbVerification && !confirming && !pending && !isRestarting && !error
+    && typeof onVerifyRgb === 'function';
+
   return (
     <div className={`${heaterStyles.hwBlock} ${secondary ? heaterStyles.hwSecondary : ''}`}>
       <div className={heaterStyles.hwRow}>
@@ -157,6 +175,18 @@ export default function AccessoryPortPanel({ deviceId, accessoryPort, online, au
             {status || selectedOption.hint}
           </p>
         )}
+        {showVerifyButton ? (
+          <button
+            type="button"
+            className={heaterStyles.verifyRgbBtn}
+            onClick={onVerifyRgb}
+            disabled={!online}
+            title={online ? 'Run the RGB verification for this strip' : 'Device is offline'}
+          >
+            <FiZap size={13} aria-hidden="true" />
+            <span>{rgbStatus === 'pending_verification' ? 'Open verification' : 'Verify RGB'}</span>
+          </button>
+        ) : null}
         <div className={heaterStyles.hwControls}>
           <div className={`${styles.filterChips} ${heaterStyles.portChips}`} role="radiogroup" aria-label="Port C accessory">
             {USE_OPTIONS.map((option) => (
