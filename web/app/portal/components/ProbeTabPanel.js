@@ -7,14 +7,12 @@ import styles from '../portal.module.css';
 import MetricCard from './MetricCard';
 import Spinner from './Spinner';
 import { SingleMetricTelemetryChart } from './TelemetryChart';
-import { toMetricLabel } from '../utils/metrics';
+import { compareMetricKeys, toMetricLabel } from '../utils/metrics';
 
 const METRIC_ICONS = {
   temperature: FiThermometer,
   humidity: MdOutlineWaterDrop,
 };
-
-const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
 
 function getIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
@@ -23,17 +21,6 @@ function getIcon(metric) {
 function normalizeMetricKey(metric) {
   if (typeof metric !== 'string') return '';
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
-}
-
-function compareMetricKeys(a, b) {
-  const na = normalizeMetricKey(a);
-  const nb = normalizeMetricKey(b);
-  const ia = METRIC_PRIORITY.indexOf(na);
-  const ib = METRIC_PRIORITY.indexOf(nb);
-  const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
-  const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
-  if (ra !== rb) return ra - rb;
-  return na.localeCompare(nb);
 }
 
 function isHiddenSoilAuxMetric(metric) {

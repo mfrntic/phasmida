@@ -28,7 +28,7 @@ import AssignDeviceModal from './AssignDeviceModal';
 import PortalModalShell from '../../components/PortalModalShell';
 import SectionHeaderRow from '../../components/SectionHeaderRow';
 import DerivedBiosystemsList from '../DerivedBiosystemsList';
-import { toMetricLabel } from '../../utils/metrics';
+import { compareMetricKeys, toMetricLabel } from '../../utils/metrics';
 import { isRgbUsable } from '../../devices/capabilities';
 
 // The biosystem page is the hub for one habitat; each tab owns one job so the
@@ -58,8 +58,6 @@ const METRIC_ICONS = {
   humidity: MdOutlineWaterDrop,
 };
 
-const METRIC_PRIORITY = ['temperature', 'humidity', 'pressure', 'iaq', 'co2', 'tvoc', 'light', 'illuminance'];
-
 function getMetricIcon(metric) {
   return METRIC_ICONS[metric] ?? FiActivity;
 }
@@ -67,17 +65,6 @@ function getMetricIcon(metric) {
 function normalizeMetricKey(metric) {
   if (typeof metric !== 'string') return '';
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
-}
-
-function compareMetricKeys(a, b) {
-  const na = normalizeMetricKey(a);
-  const nb = normalizeMetricKey(b);
-  const ia = METRIC_PRIORITY.indexOf(na);
-  const ib = METRIC_PRIORITY.indexOf(nb);
-  const ra = ia === -1 ? Number.MAX_SAFE_INTEGER : ia;
-  const rb = ib === -1 ? Number.MAX_SAFE_INTEGER : ib;
-  if (ra !== rb) return ra - rb;
-  return na.localeCompare(nb);
 }
 
 function isHiddenSoilAuxMetric(metric) {

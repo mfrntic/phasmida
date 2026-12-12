@@ -3,6 +3,34 @@ export function normalizeMetricKey(metric) {
   return metric.replace(/[\s_.-]+/g, '').toLowerCase();
 }
 
+// Display order for metrics everywhere in the portal: the ENV III / ENV Pro
+// readings first (temperature, humidity, air pressure, gas resistance), then
+// the rest. Unknown metrics go last, alphabetically.
+export const METRIC_ORDER = [
+  'temperature',
+  'humidity',
+  'pressure',
+  'gasresistance',
+  'iaq',
+  'co2',
+  'co2eq',
+  'tvoc',
+  'voc',
+  'soilmoisture',
+  'illuminance',
+  'light',
+];
+
+export function metricRank(metric) {
+  const index = METRIC_ORDER.indexOf(normalizeMetricKey(metric));
+  return index === -1 ? METRIC_ORDER.length : index;
+}
+
+export function compareMetricKeys(a, b) {
+  return metricRank(a) - metricRank(b)
+    || normalizeMetricKey(a).localeCompare(normalizeMetricKey(b));
+}
+
 const METRIC_LABELS = {
   iaq: 'Indoor Air Quality',
   pressure: 'Air Pressure',

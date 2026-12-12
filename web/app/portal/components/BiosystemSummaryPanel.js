@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiInfo } from 'react-icons/fi';
-import { normalizeMetricKey, toMetricLabel } from '../utils/metrics';
+import { compareMetricKeys, normalizeMetricKey, toMetricLabel } from '../utils/metrics';
 import { relativeTime } from '../biosystems/utils';
 import styles from '../portal.module.css';
 
@@ -27,8 +27,6 @@ const FALLBACK_UNITS = {
   light: 'lx',
 };
 
-const METRIC_ORDER = ['temperature', 'humidity', 'soilmoisture', 'pressure', 'iaq', 'co2', 'co2eq', 'tvoc', 'gasresistance', 'illuminance', 'light'];
-
 function hasRange(target) {
   return Boolean(target)
     && typeof target.min === 'number'
@@ -46,11 +44,6 @@ function formatValue(value, target) {
 function unitFor(key, target) {
   const unit = target?.unit || FALLBACK_UNITS[key] || '';
   return unit ? ` ${unit}` : '';
-}
-
-function metricRank(key) {
-  const index = METRIC_ORDER.indexOf(key);
-  return index === -1 ? METRIC_ORDER.length : index;
 }
 
 function formatDuration(minutes) {
@@ -224,11 +217,7 @@ export default function BiosystemSummaryPanel({
           coveredMinutes: Math.round((buckets.size * bucketMs) / 60000),
         };
       })
-      .sort((a, b) => {
-        // Metrics with a target first, then the usual metric order.
-        if (a.ranged !== b.ranged) return a.ranged ? -1 : 1;
-        return metricRank(a.key) - metricRank(b.key) || a.metric.localeCompare(b.metric);
-      });
+      .sort((a, b) => compareMetricKeys(a.key, b.key));
   }, [summary, targetByKey]);
 
   const alertGroups = useMemo(() => {

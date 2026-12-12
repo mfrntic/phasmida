@@ -10,7 +10,7 @@ import styles from '../portal.module.css';
 import tileStyles from './BiosystemTile.module.css';
 import { BIOSYSTEM_TYPE_LABELS } from './constants';
 import { relativeTime } from './utils';
-import { toMetricLabel } from '../utils/metrics';
+import { compareMetricKeys, toMetricLabel } from '../utils/metrics';
 import DerivedBiosystemsList from './DerivedBiosystemsList';
 
 function numericOrNull(value) {
@@ -92,12 +92,13 @@ export default function BiosystemTile({ biosystem: bs, tileIndex = 0, gridDensit
     : [];
   const probes = Array.isArray(bs._probes) ? bs._probes : [];
   const live = bs._live && typeof bs._live === 'object' ? bs._live : {};
-  // Target metrics first (in their order), then other live metrics, at most four.
+  // Pick up to four metrics (targets first, then other live readings), then
+  // show them in the standard order: temperature, humidity, air pressure, ...
   const targetByMetric = new Map(targets.map((t) => [String(t.metric || '').toLowerCase(), t]));
   const readingMetrics = [
     ...[...targetByMetric.keys()].filter(Boolean),
     ...Object.keys(live).filter((m) => !targetByMetric.has(m) && !/raw|dry/.test(m)),
-  ].slice(0, 4).map((metric) => ({ metric, target: targetByMetric.get(metric) || null }));
+  ].slice(0, 4).sort(compareMetricKeys).map((metric) => ({ metric, target: targetByMetric.get(metric) || null }));
   const availableProbes = [...new Set(
     probes
       .map((p) => normalizeProbeName(p.probe))
