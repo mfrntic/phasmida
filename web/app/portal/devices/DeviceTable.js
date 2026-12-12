@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FiArrowRight } from 'react-icons/fi';
 import styles from '../portal.module.css';
-import { formatDeviceTypeLabel } from '../biosystems/utils';
+import { deviceModelLabel, firmwareLabel, isAwaitingPairing, isCamera, rgbLabel } from './deviceInfo';
 
 export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, relativeTime }) {
   return (
@@ -17,6 +17,7 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
               <th className={styles.th}>Model</th>
               <th className={styles.th}>MAC Address</th>
               <th className={styles.th}>Biosystem</th>
+              <th className={styles.th}>Firmware</th>
               <th className={styles.th}>RGB</th>
               <th className={styles.th}>Status</th>
               <th className={styles.th}>Last seen</th>
@@ -27,9 +28,9 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
             {devices.map((device) => {
               const online = isDeviceOnline(device);
               const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-              const displayName = formatDeviceTypeLabel(device.device_type);
+              const awaiting = isAwaitingPairing(device);
+              const displayName = deviceModelLabel(device);
               const badgeClass = styles.deviceTypeBadge;
-              const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
 
               return (
                 <tr key={device.id} className={styles.tr}>
@@ -38,9 +39,15 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
                     <span className={badgeClass}>{displayName}</span>
                   </td>
                   <td className={styles.td}>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>
-                      {device.mac_address || '—'}
-                    </span>
+                    {awaiting ? (
+                      <span style={{ color: 'var(--portal-text-dim)', fontSize: 12 }}>
+                        Pairing code <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>{device.pairing_code || '—'}</span>
+                      </span>
+                    ) : (
+                      <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>
+                        {device.mac_address || '—'}
+                      </span>
+                    )}
                   </td>
                   <td className={styles.td}>
                     {biosystem ? (
@@ -48,17 +55,22 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
                         {biosystem.label}
                       </Link>
                     ) : (
-                      <em style={{ color: 'var(--portal-text-dim)', fontSize: 13 }}>Unclaimed</em>
+                      <em style={{ color: 'var(--portal-text-dim)', fontSize: 13 }}>Not assigned</em>
                     )}
                   </td>
-                  <td className={styles.td}>{rgbStatus.replace(/_/g, ' ')}</td>
+                  <td className={styles.td}>{firmwareLabel(device)}</td>
+                  <td className={styles.td}>{isCamera(device) ? '—' : rgbLabel(device)}</td>
                   <td className={styles.td}>
-                    <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
-                      <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
-                      {online ? 'Online' : 'Offline'}
-                    </span>
+                    {awaiting ? (
+                      <span className={styles.badge}>Not paired</span>
+                    ) : (
+                      <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
+                        <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
+                        {online ? 'Online' : 'Offline'}
+                      </span>
+                    )}
                   </td>
-                  <td className={styles.td}>{relativeTime(device.last_seen_at)}</td>
+                  <td className={styles.td}>{awaiting ? '—' : relativeTime(device.last_seen_at)}</td>
                   <td className={styles.td}>
                     <Link href={`/portal/devices/${device.id}`} className={styles.linkChip}>
                       Open <FiArrowRight aria-hidden="true" />
@@ -76,8 +88,8 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
         {devices.map((device) => {
           const online = isDeviceOnline(device);
           const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
-          const displayName = formatDeviceTypeLabel(device.device_type);
-          const rgbStatus = device?.capabilities?.lighting?.rgbStatus || 'unknown';
+          const awaiting = isAwaitingPairing(device);
+          const displayName = deviceModelLabel(device);
 
           return (
             <li key={device.id} className={styles.mobileCard}>
@@ -92,7 +104,7 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
               </div>
               <div className={styles.mobileCardRow}>
                 <span className={styles.deviceTypeBadge}>{displayName}</span>
-                <span className={styles.mobileCardMono}>{device.mac_address || '—'}</span>
+                <span className={styles.mobileCardMono}>{awaiting ? `Code ${device.pairing_code || '—'}` : (device.mac_address || '—')}</span>
               </div>
               <div className={styles.mobileCardRow}>
                 <span className={styles.mobileCardLabel}>Biosystem</span>
@@ -101,15 +113,20 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
                     {biosystem.label}
                   </Link>
                 ) : (
-                  <em className={styles.mobileCardDim}>Unclaimed</em>
+                  <em className={styles.mobileCardDim}>Not assigned</em>
                 )}
               </div>
               <div className={styles.mobileCardFooter}>
-                <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
-                  <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
-                  {online ? 'Online' : 'Offline'}
-                </span>
-                <span className={styles.mobileCardDim}>RGB: {rgbStatus.replace(/_/g, ' ')}</span>
+                {awaiting ? (
+                  <span className={styles.badge}>Not paired</span>
+                ) : (
+                  <span className={`${styles.badge} ${online ? styles.online : styles.offline}`}>
+                    <span className={`${styles.statusDot} ${online ? styles.statusOnline : styles.statusOffline}`} />
+                    {online ? 'Online' : 'Offline'}
+                  </span>
+                )}
+                <span className={styles.mobileCardDim}>{firmwareLabel(device)}</span>
+                {isCamera(device) ? null : <span className={styles.mobileCardDim}>RGB: {rgbLabel(device)}</span>}
                 <span className={styles.mobileCardDim}>{relativeTime(device.last_seen_at)}</span>
               </div>
             </li>

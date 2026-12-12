@@ -158,3 +158,14 @@
   font-size: 12px;
   color: var(--portal-text-dim);
 }
+
+.pillWaiting {
+  border: 1px dashed var(--portal-border-strong);
+  color: var(--portal-text-dim);
+  background: transparent;
+}
+
+.pairingHint {
+  font-size: 12px;
+  color: var(--portal-text-dim);
+}

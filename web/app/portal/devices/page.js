@@ -16,6 +16,7 @@ import DeviceTable from './DeviceTable';
 import ClaimDeviceModal from '../components/ClaimDeviceModal';
 import { usePortalPolling } from '@/lib/use-portal-polling';
 import { isRgbUsable } from './capabilities';
+import { deviceModelLabel } from './deviceInfo';
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -166,7 +167,7 @@ export default function PortalDevicesPage() {
       if (query) {
         const q = query.toLowerCase();
         const label = (d.label || '').toLowerCase();
-        const dt = (d.device_type || '').toLowerCase();
+        const dt = `${d.device_type || ''} ${deviceModelLabel(d)} ${d.firmware?.target || ''}`.toLowerCase();
         const mac = (d.mac_address || '').toLowerCase();
         if (!label.includes(q) && !dt.includes(q) && !mac.includes(q)) return false;
       }
