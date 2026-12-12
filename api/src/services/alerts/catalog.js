@@ -361,14 +361,27 @@ const TYPES = [
   }
 ]
 
+// Not shown in the rules screen: a probe the user sends to see where alerts land.
+TYPES.push({
+  key: 'test',
+  category: 'device',
+  kind: 'incident',
+  internal: true,
+  label: 'Test alert',
+  description: 'A test alert you sent yourself.',
+  defaultEnabled: true,
+  defaultSeverity: 'info',
+  render: () => ({ title: 'Test alert', message: 'If you can read this, alerts reach you here.' })
+})
+
 const TYPE_MAP = new Map(TYPES.map((type) => [type.key, Object.freeze(type)]))
 
 function getType (key) {
   return TYPE_MAP.get(key) || null
 }
 
-function listTypes () {
-  return [...TYPE_MAP.values()]
+function listTypes ({ includeInternal = false } = {}) {
+  return [...TYPE_MAP.values()].filter((type) => includeInternal || !type.internal)
 }
 
 function defaultParams (type) {

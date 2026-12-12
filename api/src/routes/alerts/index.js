@@ -2,33 +2,23 @@
 
 const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
-const { normalizeMetric } = require('../../services/alert-service')
 const portalUpdates = require('../../services/portal-updates')
+const { CATEGORIES, SEVERITIES, listTypes } = require('../../services/alerts/catalog')
+const { QueryError, buildAlertQuery, groupAlerts, enrich } = require('./query')
+const alertRuleRoutes = require('./rules')
 
 const MAX_SNOOZE_MS = 72 * 60 * 60 * 1000 // 72h
 const DEFAULT_LIMIT = 50
 const MAX_LIMIT = 200
+const MAX_BULK = 1000
+const BULK_ACTIONS = ['acknowledge', 'resolve', 'delete', 'snooze']
 const ONLINE_STALE_WINDOW_MS = 5 * 60 * 1000
 
-const VALID_CONDITIONS = ['above', 'below', 'outside_range']
-const VALID_SEVERITIES = ['warning', 'critical']
-
 async function alertRoutes (fastify) {
-  const rulesCol = () => fastify.mongo.db.collection('alert_rules')
   const alertsCol = () => fastify.mongo.db.collection('alerts')
+  const biosystemsCol = () => fastify.mongo.db.collection('bioactive_systems')
   const devicesCol = () => fastify.mongo.db.collection('devices')
   const deviceStatusCol = () => fastify.mongo.db.collection('device_status')
-
-  // ── Ownership helper ────────────────────────────────────────────────────────
-
-  async function ownedDeviceIds (userId, isAdmin) {
-    if (isAdmin) return null // null = no filter
-    const devices = await fastify.mongo.db
-      .collection('devices')
-      .find({ owner_id: userId }, { projection: { _id: 1 } })
-      .toArray()
-    return devices.map(d => d._id)
-  }
 
   function isAdmin (request) {
     return request.authUser.role === 'admin'
@@ -39,13 +29,6 @@ async function alertRoutes (fastify) {
     const query = { _id: new ObjectId(alertId) }
     if (!isAdmin(request)) query.userId = request.authUser._id
     return alertsCol().findOne(query)
-  }
-
-  async function resolveRuleOwnership (ruleId, request) {
-    if (!ObjectId.isValid(ruleId)) return null
-    const query = { _id: new ObjectId(ruleId) }
-    if (!isAdmin(request)) query.userId = request.authUser._id
-    return rulesCol().findOne(query)
   }
 
   function isLikelyOnline ({ device, status, nowMs }) {
@@ -130,183 +113,25 @@ async function alertRoutes (fastify) {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // ALERT RULES
+  // ALERT RULES (rules.js)
   // ═══════════════════════════════════════════════════════════════════════════
 
-  // GET /api/alerts/rules
-  fastify.get('/rules', {
-    preHandler: fastify.verifyUserJwt,
-    schema: {
-      tags: ['Alerts'],
-      summary: 'List alert rules'
-    }
-  }, async (request, reply) => {
-    const admin = isAdmin(request)
-    const query = admin ? {} : { userId: request.authUser._id }
-
-    if (request.query.deviceId) {
-      if (!ObjectId.isValid(request.query.deviceId)) {
-        return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid deviceId')
-      }
-      query.deviceId = new ObjectId(request.query.deviceId)
-    }
-
-    const rules = await rulesCol().find(query).toArray()
-    return rules
-  })
-
-  // POST /api/alerts/rules
-  fastify.post('/rules', {
-    preHandler: fastify.verifyUserJwt,
-    schema: {
-      tags: ['Alerts'],
-      summary: 'Create alert rule'
-    }
-  }, async (request, reply) => {
-    const { deviceId, metric, condition, threshold, severity, cooldownMs, notifyEmail, enabled } = request.body || {}
-    const normalizedMetric = normalizeMetric(metric)
-
-    if (!deviceId || !ObjectId.isValid(deviceId)) {
-      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'deviceId is required and must be valid')
-    }
-    if (!normalizedMetric) {
-      return sendError(reply, 400, 'INVALID_METRIC', 'metric is required')
-    }
-    if (!VALID_CONDITIONS.includes(condition)) {
-      return sendError(reply, 400, 'INVALID_CONDITION', `condition must be one of: ${VALID_CONDITIONS.join(', ')}`)
-    }
-    if (!VALID_SEVERITIES.includes(severity)) {
-      return sendError(reply, 400, 'INVALID_SEVERITY', `severity must be one of: ${VALID_SEVERITIES.join(', ')}`)
-    }
-
-    // Threshold validation
-    if (condition === 'outside_range') {
-      if (typeof threshold !== 'object' || threshold === null ||
-          typeof threshold.min !== 'number' || typeof threshold.max !== 'number') {
-        return sendError(reply, 400, 'INVALID_THRESHOLD', 'outside_range condition requires threshold: { min, max }')
-      }
-    } else {
-      if (typeof threshold !== 'number') {
-        return sendError(reply, 400, 'INVALID_THRESHOLD', 'threshold must be a number for above/below conditions')
-      }
-    }
-
-    // Verify device ownership (non-admin)
-    if (!isAdmin(request)) {
-      const device = await fastify.mongo.db.collection('devices').findOne({
-        _id: new ObjectId(deviceId),
-        owner_id: request.authUser._id
-      })
-      if (!device) {
-        return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
-      }
-    }
-
-    const now = new Date()
-    const rule = {
-      userId: request.authUser._id,
-      deviceId: new ObjectId(deviceId),
-      metric: normalizedMetric,
-      condition,
-      threshold,
-      severity,
-      cooldownMs: typeof cooldownMs === 'number' ? cooldownMs : 900000,
-      notifyEmail: Boolean(notifyEmail),
-      enabled: enabled !== false,
-      systemManaged: false,
-      type: 'sensor-threshold',
-      origin: 'user',
-      scope: { kind: 'device', id: new ObjectId(deviceId) },
-      params: { metric: normalizedMetric, condition, threshold, precision: null },
-      channels: { bell: true, email: Boolean(notifyEmail) },
-      createdAt: now,
-      updatedAt: now
-    }
-
-    const result = await rulesCol().insertOne(rule)
-    reply.code(201)
-    return { ...rule, _id: result.insertedId }
-  })
-
-  // PATCH /api/alerts/rules/:id
-  fastify.patch('/rules/:id', {
-    preHandler: fastify.verifyUserJwt,
-    schema: {
-      tags: ['Alerts'],
-      summary: 'Update alert rule'
-    }
-  }, async (request, reply) => {
-    const rule = await resolveRuleOwnership(request.params.id, request)
-    if (!rule) return sendError(reply, 404, 'RULE_NOT_FOUND', 'Alert rule not found')
-
-    const { metric, condition, threshold, severity, cooldownMs, notifyEmail, enabled } = request.body || {}
-    const $set = { updatedAt: new Date() }
-
-    if (metric !== undefined) {
-      const normalizedMetric = normalizeMetric(metric)
-      if (!normalizedMetric) {
-        return sendError(reply, 400, 'INVALID_METRIC', 'metric is required')
-      }
-      $set.metric = normalizedMetric
-    }
-    if (condition !== undefined) {
-      if (!VALID_CONDITIONS.includes(condition)) {
-        return sendError(reply, 400, 'INVALID_CONDITION', `condition must be one of: ${VALID_CONDITIONS.join(', ')}`)
-      }
-      $set.condition = condition
-    }
-    if (threshold !== undefined) $set.threshold = threshold
-    if (severity !== undefined) {
-      if (!VALID_SEVERITIES.includes(severity)) {
-        return sendError(reply, 400, 'INVALID_SEVERITY', `severity must be one of: ${VALID_SEVERITIES.join(', ')}`)
-      }
-      $set.severity = severity
-    }
-    if (typeof cooldownMs === 'number') $set.cooldownMs = cooldownMs
-    if (notifyEmail !== undefined) $set.notifyEmail = Boolean(notifyEmail)
-    if (enabled !== undefined) $set.enabled = Boolean(enabled)
-
-    // Validate threshold/condition combination if both provided
-    const effectiveCondition = $set.condition || rule.condition
-    const effectiveThreshold = $set.threshold !== undefined ? $set.threshold : rule.threshold
-    if (effectiveCondition === 'outside_range') {
-      if (typeof effectiveThreshold !== 'object' || effectiveThreshold === null ||
-          typeof effectiveThreshold.min !== 'number' || typeof effectiveThreshold.max !== 'number') {
-        return sendError(reply, 400, 'INVALID_THRESHOLD', 'outside_range condition requires threshold: { min, max }')
-      }
-    }
-
-    // Keep the typed view of a threshold rule in step with the legacy fields.
-    if ($set.metric !== undefined) $set['params.metric'] = $set.metric
-    if ($set.condition !== undefined) $set['params.condition'] = $set.condition
-    if ($set.threshold !== undefined) $set['params.threshold'] = $set.threshold
-    if ($set.notifyEmail !== undefined) $set['channels.email'] = $set.notifyEmail
-
-    await rulesCol().updateOne({ _id: rule._id }, { $set })
-    const updated = await rulesCol().findOne({ _id: rule._id })
-    return updated || { ...rule, ...$set }
-  })
-
-  // DELETE /api/alerts/rules/:id
-  fastify.delete('/rules/:id', {
-    preHandler: fastify.verifyUserJwt,
-    schema: {
-      tags: ['Alerts'],
-      summary: 'Delete alert rule'
-    }
-  }, async (request, reply) => {
-    const rule = await resolveRuleOwnership(request.params.id, request)
-    if (!rule) return sendError(reply, 404, 'RULE_NOT_FOUND', 'Alert rule not found')
-
-    await rulesCol().deleteOne({ _id: rule._id })
-    reply.code(204).send()
-  })
+  await fastify.register(alertRuleRoutes)
 
   // ═══════════════════════════════════════════════════════════════════════════
   // ALERTS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  // GET /api/alerts
+  function scopeUserId (request) {
+    return isAdmin(request) ? null : request.authUser._id
+  }
+
+  // GET /alerts
+  //   state=open|acknowledged|resolved|all (or legacy resolved=true|false),
+  //   severity, category, type, kind (comma lists), deviceId, biosystemId, q,
+  //   from, to, limit, before (cursor) — or group=true with offset/limit:
+  //   one row per recurring problem (dedupeKey) with counts.
+  //   Every alert / group carries { device, biosystem } for links.
   fastify.get('/', {
     preHandler: fastify.verifyUserJwt,
     schema: {
@@ -314,86 +139,37 @@ async function alertRoutes (fastify) {
       summary: 'List alerts'
     }
   }, async (request, reply) => {
-    const admin = isAdmin(request)
-    const { deviceId, biosystemId, severity, resolved, from, to, before } = request.query
     let limit = parseInt(request.query.limit, 10) || DEFAULT_LIMIT
     if (limit > MAX_LIMIT) limit = MAX_LIMIT
     if (limit < 1) limit = 1
 
-    const query = {}
-
-    if (!admin) {
-      query.userId = request.authUser._id
+    let built
+    try {
+      built = await buildAlertQuery(request.query, { scopeUserId: scopeUserId(request), devicesCol: devicesCol() })
+    } catch (err) {
+      if (err instanceof QueryError) return sendError(reply, 400, err.code, err.message)
+      throw err
     }
 
-    const parsedDeviceId = deviceId
-      ? (ObjectId.isValid(deviceId) ? new ObjectId(deviceId) : null)
-      : null
+    const grouped = request.query.group === 'true' || request.query.group === true
+    if (built.empty) return grouped ? { groups: [], total: 0, nextOffset: null } : { alerts: [], nextCursor: null }
+    const openOnly = built.query.resolvedAt === null
 
-    if (deviceId && !parsedDeviceId) {
-      return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid deviceId')
-    }
-
-    if (biosystemId) {
-      if (!ObjectId.isValid(biosystemId)) {
-        return sendError(reply, 400, 'INVALID_BIOSYSTEM_ID', 'Invalid biosystemId')
-      }
-
-      const biosystemObjectId = new ObjectId(biosystemId)
-      const deviceOwnershipQuery = admin
-        ? { biosystem_id: biosystemObjectId }
-        : { owner_id: request.authUser._id, biosystem_id: biosystemObjectId }
-
-      const biosystemDevices = await devicesCol()
-        .find(deviceOwnershipQuery, { projection: { _id: 1 } })
-        .toArray()
-
-      const biosystemDeviceIds = biosystemDevices.map((device) => device._id)
-      if (biosystemDeviceIds.length === 0) {
-        return { alerts: [], nextCursor: null }
-      }
-
-      if (parsedDeviceId) {
-        const containsSelectedDevice = biosystemDeviceIds.some((id) => id.equals(parsedDeviceId))
-        if (!containsSelectedDevice) {
-          return { alerts: [], nextCursor: null }
-        }
-        query.deviceId = parsedDeviceId
-      } else {
-        query.deviceId = { $in: biosystemDeviceIds }
-      }
-    } else if (parsedDeviceId) {
-      query.deviceId = parsedDeviceId
-    }
-
-    if (severity) query.severity = severity
-
-    if (resolved === 'false' || resolved === false) {
-      query.resolvedAt = null
-    } else if (resolved === 'true' || resolved === true) {
-      query.resolvedAt = { $ne: null }
-    }
-
-    if (from || to) {
-      query.at = {}
-      if (from) query.at.$gte = new Date(from)
-      if (to) query.at.$lte = new Date(to)
-    }
-
-    if (before) {
-      if (!ObjectId.isValid(before)) {
-        return sendError(reply, 400, 'INVALID_CURSOR', 'Invalid before cursor')
-      }
-      query._id = { $lt: new ObjectId(before) }
+    if (grouped) {
+      const offset = Math.max(0, parseInt(request.query.offset, 10) || 0)
+      if (openOnly) await autoResolveStaleOfflineAlerts(await alertsCol().find({ ...built.query, type: 'device-offline' }).limit(MAX_LIMIT).toArray())
+      const result = await groupAlerts(alertsCol(), built.query, { offset, limit })
+      const groups = await enrich(result.groups, { devicesCol: devicesCol(), biosystemsCol: biosystemsCol(), pick: (g) => g.latest })
+      return { groups, total: result.total, nextOffset: result.nextOffset }
     }
 
     let alerts = await alertsCol()
-      .find(query)
+      .find(built.query)
       .sort({ at: -1, _id: -1 })
       .limit(limit + 1)
       .toArray()
 
-    if (resolved === 'false' || resolved === false) {
+    if (openOnly) {
       alerts = await autoResolveStaleOfflineAlerts(alerts)
     }
 
@@ -403,7 +179,158 @@ async function alertRoutes (fastify) {
       nextCursor = alerts[alerts.length - 1]._id.toString()
     }
 
+    alerts = await enrich(alerts, { devicesCol: devicesCol(), biosystemsCol: biosystemsCol() })
     return { alerts, nextCursor }
+  })
+
+  // GET /alerts/summary — open counts for the bell and the page header.
+  fastify.get('/summary', {
+    preHandler: fastify.verifyUserJwt,
+    schema: { tags: ['Alerts'], summary: 'Open alert counts by severity and category' }
+  }, async (request) => {
+    const match = { resolvedAt: null }
+    const userId = scopeUserId(request)
+    if (userId) match.userId = userId
+    const now = new Date()
+    const rows = await alertsCol().aggregate([
+      { $match: match },
+      {
+        $group: {
+          _id: { severity: '$severity', category: { $ifNull: ['$category', 'device'] } },
+          n: { $sum: 1 },
+          snoozed: { $sum: { $cond: [{ $gt: ['$snoozedUntil', now] }, 1, 0] } },
+          acknowledged: { $sum: { $cond: [{ $ne: [{ $ifNull: ['$acknowledgedAt', null] }, null] }, 1, 0] } },
+          latestAt: { $max: { $ifNull: ['$lastAt', '$at'] } }
+        }
+      }
+    ]).toArray()
+
+    const bySeverity = { critical: 0, warning: 0, info: 0 }
+    const byCategory = Object.fromEntries(CATEGORIES.map((c) => [c, 0]))
+    let total = 0
+    let snoozed = 0
+    let acknowledged = 0
+    let latestAt = null
+    for (const row of rows) {
+      total += row.n
+      snoozed += row.snoozed
+      acknowledged += row.acknowledged
+      if (row._id.severity in bySeverity) bySeverity[row._id.severity] += row.n
+      if (row._id.category in byCategory) byCategory[row._id.category] += row.n
+      if (row.latestAt && (!latestAt || row.latestAt > latestAt)) latestAt = row.latestAt
+    }
+    return { open: { total, ...bySeverity }, byCategory, snoozed, acknowledged, latestAt }
+  })
+
+  // GET /alerts/catalog — alert types with their effective defaults, for the rules screen.
+  fastify.get('/catalog', {
+    preHandler: fastify.verifyUserJwt,
+    schema: { tags: ['Alerts'], summary: 'Alert types and their defaults' }
+  }, async () => {
+    const resolver = fastify.alertService?.rules
+    const global = resolver ? await resolver.globalSettings() : { emailEnabled: false }
+    const types = []
+    for (const type of listTypes()) {
+      const defaults = resolver ? await resolver.typeDefaults(type.key) : null
+      types.push({
+        key: type.key,
+        category: type.category,
+        kind: type.kind,
+        label: type.label,
+        description: type.description,
+        params: type.params || {},
+        defaults: defaults
+          ? { enabled: defaults.enabled, severity: defaults.severity, channels: defaults.channels, params: defaults.params }
+          : null,
+        adminEnabled: defaults ? defaults.adminEnabled : true,
+        userOverridable: defaults ? defaults.userOverridable : true
+      })
+    }
+    return { categories: CATEGORIES, severities: SEVERITIES, emailAvailable: Boolean(global.emailEnabled), types }
+  })
+
+  // POST /alerts/bulk — { action, ids? | filter?, durationMs? }
+  //   action: acknowledge | resolve | delete | snooze. With `filter` (same
+  //   params as GET /alerts) every matching alert is changed (max 1000).
+  fastify.post('/bulk', {
+    preHandler: fastify.verifyUserJwt,
+    schema: { tags: ['Alerts'], summary: 'Acknowledge, resolve, snooze or delete many alerts' }
+  }, async (request, reply) => {
+    const { action, ids, filter, durationMs } = request.body || {}
+    if (!BULK_ACTIONS.includes(action)) {
+      return sendError(reply, 400, 'INVALID_ACTION', `action must be one of: ${BULK_ACTIONS.join(', ')}`)
+    }
+    if (action === 'snooze' && (typeof durationMs !== 'number' || durationMs <= 0 || durationMs > MAX_SNOOZE_MS)) {
+      return sendError(reply, 400, 'INVALID_DURATION', `durationMs must be a positive number up to ${MAX_SNOOZE_MS}`)
+    }
+
+    let query
+    if (Array.isArray(ids)) {
+      if (ids.length === 0) return { matched: 0, modified: 0 }
+      if (ids.length > MAX_BULK || ids.some((id) => !ObjectId.isValid(id))) {
+        return sendError(reply, 400, 'INVALID_IDS', `ids must be up to ${MAX_BULK} valid ids`)
+      }
+      query = { _id: { $in: ids.map((id) => new ObjectId(id)) } }
+      const userId = scopeUserId(request)
+      if (userId) query.userId = userId
+    } else if (filter && typeof filter === 'object') {
+      try {
+        const built = await buildAlertQuery(filter, { scopeUserId: scopeUserId(request), devicesCol: devicesCol() })
+        if (built.empty) return { matched: 0, modified: 0 }
+        query = built.query
+      } catch (err) {
+        if (err instanceof QueryError) return sendError(reply, 400, err.code, err.message)
+        throw err
+      }
+    } else {
+      return sendError(reply, 400, 'INVALID_SELECTION', 'Give ids or filter')
+    }
+
+    const targets = await alertsCol().find(query, { projection: { _id: 1, userId: 1, type: 1, deviceId: 1, detail: 1 } }).limit(MAX_BULK).toArray()
+    if (targets.length === 0) return { matched: 0, modified: 0 }
+    const targetIds = targets.map((a) => a._id)
+    const now = new Date()
+
+    let modified = 0
+    if (action === 'delete') {
+      const res = await alertsCol().deleteMany({ _id: { $in: targetIds } })
+      modified = res.deletedCount || 0
+      for (const alert of targets) {
+        if (alert.type === 'probe-disconnected' && fastify.alertService) await fastify.alertService.muteProbeAlerts(alert)
+        if (alert.userId) portalUpdates.notifyAlertDismissed(String(alert.userId), String(alert._id))
+      }
+    } else {
+      const $set = action === 'acknowledge'
+        ? { acknowledgedAt: now }
+        : action === 'resolve'
+          ? { resolvedAt: now }
+          : { snoozedUntil: new Date(now.getTime() + durationMs) }
+      const filterOpen = action === 'acknowledge' ? { acknowledgedAt: null } : action === 'resolve' ? { resolvedAt: null } : {}
+      const res = await alertsCol().updateMany({ _id: { $in: targetIds }, ...filterOpen }, { $set })
+      modified = res.modifiedCount || 0
+      if (action === 'resolve') {
+        for (const alert of targets) {
+          if (alert.userId) portalUpdates.notifyAlertResolved(String(alert.userId), { alertId: String(alert._id) })
+        }
+      }
+    }
+    return { matched: targets.length, modified }
+  })
+
+  // POST /alerts/test — send yourself a test alert (stored + live update only).
+  fastify.post('/test', {
+    preHandler: fastify.verifyUserJwt,
+    schema: { tags: ['Alerts'], summary: 'Send yourself a test alert' }
+  }, async (request, reply) => {
+    if (!fastify.alertService) return sendError(reply, 503, 'ALERTS_UNAVAILABLE', 'Alert service is not available')
+    const result = await fastify.alertService.raise('test', {
+      userId: request.authUser._id,
+      deviceId: null,
+      biosystemId: null,
+      config: { enabled: true, severity: 'info', channels: { bell: true, email: false }, ruleId: null }
+    })
+    reply.code(201)
+    return result.alert
   })
 
   // PATCH /api/alerts/:id/acknowledge
