@@ -35,7 +35,7 @@ The portal dashboard at `/portal` is the **heart of Phasmida Smart Cloud**. It i
 
 The sidebar groups navigation in two sections:
 - **My Space** — Overview, My Devices
-- **Administration** — All Users, All Devices (rendered only when `auth.user.role === 'admin'`)
+- **Administration** — Accounts (Users, API Keys), Hardware (Devices, Firmware, RGB Scenes), Content (Blog) (rendered only when `auth.user.role === 'admin'`)
 
 The topbar is intentionally light: workspace context (email + role), `ThemeToggleIcon`, and `PortalUserMenu` (mirrors public header).
 

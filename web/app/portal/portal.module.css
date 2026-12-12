@@ -112,6 +112,22 @@
   color: var(--portal-text-dim);
 }
 
+.navGroup {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.navSubsection {
+  margin-top: 6px;
+  margin-bottom: 2px;
+  padding-left: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--portal-text-dim);
+  opacity: 0.8;
+}
+
 .navItem {
   display: inline-flex;
   align-items: center;

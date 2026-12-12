@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { FiBell, FiCpu, FiFeather, FiFileText, FiGlobe, FiKey, FiMonitor, FiPackage, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
+import { FiBell, FiCpu, FiFeather, FiFileText, FiGlobe, FiKey, FiMonitor, FiServer, FiTool, FiUser, FiUsers } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function navClass(pathname, href, alsoActiveFor = []) {
@@ -29,14 +29,29 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
     { href: '/portal/profile', label: 'Account', icon: FiUser, alsoActiveFor: ['/portal/api-keys'] },
   ];
 
-  const adminItems = [
-    { href: '/portal/admin/users', label: 'All Users', icon: FiUsers },
-    { href: '/portal/admin/api-keys', label: 'All API Keys', icon: FiKey },
-    { href: '/portal/admin/devices', label: 'All Devices', icon: FiServer },
-    { href: '/portal/admin/firmware', label: 'Firmware', icon: FiCpu },
-    { href: '/portal/admin/scenes', label: 'RGB Scene Builder', icon: FiTool },
-    { href: '/portal/admin/blog', label: 'Blog CMS', icon: FiFileText },
-    { href: '/portal/admin/products', label: 'Products CMS', icon: FiPackage },
+  // Administration, split into sub-groups so the list stays scannable.
+  const adminGroups = [
+    {
+      label: 'Accounts',
+      items: [
+        { href: '/portal/admin/users', label: 'Users', icon: FiUsers },
+        { href: '/portal/admin/api-keys', label: 'API Keys', icon: FiKey },
+      ],
+    },
+    {
+      label: 'Hardware',
+      items: [
+        { href: '/portal/admin/devices', label: 'Devices', icon: FiServer },
+        { href: '/portal/admin/firmware', label: 'Firmware', icon: FiCpu },
+        { href: '/portal/admin/scenes', label: 'RGB Scenes', icon: FiTool },
+      ],
+    },
+    {
+      label: 'Content',
+      items: [
+        { href: '/portal/admin/blog', label: 'Blog', icon: FiFileText },
+      ],
+    },
   ];
 
   return (
@@ -68,13 +83,22 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
           </Link>
         ))}
 
-        {isAdmin ? <p className={styles.navSection}>Administration</p> : null}
-        {isAdmin ? adminItems.map(({ href, label, icon: Icon }) => (
-          <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={handleNavClick}>
-            <Icon aria-hidden="true" className={styles.navIcon} />
-            <span className={styles.navText}>{label}</span>
-          </Link>
-        )) : null}
+        {isAdmin ? (
+          <>
+            <p className={styles.navSection}>Administration</p>
+            {adminGroups.map((group) => (
+              <div key={group.label} className={styles.navGroup}>
+                <p className={styles.navSubsection}>{group.label}</p>
+                {group.items.map(({ href, label, icon: Icon }) => (
+                  <Link key={href} href={href} className={navClass(pathname, href)} aria-label={label} title={label} onClick={handleNavClick}>
+                    <Icon aria-hidden="true" className={styles.navIcon} />
+                    <span className={styles.navText}>{label}</span>
+                  </Link>
+                ))}
+              </div>
+            ))}
+          </>
+        ) : null}
 
         <p className={styles.navSection}>Phasmida</p>
         <Link href="/" className={styles.navItem} aria-label="Public site" title="Public site" onClick={handleNavClick}>
