@@ -148,7 +148,7 @@ export default function NewRolloutModal({ isOpen, onClose, releases, devices, co
             onClick={() => { void submit(); }}
             disabled={isSubmitting || Boolean(missing)}
           >
-            {isSubmitting ? 'Starting…' : (force ? 'Force rollout' : 'Start rollout')}
+            {isSubmitting ? 'Starting…' : <><FiSend aria-hidden="true" /> {force ? 'Force rollout' : 'Start rollout'}</>}
           </button>
         </>
       )}

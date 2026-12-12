@@ -83,6 +83,32 @@
 .busy { color: #66a6ff; }
 .muted { color: var(--portal-text-dim); }
 
+.caret {
+  display: inline-block;
+  width: 14px;
+  color: var(--portal-text-dim);
+  font-size: 11px;
+}
+
+.pageAlert {
+  align-items: center;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+
+.grow { flex: 1; }
+
+.dismiss {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+  display: inline-flex;
+}
+
 
 .field {
   display: flex;

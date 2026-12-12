@@ -234,7 +234,7 @@ export default function RegisterReleaseModal({ isOpen, onClose, config, releases
           <span className={a.footerHint} aria-live="polite">{isSubmitting ? '' : missing}</span>
           <button type="button" className={styles.ghostButton} onClick={onClose} disabled={isSubmitting}>Cancel</button>
           <button type="button" className={styles.primaryButton} onClick={() => { void submit(); }} disabled={isSubmitting || !complete}>
-            {isSubmitting ? busyLabel : (uploadMode ? 'Upload release' : 'Register release')}
+            {isSubmitting ? busyLabel : <>{uploadMode ? <FiUploadCloud aria-hidden="true" /> : <FiCheckCircle aria-hidden="true" />} {uploadMode ? 'Upload release' : 'Register release'}</>}
           </button>
         </>
       )}

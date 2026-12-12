@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { FiArrowUpCircle, FiPause, FiPlay, FiPlus, FiSend, FiSlash, FiSquare, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
@@ -17,9 +18,38 @@ const ACTIVE_POLL_MS = 5000;
 const IDLE_POLL_MS = 30000;
 
 const ROLLOUT_STATE_LABELS = { running: 'Running', paused: 'Paused', stopped: 'Stopped', completed: 'Completed' };
+const NOTICE_MS = 4000;
+// Devices on firmware older than OTA do not report a target.
+const UNREPORTED_TARGET = 'unknown';
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleString('hr-HR') : '—';
+  return value ? new Date(value).toLocaleString('hr-HR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+}
+
+function rolloutStateClass(rollout) {
+  if (rollout.state === 'running') return a.busy;
+  if (rollout.state === 'completed') return a.ok;
+  if (rollout.state === 'paused' && rollout.pausedReason === 'failure_threshold') return a.error;
+  return a.muted;
+}
+
+/** Devices of a target not yet on its latest release (0 without a release). */
+function behindLatest(target) {
+  const latest = target.latestRelease?.version;
+  if (!latest) return 0;
+  const onLatest = target.versions.find((v) => v.version === latest)?.count || 0;
+  return Math.max(0, target.total - onLatest);
+}
+
+/** "all devices on it" / "2 of 5 on it" for the latest release of a target. */
+function latestCoverage(target) {
+  if (!target.latestRelease || !target.total) return '';
+  const behind = behindLatest(target);
+  return behind === 0 ? 'all devices on it' : `${target.total - behind} of ${target.total} on it`;
+}
+
+function imageName(url) {
+  return url.split('/').pop() || url;
 }
 
 function RolloutBar({ counts, total }) {
@@ -72,6 +102,12 @@ export default function PortalAdminFirmwarePage() {
   const [showRegister, setShowRegister] = useState(false);
   const [rolloutDialog, setRolloutDialog] = useState(null); // { releaseId } when open
   const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(''), NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const api = useCallback(async (path, init) => {
     const res = await authedFetch(`${coreApiBaseUrl}${path}`, init);
@@ -192,8 +228,13 @@ export default function PortalAdminFirmwarePage() {
         Remote updates over MQTT. Releases are matched on the firmware target each device reports, never on the hardware model.
       </p>
 
-      {error ? <p className={styles.message} role="alert">{error}</p> : null}
-      {notice ? <p className={styles.message}>{notice}</p> : null}
+      {error ? (
+        <p className={`${a.notice} ${a.noticeError} ${a.pageAlert}`} role="alert">
+          <span className={a.grow}>{error}</span>
+          <button type="button" className={a.dismiss} onClick={() => setError('')} aria-label="Dismiss"><FiX aria-hidden="true" /></button>
+        </p>
+      ) : null}
+      {notice ? <div className={styles.toastNotice} role="status" aria-live="polite">{notice}</div> : null}
 
       <section className={a.section} aria-label="Versions per target">
         <div className={a.sectionHead}>
@@ -208,7 +249,14 @@ export default function PortalAdminFirmwarePage() {
               {fleet.targets.length === 0 ? <tr><td colSpan={5}>No device has reported its firmware yet.</td></tr> : null}
               {fleet.targets.map((t) => (
                 <tr key={t.fwTarget}>
-                  <td className={a.mono}>{t.fwTarget}</td>
+                  <td>
+                    {t.fwTarget === UNREPORTED_TARGET ? (
+                      <>
+                        <span className={a.muted}>Not reported</span>
+                        <div className={a.dim}>older firmware, no remote updates</div>
+                      </>
+                    ) : <span className={a.mono}>{t.fwTarget}</span>}
+                  </td>
                   <td>{t.total} <span className={a.dim}>({t.online} online)</span></td>
                   <td>
                     <div className={a.chips}>
@@ -219,11 +267,23 @@ export default function PortalAdminFirmwarePage() {
                       ))}
                     </div>
                   </td>
-                  <td>{t.latestRelease ? `${t.latestRelease.version} (${t.latestRelease.channel})` : <span className={a.dim}>none</span>}</td>
-                  <td className={styles.tableActionsCell}>
+                  <td>
                     {t.latestRelease ? (
-                      <button type="button" className={styles.ghostButton} onClick={() => setRolloutDialog({ releaseId: t.latestRelease.id })}>
-                        Roll out
+                      <>
+                        {t.latestRelease.version} <span className={a.badge}>{t.latestRelease.channel}</span>
+                        <div className={a.dim}>{latestCoverage(t)}</div>
+                      </>
+                    ) : <span className={a.dim}>—</span>}
+                  </td>
+                  <td className={styles.tableActionsCell}>
+                    {behindLatest(t) > 0 ? (
+                      <button
+                        type="button"
+                        className={styles.ghostButton}
+                        title={`Roll out ${t.latestRelease.version} to the devices of this target that run something else`}
+                        onClick={() => setRolloutDialog({ releaseId: t.latestRelease.id })}
+                      >
+                        <FiArrowUpCircle aria-hidden="true" /> Update {behindLatest(t)} device{behindLatest(t) === 1 ? '' : 's'}
                       </button>
                     ) : null}
                   </td>
@@ -237,9 +297,6 @@ export default function PortalAdminFirmwarePage() {
       <section className={a.section} aria-label="Rollouts">
         <div className={a.sectionHead}>
           <h3 className={a.sectionTitle}>Rollouts</h3>
-          <button type="button" className={styles.ghostButton} onClick={() => setRolloutDialog({ releaseId: '' })} disabled={!releases.some((r) => !r.revoked)}>
-            New rollout
-          </button>
         </div>
         <div className={styles.tableWrap}>
           <table className={styles.table}>
@@ -247,13 +304,16 @@ export default function PortalAdminFirmwarePage() {
               <tr><th>Release</th><th>State</th><th>Progress</th><th>Batch</th><th>Started</th><th className={styles.tableActionsHeader} /></tr>
             </thead>
             <tbody>
-              {rollouts.length === 0 ? <tr><td colSpan={6}>No rollouts yet.</td></tr> : null}
+              {rollouts.length === 0 ? <tr><td colSpan={6}>No rollouts yet. Start one with Roll out on a release below.</td></tr> : null}
               {rollouts.map((r) => (
                 <Fragment key={r.id}>
                   <tr onClick={() => { void toggleExpanded(r.id); }} style={{ cursor: 'pointer' }} aria-expanded={expanded === r.id}>
-                    <td><span className={a.mono}>{r.fwTarget}</span> {r.version}{r.force ? <span className={a.dim}> · force</span> : null}</td>
                     <td>
-                      <span className={r.state === 'running' ? a.busy : r.state === 'paused' && r.pausedReason === 'failure_threshold' ? a.error : a.muted}>
+                      <span className={a.caret} aria-hidden="true">{expanded === r.id ? '▾' : '▸'}</span>
+                      <span className={a.mono}>{r.fwTarget}</span> {r.version}{r.force ? <span className={a.dim}> · force</span> : null}
+                    </td>
+                    <td>
+                      <span className={rolloutStateClass(r)}>
                         {ROLLOUT_STATE_LABELS[r.state] || r.state}
                       </span>
                       {r.pausedReason === 'failure_threshold' && r.halt ? (
@@ -271,9 +331,9 @@ export default function PortalAdminFirmwarePage() {
                     <td>{formatDate(r.createdAt)}<div className={a.dim}>{r.createdBy || ''}</div></td>
                     <td className={styles.tableActionsCell} onClick={(e) => e.stopPropagation()}>
                       <div className={a.actions}>
-                        {r.state === 'running' ? <button type="button" className={styles.ghostButton} disabled={busyId === r.id} onClick={() => { void rolloutAction(r.id, 'pause'); }}>Pause</button> : null}
-                        {r.state === 'paused' ? <button type="button" className={styles.ghostButton} disabled={busyId === r.id || r.releaseRevoked} onClick={() => { void rolloutAction(r.id, 'resume'); }}>{r.pausedReason === 'failure_threshold' ? 'Continue anyway' : 'Resume'}</button> : null}
-                        {r.state === 'running' || r.state === 'paused' ? <button type="button" className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`} disabled={busyId === r.id} onClick={() => { void rolloutAction(r.id, 'stop'); }}>Stop</button> : null}
+                        {r.state === 'running' ? <button type="button" className={styles.ghostButton} disabled={busyId === r.id} onClick={() => { void rolloutAction(r.id, 'pause'); }}><FiPause aria-hidden="true" /> Pause</button> : null}
+                        {r.state === 'paused' ? <button type="button" className={styles.ghostButton} disabled={busyId === r.id || r.releaseRevoked} onClick={() => { void rolloutAction(r.id, 'resume'); }}><FiPlay aria-hidden="true" /> {r.pausedReason === 'failure_threshold' ? 'Continue anyway' : 'Resume'}</button> : null}
+                        {r.state === 'running' || r.state === 'paused' ? <button type="button" className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`} disabled={busyId === r.id} onClick={() => { void rolloutAction(r.id, 'stop'); }}><FiSquare aria-hidden="true" /> Stop</button> : null}
                       </div>
                     </td>
                   </tr>
@@ -317,7 +377,9 @@ export default function PortalAdminFirmwarePage() {
       <section className={a.section} aria-label="Releases">
         <div className={a.sectionHead}>
           <h3 className={a.sectionTitle}>Releases</h3>
-          <button type="button" className={styles.ghostButton} onClick={() => setShowRegister(true)}>Add release</button>
+          <button type="button" className={styles.primaryButton} onClick={() => setShowRegister(true)}>
+            <FiPlus aria-hidden="true" /> Add release
+          </button>
         </div>
         {config && !config.signatureCheck ? (
           <p className={a.dim}>OTA_SIGNING_PUBKEY_PEM is not set on the API, so signatures are only checked by the devices.</p>
@@ -337,10 +399,10 @@ export default function PortalAdminFirmwarePage() {
                     {r.revoked ? <div className={a.error}>revoked{r.revokedReason ? `: ${r.revokedReason}` : ''}</div> : null}
                     {r.notes ? <div className={a.dim} title={r.notes}>{r.notes.split('\n')[0].slice(0, 80)}</div> : null}
                   </td>
-                  <td>{r.channel}</td>
+                  <td><span className={a.badge}>{r.channel}</span></td>
                   <td>
                     <div className={a.stack}>
-                      <a href={r.url} className={a.mono} target="_blank" rel="noopener noreferrer" title={r.url}>{r.url.split('/').slice(-2).join('/')}</a>
+                      <a href={r.url} className={a.mono} target="_blank" rel="noopener noreferrer" title={r.url}>{imageName(r.url)}</a>
                       <span className={a.dim}>
                         {formatBytes(r.size)} · sha256 {r.sha256.slice(0, 12)}…
                         {r.signatureVerified === true ? ' · signature ✓' : r.signatureVerified === null ? ' · signature not checked' : ''}
@@ -353,8 +415,8 @@ export default function PortalAdminFirmwarePage() {
                   <td className={styles.tableActionsCell}>
                     {!r.revoked ? (
                       <div className={a.actions}>
-                        <button type="button" className={styles.ghostButton} onClick={() => setRolloutDialog({ releaseId: r.id })}>Roll out</button>
-                        <button type="button" className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`} disabled={busyId === r.id} onClick={() => { void revokeRelease(r); }}>Revoke</button>
+                        <button type="button" className={styles.ghostButton} onClick={() => setRolloutDialog({ releaseId: r.id })}><FiSend aria-hidden="true" /> Roll out</button>
+                        <button type="button" className={`${styles.ghostButton} ${styles.deviceClaimButtonDanger}`} disabled={busyId === r.id} onClick={() => { void revokeRelease(r); }}><FiSlash aria-hidden="true" /> Revoke</button>
                       </div>
                     ) : null}
                   </td>
@@ -370,7 +432,7 @@ export default function PortalAdminFirmwarePage() {
       ) : null}
       {rolloutDialog ? (
         <NewRolloutModal
-          key={rolloutDialog.releaseId || 'new'}
+          key={rolloutDialog.releaseId}
           isOpen
           onClose={() => setRolloutDialog(null)}
           releases={releases}
