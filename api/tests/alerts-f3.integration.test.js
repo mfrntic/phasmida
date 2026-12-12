@@ -392,5 +392,9 @@ describe('admin', () => {
     await alert(other, { title: 'Theirs' })
     const res = (await call(admin, 'GET', '/alerts?state=open')).json()
     assert.deepEqual(res.alerts.map((a) => a.title).sort(), ['Mine', 'Theirs'])
+
+    await call(user, 'POST', '/alerts/rules', { type: 'device-online', scope: { kind: 'all' }, enabled: true })
+    assert.equal((await call(admin, 'GET', '/alerts/rules')).json().length, 1)
+    assert.equal((await call(admin, 'GET', '/alerts/rules?mine=true')).json().length, 0)
   })
 })

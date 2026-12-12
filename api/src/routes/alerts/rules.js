@@ -93,7 +93,9 @@ async function alertRuleRoutes (fastify) {
     preHandler: fastify.verifyUserJwt,
     schema: { tags: ['Alerts'], summary: 'List alert rules' }
   }, async (request, reply) => {
-    const query = isAdmin(request) ? {} : { userId: request.authUser._id }
+    // Admins see every user's rules unless they ask for their own (mine=true).
+    const mine = request.query.mine === 'true' || request.query.mine === true
+    const query = isAdmin(request) && !mine ? {} : { userId: request.authUser._id }
     if (request.query.deviceId) {
       if (!ObjectId.isValid(request.query.deviceId)) {
         return sendError(reply, 400, 'INVALID_DEVICE_ID', 'Invalid deviceId')

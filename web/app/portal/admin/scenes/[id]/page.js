@@ -15,6 +15,8 @@ import SceneCodeEditor from '../_components/SceneCodeEditor';
 import SceneOutputPanel from '../_components/SceneOutputPanel';
 import styles from '../../../portal.module.css';
 
+// Optional `label` names a phase ("Dawn", "Evening"); alerts and the activity
+// feed use it when the scene moves into that phase.
 const SAMPLE_FIXED_YAML = `version: 1
 name: Sunrise Sunset Demo
 timezone: Europe/Zagreb
@@ -22,6 +24,7 @@ mode: fixed
 
 schedule:
   - at: "06:30"
+    label: "Dawn"
     set: { color: "#120B18", brightness: 2 }
   - at: "06:40"
     set: { color: "#2A1410", brightness: 7 }
@@ -34,8 +37,10 @@ schedule:
   - at: "07:20"
     set: { color: "#FFF3D6", brightness: 74 }
   - at: "09:00"
+    label: "Day"
     set: { color: "#FFF8EC", brightness: 86 }
   - at: "18:30"
+    label: "Evening"
     set: { color: "#FFD39A", brightness: 67 }
   - at: "18:40"
     set: { color: "#FFB45C", brightness: 47 }
@@ -44,8 +49,10 @@ schedule:
   - at: "19:00"
     set: { color: "#4D2A3A", brightness: 10 }
   - at: "22:30"
+    label: "Night"
     set: { color: "#1B2A56", brightness: 3 }
   - at: "23:30"
+    label: "Lights off"
     set: { color: "#000000", brightness: 0 }
 `;
 

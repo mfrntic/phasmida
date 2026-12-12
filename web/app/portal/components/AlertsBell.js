@@ -1,24 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { FiAlertTriangle, FiBell, FiInfo, FiX, FiZap, FiTrash2 } from 'react-icons/fi';
+import { FiBell, FiCheck, FiX } from 'react-icons/fi';
 import { useAuth } from '@/lib/use-auth';
 import { useAuthenticatedFetch } from '@/lib/use-authenticated-fetch';
 import { getCoreApiBaseUrl } from '@/lib/core-auth-api';
 import { usePortalPolling } from '@/lib/use-portal-polling';
-import { alertTime, describeAlertGroup, groupAlerts, humanizeAlertTitle, relativeTime } from '../utils/alerts';
+import { usePortalWebSocket } from '@/lib/use-portal-websocket';
+import { SEVERITY_META, alertText, parseJsonSafe, relativeTime, repeatLabel } from '../alerts/alertsShared';
 import styles from '../portal.module.css';
 
-const SEVERITY = {
-  critical: { icon: FiZap, className: 'alertCritical' },
-  warning: { icon: FiAlertTriangle, className: 'alertWarning' },
-  info: { icon: FiInfo, className: 'alertInfo' },
-};
+/*
+ * Header bell: open problems whose rule sends them to the bell, one row per
+ * problem (grouped by the API). Updates live over the portal socket; a slow
+ * poll is the fallback.
+ */
 
 const SEEN_STORAGE_KEY = 'portal_alerts_seen_at';
-const POLL_INTERVAL_MS = 30000;
+const POLL_INTERVAL_MS = 120000;
+const BELL_QUERY = 'state=open&group=true&kind=condition,incident&limit=50';
 
 function readSeenAt() {
   try {
@@ -36,12 +38,9 @@ function writeSeenAt(value) {
   }
 }
 
-async function parseJsonSafe(response) {
-  try {
-    return await response.json();
-  } catch {
-    return null;
-  }
+function groupTime(group) {
+  const t = new Date(group?.lastAt).getTime();
+  return Number.isFinite(t) ? t : 0;
 }
 
 export default function AlertsBell() {
@@ -50,8 +49,7 @@ export default function AlertsBell() {
   const coreApiBaseUrl = getCoreApiBaseUrl();
   const pathname = usePathname();
 
-  const [alerts, setAlerts] = useState([]);
-  const [deviceNames, setDeviceNames] = useState({});
+  const [groups, setGroups] = useState([]);
   const [seenAt, setSeenAt] = useState(() => (typeof window === 'undefined' ? 0 : readSeenAt()));
   // Snapshot of seenAt when the dropdown opened, so new rows stay highlighted while it is open.
   const [highlightSince, setHighlightSince] = useState(0);
@@ -65,25 +63,18 @@ export default function AlertsBell() {
   const loadAlerts = useCallback(async () => {
     if (!auth.user || !coreApiBaseUrl) return;
     try {
-      const [alertsRes, devicesRes] = await Promise.all([
-        authedFetch(`${coreApiBaseUrl}/alerts?resolved=false&limit=200`),
-        authedFetch(`${coreApiBaseUrl}/devices/`),
-      ]);
-      const [alertsPayload, devicesPayload] = await Promise.all([
-        parseJsonSafe(alertsRes),
-        parseJsonSafe(devicesRes),
-      ]);
-      if (alertsRes.ok && Array.isArray(alertsPayload?.alerts)) {
-        setAlerts(alertsPayload.alerts.map((a) => ({ ...a, id: a._id ?? a.id })));
-      }
-      const deviceList = Array.isArray(devicesPayload) ? devicesPayload : devicesPayload?.devices;
-      if (devicesRes.ok && Array.isArray(deviceList)) {
-        setDeviceNames(Object.fromEntries(
-          deviceList.map((d) => [String(d?.id || ''), d?.label || d?.id || '']).filter(([id]) => id)
-        ));
+      const res = await authedFetch(`${coreApiBaseUrl}/alerts?${BELL_QUERY}`);
+      const payload = await parseJsonSafe(res);
+      if (res.ok && Array.isArray(payload?.groups)) {
+        const now = Date.now();
+        setGroups(payload.groups.filter((g) => {
+          const alert = g.latest || {};
+          if (alert.delivered && alert.delivered.bell === false) return false;
+          return !(alert.snoozedUntil && new Date(alert.snoozedUntil).getTime() > now);
+        }));
       }
     } catch {
-      // Keep the last known list; the next poll will retry.
+      // Keep the last known list; the next update will retry.
     }
   }, [auth.user, authedFetch, coreApiBaseUrl]);
 
@@ -92,6 +83,17 @@ export default function AlertsBell() {
     intervalMs: POLL_INTERVAL_MS,
     label: 'alerts-bell',
     run: loadAlerts,
+  });
+
+  // The socket keeps the first onMessage it was given, so go through a ref.
+  const loadRef = useRef(loadAlerts);
+  useEffect(() => { loadRef.current = loadAlerts; }, [loadAlerts]);
+  usePortalWebSocket({
+    enabled: !!auth.user && !!auth.token,
+    token: auth.token || '',
+    onMessage: (message) => {
+      if (typeof message?.type === 'string' && message.type.startsWith('alert_')) void loadRef.current();
+    },
   });
 
   useEffect(() => {
@@ -110,8 +112,7 @@ export default function AlertsBell() {
     };
   }, []);
 
-  const groups = useMemo(() => groupAlerts(alerts), [alerts]);
-  const newCount = groups.filter((g) => alertTime(g.latest) > seenAt).length;
+  const newCount = groups.filter((g) => groupTime(g) > seenAt).length;
 
   function onToggle(event) {
     event.stopPropagation();
@@ -127,19 +128,20 @@ export default function AlertsBell() {
     setOpen((prev) => !(prev && openPathname === pathname));
   }
 
-  async function dismissIds(ids) {
+  async function bulk(action, ids) {
     if (!coreApiBaseUrl || ids.length === 0) return;
     setBusy(true);
     setError('');
     try {
-      const results = await Promise.all(
-        ids.map((id) => authedFetch(`${coreApiBaseUrl}/alerts/${id}`, { method: 'DELETE' }))
-      );
-      const failed = new Set(ids.filter((_, i) => !results[i].ok));
-      if (failed.size > 0) setError('Some alerts failed to dismiss');
-      setAlerts((prev) => prev.filter((a) => !ids.includes(a.id) || failed.has(a.id)));
+      const res = await authedFetch(`${coreApiBaseUrl}/alerts/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ids: ids.map(String) }),
+      });
+      if (!res.ok) setError('Could not update alerts');
+      await loadAlerts();
     } catch {
-      setError('Failed to dismiss alerts');
+      setError('Could not update alerts');
     } finally {
       setBusy(false);
     }
@@ -156,26 +158,26 @@ export default function AlertsBell() {
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-label={newCount > 0 ? `Alerts, ${newCount} new` : 'Alerts'}
-        title="Alerts & events"
+        title="Alerts"
       >
         <FiBell aria-hidden="true" />
         {newCount > 0 ? <span className={styles.alertsBellBadge}>{badgeLabel}</span> : null}
       </button>
 
       {isOpen ? (
-        <div className={styles.alertsBellDropdown} role="dialog" aria-label="Alerts and events">
+        <div className={styles.alertsBellDropdown} role="dialog" aria-label="Alerts">
           <header className={styles.alertsBellHead}>
-            <span className={styles.panelTitle}>Alerts &amp; Events</span>
-            {alerts.length > 0 ? (
+            <span className={styles.panelTitle}>Open alerts</span>
+            {groups.length > 0 ? (
               <button
                 type="button"
                 className={styles.alertsDismissAllButton}
-                onClick={() => dismissIds(alerts.map((a) => a.id))}
+                onClick={() => bulk('acknowledge', groups.flatMap((g) => g.alertIds))}
                 disabled={busy}
-                aria-label="Dismiss all alerts"
-                title="Dismiss all"
+                aria-label="Acknowledge all alerts"
+                title="Acknowledge all"
               >
-                <FiTrash2 aria-hidden="true" />
+                <FiCheck aria-hidden="true" />
               </button>
             ) : null}
           </header>
@@ -187,11 +189,11 @@ export default function AlertsBell() {
           ) : (
             <ul className={styles.alertsBellList}>
               {groups.map((group) => {
-                const meta = SEVERITY[group.severity] || SEVERITY.info;
+                const meta = SEVERITY_META[group.severity] || SEVERITY_META.info;
                 const Icon = meta.icon;
-                const { title, detail } = describeAlertGroup(group);
-                const deviceName = deviceNames[String(group.latest.deviceId || '')];
-                const isNew = alertTime(group.latest) > highlightSince;
+                const alert = group.latest;
+                const isNew = groupTime(group) > highlightSince;
+                const repeat = repeatLabel(group);
                 return (
                   <li
                     key={group.key}
@@ -200,22 +202,20 @@ export default function AlertsBell() {
                     <span className={styles.alertIcon}><Icon aria-hidden="true" /></span>
                     <div className={styles.alertBody}>
                       <p className={styles.alertTitle}>
-                        {humanizeAlertTitle(title)}
-                        {group.items.length > 1 ? (
-                          <span className={styles.alertRepeat}>×{group.items.length}</span>
-                        ) : null}
+                        {group.device ? <Link href={`/portal/devices/${group.device.id}`}>{alert.title}</Link> : alert.title}
+                        {alert.acknowledgedAt ? <span className={styles.alertRepeat}>seen</span> : null}
                       </p>
                       <p className={styles.alertDetail}>
-                        {[deviceName, detail].filter(Boolean).join(' · ')}
+                        {[group.device?.label, alertText(alert), repeat].filter(Boolean).join(' · ')}
                       </p>
                     </div>
-                    <span className={styles.alertTime}>{relativeTime(group.latest.at)}</span>
+                    <span className={styles.alertTime}>{relativeTime(group.lastAt)}</span>
                     <button
                       type="button"
                       className={styles.alertDismissButton}
-                      onClick={() => dismissIds(group.items.map((item) => item.id))}
+                      onClick={() => bulk('delete', group.alertIds)}
                       disabled={busy}
-                      aria-label={group.items.length > 1 ? `Dismiss ${group.items.length} alerts` : 'Dismiss alert'}
+                      aria-label="Dismiss alert"
                       title="Dismiss"
                     >
                       <FiX aria-hidden="true" />
@@ -227,7 +227,7 @@ export default function AlertsBell() {
           )}
 
           <p className={styles.alertsHint}>
-            Offline alerts close automatically when the device reconnects. <Link href="/portal/alerts">See all alerts</Link>
+            <Link href="/portal/alerts">All alerts</Link> · <Link href="/portal/alerts/rules">Rules</Link>
           </p>
         </div>
       ) : null}
