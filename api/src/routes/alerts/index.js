@@ -214,6 +214,11 @@ async function alertRoutes (fastify) {
       notifyEmail: Boolean(notifyEmail),
       enabled: enabled !== false,
       systemManaged: false,
+      type: 'sensor-threshold',
+      origin: 'user',
+      scope: { kind: 'device', id: new ObjectId(deviceId) },
+      params: { metric: normalizedMetric, condition, threshold, precision: null },
+      channels: { bell: true, email: Boolean(notifyEmail) },
       createdAt: now,
       updatedAt: now
     }
@@ -271,8 +276,15 @@ async function alertRoutes (fastify) {
       }
     }
 
+    // Keep the typed view of a threshold rule in step with the legacy fields.
+    if ($set.metric !== undefined) $set['params.metric'] = $set.metric
+    if ($set.condition !== undefined) $set['params.condition'] = $set.condition
+    if ($set.threshold !== undefined) $set['params.threshold'] = $set.threshold
+    if ($set.notifyEmail !== undefined) $set['channels.email'] = $set.notifyEmail
+
     await rulesCol().updateOne({ _id: rule._id }, { $set })
-    return { ...rule, ...$set }
+    const updated = await rulesCol().findOne({ _id: rule._id })
+    return updated || { ...rule, ...$set }
   })
 
   // DELETE /api/alerts/rules/:id

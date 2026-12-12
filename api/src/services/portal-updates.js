@@ -79,6 +79,29 @@ class PortalUpdates {
   }
 
   /**
+   * Notify that a new alert was raised (bell + Alerts page update live).
+   * @param {string} userId - User ID who owns the alert
+   * @param {object} alert - Stored alert document
+   */
+  notifyAlertCreated (userId, alert) {
+    if (!alert) return
+    this.send(userId, {
+      type: 'alert_created',
+      payload: {
+        alert: {
+          ...alert,
+          _id: alert._id ? String(alert._id) : null,
+          userId: alert.userId ? String(alert.userId) : null,
+          deviceId: alert.deviceId ? String(alert.deviceId) : null,
+          biosystemId: alert.biosystemId ? String(alert.biosystemId) : null,
+          ruleId: alert.ruleId ? String(alert.ruleId) : null
+        }
+      },
+      timestamp: Date.now()
+    })
+  }
+
+  /**
    * Notify that an alert was resolved by backend automation.
    * Supports either direct alertId or a typed resolution key (type + deviceId).
    * @param {string} userId - User ID who owns the alert

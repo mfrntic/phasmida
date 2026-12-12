@@ -18,7 +18,7 @@ const SUBSCRIPTIONS = [
 async function mqttClientPlugin (fastify) {
   const db = fastify.mongo.db
   const log = fastify.log
-  const alertService = new AlertService(db, log, fastify.config)
+  const alertService = new AlertService(db, log, fastify.config, portalUpdates)
   const ingestion = new MqttIngestionService(db, log, alertService, portalUpdates)
 
   fastify.decorate('alertService', alertService)

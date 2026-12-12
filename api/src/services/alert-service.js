@@ -1,10 +1,11 @@
 'use strict'
 
 const nodemailer = require('nodemailer')
-const { ObjectId } = require('mongodb')
+const { getType, typeForDeviceEvent } = require('./alerts/catalog')
+const { AlertRuleResolver } = require('./alerts/rules')
 
-// Alert notifications by email are disabled for every account.
-const ALERT_EMAILS_ENABLED = false
+// Rules created before alert types existed have no `type`; they are threshold rules.
+const THRESHOLD_RULE_FILTER = { $or: [{ type: 'sensor-threshold' }, { type: { $exists: false } }] }
 
 // A probe that reconnects and drops again within this window reuses its
 // existing disconnect alert instead of creating a new one.
@@ -123,15 +124,155 @@ function inRange (rule, measurements) {
 }
 
 class AlertService {
-  constructor (db, log, config) {
+  constructor (db, log, config, portalUpdates = null) {
     this.db = db
     this.log = log
-    this.config = config
-    this._transporter = buildTransporter(config)
+    this.config = config || {}
+    this.portalUpdates = portalUpdates
+    this.rules = new AlertRuleResolver(db)
+    this._transporter = buildTransporter(this.config)
   }
 
   _rules () { return this.db.collection('alert_rules') }
   _alerts () { return this.db.collection('alerts') }
+
+  async _biosystemIdFor (deviceId) {
+    if (!deviceId) return null
+    const device = await this.db.collection('devices').findOne(
+      { _id: deviceId },
+      { projection: { biosystem_id: 1 } }
+    )
+    return device?.biosystem_id || null
+  }
+
+  // ── Raise / resolve: the single way alerts are written ─────────────────────
+
+  /**
+   * Raise an alert of a catalog type for a user.
+   *
+   * Resolves the user's rules (unless `config` is given), dedupes against an
+   * open alert with the same `dedupeKey`, honours `cooldownMs`, stores the
+   * alert and notifies the portal. Returns `{ alert, created }` or null when
+   * the alert is switched off or suppressed.
+   *
+   * `legacy` carries fields older readers still use (`type`, `source`,
+   * `metric`, `value`, `ruleId`, `probe`), so stored documents stay compatible.
+   */
+  async raise (typeKey, {
+    userId,
+    deviceId = null,
+    biosystemId,
+    ctx = {},
+    dedupeKey = null,
+    severity = null,
+    title = null,
+    detail = null,
+    cooldownMs = 0,
+    config = null,
+    legacy = {},
+    now = new Date()
+  } = {}) {
+    const type = getType(typeKey)
+    if (!type) {
+      this.log.warn({ typeKey }, 'alert: raise called with unknown type')
+      return null
+    }
+
+    const resolvedBiosystemId = biosystemId !== undefined ? biosystemId : await this._biosystemIdFor(deviceId)
+    const cfg = config || await this.rules.resolve({ userId, type: typeKey, deviceId, biosystemId: resolvedBiosystemId })
+    if (!cfg?.enabled) return null
+
+    const rendered = type.render(ctx) || {}
+    const effectiveSeverity = severity || cfg.severity || type.defaultSeverity
+    const effectiveTitle = title || rendered.title || type.label
+    const effectiveDetail = detail != null ? detail : (rendered.message || '')
+
+    if (dedupeKey && type.kind !== 'event') {
+      const open = await this._alerts().findOne({ userId, dedupeKey, resolvedAt: null })
+      if (open) {
+        const update = {
+          $set: {
+            at: now,
+            lastAt: now,
+            severity: effectiveSeverity,
+            title: effectiveTitle,
+            detail: effectiveDetail,
+            message: rendered.message || '',
+            context: ctx,
+            ...(legacy.value !== undefined ? { value: legacy.value } : {})
+          }
+        }
+        // A repeated incident is a new occurrence; an ongoing condition is not.
+        if (type.kind === 'incident') update.$inc = { occurrences: 1 }
+        await this._alerts().updateOne({ _id: open._id }, update)
+        return { alert: { ...open, ...update.$set }, created: false }
+      }
+
+      if (cooldownMs > 0) {
+        const recent = await this._alerts().findOne({
+          userId,
+          dedupeKey,
+          at: { $gte: new Date(now.getTime() - cooldownMs) }
+        })
+        if (recent) return null
+      }
+    }
+
+    const alert = {
+      userId,
+      deviceId,
+      biosystemId: resolvedBiosystemId || null,
+      ruleId: legacy.ruleId !== undefined ? legacy.ruleId : (cfg.ruleId || null),
+      source: legacy.source || 'backend',
+      severity: effectiveSeverity,
+      type: legacy.type || typeKey,
+      alertType: typeKey,
+      category: type.category,
+      kind: type.kind,
+      title: effectiveTitle,
+      detail: effectiveDetail,
+      message: rendered.message || '',
+      context: ctx,
+      metric: legacy.metric !== undefined ? legacy.metric : null,
+      value: legacy.value !== undefined ? legacy.value : null,
+      ...(legacy.probe !== undefined ? { probe: legacy.probe } : {}),
+      dedupeKey,
+      occurrences: 1,
+      at: now,
+      firstAt: now,
+      lastAt: now,
+      resolvedAt: type.kind === 'event' ? now : null,
+      acknowledgedAt: null,
+      snoozedUntil: null,
+      emailSent: false,
+      delivered: { bell: Boolean(cfg.channels?.bell), email: false }
+    }
+
+    const result = await this._alerts().insertOne(alert)
+    const stored = { ...alert, _id: result.insertedId }
+
+    if (this.portalUpdates && userId && typeof this.portalUpdates.notifyAlertCreated === 'function') {
+      this.portalUpdates.notifyAlertCreated(String(userId), stored)
+    }
+    if (cfg.channels?.email) {
+      await this._maybeSendEmail(result.insertedId, stored, userId)
+    }
+    return { alert: stored, created: true }
+  }
+
+  /**
+   * Close open alerts matching `query` (any of dedupeKey, deviceId, alertType,
+   * type, ruleId, userId). Returns the number of alerts closed.
+   */
+  async resolve (query = {}, now = new Date()) {
+    const filter = { resolvedAt: null }
+    for (const key of ['dedupeKey', 'deviceId', 'alertType', 'type', 'ruleId', 'userId', 'source']) {
+      if (query[key] !== undefined) filter[key] = query[key]
+    }
+    if (Object.keys(filter).length === 1) return 0 // never resolve everything by accident
+    const result = await this._alerts().updateMany(filter, { $set: { resolvedAt: now } })
+    return result.modifiedCount || 0
+  }
 
   async _loadManagedTargetMetaForDevice (deviceId) {
     const device = await this.db.collection('devices').findOne(
@@ -162,10 +303,13 @@ class AlertService {
     try {
       const normalizedMeasurements = normalizeMeasurements(measurements)
       const rules = await this._rules()
-        .find({ deviceId, enabled: true })
+        .find({ deviceId, enabled: true, ...THRESHOLD_RULE_FILTER })
         .toArray()
 
       if (!rules.length) return
+
+      const typeDefaults = await this.rules.typeDefaults('sensor-threshold')
+      if (typeDefaults && !typeDefaults.adminEnabled) return
 
       const shouldHydrateManagedPrecision = rules.some(rule =>
         rule.systemManaged === true && normalizePrecision(rule.precision) == null
@@ -202,6 +346,7 @@ class AlertService {
     const now = new Date()
 
     await Promise.all(managedTargets.map(async (target) => {
+      const threshold = { min: target.min, max: target.max }
       await this._rules().updateOne(
         {
           userId,
@@ -211,13 +356,18 @@ class AlertService {
           systemManaged: true
         },
         {
+          // Only the range follows the biosystem targets; the user's own
+          // choices on this rule (on/off, severity, channels) are kept.
           $set: {
-            threshold: { min: target.min, max: target.max },
-            severity: 'warning',
-            cooldownMs: 900000,
-            notifyEmail: false,
-            enabled: true,
+            threshold,
             precision: target.precision,
+            type: 'sensor-threshold',
+            origin: 'biosystem-target',
+            scope: { kind: 'device', id: deviceId },
+            'params.metric': target.metric,
+            'params.condition': 'outside_range',
+            'params.threshold': threshold,
+            'params.precision': target.precision,
             updatedAt: now
           },
           $setOnInsert: {
@@ -226,7 +376,12 @@ class AlertService {
             deviceId,
             metric: target.metric,
             condition: 'outside_range',
-            systemManaged: true
+            systemManaged: true,
+            severity: 'warning',
+            cooldownMs: 900000,
+            notifyEmail: false,
+            enabled: true,
+            channels: { bell: true, email: false }
           }
         },
         { upsert: true }
@@ -281,62 +436,42 @@ class AlertService {
   }
 
   async _handleViolation (rule, deviceId, userId, measurements) {
-    const now = new Date()
     const value = measurements[normalizeMetric(rule.metric)]
-    const detail = buildViolationDetail(rule, value)
+    const { global } = await this.rules._loadSettings()
+    const wantsEmail = rule.channels?.email !== undefined ? Boolean(rule.channels.email) : Boolean(rule.notifyEmail)
 
-    // Check if unresolved alert already exists for this rule
-    const existing = await this._alerts().findOne({
+    await this.raise('sensor-threshold', {
       userId,
       deviceId,
-      ruleId: rule._id,
-      resolvedAt: null,
-      type: 'threshold-violation'
-    })
-
-    // If alert exists, just update the value and timestamp instead of creating a new one
-    if (existing) {
-      await this._alerts().updateOne(
-        { _id: existing._id },
-        { $set: { value, at: now, detail } }
-      )
-      return
-    }
-
-    // Cooldown check: only create new alert if cooldown period has passed
-    const cooldownCutoff = new Date(now.getTime() - rule.cooldownMs)
-    const recentAlert = await this._alerts().findOne({
-      userId,
-      deviceId,
-      ruleId: rule._id,
-      at: { $gte: cooldownCutoff }
-    })
-
-    if (recentAlert) return // cooldown active
-
-    const alert = {
-      userId,
-      deviceId,
-      ruleId: rule._id,
-      source: 'backend',
+      dedupeKey: `sensor-threshold:${rule._id}`,
+      cooldownMs: typeof rule.cooldownMs === 'number' ? rule.cooldownMs : 0,
       severity: rule.severity,
-      type: 'threshold-violation',
       title: `${rule.metric} threshold violated`,
-      detail,
-      metric: rule.metric,
-      value,
-      at: now,
-      resolvedAt: null,
-      acknowledgedAt: null,
-      snoozedUntil: null,
-      emailSent: false
-    }
-
-    const result = await this._alerts().insertOne(alert)
-
-    if (rule.notifyEmail) {
-      await this._maybeSendEmail(result.insertedId, { ...alert, _id: result.insertedId }, userId)
-    }
+      detail: buildViolationDetail(rule, value),
+      ctx: {
+        metric: rule.metric,
+        value,
+        condition: rule.condition,
+        threshold: rule.threshold,
+        precision: rule.precision
+      },
+      config: {
+        enabled: true,
+        severity: rule.severity,
+        channels: {
+          bell: rule.channels?.bell !== undefined ? Boolean(rule.channels.bell) : true,
+          email: Boolean(global.emailEnabled) && wantsEmail
+        },
+        ruleId: rule._id
+      },
+      legacy: {
+        type: 'threshold-violation',
+        source: 'backend',
+        ruleId: rule._id,
+        metric: rule.metric,
+        value
+      }
+    })
   }
 
   async _autoResolve (rule, deviceId) {
@@ -365,24 +500,21 @@ class AlertService {
         return
       }
 
-      const alert = {
+      const typeKey = typeForDeviceEvent(event)
+      await this.raise(typeKey, {
         userId,
         deviceId,
-        ruleId: null,
-        source: 'device',
-        severity: event.severity || 'warning',
-        type: event.type || 'device-event',
-        title: event.message || event.type || 'Device event',
-        detail: event.details ? JSON.stringify(event.details) : '',
-        metric: null,
-        value: null,
-        at: now,
-        resolvedAt: null,
-        acknowledgedAt: null,
-        snoozedUntil: null,
-        emailSent: false
-      }
-      await this._alerts().insertOne(alert)
+        now,
+        severity: event?.severity || null,
+        title: event?.message || event?.type || 'Device event',
+        detail: event?.details ? JSON.stringify(event.details) : '',
+        ctx: {
+          ...(event?.details && typeof event.details === 'object' ? event.details : {}),
+          eventType: event?.type || null,
+          message: event?.message || null
+        },
+        legacy: { type: event?.type || 'device-event', source: 'device' }
+      })
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: createDeviceEventAlert failed')
     }
@@ -416,13 +548,17 @@ class AlertService {
     })
     if (muted) return
 
+    const biosystemId = await this._biosystemIdFor(deviceId)
+    const cfg = await this.rules.resolve({ userId, type: 'probe-disconnected', deviceId, biosystemId })
+    if (!cfg?.enabled) return
+
     // Reuse the alert for this probe if it was active recently (flapping), so
     // a broken sensor shows up once with a count instead of a new alert each time.
     const flapWindowStart = new Date(now.getTime() - PROBE_FLAP_WINDOW_MS)
     const reopened = await this._alerts().findOneAndUpdate(
       { ...sameProbe, at: { $gte: flapWindowStart } },
       {
-        $set: { at: now, resolvedAt: null, title: event.message || 'Sensor probe disconnected' },
+        $set: { at: now, lastAt: now, resolvedAt: null, title: event.message || 'Sensor probe disconnected' },
         $inc: { occurrences: 1 }
       },
       // Explicit metadata mode: alert docs have their own `value` field, so the
@@ -431,24 +567,18 @@ class AlertService {
     )
     if (reopened?.value) return
 
-    await this._alerts().insertOne({
+    await this.raise('probe-disconnected', {
       userId,
       deviceId,
-      ruleId: null,
-      source: 'device',
-      severity: event.severity || 'warning',
-      type: 'probe-disconnected',
+      biosystemId,
+      now,
+      config: cfg,
+      severity: event.severity && event.severity !== 'info' ? event.severity : null,
       title: event.message || 'Sensor probe disconnected',
       detail,
-      probe,
-      metric: null,
-      value: null,
-      occurrences: 1,
-      at: now,
-      resolvedAt: null,
-      acknowledgedAt: null,
-      snoozedUntil: null,
-      emailSent: false
+      dedupeKey: `probe-disconnected:${deviceId}:${probe || detail}`,
+      ctx: { probe },
+      legacy: { type: 'probe-disconnected', source: 'device', probe }
     })
   }
 
@@ -456,25 +586,14 @@ class AlertService {
 
   async createDeviceOfflineAlert (deviceId, userId) {
     try {
-      const now = new Date()
-      const alert = {
+      await this.raise('device-offline', {
         userId,
         deviceId,
-        ruleId: null,
-        source: 'backend',
-        severity: 'critical',
-        type: 'device-offline',
+        dedupeKey: `device-offline:${deviceId}`,
         title: 'Device went offline unexpectedly',
         detail: 'Device disconnected with reason: unexpected',
-        metric: null,
-        value: null,
-        at: now,
-        resolvedAt: null,
-        acknowledgedAt: null,
-        snoozedUntil: null,
-        emailSent: false
-      }
-      await this._alerts().insertOne(alert)
+        legacy: { type: 'device-offline', source: 'backend' }
+      })
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: createDeviceOfflineAlert failed')
     }
@@ -494,10 +613,11 @@ class AlertService {
   // ── Email ───────────────────────────────────────────────────────────────────
 
   async _maybeSendEmail (alertId, alert, userId) {
-    // Alert emails are switched off: alerts live in the portal (bell +
-    // dashboard) only. Remove this return to re-enable them.
-    if (!ALERT_EMAILS_ENABLED) return
     try {
+      // Alert email is a global admin switch (alert_type_settings `_global`),
+      // off by default: alerts live in the portal (bell + Alerts page).
+      const { emailEnabled } = await this.rules.globalSettings()
+      if (!emailEnabled) return
       if (!this._transporter) return
 
       const user = await this.db.collection('users').findOne(
@@ -506,13 +626,13 @@ class AlertService {
       )
       if (!user?.email) return
 
-      // Email cooldown: don't send more than once per 24 hours for the same rule
+      // Email cooldown: don't send more than once per 24 hours for the same alert source
       const emailCooldownMs = 24 * 60 * 60 * 1000
       const emailCooldownCutoff = new Date(Date.now() - emailCooldownMs)
 
       const recentEmail = await this._alerts().findOne({
         userId,
-        ruleId: alert.ruleId,
+        ...(alert.dedupeKey ? { dedupeKey: alert.dedupeKey } : { ruleId: alert.ruleId }),
         emailSent: true,
         at: { $gte: emailCooldownCutoff }
       })
@@ -523,10 +643,13 @@ class AlertService {
         await this._transporter.sendMail({
           from: this.config.EMAIL_FROM,
           to: user.email,
-          subject: `[Phasmida] Alert: ${alert.title}`,
-          text: `An alert has been triggered on your device.\n\nType: ${alert.type}\nSeverity: ${alert.severity}\nDetail: ${alert.detail}\nTime: ${alert.at.toISOString()}`
+          subject: `[Phasmida] ${alert.title}`,
+          text: `${alert.title}\n\n${alert.message || alert.detail || ''}\n\nSeverity: ${alert.severity}\nTime: ${alert.at.toISOString()}`
         })
-        await this._alerts().updateOne({ _id: alertId }, { $set: { emailSent: true } })
+        await this._alerts().updateOne(
+          { _id: alertId },
+          { $set: { emailSent: true, 'delivered.email': true, 'delivered.emailAt': new Date() } }
+        )
       } catch (err) {
         this.log.error({ err, alertId }, 'alert: failed to send email')
       }

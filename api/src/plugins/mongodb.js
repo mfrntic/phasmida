@@ -1,5 +1,6 @@
 'use strict'
 
+const { migrateAlertsV2 } = require('../services/alerts/migrate')
 const fp = require('fastify-plugin')
 const { MongoClient, ObjectId } = require('mongodb')
 
@@ -293,6 +294,14 @@ async function ensureCollections (db, log) {
   if (disconnectGroups.length > 0) {
     log.info({ groups: disconnectGroups.length }, 'Collapsed duplicate probe-disconnected alerts')
   }
+
+  // Alerts v2: typed alerts, user rules per scope, admin type settings.
+  await db.collection('alert_rules').createIndex({ userId: 1, type: 1 })
+  await db.collection('alerts').createIndex({ userId: 1, resolvedAt: 1, lastAt: -1 })
+  await db.collection('alerts').createIndex({ dedupeKey: 1, resolvedAt: 1 })
+  await db.collection('alerts').createIndex({ userId: 1, category: 1, lastAt: -1 })
+  await ensureCollection(db, log, 'alert_type_settings')
+  await migrateAlertsV2(db, log)
 
   await ensureCollection(db, log, 'care_log')
   await db.collection('care_log').createIndex({ biosystem_id: 1, occurred_at: -1 })

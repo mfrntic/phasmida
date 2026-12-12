@@ -26,6 +26,7 @@ before(async () => {
   process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
   process.env.AUTH_LOGIN_RATE_LIMIT_MAX = '200'
   process.env.AUTH_VERIFY_EMAIL_RATE_LIMIT_MAX = '200'
+  process.env.AZURE_STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true'
 
   const buildApp = require('../src/app')
   app = await buildApp({ logger: false })
@@ -807,7 +808,8 @@ describe('HTTP telemetry alert parity', () => {
 
     const claim = await claimDevice(userToken, device.pairing_code)
     const claimedDevice = await app.mongo.db.collection('devices').findOne({ _id: new ObjectId(claim.id) })
-    deviceApiKey = claimedDevice.api_key
+    const keyRow = await app.mongo.db.collection('api_keys').findOne({ bound_device_id: claimedDevice._id })
+    deviceApiKey = keyRow?.api_key || claimedDevice.api_key
 
     const biosystem = await app.inject({
       method: 'POST',
