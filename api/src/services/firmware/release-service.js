@@ -1,7 +1,7 @@
 'use strict'
 
 const crypto = require('node:crypto')
-const { ObjectId } = require('mongodb')
+const { ObjectId, GridFSBucket } = require('mongodb')
 const {
   FW_TARGETS,
   FW_TARGET_NAMES,
@@ -14,6 +14,8 @@ const {
 } = require('./constants')
 
 const DOWNLOAD_VERIFY_TIMEOUT_MS = 120000
+const IMAGE_BUCKET = 'firmware_images'
+const IMAGE_ROUTE_PREFIX = '/firmware/images'
 
 class ReleaseError extends Error {
   constructor (statusCode, code, message, details = undefined) {
@@ -32,9 +34,10 @@ function pemFromEnv (value) {
 /**
  * Firmware release registry (spec §9).
  *
- * Image hosting is pluggable: a release only records where the image already
- * lives (https URL) plus the signed manifest fields. CI or an admin registers
- * it; the backend never sees the signing key. When a public key is configured
+ * An image is either uploaded here (stored in GridFS, served publicly at
+ * /firmware/images/:id/:name under OTA_IMAGE_BASE_URL) or already hosted
+ * elsewhere (https URL). Either way the release records the signed manifest
+ * fields; the backend never sees the signing key. When a public key is configured
  * the signature is checked here too, so a bad signature fails at registration
  * instead of on every device.
  */
@@ -44,6 +47,10 @@ class FirmwareReleaseService {
     this.log = log
     this.allowHttp = config.OTA_ALLOW_HTTP_URLS === true
     this.fetch = fetchImpl || globalThis.fetch
+    // Public origin the devices download uploaded images from. Must chain to a
+    // CA the firmware trusts (include/ota_trust.h: ISRG Root X1).
+    this.imageBaseUrl = String(config.OTA_IMAGE_BASE_URL || '').trim().replace(/\/+$/, '')
+    this.bucket = new GridFSBucket(db, { bucketName: IMAGE_BUCKET })
     this.publicKeys = [config.OTA_SIGNING_PUBKEY_PEM, config.OTA_SIGNING_PUBKEY2_PEM]
       .map(pemFromEnv)
       .filter(Boolean)
@@ -159,22 +166,90 @@ class FirmwareReleaseService {
     }
   }
 
-  async register (input, { createdBy = null, verifyDownload = false } = {}) {
-    const fields = this.validate(input)
-
+  checkSignature (fields) {
     const signatureVerified = this.verifySignature(fields)
     if (signatureVerified === false) {
       throw new ReleaseError(400, 'SIGNATURE_INVALID',
         'Signature does not verify against the configured OTA public key(s). Sign exactly ' +
         `"${buildManifest(fields)}" with tools/ota_sign.py.`)
     }
+    return signatureVerified
+  }
+
+  async register (input, { createdBy = null, verifyDownload = false } = {}) {
+    const fields = this.validate(input)
+    const signatureVerified = this.checkSignature(fields)
 
     let downloadVerifiedAt = null
     if (verifyDownload) {
       await this.verifyDownload(fields)
       downloadVerifiedAt = new Date()
     }
+    return this.insertRelease(fields, { signatureVerified, downloadVerifiedAt, createdBy })
+  }
 
+  get canHostImages () {
+    return this.imageBaseUrl.startsWith('https://') || (this.allowHttp && this.imageBaseUrl.startsWith('http://'))
+  }
+
+  /**
+   * Stores an uploaded image (GridFS) and registers it. Size and SHA-256 are
+   * computed here; only the signature comes from the admin, so a release can
+   * never describe bytes other than the ones served.
+   */
+  async registerUpload (input, image, { createdBy = null } = {}) {
+    if (!this.canHostImages) {
+      throw new ReleaseError(501, 'IMAGE_HOSTING_DISABLED', 'OTA_IMAGE_BASE_URL is not set to an https origin on the API')
+    }
+    if (!Buffer.isBuffer(image) || image.length === 0) {
+      throw new ReleaseError(400, 'INVALID_RELEASE', 'The request body must be the firmware .bin')
+    }
+    // ESP32 app images start with the 0xE9 magic byte.
+    if (image[0] !== 0xE9) {
+      throw new ReleaseError(400, 'INVALID_IMAGE', 'This is not an ESP32 app image (use .pio/build/<env>/firmware.bin, not the merged or bootloader image)')
+    }
+    const fileId = new ObjectId()
+    const fwTarget = typeof input.fwTarget === 'string' ? input.fwTarget.trim() : ''
+    const version = typeof input.version === 'string' ? input.version.trim() : ''
+    const fileName = `${fwTarget}-${version}.bin`.replace(/[^A-Za-z0-9._+-]/g, '_')
+    const fields = this.validate({
+      ...input,
+      url: `${this.imageBaseUrl}${IMAGE_ROUTE_PREFIX}/${fileId}/${fileName}`,
+      size: image.length,
+      sha256: crypto.createHash('sha256').update(image).digest('hex')
+    })
+    const signatureVerified = this.checkSignature(fields)
+    if (await this.col().findOne({ fw_target: fields.fwTarget, version: fields.version }, { projection: { _id: 1 } })) {
+      throw new ReleaseError(409, 'RELEASE_EXISTS', `${fields.fwTarget} ${fields.version} is already registered`)
+    }
+
+    await new Promise((resolve, reject) => {
+      const upload = this.bucket.openUploadStreamWithId(fileId, fileName, {
+        metadata: { fw_target: fields.fwTarget, version: fields.version, sha256: fields.sha256 }
+      })
+      upload.once('error', reject)
+      upload.once('finish', resolve)
+      upload.end(image)
+    })
+    try {
+      return await this.insertRelease(fields, { signatureVerified, downloadVerifiedAt: null, createdBy, imageFileId: fileId })
+    } catch (err) {
+      await this.bucket.delete(fileId).catch(() => {})
+      throw err
+    }
+  }
+
+  /** Uploaded image for GET /firmware/images/:id, or null. */
+  async findImage (id) {
+    if (!ObjectId.isValid(id)) return null
+    const fileId = new ObjectId(id)
+    const [file] = await this.bucket.find({ _id: fileId }).limit(1).toArray()
+    if (!file) return null
+    const release = await this.col().findOne({ image_file_id: fileId }, { projection: { revoked: 1, sha256: 1 } })
+    return { file, release, open: () => this.bucket.openDownloadStream(fileId) }
+  }
+
+  async insertRelease (fields, { signatureVerified, downloadVerifiedAt, createdBy, imageFileId = null }) {
     const now = new Date()
     const doc = {
       fw_target: fields.fwTarget,
@@ -187,6 +262,7 @@ class FirmwareReleaseService {
       notes: fields.notes,
       signature_verified: signatureVerified,
       download_verified_at: downloadVerifiedAt,
+      image_file_id: imageFileId,
       revoked: false,
       revoked_at: null,
       revoked_reason: null,
@@ -264,6 +340,7 @@ function serializeRelease (release) {
     notes: release.notes || '',
     signatureVerified: release.signature_verified ?? null,
     downloadVerifiedAt: release.download_verified_at || null,
+    hosted: Boolean(release.image_file_id),
     revoked: release.revoked === true,
     revokedAt: release.revoked_at || null,
     revokedReason: release.revoked_reason || null,
@@ -272,4 +349,4 @@ function serializeRelease (release) {
   }
 }
 
-module.exports = { FirmwareReleaseService, ReleaseError, serializeRelease }
+module.exports = { FirmwareReleaseService, ReleaseError, serializeRelease, IMAGE_ROUTE_PREFIX }

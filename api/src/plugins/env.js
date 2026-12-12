@@ -163,6 +163,18 @@ const schema = {
       type: 'boolean',
       default: false
     },
+    // Public origin of this API as devices see it. Images uploaded in the portal
+    // are served at <OTA_IMAGE_BASE_URL>/firmware/images/...; the certificate
+    // must chain to ISRG Root X1 (Let's Encrypt), which the firmware trusts.
+    OTA_IMAGE_BASE_URL: {
+      type: 'string',
+      default: 'https://api.phasmida.eu'
+    },
+    // Largest accepted upload; the biggest OTA slot (core_s3) is 6.25 MB.
+    OTA_IMAGE_MAX_BYTES: {
+      type: 'integer',
+      default: 6553600
+    },
     // Rollout worker tick; 0 disables the timer (tests drive it by hand).
     OTA_ROLLOUT_TICK_MS: {
       type: 'integer',

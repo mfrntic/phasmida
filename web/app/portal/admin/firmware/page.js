@@ -141,6 +141,22 @@ export default function PortalAdminFirmwarePage() {
     return {};
   }
 
+  async function uploadRelease(fields, file) {
+    const query = new URLSearchParams(Object.entries(fields).filter(([, v]) => v !== '' && v != null));
+    const res = await api(`/admin/firmware/releases/upload?${query}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    });
+    if (!res.ok) {
+      if (res.status === 413) return { error: 'The image is larger than the API accepts (OTA_IMAGE_MAX_BYTES).' };
+      return { error: extractErrorMessage(res.payload, 'Could not upload the release') };
+    }
+    setNotice(`${res.payload.fwTarget} ${res.payload.version} uploaded.`);
+    await load();
+    return {};
+  }
+
   async function startRollout(body) {
     const res = await api('/admin/firmware/rollouts', { method: 'POST', body: JSON.stringify(body) });
     if (!res.ok) {
@@ -301,7 +317,7 @@ export default function PortalAdminFirmwarePage() {
       <section className={a.section} aria-label="Releases">
         <div className={a.sectionHead}>
           <h3 className={a.sectionTitle}>Releases</h3>
-          <button type="button" className={styles.ghostButton} onClick={() => setShowRegister(true)}>Register release</button>
+          <button type="button" className={styles.ghostButton} onClick={() => setShowRegister(true)}>Add release</button>
         </div>
         {config && !config.signatureCheck ? (
           <p className={a.dim}>OTA_SIGNING_PUBKEY_PEM is not set on the API, so signatures are only checked by the devices.</p>
@@ -329,6 +345,7 @@ export default function PortalAdminFirmwarePage() {
                         {formatBytes(r.size)} · sha256 {r.sha256.slice(0, 12)}…
                         {r.signatureVerified === true ? ' · signature ✓' : r.signatureVerified === null ? ' · signature not checked' : ''}
                         {r.downloadVerifiedAt ? ' · download ✓' : ''}
+                        {r.hosted ? ' · hosted here' : ''}
                       </span>
                     </div>
                   </td>
@@ -348,7 +365,9 @@ export default function PortalAdminFirmwarePage() {
         </div>
       </section>
 
-      <RegisterReleaseModal isOpen={showRegister} onClose={() => setShowRegister(false)} config={config} onSubmit={registerRelease} />
+      {showRegister ? (
+        <RegisterReleaseModal isOpen onClose={() => setShowRegister(false)} config={config} onSubmit={registerRelease} onUpload={uploadRelease} />
+      ) : null}
       {rolloutDialog ? (
         <NewRolloutModal
           key={rolloutDialog.releaseId || 'new'}

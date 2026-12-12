@@ -14,7 +14,7 @@ const FW_TARGETS = {
   core_s3: { slotBytes: 0x640000, label: 'CoreS3' },
   atoms3_lite: { slotBytes: 0x340000, label: 'AtomS3 Lite' },
   atoms3_lite_portabc: { slotBytes: 0x340000, label: 'AtomS3 Lite + PortABC' },
-  timer_camera_f: { slotBytes: 0x140000, label: 'Timer Camera F' }
+  timer_camera_f: { slotBytes: 0x1E0000, label: 'Timer Camera F' }  // min_spiffs.csv
 }
 const FW_TARGET_NAMES = Object.keys(FW_TARGETS)
 

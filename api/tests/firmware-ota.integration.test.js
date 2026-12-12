@@ -51,6 +51,8 @@ before(async () => {
   process.env.AZURE_STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true'
   process.env.OTA_SIGNING_PUBKEY_PEM = pair.publicKey.export({ type: 'spki', format: 'pem' }).replace(/\n/g, '\\n')
   process.env.OTA_ROLLOUT_TICK_MS = '0'
+  process.env.OTA_IMAGE_BASE_URL = 'https://api.phasmida.test'
+  process.env.OTA_IMAGE_MAX_BYTES = '65536'
   process.env.SCENES_ENABLED = 'false'
   process.env.CLIMATE_ROLLUP_ENABLED = 'false'
 
@@ -243,6 +245,119 @@ describe('release registry', () => {
 })
 
 // ─── Single device update ────────────────────────────────────────────────────
+
+describe('image upload', () => {
+  function fakeImage (bytes = 4096, seed = 'img') {
+    const buf = crypto.createHash('sha512').update(seed).digest()
+    const out = Buffer.alloc(bytes)
+    for (let i = 0; i < bytes; i++) out[i] = buf[i % buf.length] ^ (i & 0xff)
+    out[0] = 0xE9
+    return out
+  }
+
+  function upload (query, body, { token = adminToken, contentType = 'application/octet-stream' } = {}) {
+    return app.inject({
+      method: 'POST',
+      url: `/admin/firmware/releases/upload?${new URLSearchParams(query)}`,
+      headers: { authorization: `Bearer ${token}`, 'content-type': contentType },
+      payload: body
+    })
+  }
+
+  function signedQuery (fwTarget, version, image, extra = {}) {
+    const sha256 = crypto.createHash('sha256').update(image).digest('hex')
+    return { fwTarget, version, signature: sign({ fwTarget, version, size: image.length, sha256 }), channel: 'beta', ...extra }
+  }
+
+  test('stores the image, computes size and sha256 and serves it publicly with Content-Length', async () => {
+    const image = fakeImage(5000, 'a')
+    const res = await upload(signedQuery('atoms3_lite', '3.0.0', image, { notes: 'uploaded' }), image)
+    assert.equal(res.statusCode, 201, res.body)
+    const release = res.json()
+    assert.equal(release.size, 5000)
+    assert.equal(release.sha256, crypto.createHash('sha256').update(image).digest('hex'))
+    assert.equal(release.signatureVerified, true)
+    assert.equal(release.hosted, true)
+    assert.equal(release.channel, 'beta')
+    assert.match(release.url, /^https:\/\/api\.phasmida\.test\/firmware\/images\/[0-9a-f]{24}\/atoms3_lite-3\.0\.0\.bin$/)
+
+    const path = new URL(release.url).pathname
+    const dl = await app.inject({ method: 'GET', url: path })
+    assert.equal(dl.statusCode, 200)
+    assert.equal(dl.headers['content-length'], '5000')
+    assert.equal(dl.headers['content-type'], 'application/octet-stream')
+    assert.ok(dl.rawPayload.equals(image))
+
+    const wrongName = await app.inject({ method: 'GET', url: path.replace('3.0.0.bin', '9.9.9.bin') })
+    assert.equal(wrongName.statusCode, 404)
+  })
+
+  test('an uploaded release can be sent like any other', async () => {
+    const image = fakeImage(3000, 'b')
+    const res = await upload(signedQuery('core_s3', '3.1.0', image), image)
+    assert.equal(res.statusCode, 201, res.body)
+    const { id } = await setupDevice({ fwTarget: 'core_s3', fwVersion: '1.0.0' })
+    const send = await asAdmin('POST', '/admin/firmware/rollouts', { releaseId: res.json().id, selection: { mode: 'single', deviceIds: [id] } })
+    assert.equal(send.statusCode, 201, send.body)
+    await app.firmwareRollouts.tick()
+    const cmd = published.find((p) => p.payload.type === 'firmware-update')
+    assert.ok(cmd, 'firmware-update published')
+    assert.equal(cmd.payload.params.url, res.json().url)
+    assert.equal(cmd.payload.params.size, 3000)
+  })
+
+  test('rejects a signature that does not match the uploaded bytes', async () => {
+    const image = fakeImage(2000, 'c')
+    const other = fakeImage(2000, 'd')
+    const res = await upload(signedQuery('core_s3', '3.2.0', other), image)
+    assert.equal(res.statusCode, 400)
+    assert.equal(res.json().error.code, 'SIGNATURE_INVALID')
+    const files = await app.mongo.db.collection('firmware_images.files').countDocuments({ 'metadata.version': '3.2.0' })
+    assert.equal(files, 0, 'nothing stored for a rejected upload')
+  })
+
+  test('rejects non-ESP32 images, duplicates, too large bodies and non-admins', async () => {
+    const notApp = fakeImage(1000, 'e')
+    notApp[0] = 0x00
+    const bad = await upload(signedQuery('core_s3', '3.3.0', notApp), notApp)
+    assert.equal(bad.statusCode, 400)
+    assert.equal(bad.json().error.code, 'INVALID_IMAGE')
+
+    const image = fakeImage(1000, 'f')
+    assert.equal((await upload(signedQuery('core_s3', '3.4.0', image), image)).statusCode, 201)
+    const dup = await upload(signedQuery('core_s3', '3.4.0', image), image)
+    assert.equal(dup.statusCode, 409)
+    assert.equal(await app.mongo.db.collection('firmware_images.files').countDocuments({ 'metadata.version': '3.4.0' }), 1)
+
+    const big = fakeImage(70000, 'g')
+    assert.equal((await upload(signedQuery('core_s3', '3.5.0', big), big)).statusCode, 413)
+
+    await createVerifiedUser('user-upload@example.com', 'user')
+    const userToken = await loginAs('user-upload@example.com')
+    const image2 = fakeImage(1000, 'h')
+    assert.equal((await upload(signedQuery('core_s3', '3.6.0', image2), image2, { token: userToken })).statusCode, 403)
+
+    const json = await upload(signedQuery('core_s3', '3.7.0', image2), JSON.stringify({ a: 1 }), { contentType: 'application/json' })
+    assert.equal(json.statusCode, 415)
+  })
+
+  test('a revoked release is no longer served', async () => {
+    const image = fakeImage(1500, 'i')
+    const res = await upload(signedQuery('timer_camera_f', '7.4.0', image), image)
+    assert.equal(res.statusCode, 201, res.body)
+    const revoke = await asAdmin('POST', `/admin/firmware/releases/${res.json().id}/revoke`, { reason: 'test' })
+    assert.equal(revoke.statusCode, 200)
+    const dl = await app.inject({ method: 'GET', url: new URL(res.json().url).pathname })
+    assert.equal(dl.statusCode, 410)
+  })
+
+  test('config reports that uploads are available', async () => {
+    const res = await asAdmin('GET', '/admin/firmware/config')
+    assert.equal(res.json().imageUpload, true)
+    assert.equal(res.json().imageMaxBytes, 65536)
+    assert.equal(res.json().targets.find((t) => t.name === 'timer_camera_f').slotBytes, 0x1E0000)
+  })
+})
 
 describe('single device update', () => {
   test('sends firmware-update per spec §4 and follows ack, progress and result', async () => {

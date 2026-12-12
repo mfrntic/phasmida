@@ -42,6 +42,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./routes/biosystem'), { prefix: '/biosystem' })
   await fastify.register(require('./routes/admin'), { prefix: '/admin' })
   await fastify.register(require('./routes/firmware/admin'), { prefix: '/admin/firmware' })
+  await fastify.register(require('./routes/firmware/images'), { prefix: '/firmware/images' })
   await fastify.register(require('./routes/telemetry'), { prefix: '/telemetry' })
   await fastify.register(require('./routes/internal'), { prefix: '/internal' })
   await fastify.register(require('./routes/alerts'), { prefix: '/alerts' })

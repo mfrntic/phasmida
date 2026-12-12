@@ -32,6 +32,8 @@ async function firmwareAdminRoutes (fastify) {
     channels: RELEASE_CHANNELS,
     selectionModes: SELECTION_MODES,
     signatureCheck: releases.canVerifySignatures,
+    imageUpload: releases.canHostImages,
+    imageMaxBytes: fastify.config.OTA_IMAGE_MAX_BYTES,
     allowHttpUrls: releases.allowHttp,
     defaultFailureThresholdPct: DEFAULT_FAILURE_THRESHOLD_PCT
   }))
@@ -86,6 +88,47 @@ async function firmwareAdminRoutes (fastify) {
     try {
       const { verifyDownload, ...input } = request.body
       const release = await releases.register(input, { createdBy: request.authUser, verifyDownload })
+      reply.code(201)
+      return serializeRelease(release)
+    } catch (err) {
+      return replyServiceError(reply, err)
+    }
+  })
+
+  // POST /admin/firmware/releases/upload — upload the .bin; the API hosts it
+  // Raw body (application/octet-stream) so no multipart parser is needed.
+  fastify.addContentTypeParser('application/octet-stream', {
+    parseAs: 'buffer',
+    bodyLimit: fastify.config.OTA_IMAGE_MAX_BYTES
+  }, (request, body, done) => done(null, body))
+
+  fastify.post('/releases/upload', {
+    preHandler: adminGuard,
+    bodyLimit: fastify.config.OTA_IMAGE_MAX_BYTES,
+    schema: {
+      tags: ['Firmware'],
+      summary: 'Upload and register a firmware release',
+      description: 'Body: the raw `firmware.bin` (`Content-Type: application/octet-stream`). Size and SHA-256 are computed by the API; `signature` is the base64 output of `tools/ota_sign.py sign` for the same file. The image is stored in MongoDB (GridFS) and served at `OTA_IMAGE_BASE_URL/firmware/images/:id/:name`.',
+      security: [{ bearerUserAuth: [] }],
+      querystring: {
+        type: 'object',
+        required: ['fwTarget', 'version', 'signature'],
+        additionalProperties: false,
+        properties: {
+          fwTarget: { type: 'string', enum: FW_TARGET_NAMES },
+          version: { type: 'string', maxLength: 32 },
+          signature: { type: 'string', maxLength: 200 },
+          channel: { type: 'string', enum: RELEASE_CHANNELS, default: 'dev' },
+          notes: { type: 'string', maxLength: 4000 }
+        }
+      }
+    }
+  }, async (request, reply) => {
+    if (!Buffer.isBuffer(request.body)) {
+      return sendError(reply, 415, 'UNSUPPORTED_MEDIA_TYPE', 'Send the image as application/octet-stream')
+    }
+    try {
+      const release = await releases.registerUpload(request.query, request.body, { createdBy: request.authUser })
       reply.code(201)
       return serializeRelease(release)
     } catch (err) {
