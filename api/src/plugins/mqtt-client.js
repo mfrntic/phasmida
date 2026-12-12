@@ -16,6 +16,25 @@ const SUBSCRIPTIONS = [
   'phasmida/+/cmd/ack'
 ]
 
+// Graceful end() waits for queued QoS 1 messages to flush. Without a broker
+// connection that never happens and shutdown (app.close()) hangs forever, so
+// force it when disconnected, and after a short grace period otherwise.
+const END_GRACE_MS = 2000
+function endClient (client) {
+  return new Promise((resolve) => {
+    if (!client.connected) {
+      client.end(true, {}, () => resolve())
+      return
+    }
+    const timer = setTimeout(() => client.end(true, {}, () => resolve()), END_GRACE_MS)
+    timer.unref()
+    client.end(false, {}, () => {
+      clearTimeout(timer)
+      resolve()
+    })
+  })
+}
+
 async function mqttClientPlugin (fastify) {
   const db = fastify.mongo.db
   const log = fastify.log
@@ -75,7 +94,7 @@ async function mqttClientPlugin (fastify) {
 
   fastify.addHook('onClose', async () => {
     ingestion.stop()
-    await new Promise((resolve) => client.end(false, {}, resolve))
+    await endClient(client)
     log.info('MQTT client disconnected')
   })
 }
