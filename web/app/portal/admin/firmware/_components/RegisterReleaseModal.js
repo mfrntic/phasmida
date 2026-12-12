@@ -30,6 +30,7 @@ export default function RegisterReleaseModal({ isOpen, onClose, config, onSubmit
   const [form, setForm] = useState(EMPTY);
   const [file, setFile] = useState(null);
   const [fileInfo, setFileInfo] = useState(null);
+  const [manifest, setManifest] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -45,6 +46,32 @@ export default function RegisterReleaseModal({ isOpen, onClose, config, onSubmit
     if (!f) return;
     const head = new Uint8Array(await f.slice(0, 1).arrayBuffer());
     setFileInfo({ size: f.size, sha256: await sha256Hex(f), esp32: head[0] === 0xE9 });
+  }
+
+  // firmware.ota.json written by tools/ota_release.py next to firmware.bin.
+  async function pickManifest(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setError('');
+    try {
+      const m = JSON.parse(await f.text());
+      if (!m || typeof m.fwTarget !== 'string' || typeof m.version !== 'string' || typeof m.signature !== 'string') {
+        throw new Error('missing fields');
+      }
+      setManifest(m);
+      setForm((cur) => ({
+        ...cur,
+        fwTarget: m.fwTarget,
+        version: m.version,
+        signature: m.signature,
+        size: m.size != null ? String(m.size) : cur.size,
+        sha256: typeof m.sha256 === 'string' ? m.sha256 : cur.sha256,
+      }));
+    } catch {
+      setManifest(null);
+      setError('That is not a firmware.ota.json from tools/ota_release.py.');
+    }
   }
 
   async function submit() {
@@ -74,11 +101,14 @@ export default function RegisterReleaseModal({ isOpen, onClose, config, onSubmit
     setForm(EMPTY);
     setFile(null);
     setFileInfo(null);
+    setManifest(null);
     onClose();
   }
 
   const tooLarge = Boolean(fileInfo && ((target && fileInfo.size > target.slotBytes) || (config?.imageMaxBytes && fileInfo.size > config.imageMaxBytes)));
-  const complete = form.fwTarget && form.version && form.signature && (uploadMode
+  const mismatch = Boolean(uploadMode && manifest && fileInfo && (manifest.size !== fileInfo.size || manifest.sha256 !== fileInfo.sha256));
+  const targetUnknown = Boolean(manifest && config?.targets && !config.targets.some((t) => t.name === manifest.fwTarget));
+  const complete = !mismatch && form.fwTarget && form.version && form.signature && (uploadMode
     ? Boolean(file && fileInfo?.esp32 && !tooLarge)
     : Boolean(form.url && form.size && form.sha256));
 
@@ -112,11 +142,23 @@ export default function RegisterReleaseModal({ isOpen, onClose, config, onSubmit
       ) : null}
       <p className={a.dim}>
         {uploadMode
-          ? <>Choose <span className={a.mono}>.pio/build/&lt;target&gt;/firmware.bin</span> and paste the signature <span className={a.mono}>tools/ota_sign.py sign</span> printed for it. The API computes size and SHA-256 and serves the image to the devices.</>
+          ? <>Choose <span className={a.mono}>.pio/build/&lt;target&gt;/firmware.bin</span> and the <span className={a.mono}>firmware.ota.json</span> the release build wrote next to it (or paste the signature from <span className={a.mono}>tools/ota_sign.py sign</span>). The API computes size and SHA-256 and serves the image to the devices.</>
           : <>Upload the image to your firmware host first, then paste what <span className={a.mono}>tools/ota_sign.py sign</span> printed.</>}
         {config?.signatureCheck ? ' The signature is checked against the configured public key.' : ' No public key is configured on the server, so the signature is only checked by the devices.'}
       </p>
       <div className={a.form}>
+        <label className={`${a.field} ${a.fieldWide}`}>
+          Signed manifest (firmware.ota.json, optional)
+          <input type="file" accept=".json,application/json" onChange={(e) => { void pickManifest(e); }} disabled={isSubmitting} />
+          {manifest ? (
+            <span className={mismatch || targetUnknown ? a.error : a.dim}>
+              {manifest.fwTarget} {manifest.version}
+              {targetUnknown ? ' · unknown target' : ''}
+              {mismatch ? ' · does not match the chosen image (size or SHA-256 differ)' : ''}
+              {uploadMode && fileInfo && !mismatch ? ' · matches the image' : ''}
+            </span>
+          ) : <span className={a.dim}>Fills target, version and signature from the file the build wrote next to firmware.bin.</span>}
+        </label>
         <label className={a.field}>
           Target
           <select className={st.select} value={form.fwTarget} onChange={set('fwTarget')}>
