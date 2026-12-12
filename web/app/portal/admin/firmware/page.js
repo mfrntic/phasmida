@@ -366,7 +366,7 @@ export default function PortalAdminFirmwarePage() {
       </section>
 
       {showRegister ? (
-        <RegisterReleaseModal isOpen onClose={() => setShowRegister(false)} config={config} onSubmit={registerRelease} onUpload={uploadRelease} />
+        <RegisterReleaseModal isOpen onClose={() => setShowRegister(false)} config={config} releases={releases} onSubmit={registerRelease} onUpload={uploadRelease} />
       ) : null}
       {rolloutDialog ? (
         <NewRolloutModal
