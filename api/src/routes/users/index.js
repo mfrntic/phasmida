@@ -430,7 +430,11 @@ async function userRoutes (fastify) {
       bound_device_id: { type: ['string', 'null'] },
       bound_device_label: { type: ['string', 'null'] },
       bound_device_status: { type: ['string', 'null'] },
-      bound_device_type: { type: ['string', 'null'] }
+      bound_device_type: { type: ['string', 'null'] },
+      pairing_code: { type: ['string', 'null'], description: 'Pairing code of the key\'s device: enter it in the device\'s Wi-Fi setup portal.' },
+      bound_mac_address: { type: ['string', 'null'], description: 'MAC of the hardware that enrolled with this key (null until it does).' },
+      enrolled_at: { type: ['string', 'null'], format: 'date-time' },
+      last_seen_at: { type: ['string', 'null'], format: 'date-time' }
     }
   }
 
@@ -498,8 +502,11 @@ async function userRoutes (fastify) {
         notes: request.body.notes ?? null,
         createdBy: 'user'
       })
+      // The device record comes with the key, so its pairing code is known
+      // before the hardware has ever connected.
+      const withDevice = await apiKeyService.ensureDeviceForKey(doc)
       reply.code(201)
-      return { api_key: plain_api_key, key: apiKeyService.toUserView(doc) }
+      return { api_key: plain_api_key, key: apiKeyService.toUserView(withDevice || doc) }
     } catch (err) {
       if (err.code === 'API_KEY_LIMIT_REACHED') {
         return reply.code(403).send({
@@ -512,6 +519,35 @@ async function userRoutes (fastify) {
       }
       throw err
     }
+  })
+
+  // Keys created before pairing codes came with the key have no device record
+  // until the hardware first connects; this creates it (and its pairing code).
+  fastify.post('/me/api-keys/:id/pairing-code', {
+    preHandler: [fastify.verifyUserJwt],
+    schema: {
+      tags: ['Users'],
+      summary: 'Get the pairing code of one of my API keys',
+      description: 'Creates the device record of an active key if it has none yet and returns the key with its pairing code. Idempotent.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string', minLength: 1 } }
+      },
+      response: {
+        200: apiKeyView
+      }
+    }
+  }, async (request, reply) => {
+    const apiKeyDoc = await apiKeyService.getByIdForUser(request.params.id, request.authUser._id)
+    if (!apiKeyDoc) {
+      return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+    }
+    if (apiKeyDoc.status !== 'active') {
+      return sendError(reply, 409, 'API_KEY_NOT_ACTIVE', 'Revoked keys have no pairing code')
+    }
+    return apiKeyService.toUserView(await apiKeyService.ensureDeviceForKey(apiKeyDoc))
   })
 
   fastify.post('/me/api-keys/:id/revoke', {

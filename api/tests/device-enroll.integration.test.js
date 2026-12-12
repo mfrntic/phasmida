@@ -72,6 +72,82 @@ function mqttAuth (username, password) {
   return app.inject({ method: 'POST', url: '/internal/mqtt-auth/user', payload: { username, password, clientid: `phasmida-${username}` } })
 }
 
+describe('pairing code comes with the API key', () => {
+  let userToken
+
+  before(async () => {
+    await app.mongo.db.collection('users').insertOne({
+      email: 'user-enroll@example.com',
+      password_hash: await bcrypt.hash('TestPass!1', 4),
+      role: 'user',
+      email_verified: true,
+      created_at: new Date(),
+      updated_at: new Date()
+    })
+    const login = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'user-enroll@example.com', password: 'TestPass!1' } })
+    userToken = login.json().access_token
+  })
+
+  function asUser (method, url, payload) {
+    return app.inject({ method, url, payload, headers: { authorization: `Bearer ${userToken}` } })
+  }
+
+  test('a new user key has a pairing code; keyless firmware enrolls with it', async () => {
+    const created = await asUser('POST', '/users/me/api-keys', { label: 'Atom on the desk', device_type: 'atoms3_lite' })
+    assert.equal(created.statusCode, 201, created.body)
+    const { api_key: apiKey, key } = created.json()
+    assert.match(key.pairing_code, /^[A-Z2-9]{8}$/)
+    assert.ok(key.bound_device_id)
+    assert.equal(key.bound_mac_address, null)
+    assert.equal(key.enrolled_at, null)
+
+    const device = await app.mongo.db.collection('devices').findOne({ pairing_code: key.pairing_code })
+    assert.equal(String(device._id), key.bound_device_id)
+    assert.equal(device.mac_address, null)
+    assert.ok(device.owner_id, 'the device belongs to the key owner')
+
+    const res = await enroll({ mac: 'aabbcc200001', pairingCode: key.pairing_code, fwTarget: 'atoms3_lite_portabc' })
+    assert.equal(res.statusCode, 200, res.body)
+    assert.equal(res.json().apiKey, apiKey)
+    assert.equal(res.json().deviceId, key.bound_device_id)
+
+    const list = await asUser('GET', '/users/me/api-keys')
+    const row = list.json().items.find((k) => k.id === key.id)
+    assert.equal(row.pairing_code, key.pairing_code)
+    assert.equal(row.bound_mac_address, 'AA:BB:CC:20:00:01')
+    assert.ok(row.enrolled_at)
+
+    const mine = await asUser('GET', '/devices')
+    assert.equal(mine.statusCode, 200, mine.body)
+    const listed = mine.json().find((d) => String(d.id) === key.bound_device_id)
+    assert.ok(listed, 'the device is listed for its owner')
+    assert.ok(listed.enrolled_at)
+
+    // The first MQTT connect finds this record instead of creating another.
+    const auth = await mqttAuth('aabbcc200001', apiKey)
+    assert.equal(auth.statusCode, 200, auth.body)
+    assert.equal(await app.mongo.db.collection('devices').countDocuments({ api_key_id: device.api_key_id }), 1)
+  })
+
+  test('an older key without a device gets its pairing code on request', async () => {
+    const created = await asUser('POST', '/users/me/api-keys', { label: 'Older key' })
+    const { key } = created.json()
+    // Simulate a key created before pairing codes came with the key.
+    await app.mongo.db.collection('devices').deleteOne({ _id: new ObjectId(key.bound_device_id) })
+    await app.mongo.db.collection('api_keys').updateOne({ _id: new ObjectId(key.id) }, { $set: { bound_device_id: null } })
+
+    const first = await asUser('POST', `/users/me/api-keys/${key.id}/pairing-code`)
+    assert.equal(first.statusCode, 200, first.body)
+    assert.match(first.json().pairing_code, /^[A-Z2-9]{8}$/)
+    const again = await asUser('POST', `/users/me/api-keys/${key.id}/pairing-code`)
+    assert.equal(again.json().pairing_code, first.json().pairing_code, 'idempotent')
+
+    await asUser('POST', `/users/me/api-keys/${key.id}/revoke`)
+    const revoked = await asUser('POST', `/users/me/api-keys/${key.id}/pairing-code`)
+    assert.equal(revoked.statusCode, 409)
+  })
+})
+
 describe('POST /devices/enroll', () => {
   test('binds the MAC on first enrollment and returns the key the broker accepts', async () => {
     const { id, pairingCode, apiKey } = await provision()

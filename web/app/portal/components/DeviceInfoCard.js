@@ -4,6 +4,15 @@ import { useEffect, useState } from 'react';
 import { FiCopy, FiEye, FiEyeOff } from 'react-icons/fi';
 import { settingsStyles as s } from './SettingsList';
 
+// Where the hardware stands with this record: not paired yet (no MAC bound),
+// paired through the setup portal (enrolled_at) or by its first connect.
+function pairingText(device) {
+  if (!device.mac_address) return 'Waiting for the device: enter the pairing code in its Wi-Fi setup portal';
+  if (device.enrolled_at) return `Paired ${formatDateTime(device.enrolled_at)}`;
+  if (device.bound_at) return `Paired ${formatDateTime(device.bound_at)} (first connect)`;
+  return 'Paired';
+}
+
 function CopyButton({ value, label }) {
   const [copied, setCopied] = useState(false);
 
@@ -77,6 +86,10 @@ export default function DeviceInfoCard({ device, displayName, ownershipAction = 
           <span className={s.mono}>{device.pairing_code || '—'}</span>
           <CopyButton value={device.pairing_code || ''} label="pairing code" />
         </dd>
+      </div>
+      <div>
+        <dt>Pairing</dt>
+        <dd>{pairingText(device)}</dd>
       </div>
       <div>
         <dt>Last seen</dt>

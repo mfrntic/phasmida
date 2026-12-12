@@ -1063,6 +1063,9 @@ Da jedan OTA image po targetu odgovara svim uređajima, firmware ne smije imati 
 - Prvi enroll veže MAC (isto pravilo kao prvi MQTT connect). Nakon toga kod radi samo za isti MAC → ponovni enroll nakon factory reseta vraća isti ključ; drugi MAC dobije `409 MAC_MISMATCH`, MAC vezan uz drugi zapis `409 MAC_IN_USE`, opozvan uređaj `403`.
 - Bez logina, rate-limit po IP-u: `DEVICE_ENROLL_RATE_LIMIT_MAX` (default 10) u `DEVICE_ENROLL_RATE_LIMIT_WINDOW_MS` (default 600000). Svaki enroll se upisuje u `api_key_audit_log` (`action: 'enrolled'`) i `devices.last_enroll`.
 - Procurjeli pairing code poništava se s `PATCH /admin/devices/:id/pairing-code` (reissue).
+- **Pairing code dolazi s API ključem.** `POST /users/me/api-keys` (i admin `POST /admin/api-keys`) odmah stvara zapis uređaja s `pairing_code` (vlasnik = vlasnik ključa, MAC još nevezan) i vraća ga u `key.pairing_code`. Tako kod postoji prije nego se hardver ikad spojio; prvi enroll ili MQTT connect veže MAC na taj isti zapis. `GET /users/me/api-keys` uz svaki ključ vraća `pairing_code`, `bound_mac_address`, `enrolled_at` i `last_seen_at` (stanje uparivanja u portalu).
+- Ključ stvoren prije ovoga nema zapis dok se uređaj ne spoji: `POST /users/me/api-keys/:id/pairing-code` ga stvori (idempotentno, samo aktivan ključ).
+- Brisanje opozvanog ključa briše i njegov zapis uređaja ako ga hardver nikad nije koristio (nema MAC); zapis s vezanim MAC-om i dalje blokira brisanje (`still_linked`).
 
 ---
 

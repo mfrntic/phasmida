@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiClock, FiCopy, FiLink2, FiMoreHorizontal, FiShieldOff, FiTrash2 } from 'react-icons/fi';
+import { FiCheck, FiClock, FiCopy, FiKey, FiLink2, FiMoreHorizontal, FiShieldOff, FiTrash2 } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function formatDate(value) {
@@ -13,6 +13,19 @@ function formatDate(value) {
   }
 }
 
+// Where the key's device stands: the pairing code exists with the key, the
+// hardware binds its MAC when it enrolls (or first connects), then it reports.
+export function pairingState(item) {
+  if (!item.bound_device_id) return { pending: true, label: 'No device yet', detail: null };
+  if (!item.bound_mac_address) {
+    return { pending: true, label: 'Waiting for the device', detail: 'Enter the pairing code in the device setup portal' };
+  }
+  if (!item.last_seen_at) {
+    return { pending: false, label: 'Paired', detail: `${item.bound_mac_address} · not connected yet` };
+  }
+  return { pending: false, label: 'Paired', detail: `${item.bound_mac_address} · last seen ${formatDate(item.last_seen_at)}` };
+}
+
 export default function ApiKeysTable({
   items,
   isLoading = false,
@@ -22,6 +35,7 @@ export default function ApiKeysTable({
   onRevoke,
   onDelete,
   canDelete,
+  onGetPairingCode,
 }) {
   const [copiedField, setCopiedField] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -118,7 +132,55 @@ export default function ApiKeysTable({
     return Boolean((onRevoke && item.status === 'active') || canDeleteItem(item));
   }
 
-  const columnCount = showOwner ? 6 : 5;
+  function renderPairingCode(item) {
+    if (item.pairing_code) {
+      const field = `pairing-${item.id}`;
+      return (
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className={styles.tableMonoCell}>{item.pairing_code}</span>
+          <button
+            type="button"
+            className={styles.tableMacCopyButton}
+            onClick={() => copyApiKey(item.pairing_code, field)}
+            aria-label={copiedField === field ? 'Copied pairing code' : 'Copy pairing code'}
+          >
+            {copiedField === field ? <FiCheck aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
+          </button>
+        </div>
+      );
+    }
+    if (item.status === 'active' && onGetPairingCode) {
+      return (
+        <button type="button" className={styles.ghostButton} onClick={() => onGetPairingCode(item.id)}>
+          <FiKey aria-hidden="true" /> Get pairing code
+        </button>
+      );
+    }
+    return <span className={styles.mobileCardDim}>—</span>;
+  }
+
+  function renderLinkedDevice(item) {
+    const state = pairingState(item);
+    return (
+      <div style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 6 }}>
+        {state.pending ? (
+          <FiClock aria-hidden="true" style={{ color: 'var(--portal-text-dim)', marginTop: 3 }} />
+        ) : (
+          <FiLink2 aria-hidden="true" style={{ color: 'var(--portal-accent)', marginTop: 3 }} />
+        )}
+        <span>
+          <span title={item.bound_device_id || undefined}>
+            {state.pending ? state.label : `${state.label} · ${item.bound_device_type || item.bound_device_label || 'device'}`}
+          </span>
+          {state.detail ? (
+            <span style={{ display: 'block', fontSize: '0.85em', color: 'var(--portal-text-dim)' }}>{state.detail}</span>
+          ) : null}
+        </span>
+      </div>
+    );
+  }
+
+  const columnCount = showOwner ? 7 : 6;
   const menuItem = openMenuId ? items.find((item) => item.id === openMenuId) : null;
   const menuCanRevoke = Boolean(menuItem && menuItem.status === 'active' && onRevoke);
   const menuCanDelete = Boolean(menuItem && canDeleteItem(menuItem));
@@ -130,7 +192,8 @@ export default function ApiKeysTable({
       <thead>
         <tr>
           <th>API Key</th>
-          <th>Linked Device</th>
+          <th>Pairing code</th>
+          <th>Device</th>
           {showOwner ? <th>Owner</th> : null}
           <th>Status</th>
           <th>Created</th>
@@ -181,21 +244,9 @@ export default function ApiKeysTable({
               </div>
             </td>
 
-            <td>
-              {item.bound_device_id ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <FiLink2 aria-hidden="true" style={{ color: 'var(--portal-accent)' }} />
-                  <span title={item.bound_device_id}>
-                    {item.bound_device_type || item.bound_device_label || 'Unknown device'}
-                  </span>
-                </div>
-              ) : (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <FiClock aria-hidden="true" style={{ color: 'var(--portal-text-dim)' }} />
-                  Waiting for link
-                </span>
-              )}
-            </td>
+            <td>{renderPairingCode(item)}</td>
+
+            <td>{renderLinkedDevice(item)}</td>
 
             {showOwner ? (
               <td>
@@ -255,12 +306,12 @@ export default function ApiKeysTable({
                 </div>
               )}
               <div className={styles.mobileCardRow}>
-                <span className={styles.mobileCardLabel}>Linked device</span>
-                {item.bound_device_id ? (
-                  <span>{item.bound_device_type || item.bound_device_label || 'Unknown device'}</span>
-                ) : (
-                  <span className={styles.mobileCardDim}>Waiting for link</span>
-                )}
+                <span className={styles.mobileCardLabel}>Pairing code</span>
+                {renderPairingCode(item)}
+              </div>
+              <div className={styles.mobileCardRow}>
+                <span className={styles.mobileCardLabel}>Device</span>
+                {renderLinkedDevice(item)}
               </div>
               <div className={styles.mobileCardFooter}>
                 <span className={styles.mobileCardDim}>{formatDate(item.created_at)}</span>

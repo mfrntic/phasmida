@@ -3,6 +3,7 @@
 const crypto = require('node:crypto')
 const { ObjectId } = require('mongodb')
 const { getMaxApiKeys } = require('./plan-catalog')
+const { createDeviceForApiKey } = require('./device-bootstrap')
 
 const API_KEY_BYTES = 32 // 32 bytes → 64 hex chars (matches existing admin device flow)
 
@@ -24,7 +25,26 @@ function toUserView (doc) {
     bound_device_id: doc.bound_device_id ? String(doc.bound_device_id) : null,
     bound_device_label: doc.bound_device_label || null,
     bound_device_status: doc.bound_device_status || null,
-    bound_device_type: doc.bound_device_type || null
+    bound_device_type: doc.bound_device_type || null,
+    pairing_code: doc.pairing_code || null,
+    bound_mac_address: doc.bound_mac_address || null,
+    enrolled_at: doc.enrolled_at || null,
+    last_seen_at: doc.last_seen_at || null
+  }
+}
+
+// The key's device record as the views show it: its pairing code and whether
+// the hardware has enrolled / connected yet.
+function withBoundDevice (doc, boundDevice) {
+  return {
+    ...doc,
+    bound_device_label: boundDevice?.label || null,
+    bound_device_status: boundDevice?.status || null,
+    bound_device_type: boundDevice?.device_type || null,
+    pairing_code: boundDevice?.pairing_code || null,
+    bound_mac_address: boundDevice?.mac_address || null,
+    enrolled_at: boundDevice?.enrolled_at || null,
+    last_seen_at: boundDevice?.last_seen_at || null
   }
 }
 
@@ -57,7 +77,7 @@ function buildApiKeyService (fastify) {
 
     const rows = await devices().find(
       { _id: { $in: deviceIds.map((id) => new ObjectId(id)) } },
-      { projection: { label: 1, status: 1, device_type: 1 } }
+      { projection: { label: 1, status: 1, device_type: 1, pairing_code: 1, mac_address: 1, enrolled_at: 1, last_seen_at: 1 } }
     ).toArray()
 
     return new Map(rows.map((row) => [String(row._id), row]))
@@ -81,12 +101,7 @@ function buildApiKeyService (fastify) {
         ? boundDeviceMap.get(String(doc.bound_device_id))
         : null
 
-      return toUserView({
-        ...doc,
-        bound_device_label: boundDevice?.label || null,
-        bound_device_status: boundDevice?.status || null,
-        bound_device_type: boundDevice?.device_type || null
-      })
+      return toUserView(withBoundDevice(doc, boundDevice))
     })
   }
 
@@ -224,11 +239,25 @@ function buildApiKeyService (fastify) {
     return updated
   }
 
+  // A key's device record that hardware has never used (no MAC bound) is
+  // only the holder of its pairing code: it goes with the key. Returns false
+  // when the key stays linked (the record is in use, or is not that one).
+  async function releaseUnusedDevice (keyDoc) {
+    if (!keyDoc.bound_device_id) return true
+    const res = await devices().deleteOne({
+      _id: keyDoc.bound_device_id,
+      api_key_id: keyDoc._id,
+      $or: [{ mac_address: null }, { mac_address: { $exists: false } }]
+    })
+    return res.deletedCount === 1
+  }
+
   async function deleteKeyByIdAdmin (id) {
     if (!ObjectId.isValid(id)) return false
     const objectId = new ObjectId(id)
-    const existing = await keys().findOne({ _id: objectId }, { projection: { _id: 1 } })
+    const existing = await keys().findOne({ _id: objectId }, { projection: { _id: 1, bound_device_id: 1 } })
     if (!existing) return false
+    await releaseUnusedDevice(existing)
 
     await keys().deleteOne({ _id: objectId })
     await audit().deleteMany({ api_key_id: objectId })
@@ -249,7 +278,7 @@ function buildApiKeyService (fastify) {
     if (doc.status !== 'revoked') {
       return { ok: false, reason: 'not_revoked' }
     }
-    if (doc.bound_device_id) {
+    if (!(await releaseUnusedDevice(doc))) {
       return { ok: false, reason: 'still_linked' }
     }
 
@@ -304,12 +333,7 @@ function buildApiKeyService (fastify) {
           ? boundDeviceMap.get(String(doc.bound_device_id))
           : null
 
-        return toAdminView({
-          ...doc,
-          bound_device_label: boundDevice?.label || null,
-          bound_device_status: boundDevice?.status || null,
-          bound_device_type: boundDevice?.device_type || null
-        }, ownerMap.get(String(doc.owner_user_id)))
+        return toAdminView(withBoundDevice(doc, boundDevice), ownerMap.get(String(doc.owner_user_id)))
       }),
       total,
       limit,
@@ -333,16 +357,27 @@ function buildApiKeyService (fastify) {
         ? boundDeviceMap.get(String(doc.bound_device_id))
         : null
 
-      return toAdminView({
-        ...doc,
-        bound_device_label: boundDevice?.label || null,
-        bound_device_status: boundDevice?.status || null,
-        bound_device_type: boundDevice?.device_type || null
-      }, owner)
+      return toAdminView(withBoundDevice(doc, boundDevice), owner)
     })
   }
 
+  /**
+   * Makes sure an active key has its device record (and so a pairing code).
+   * Returns the key view fields of that device.
+   */
+  async function ensureDeviceForKey (keyDoc) {
+    if (!keyDoc || keyDoc.status !== 'active') return null
+    const device = await createDeviceForApiKey({
+      devicesCollection: devices(),
+      apiKeysCollection: keys(),
+      keyEntry: keyDoc
+    })
+    keyDoc.bound_device_id = device._id
+    return withBoundDevice(keyDoc, device)
+  }
+
   return {
+    ensureDeviceForKey,
     countActiveForUser,
     listForUser,
     getByIdForUser,

@@ -114,11 +114,33 @@ export default function PortalApiKeysPage() {
           items: nextItems,
         };
       });
-      setNotice('API key created and added to the table.');
+      setNotice(payload?.key?.pairing_code
+        ? `API key created. Pairing code: ${payload.key.pairing_code}`
+        : 'API key created and added to the table.');
     } catch {
       setError('Failed to create API key');
     } finally {
       setIsCreating(false);
+    }
+  }
+
+  async function handleGetPairingCode(id) {
+    setError('');
+    try {
+      const res = await authedFetch(`${coreApiBaseUrl}/users/me/api-keys/${id}/pairing-code`, {
+        method: 'POST',
+      });
+      const payload = await parseJsonSafe(res);
+      if (!res.ok) {
+        setError(extractErrorMessage(payload, 'Failed to get the pairing code'));
+        return;
+      }
+      setData((current) => ({
+        ...current,
+        items: current.items.map((item) => (item.id === id ? payload : item)),
+      }));
+    } catch {
+      setError('Failed to get the pairing code');
     }
   }
 
@@ -188,7 +210,8 @@ export default function PortalApiKeysPage() {
           <p className={styles.dashEyebrow}>Smart Cloud · API Keys</p>
           <h2 className={styles.dashTitle}>API Keys</h2>
           <p className={styles.dashSub}>
-            Use API keys to register Phasmida devices with the cloud. Each device needs its own key.
+            Each device needs its own key. Enter the key&apos;s pairing code in the device&apos;s Wi-Fi setup
+            portal: the device fetches its key itself and shows up here as paired.
           </p>
         </div>
         <PrimaryActionButton
@@ -215,7 +238,8 @@ export default function PortalApiKeysPage() {
           emptyText="No API keys yet. Create one to pair your first device."
           onRevoke={(id) => setRevokeId(id)}
           onDelete={(id) => setDeleteId(id)}
-          canDelete={(item) => item.status === 'revoked' && !item.bound_device_id}
+          canDelete={(item) => item.status === 'revoked' && (!item.bound_device_id || !item.bound_mac_address)}
+          onGetPairingCode={(id) => { void handleGetPairingCode(id); }}
         />
       </div>
 

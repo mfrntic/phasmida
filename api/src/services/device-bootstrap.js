@@ -162,7 +162,60 @@ async function findOrAutoRegisterDevice ({
   return { ok: false, reason: 'auto_registration_exhausted' }
 }
 
+/**
+ * Creates the device record of an API key up front, so its pairing code exists
+ * before the device has ever connected: keyless firmware enrolls with that code
+ * (POST /devices/enroll), and the first enroll or MQTT connect binds the MAC.
+ * Idempotent: returns the device already linked to the key, if any.
+ */
+async function createDeviceForApiKey ({
+  devicesCollection,
+  apiKeysCollection,
+  keyEntry,
+  notes = 'Created with its API key',
+  now = new Date()
+}) {
+  const existing = await devicesCollection.findOne({ api_key_id: keyEntry._id })
+  if (existing) return existing
+
+  const ownerId = keyEntry.owner_user_id || null
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const doc = {
+      pairing_code: generatePairingCode(),
+      status: 'active',
+      device_type: keyEntry.device_type || 'Unknown',
+      key_type: keyEntry.key_type || 'bundled',
+      mac_address: null,
+      bound_at: null,
+      owner_id: ownerId,
+      claimed_at: ownerId ? now : null,
+      label: keyEntry.label ?? null,
+      notes,
+      hide_inactive_units: true,
+      created_at: now,
+      last_seen_at: null,
+      biosystem_id: null,
+      capabilities: {
+        lighting: buildDefaultLightingCapabilities()
+      },
+      api_key_id: keyEntry._id
+    }
+    try {
+      const result = await devicesCollection.insertOne(doc)
+      await apiKeysCollection.updateOne({ _id: keyEntry._id }, { $set: { bound_device_id: result.insertedId } })
+      return { ...doc, _id: result.insertedId }
+    } catch (error) {
+      if (error?.code !== 11000) throw error
+      // Either another request created it first, or the pairing code collided.
+      const raceWinner = await devicesCollection.findOne({ api_key_id: keyEntry._id })
+      if (raceWinner) return raceWinner
+    }
+  }
+  throw new Error('Unable to generate a unique pairing code')
+}
+
 module.exports = {
+  createDeviceForApiKey,
   findOrAutoRegisterDevice,
   slugToDisplayUpper
 }

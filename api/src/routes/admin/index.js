@@ -1391,6 +1391,10 @@ async function adminRoutes (fastify) {
       bound_device_label: { type: ['string', 'null'] },
       bound_device_status: { type: ['string', 'null'] },
       bound_device_type: { type: ['string', 'null'] },
+      pairing_code: { type: ['string', 'null'] },
+      bound_mac_address: { type: ['string', 'null'] },
+      enrolled_at: { type: ['string', 'null'], format: 'date-time' },
+      last_seen_at: { type: ['string', 'null'], format: 'date-time' },
       owner_user_id: { type: ['string', 'null'] },
       owner_email: { type: ['string', 'null'] },
       created_by: { type: 'string' },
@@ -1494,10 +1498,11 @@ async function adminRoutes (fastify) {
         actorUserId: request.authUser._id,
         bypassQuota: Boolean(request.body.bypass_quota)
       })
+      const withDevice = await apiKeyService.ensureDeviceForKey(doc)
       reply.code(201)
       return {
         api_key: plain_api_key,
-        key: apiKeyService.toAdminView(doc, ownerDoc)
+        key: apiKeyService.toAdminView(withDevice || doc, ownerDoc)
       }
     } catch (err) {
       if (err.code === 'API_KEY_LIMIT_REACHED') {

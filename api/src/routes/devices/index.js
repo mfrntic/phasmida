@@ -237,6 +237,7 @@ function toListDeviceResponse (device, apiKey = null, online = null, statusRow =
     status: device.status,
     mac_address: device.mac_address,
     bound_at: device.bound_at,
+    enrolled_at: device.enrolled_at ?? null,
     biosystem_id: device.biosystem_id ?? null,
     label: device.label,
     notes: device.notes,

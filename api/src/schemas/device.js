@@ -74,6 +74,7 @@ const deviceFields = {
   status: { type: 'string', enum: ['active', 'revoked'] },
   mac_address: { type: 'string', nullable: true },
   bound_at: { type: 'string', format: 'date-time', nullable: true },
+  enrolled_at: { type: 'string', format: 'date-time', nullable: true, description: 'Last time the hardware exchanged its pairing code for the key (POST /devices/enroll).' },
   owner_id: { type: 'string', nullable: true },
   biosystem_id: { type: 'string', nullable: true, description: 'Assigned bioactive system id.' },
   claimed_at: { type: 'string', format: 'date-time', nullable: true },
@@ -169,7 +170,7 @@ const deviceClaimResponse = {
  */
 const deviceListItem = {
   type: 'object',
-  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+  properties: pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'enrolled_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
 }
 
 /**
@@ -178,7 +179,7 @@ const deviceListItem = {
 const deviceDetailItem = {
   type: 'object',
   properties: {
-    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
+    ...pick('id', 'api_key', 'pairing_code', 'device_type', 'key_type', 'status', 'mac_address', 'bound_at', 'enrolled_at', 'biosystem_id', 'label', 'notes', 'hide_inactive_units', 'hardware_type', 'firmware', 'capabilities', 'claimed_at', 'last_seen_at', 'online', 'created_at')
   }
 }
 
