@@ -146,6 +146,30 @@ describe('pairing code comes with the API key', () => {
     const revoked = await asUser('POST', `/users/me/api-keys/${key.id}/pairing-code`)
     assert.equal(revoked.statusCode, 409)
   })
+
+  test('admin: pairing code per key, a new code only before pairing, search by device id', async () => {
+    const asAdmin = (method, url) => app.inject({ method, url, headers: { authorization: `Bearer ${adminToken}` } })
+    const created = await asUser('POST', '/users/me/api-keys', { label: 'Admin view' })
+    const { key } = created.json()
+
+    const got = await asAdmin('POST', `/admin/api-keys/${key.id}/pairing-code`)
+    assert.equal(got.statusCode, 200, got.body)
+    assert.equal(got.json().pairing_code, key.pairing_code)
+
+    const found = await asAdmin('GET', `/admin/api-keys?q=${key.bound_device_id}`)
+    assert.equal(found.statusCode, 200, found.body)
+    assert.deepEqual(found.json().items.map((k) => k.id), [key.id])
+
+    const fresh = await asAdmin('PATCH', `/admin/devices/${key.bound_device_id}/pairing-code`)
+    assert.equal(fresh.statusCode, 200, fresh.body)
+    assert.notEqual(fresh.json().pairing_code, key.pairing_code)
+
+    const res = await enroll({ mac: 'aabbcc300001', pairingCode: fresh.json().pairing_code, fwTarget: 'atoms3_lite' })
+    assert.equal(res.statusCode, 200, res.body)
+    const paired = await asAdmin('PATCH', `/admin/devices/${key.bound_device_id}/pairing-code`)
+    assert.equal(paired.statusCode, 409)
+    assert.equal(paired.json().error.code, 'DEVICE_ALREADY_PAIRED')
+  })
 })
 
 describe('POST /devices/enroll', () => {

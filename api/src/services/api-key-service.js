@@ -308,6 +308,10 @@ function buildApiKeyService (fastify) {
           { api_key: regex },
           { device_type: regex }
         ]
+        // Deep links from the Devices page pass the device (or key) id.
+        if (/^[0-9a-f]{24}$/i.test(safe)) {
+          filter.$or.push({ _id: new ObjectId(safe) }, { bound_device_id: new ObjectId(safe) })
+        }
         if (matchingOwners.length > 0) {
           filter.$or.push({ owner_user_id: { $in: matchingOwners.map((u) => u._id) } })
         }

@@ -193,6 +193,42 @@ export default function PortalAdminApiKeysPage() {
     }
   }
 
+  async function pairingCodeRequest(url, method, failMessage, done) {
+    setError('');
+    try {
+      const res = await authedFetch(url, { method });
+      const payload = await parseJsonSafe(res);
+      if (!res.ok) {
+        setError(extractErrorMessage(payload, failMessage));
+        return;
+      }
+      setNotice(done(payload));
+      await load();
+    } catch {
+      setError(failMessage);
+    }
+  }
+
+  // Keys issued before pairing codes came with keys get their device record here.
+  function handleGetPairingCode(id) {
+    return pairingCodeRequest(
+      `${coreApiBaseUrl}/admin/api-keys/${id}/pairing-code`,
+      'POST',
+      'Failed to get the pairing code',
+      (payload) => `Pairing code: ${payload?.pairing_code || 'created'}`,
+    );
+  }
+
+  function handleNewPairingCode(item) {
+    if (!window.confirm(`Replace the pairing code ${item.pairing_code || ''} of "${item.label || item.id}"? The old code stops working.`)) return undefined;
+    return pairingCodeRequest(
+      `${coreApiBaseUrl}/admin/devices/${item.bound_device_id}/pairing-code`,
+      'PATCH',
+      'Failed to replace the pairing code',
+      (payload) => `New pairing code: ${payload?.pairing_code || 'issued'}`,
+    );
+  }
+
   async function handleConfirm() {
     if (!confirm) return;
     const { kind, item } = confirm;
@@ -281,6 +317,8 @@ export default function PortalAdminApiKeysPage() {
           emptyText={hasFilters ? 'No API keys match the current filters.' : 'No API keys yet.'}
           onRevoke={(id) => setConfirm({ kind: 'revoke', item: items.find((i) => i.id === id) })}
           onDelete={(id) => setConfirm({ kind: 'delete', item: items.find((i) => i.id === id) })}
+          onGetPairingCode={(id) => { void handleGetPairingCode(id); }}
+          onNewPairingCode={(item) => { void handleNewPairingCode(item); }}
         />
       </div>
 
@@ -359,6 +397,7 @@ export default function PortalAdminApiKeysPage() {
                   onChange={(e) => setIssueForm((f) => ({ ...f, device_type: e.target.value }))}
                   placeholder="Optional"
                 />
+                <span className={styles.bsHint}>Leave empty: the device fills it in when it first connects. Use <code>camera</code> for a camera.</span>
               </label>
 
               <label className={styles.bsField}>

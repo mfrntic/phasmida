@@ -15,6 +15,13 @@ const {
 } = require('./heater')
 const { sanitizeFwString } = require('./firmware/constants')
 
+// device_type values that mean "not set": the hardware's own report replaces them.
+const UNSET_DEVICE_TYPES = ['', 'Unknown', 'unknown']
+
+function isUnsetDeviceType (value) {
+  return value == null || UNSET_DEVICE_TYPES.includes(value)
+}
+
 function normalizeRgbVerificationResult (rawResult) {
   if (typeof rawResult !== 'string') return null
   const value = rawResult.toLowerCase()
@@ -284,7 +291,8 @@ class MqttIngestionService {
     // status (LWT) is published by the broker after the device has gone silent, so
     // it must not refresh last_seen_at — otherwise the portal's last_seen_at
     // fallback keeps a dead device "online" for another few minutes.
-    if (online) update.$set.last_seen_at = ts ? new Date(ts) : now
+    // The device clock may run ahead: never record a last-seen time in the future.
+    if (online) update.$set.last_seen_at = ts && ts < now.getTime() ? new Date(ts) : now
 
     if (hardwareType) update.$set.hardware_type = hardwareType
 
@@ -351,6 +359,15 @@ class MqttIngestionService {
         await this.db.collection('devices').updateOne(
           { _id: deviceDoc._id },
           { $set: { last_seen_at: update.$set.last_seen_at } }
+        )
+      }
+
+      // A device created with its API key has no type yet ('Unknown'): take the
+      // one the hardware reports. A type an admin typed in is left alone.
+      if (hardwareType && isUnsetDeviceType(deviceDoc.device_type)) {
+        await this.db.collection('devices').updateOne(
+          { _id: deviceDoc._id, device_type: { $in: [...UNSET_DEVICE_TYPES, null] } },
+          { $set: { device_type: hardwareType } }
         )
       }
 

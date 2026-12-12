@@ -2362,7 +2362,7 @@ button.linkChip {
 .searchWrap {
   position: relative;
   flex: 1 1 280px;
-  max-width: 420px;
+  min-width: 0;
 }
 
 .searchIcon {
@@ -3083,6 +3083,7 @@ button.linkChip {
   font-size: 13px;
   padding: 8px 10px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .actionMenuItemIcon {

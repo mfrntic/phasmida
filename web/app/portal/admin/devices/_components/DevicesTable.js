@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiCopy, FiKey, FiMoreHorizontal, FiRefreshCw, FiShieldOff, FiSlash, FiTrash2, FiUserX, FiX } from 'react-icons/fi';
+import Link from 'next/link';
+import { FiCheck, FiCopy, FiKey, FiMoreHorizontal, FiSlash, FiTrash2 } from 'react-icons/fi';
 import styles from '../../../portal.module.css';
 
 function formatLastSeen(value) {
@@ -15,76 +16,33 @@ function formatLastSeen(value) {
   }
 
   const absolute = date.toLocaleString('hr-HR');
-  const diffMs = Date.now() - date.getTime();
-
-  if (diffMs < 0) {
-    return { label: absolute, title: absolute };
-  }
-
   const minute = 60 * 1000;
   const hour = 60 * minute;
   const day = 24 * hour;
-  const rtf = new Intl.RelativeTimeFormat('hr-HR', { numeric: 'auto' });
-
-  if (diffMs < minute) {
-    return { label: 'now', title: absolute };
+  // last_seen_at comes from the device's own clock, which can run a little
+  // ahead of the browser's: a few minutes in the future still means "now".
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < -5 * minute) {
+    return { label: absolute, title: absolute };
   }
 
-  if (diffMs < hour) {
-    return {
-      label: rtf.format(-Math.round(diffMs / minute), 'minute'),
-      title: absolute,
-    };
-  }
-
-  if (diffMs < day) {
-    return {
-      label: rtf.format(-Math.round(diffMs / hour), 'hour'),
-      title: absolute,
-    };
-  }
-
-  return { label: absolute, title: absolute };
-}
-
-function resolveApiKeyPresentation(device) {
-  if (device?.api_key) {
-    return {
-      value: device.api_key,
-      hint: null,
-      copyable: true,
-    };
-  }
-
-  if (device?.status === 'revoked') {
-    return {
-      value: 'Unavailable',
-      hint: 'API key is revoked for this device.',
-      copyable: false,
-    };
-  }
-
-  return {
-    value: 'Unavailable',
-    hint: 'API key was not returned in this response. Device linkage is handled by backend canonical key mapping.',
-    copyable: false,
-  };
+  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (diffMs < minute) return { label: 'now', title: absolute };
+  if (diffMs < hour) return { label: rtf.format(-Math.round(diffMs / minute), 'minute'), title: absolute };
+  if (diffMs < day) return { label: rtf.format(-Math.round(diffMs / hour), 'hour'), title: absolute };
+  if (diffMs < 30 * day) return { label: rtf.format(-Math.round(diffMs / day), 'day'), title: absolute };
+  return { label: date.toLocaleDateString('hr-HR'), title: absolute };
 }
 
 export default function DevicesTable({
   devices,
   isLoading,
   actionDeviceId,
-  onReissuePairingCode,
-  onRevoke,
-  onUnrevoke,
   onDelete,
   onUnbind,
-  onUnclaim,
 }) {
   const [openMenuId, setOpenMenuId] = useState(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const [credentialsDevice, setCredentialsDevice] = useState(null);
   const [copiedField, setCopiedField] = useState(null);
   const menuRef = useRef(null);
   const triggerRefs = useRef(new Map());
@@ -125,24 +83,6 @@ export default function DevicesTable({
     };
   }, [openMenuId]);
 
-  useEffect(() => {
-    if (!credentialsDevice) {
-      return undefined;
-    }
-
-    function handleEscape(event) {
-      if (event.key === 'Escape') {
-        closeCredentialsModal();
-      }
-    }
-
-    document.addEventListener('keydown', handleEscape);
-
-    return () => {
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [credentialsDevice]);
-
   function setTriggerRef(deviceId, element) {
     if (!element) {
       triggerRefs.current.delete(deviceId);
@@ -180,20 +120,7 @@ export default function DevicesTable({
   const menuDevice = openMenuId ? devices.find((device) => device.id === openMenuId) : null;
   const menuIsBusy = menuDevice ? actionDeviceId === menuDevice.id : false;
   const menuHasMac = menuDevice ? Boolean(menuDevice.mac_address) : false;
-  const menuIsActive = menuDevice ? menuDevice.status === 'active' : false;
   const menuIsRevoked = menuDevice ? menuDevice.status === 'revoked' : false;
-  const menuHasOwner = menuDevice ? Boolean(menuDevice.owner_id) : false;
-
-  function openCredentialsModal(device) {
-    setOpenMenuId(null);
-    setCopiedField(null);
-    setCredentialsDevice(device);
-  }
-
-  function closeCredentialsModal() {
-    setCredentialsDevice(null);
-    setCopiedField(null);
-  }
 
   async function copyCredential(value, fieldKey) {
     if (!value || !navigator?.clipboard?.writeText) {
@@ -210,8 +137,6 @@ export default function DevicesTable({
       setCopiedField(null);
     }
   }
-
-  const apiKeyPresentation = credentialsDevice ? resolveApiKeyPresentation(credentialsDevice) : null;
 
   return (
     <div className={styles.tableWrap}>
@@ -252,7 +177,15 @@ export default function DevicesTable({
             return (
               <tr key={device.id}>
                 <td>{device.label || '—'}</td>
-                <td>{device.device_type}</td>
+                <td>
+                  {device.fw_target ? (
+                    <span className={styles.tableMonoCell} title={`Firmware target reported by the device${device.device_type ? ` · type: ${device.device_type}` : ''}`}>
+                      {device.fw_target}
+                    </span>
+                  ) : (
+                    <span title="Not reported by the device yet">{device.device_type || '—'}</span>
+                  )}
+                </td>
                 <td>
                   <span className={`${styles.badge} ${isActive ? styles.online : styles.offline}`}>
                     {device.status}
@@ -304,47 +237,22 @@ export default function DevicesTable({
           className={styles.actionMenuDropdownFloating}
           style={{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
         >
-          <button
-            type="button"
+          <Link
+            href={`/portal/admin/api-keys?q=${encodeURIComponent(menuDevice.id)}`}
             className={styles.actionMenuItem}
-            onClick={() => openCredentialsModal(menuDevice)}
+            onClick={() => setOpenMenuId(null)}
           >
             <FiKey className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Show credentials
-          </button>
-
-          <button
-            type="button"
-            className={styles.actionMenuItem}
-            disabled={menuIsBusy}
-            onClick={() => {
-              setOpenMenuId(null);
-              onReissuePairingCode(menuDevice);
-            }}
-          >
-            <FiRefreshCw className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Reissue pairing code
-          </button>
+            Open API key
+          </Link>
 
           <div className={styles.actionMenuDivider} role="separator" />
 
           <button
             type="button"
             className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
-            disabled={menuIsBusy || !menuHasOwner}
-            onClick={() => {
-              setOpenMenuId(null);
-              onUnclaim(menuDevice);
-            }}
-          >
-            <FiUserX className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Force unclaim
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
             disabled={menuIsBusy || !menuHasMac}
+            title="Frees the API key so it can pair with replacement hardware"
             onClick={() => {
               setOpenMenuId(null);
               onUnbind(menuDevice);
@@ -357,33 +265,8 @@ export default function DevicesTable({
           <button
             type="button"
             className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
-            disabled={menuIsBusy || !menuIsActive}
-            onClick={() => {
-              setOpenMenuId(null);
-              onRevoke(menuDevice);
-            }}
-          >
-            <FiShieldOff className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Revoke device
-          </button>
-
-          <button
-            type="button"
-            className={styles.actionMenuItem}
             disabled={menuIsBusy || !menuIsRevoked}
-            onClick={() => {
-              setOpenMenuId(null);
-              onUnrevoke(menuDevice);
-            }}
-          >
-            <FiRefreshCw className={styles.actionMenuItemIcon} aria-hidden="true" />
-            Unrevoke device
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}
-            disabled={menuIsBusy || !menuIsRevoked}
+            title={menuIsRevoked ? undefined : 'Revoke its API key first'}
             onClick={() => {
               setOpenMenuId(null);
               onDelete(menuDevice);
@@ -395,92 +278,6 @@ export default function DevicesTable({
         </div>
       ) : null}
 
-      {credentialsDevice ? (
-        <div
-          className={styles.deviceModalOverlay}
-          role="presentation"
-          onClick={closeCredentialsModal}
-        >
-          <section
-            className={styles.deviceConfirmModal}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="credentials-modal-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className={styles.deviceConfirmModalHeader}>
-              <div className={styles.deviceConfirmModalTitleWrap}>
-                <span className={styles.deviceConfirmModalIcon}>
-                  <FiKey aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 id="credentials-modal-title">Device credentials</h3>
-                  <p className={styles.deviceConfirmModalKicker}>{credentialsDevice.label || credentialsDevice.id}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className={styles.credentialsModalCloseIcon}
-                onClick={closeCredentialsModal}
-                aria-label="Close dialog"
-              >
-                <FiX aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className={styles.deviceConfirmModalBody}>
-              <div className={styles.credentialsRow}>
-                <div className={styles.deviceConfirmModalMeta}>
-                  <div className={styles.credentialsMetaHead}>
-                    <span className={styles.deviceConfirmModalMetaLabel}>Pairing code</span>
-                    <button
-                      type="button"
-                      className={styles.credentialsInlineCopy}
-                      disabled={!credentialsDevice.pairing_code}
-                      onClick={() => copyCredential(credentialsDevice.pairing_code, 'pairing')}
-                      aria-label={copiedField === 'pairing' ? 'Copied pairing code' : 'Copy pairing code'}
-                    >
-                      {copiedField === 'pairing' ? (
-                        <FiCheck aria-hidden="true" />
-                      ) : (
-                        <FiCopy aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  <span className={styles.deviceConfirmModalMetaValue}>{credentialsDevice.pairing_code || '—'}</span>
-                </div>
-              </div>
-
-              <div className={styles.credentialsRow}>
-                <div className={styles.deviceConfirmModalMeta}>
-                  <div className={styles.credentialsMetaHead}>
-                    <span className={styles.deviceConfirmModalMetaLabel}>API key</span>
-                    <button
-                      type="button"
-                      className={styles.credentialsInlineCopy}
-                      disabled={!apiKeyPresentation?.copyable}
-                      onClick={() => copyCredential(apiKeyPresentation?.value, 'api')}
-                      aria-label={copiedField === 'api' ? 'Copied API key' : 'Copy API key'}
-                    >
-                      {copiedField === 'api' ? (
-                        <FiCheck aria-hidden="true" />
-                      ) : (
-                        <FiCopy aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                  <span className={`${styles.deviceConfirmModalMetaValue} ${styles.credentialsValueWrap}`} title={apiKeyPresentation?.value || 'Unavailable'}>
-                    {apiKeyPresentation?.value || 'Unavailable'}
-                  </span>
-                  {apiKeyPresentation?.hint ? (
-                    <span className={styles.credentialsValueHint}>{apiKeyPresentation.hint}</span>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          </section>
-        </div>
-      ) : null}
     </div>
   );
 }

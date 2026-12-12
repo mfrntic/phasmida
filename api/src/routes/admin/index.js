@@ -16,6 +16,7 @@ const { compileFixedScene } = require('../../services/scenes/compiler')
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
   const apiKeys = () => fastify.mongo.db.collection('api_keys')
+  const deviceStatus = () => fastify.mongo.db.collection('device_status')
   const users = () => fastify.mongo.db.collection('users')
   const scenes = () => fastify.mongo.db.collection('scenes')
   const adminGuard = [fastify.verifyUserJwt, fastify.requireRole('admin')]
@@ -207,6 +208,12 @@ async function adminRoutes (fastify) {
     ).toArray()
     const keyMap = new Map(keyRows.map((row) => [String(row.bound_device_id), row.api_key || null]))
 
+    const statusRows = await deviceStatus().find(
+      { device_id: { $in: docs.map((doc) => doc._id) } },
+      { projection: { device_id: 1, fw_target: 1 } }
+    ).toArray()
+    const targetMap = new Map(statusRows.map((row) => [String(row.device_id), row.fw_target || null]))
+
     return docs.map(d => ({
       id: d._id,
       api_key: keyMap.get(String(d._id)) || null,
@@ -224,7 +231,8 @@ async function adminRoutes (fastify) {
       notes: d.notes,
       hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
-      last_seen_at: d.last_seen_at
+      last_seen_at: d.last_seen_at,
+      fw_target: targetMap.get(String(d._id)) || null
     }))
   })
 
@@ -412,6 +420,7 @@ async function adminRoutes (fastify) {
       { bound_device_id: d._id },
       { projection: { api_key: 1 } }
     )
+    const statusRow = await deviceStatus().findOne({ device_id: d._id }, { projection: { fw_target: 1 } })
 
     return {
       id: d._id,
@@ -430,7 +439,8 @@ async function adminRoutes (fastify) {
       notes: d.notes,
       hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
-      last_seen_at: d.last_seen_at
+      last_seen_at: d.last_seen_at,
+      fw_target: statusRow?.fw_target || null
     }
   })
 
@@ -440,7 +450,7 @@ async function adminRoutes (fastify) {
     schema: {
       tags: ['Admin'],
       summary: 'Reissue pairing code for a device',
-      description: 'Generates and assigns a new 8-character pairing code for the selected device. Useful when legacy records are missing a pairing code or when a code must be rotated.',
+      description: 'Generates and assigns a new 8-character pairing code for the selected device, e.g. when the code leaked before the hardware paired. Refused (409 DEVICE_ALREADY_PAIRED) once a MAC is bound: unbind it first.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -463,8 +473,12 @@ async function adminRoutes (fastify) {
     const id = parseObjectId(request.params.id, reply)
     if (!id) return
 
-    const existing = await devices().findOne({ _id: id }, { projection: { _id: 1 } })
+    const existing = await devices().findOne({ _id: id }, { projection: { _id: 1, mac_address: 1 } })
     if (!existing) return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+    // A paired device no longer needs its code: another board gets MAC_MISMATCH.
+    if (existing.mac_address) {
+      return sendError(reply, 409, 'DEVICE_ALREADY_PAIRED', 'The device is already paired; unbind its MAC first')
+    }
 
     const pairing_code = await generateUniquePairingCode(devices(), id)
     if (!pairing_code) {
@@ -1545,6 +1559,36 @@ async function adminRoutes (fastify) {
       owner = await users().findOne({ _id: updated.owner_user_id }, { projection: { email: 1 } })
     }
     return apiKeyService.toAdminView(updated, owner)
+  })
+
+  fastify.post('/api-keys/:id/pairing-code', {
+    preHandler: adminGuard,
+    schema: {
+      tags: ['Admin'],
+      summary: 'Get the pairing code of any API key (admin)',
+      description: 'Creates the device record of an active key if it has none yet (keys issued before pairing codes came with keys) and returns the key with its pairing code. Idempotent.',
+      security: [{ bearerUserAuth: [] }],
+      params: {
+        type: 'object',
+        required: ['id'],
+        properties: { id: { type: 'string' } }
+      },
+      response: { 200: adminApiKeyView }
+    }
+  }, async (request, reply) => {
+    const apiKeyDoc = await apiKeyService.getByIdAdmin(request.params.id)
+    if (!apiKeyDoc) {
+      return sendError(reply, 404, 'API_KEY_NOT_FOUND', 'API key not found')
+    }
+    if (apiKeyDoc.status !== 'active') {
+      return sendError(reply, 409, 'API_KEY_NOT_ACTIVE', 'Revoked keys have no pairing code')
+    }
+    const withDevice = await apiKeyService.ensureDeviceForKey(apiKeyDoc)
+    let owner = null
+    if (withDevice.owner_user_id) {
+      owner = await users().findOne({ _id: withDevice.owner_user_id }, { projection: { email: 1 } })
+    }
+    return apiKeyService.toAdminView(withDevice, owner)
   })
 
   fastify.delete('/api-keys/:id', {

@@ -334,6 +334,20 @@ describe('status ingestion', () => {
     assert.equal(status.accessory_port.use, 'relay', 'accessory port kept on offline status')
   })
 
+  test('fills an unset device_type from the reported hardware, keeps a typed one', async () => {
+    const { doc } = await setupOwnedDevice()
+    await app.mongo.db.collection('devices').updateOne({ _id: doc._id }, { $set: { device_type: 'Unknown' } })
+    const unset = { ...doc, device_type: 'Unknown' }
+    await service.handleStatus(unset, JSON.stringify({ state: 'online', deviceType: 'atoms3_lite' }))
+    let row = await app.mongo.db.collection('devices').findOne({ _id: doc._id })
+    assert.equal(row.device_type, 'atoms3_lite')
+
+    const typed = await setupOwnedDevice()
+    await service.handleStatus(typed.doc, JSON.stringify({ state: 'online', deviceType: 'core_s3' }))
+    row = await app.mongo.db.collection('devices').findOne({ _id: typed.doc._id })
+    assert.equal(row.device_type, 'GAD-CLIMATE-01', 'a type set by an admin is not overwritten')
+  })
+
   test('clears heater when an online status no longer reports it', async () => {
     const { doc } = await setupOwnedDevice()
     await service.handleStatus(doc, JSON.stringify({

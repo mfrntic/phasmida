@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiClock, FiCopy, FiKey, FiLink2, FiMoreHorizontal, FiShieldOff, FiTrash2 } from 'react-icons/fi';
+import { FiCheck, FiClock, FiCopy, FiKey, FiLink2, FiMoreHorizontal, FiRefreshCw, FiShieldOff, FiTrash2 } from 'react-icons/fi';
 import styles from '../portal.module.css';
 
 function formatDate(value) {
@@ -36,6 +36,7 @@ export default function ApiKeysTable({
   onDelete,
   canDelete,
   onGetPairingCode,
+  onNewPairingCode,
 }) {
   const [copiedField, setCopiedField] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
@@ -128,8 +129,13 @@ export default function ApiKeysTable({
     return true;
   }
 
+  // A new code only makes sense while the hardware has not paired yet.
+  function canNewPairingCode(item) {
+    return Boolean(onNewPairingCode && item.status === 'active' && item.bound_device_id && !item.bound_mac_address);
+  }
+
   function hasAnyAction(item) {
-    return Boolean((onRevoke && item.status === 'active') || canDeleteItem(item));
+    return Boolean((onRevoke && item.status === 'active') || canDeleteItem(item) || canNewPairingCode(item));
   }
 
   function renderPairingCode(item) {
@@ -184,6 +190,7 @@ export default function ApiKeysTable({
   const menuItem = openMenuId ? items.find((item) => item.id === openMenuId) : null;
   const menuCanRevoke = Boolean(menuItem && menuItem.status === 'active' && onRevoke);
   const menuCanDelete = Boolean(menuItem && canDeleteItem(menuItem));
+  const menuCanNewCode = Boolean(menuItem && canNewPairingCode(menuItem));
 
   return (
     <>
@@ -343,6 +350,24 @@ export default function ApiKeysTable({
           className={styles.actionMenuDropdownFloating}
           style={{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }}
         >
+          {menuCanNewCode ? (
+            <>
+              <button
+                type="button"
+                className={styles.actionMenuItem}
+                title="Replaces the pairing code, e.g. if it leaked before the device paired"
+                onClick={() => {
+                  setOpenMenuId(null);
+                  onNewPairingCode(menuItem);
+                }}
+              >
+                <FiRefreshCw className={styles.actionMenuItemIcon} aria-hidden="true" />
+                New pairing code
+              </button>
+              <div className={styles.actionMenuDivider} role="separator" />
+            </>
+          ) : null}
+
           <button
             type="button"
             className={`${styles.actionMenuItem} ${styles.actionMenuItemDanger}`}

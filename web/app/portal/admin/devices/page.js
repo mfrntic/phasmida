@@ -45,6 +45,7 @@ function matchesQuery(device, needle) {
   const haystack = [
     device.label,
     device.device_type,
+    device.fw_target,
     device.mac_address,
     device.api_key,
     device.pairing_code,
@@ -156,16 +157,6 @@ export default function PortalAdminDevicesPage() {
     [authedFetch, coreApiBaseUrl, loadDevices]
   );
 
-  const handleRevoke = useCallback(
-    (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/revoke`, 'Device API key revoked'),
-    [runDeviceAction]
-  );
-
-  const handleUnrevoke = useCallback(
-    (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unrevoke`, 'Device restored to active status'),
-    [runDeviceAction]
-  );
-
   const requestDelete = useCallback((device) => {
     setError('');
     setNotice('');
@@ -195,20 +186,6 @@ export default function PortalAdminDevicesPage() {
 
   const handleUnbind = useCallback(
     (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unbind`, 'MAC binding cleared'),
-    [runDeviceAction]
-  );
-
-  const handleUnclaim = useCallback(
-    (device) => runDeviceAction(device.id, `/admin/devices/${device.id}/unclaim`, 'Device ownership reset'),
-    [runDeviceAction]
-  );
-
-  const handleReissuePairingCode = useCallback(
-    (device) => runDeviceAction(
-      device.id,
-      `/admin/devices/${device.id}/pairing-code`,
-      (payload) => `New pairing code issued: ${payload?.pairing_code || 'updated'}`
-    ),
     [runDeviceAction]
   );
 
@@ -248,12 +225,8 @@ export default function PortalAdminDevicesPage() {
         devices={pagedDevices}
         isLoading={isLoading}
         actionDeviceId={actionDeviceId}
-        onReissuePairingCode={handleReissuePairingCode}
-        onRevoke={handleRevoke}
-        onUnrevoke={handleUnrevoke}
         onDelete={requestDelete}
         onUnbind={handleUnbind}
-        onUnclaim={handleUnclaim}
       />
 
       <DevicesPagination
