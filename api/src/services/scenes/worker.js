@@ -31,7 +31,7 @@ function applyBrightnessMultiplier (brightness, multiplier) {
   return clampByte(Math.round(clampedBase * normalizeBrightnessMultiplier(multiplier)))
 }
 
-function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_MS }) {
+function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs = DEFAULT_TICK_MS, refreshBeforeMs = DEFAULT_REFRESH_BEFORE_MS }) {
   let timer = null
   let running = false
   let tickInProgress = false
@@ -201,6 +201,11 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
 
     const { plan, effectiveDate } = planBundle
     const desired = evaluateDesiredState(plan, now)
+    const prevRuntime = await runtimeCol.findOne(
+      { deviceId },
+      { projection: { lastSegmentEventId: 1, lastSegmentSceneId: 1, lastError: 1 } }
+    )
+    await trackScenePhase({ deviceId, scene, plan, now, prevRuntime })
 
     if (!desired) {
       await runtimeCol.updateOne(
@@ -418,6 +423,10 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
     try {
       mqttClient.publish(`phasmida/${slug}/cmd`, JSON.stringify(command), { qos: 1, retain: false })
     } catch (err) {
+      await raiseForDevice(deviceId, 'scene-dispatch-failed', {
+        dedupeKey: `scene-dispatch-failed:${deviceId}`,
+        ctx: { sceneName: scene.name || null, error: err.message }
+      })
       await runtimeCol.updateOne(
         { deviceId },
         {
@@ -436,6 +445,10 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
         { upsert: true }
       )
       return
+    }
+
+    if (alertService && typeof prevRuntime?.lastError === 'string' && prevRuntime.lastError.startsWith('COMMAND_DISPATCH_FAILED')) {
+      await alertService.resolve({ dedupeKey: `scene-dispatch-failed:${deviceId}` })
     }
 
     await runtimeCol.updateOne(
@@ -459,6 +472,47 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
       },
       { upsert: true }
     )
+  }
+
+  async function raiseForDevice (deviceId, type, options) {
+    if (!alertService) return null
+    try {
+      const device = await db.collection('devices').findOne({ _id: deviceId }, { projection: { owner_id: 1, biosystem_id: 1 } })
+      if (!device?.owner_id) return null
+      return await alertService.raise(type, { userId: device.owner_id, deviceId, biosystemId: device.biosystem_id || null, ...options })
+    } catch (err) {
+      log.warn({ err, deviceId: String(deviceId), type }, 'scene worker: alert failed')
+      return null
+    }
+  }
+
+  /**
+   * Remember which schedule phase is active and raise scene-transition when it
+   * changes. The first tick after start-up (or a scene change) only records.
+   */
+  async function trackScenePhase ({ deviceId, scene, plan, now, prevRuntime }) {
+    const active = findActiveSegment(plan, now)
+    const eventId = active?.sourceEventId || null
+    if (prevRuntime && eventId === (prevRuntime.lastSegmentEventId ?? null) &&
+      String(prevRuntime.lastSegmentSceneId) === String(scene._id)) return
+
+    await db.collection('scene_runtime').updateOne(
+      { deviceId },
+      { $set: { deviceId, lastSegmentEventId: eventId, lastSegmentSceneId: scene._id } },
+      { upsert: true }
+    )
+
+    const knewPhase = prevRuntime && prevRuntime.lastSegmentEventId !== undefined &&
+      String(prevRuntime.lastSegmentSceneId) === String(scene._id)
+    if (!knewPhase || !active) return
+    await raiseForDevice(deviceId, 'scene-transition', {
+      now,
+      ctx: {
+        sceneName: scene.name || null,
+        phaseLabel: active.label || `Phase ${minuteToHhmm(active.startMinute)}`,
+        color: active.state?.color || null
+      }
+    })
   }
 
   async function processScheduleOff (deviceId, now) {
@@ -777,6 +831,24 @@ function createSceneWorker ({ db, mqttClient, log, tickMs = DEFAULT_TICK_MS, ref
   }
 }
 
+/** The schedule segment active at `now`, or null (scene off today / outside its hours). */
+function findActiveSegment (plan, now) {
+  if (!plan || !Array.isArray(plan.segments) || plan.segments.length === 0) return null
+  const day = getDayInTimezone(now, plan.timezone)
+  if (!plan.days?.includes(day)) return null
+  const minute = getMinuteInTimezonePrecise(now, plan.timezone)
+  for (const segment of plan.segments) {
+    const minuteForSegment = resolveMinuteForSegment(minute, segment)
+    if (minuteForSegment >= segment.startMinute && minuteForSegment < segment.endMinute) return segment
+  }
+  return null
+}
+
+function minuteToHhmm (minute) {
+  const m = ((Math.floor(minute) % 1440) + 1440) % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
 function evaluateDesiredState (plan, now) {
   if (!plan || !Array.isArray(plan.segments) || plan.segments.length === 0) return null
   const day = getDayInTimezone(now, plan.timezone)
@@ -966,6 +1038,7 @@ module.exports = {
   DEFAULT_REFRESH_BEFORE_MS,
   createSceneWorker,
   evaluateDesiredState,
+  findActiveSegment,
   getDateInTimezone,
   getMinuteInTimezone
 }

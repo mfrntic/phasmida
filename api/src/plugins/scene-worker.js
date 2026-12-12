@@ -50,6 +50,7 @@ async function sceneWorkerPlugin (fastify) {
     db: fastify.mongo.db,
     mqttClient: fastify.mqttClient,
     log: fastify.log,
+    alertService: fastify.alertService || null,
     tickMs,
     refreshBeforeMs
   })

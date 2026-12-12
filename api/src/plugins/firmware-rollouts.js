@@ -20,6 +20,7 @@ async function firmwareRolloutsPlugin (fastify) {
     db: fastify.mongo.db,
     log: fastify.log,
     portalUpdates,
+    alertService: fastify.alertService || null,
     // Same as the command routes: fire and forget. While the client reconnects
     // mqtt.js keeps the QoS 1 message queued; the command carries its own TTL
     // and an unacked send is retried with a fresh cmdId by the worker.

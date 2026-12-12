@@ -5,6 +5,7 @@ const mqtt = require('mqtt')
 const { randomUUID } = require('node:crypto')
 const MqttIngestionService = require('../services/mqtt-ingestion-service')
 const AlertService = require('../services/alert-service')
+const { AlertWatchdog } = require('../services/alerts/watchdog')
 const portalUpdates = require('../services/portal-updates')
 
 const DEVICE_SLUG_RE = /^[0-9a-f]{12}$/
@@ -23,6 +24,13 @@ async function mqttClientPlugin (fastify) {
 
   fastify.decorate('alertService', alertService)
   fastify.decorate('mqttIngestion', ingestion)
+
+  // Time-based alerts (offline after a delay, silent device, stale probe,
+  // heater on too long). Tests drive tick() directly.
+  const alertWatchdog = new AlertWatchdog({ db, alertService, log })
+  fastify.decorate('alertWatchdog', alertWatchdog)
+  if (fastify.config.NODE_ENV !== 'test') alertWatchdog.start()
+  fastify.addHook('onClose', async () => alertWatchdog.stop())
 
   const client = mqtt.connect(fastify.config.MQTT_BROKER_URL, {
     username: 'phasmida',

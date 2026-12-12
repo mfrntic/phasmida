@@ -126,6 +126,15 @@ function normalizeResolvedEvents (schedule) {
 
     const minute = hhmmToMinute(event.at)
 
+    // Optional phase name ("Dawn", "Evening") shown when the scene moves on.
+    let label = null
+    if (event.label != null) {
+      if (typeof event.label !== 'string' || event.label.trim().length === 0 || event.label.trim().length > 40) {
+        throw createCompileError('INVALID_LABEL', `schedule[${index}].label must be 1-40 characters`)
+      }
+      label = event.label.trim()
+    }
+
     // last write wins for collisions in the same minute
     byMinute.set(minute, {
       eventId: `evt_${String(index + 1).padStart(4, '0')}`,
@@ -134,6 +143,7 @@ function normalizeResolvedEvents (schedule) {
         type: 'fixed',
         raw: event.at
       },
+      label,
       set: {
         color: set.color.toUpperCase(),
         brightness,
@@ -168,7 +178,8 @@ function buildSegments (resolvedEvents) {
         brightness: event.set.brightness
       },
       fadeMs: event.set.fadeMs,
-      sourceEventId: event.eventId
+      sourceEventId: event.eventId,
+      label: event.label || null
     })
   }
 

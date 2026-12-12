@@ -43,11 +43,12 @@ const MAX_LIST_DEVICES = 1000
  * A single-device update from the device page is a rollout of one.
  */
 class FirmwareRolloutService {
-  constructor ({ db, log, publish = null, portalUpdates = null, now = null }) {
+  constructor ({ db, log, publish = null, portalUpdates = null, alertService = null, now = null }) {
     this.db = db
     this.log = log || { debug () {}, info () {}, warn () {}, error () {} }
     this.publish = publish
     this.portalUpdates = portalUpdates
+    this.alertService = alertService
     this.now = now || (() => Date.now())
   }
 
@@ -489,9 +490,39 @@ class FirmwareRolloutService {
     )
     if (res.modifiedCount !== 1) return false
     this.log.info({ device_id: entry.device_id, rollout_id: entry.rollout_id, state, error: extra.error?.code }, 'firmware rollout entry finished')
+    await this._alertOutcome(entry, state, extra, at)
     await this._notify(entry.device_id)
     await this.evaluateRollout(entry.rollout_id)
     return true
+  }
+
+  /**
+   * Alert the device owner about outcomes the backend decides (no ack, timeout,
+   * success seen in the status). Outcomes the device reports as an ota-result
+   * event are alerted by the MQTT ingestion, so they are not doubled here.
+   */
+  async _alertOutcome (entry, state, extra, at) {
+    if (!this.alertService || extra.result_source === 'event') return
+    const failed = state === 'failed' || state === 'timeout' || state === 'rolled-back'
+    if (!failed && state !== 'success') return
+    try {
+      const device = await this.devices().findOne({ _id: entry.device_id }, { projection: { owner_id: 1, biosystem_id: 1 } })
+      if (!device?.owner_id) return
+      await this.alertService.raise(failed ? 'ota-failed' : 'ota-success', {
+        userId: device.owner_id,
+        deviceId: entry.device_id,
+        biosystemId: device.biosystem_id || null,
+        now: at,
+        ctx: {
+          result: state,
+          version: entry.to_version || null,
+          error: extra.error?.message || null
+        },
+        legacy: { type: 'ota-result', source: 'backend' }
+      })
+    } catch (err) {
+      this.log.warn({ err, device_id: entry.device_id }, 'firmware rollout: alert failed')
+    }
   }
 
   async _haltForRevokedRelease (rollout) {

@@ -397,7 +397,10 @@ describe('single device update', () => {
     entry = await entryFor(id)
     assert.equal(entry.state, 'success')
     assert.equal(entry.active, false)
-    assert.equal(alertCalls.length, 0, 'progress and success raise no alerts')
+    // Progress never alerts; success goes to the alert service as an
+    // informational "Firmware updated" record (the user's rules decide).
+    assert.equal(alertCalls.length, 1, 'only the result reaches the alert service')
+    assert.equal(alertCalls[0].severity, 'info')
 
     // Owner sees state and history but cannot update.
     const view = await app.inject({ method: 'GET', url: `/devices/${id}/firmware`, headers: { authorization: `Bearer ${token}` } })

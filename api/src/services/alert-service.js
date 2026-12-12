@@ -71,6 +71,13 @@ function buildViolationDetail (rule, value) {
   return `${rule.metric} value ${displayValue} violates rule condition ${rule.condition}`
 }
 
+// Firmware uses "error" for some failures; alerts only know info/warning/critical.
+function normalizeEventSeverity (severity) {
+  if (severity === 'info' || severity === 'warning' || severity === 'critical') return severity
+  if (severity === 'error') return 'warning'
+  return null
+}
+
 function buildTransporter (config) {
   const hasSmtpConfig = Boolean(
     config.SMTP_HOST &&
@@ -183,7 +190,9 @@ class AlertService {
     if (!cfg?.enabled) return null
 
     const rendered = type.render(ctx) || {}
-    const effectiveSeverity = severity || cfg.severity || type.defaultSeverity
+    // A severity the user chose in a rule wins over what the device reported.
+    const userChoseSeverity = typeof cfg.source === 'string' && cfg.source.startsWith('rule:')
+    const effectiveSeverity = (userChoseSeverity ? cfg.severity : severity) || cfg.severity || type.defaultSeverity
     const effectiveTitle = title || rendered.title || type.label
     const effectiveDetail = detail != null ? detail : (rendered.message || '')
 
@@ -435,8 +444,25 @@ class AlertService {
     }
   }
 
+  _watchState () { return this.db.collection('alert_watch_state') }
+
   async _handleViolation (rule, deviceId, userId, measurements) {
     const value = measurements[normalizeMetric(rule.metric)]
+
+    // "Only after out of range for N min": remember when the violation began
+    // and raise once it has lasted long enough.
+    const sustainMinutes = Number.isInteger(rule.params?.sustainMinutes) ? rule.params.sustainMinutes : 0
+    if (sustainMinutes > 0) {
+      const now = new Date()
+      const key = `sustain:${rule._id}`
+      const state = await this._watchState().findOneAndUpdate(
+        { _id: key },
+        { $setOnInsert: { since: now } },
+        { upsert: true, returnDocument: 'after', includeResultMetadata: false }
+      )
+      const since = state?.since || now
+      if (now.getTime() - since.getTime() < sustainMinutes * 60000) return
+    }
     const { global } = await this.rules._loadSettings()
     const wantsEmail = rule.channels?.email !== undefined ? Boolean(rule.channels.email) : Boolean(rule.notifyEmail)
 
@@ -476,6 +502,7 @@ class AlertService {
 
   async _autoResolve (rule, deviceId) {
     try {
+      if (rule.params?.sustainMinutes > 0) await this._watchState().deleteOne({ _id: `sustain:${rule._id}` })
       await this._alerts().updateMany(
         { deviceId, ruleId: rule._id, source: 'backend', resolvedAt: null },
         { $set: { resolvedAt: new Date() } }
@@ -505,13 +532,14 @@ class AlertService {
         userId,
         deviceId,
         now,
-        severity: event?.severity || null,
+        severity: normalizeEventSeverity(event?.severity),
         title: event?.message || event?.type || 'Device event',
         detail: event?.details ? JSON.stringify(event.details) : '',
         ctx: {
           ...(event?.details && typeof event.details === 'object' ? event.details : {}),
           eventType: event?.type || null,
-          message: event?.message || null
+          message: event?.message || null,
+          ...(event?.type === 'heater-on' || event?.type === 'heater-off' ? { on: event.type === 'heater-on' } : {})
         },
         legacy: { type: event?.type || 'device-event', source: 'device' }
       })
@@ -596,6 +624,52 @@ class AlertService {
       })
     } catch (err) {
       this.log.warn({ err, deviceId }, 'alert: createDeviceOfflineAlert failed')
+    }
+  }
+
+  /**
+   * The broker reported an unexpected disconnect. With a delay configured the
+   * alert watchdog raises it later (a quick reconnect then never alerts);
+   * with delayMinutes 0 it is raised right away.
+   */
+  async handleDeviceOffline (deviceId, userId) {
+    try {
+      const cfg = await this.rules.resolve({ userId, type: 'device-offline', deviceId, biosystemId: await this._biosystemIdFor(deviceId) })
+      if (!cfg?.enabled) return
+      if ((cfg.params?.delayMinutes ?? 0) > 0) return
+      await this.createDeviceOfflineAlert(deviceId, userId)
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: handleDeviceOffline failed')
+    }
+  }
+
+  /**
+   * The device is reachable again: close its offline alert and, if there was
+   * one, record how long it was gone (device-online, off by default).
+   */
+  async handleDeviceOnline (deviceId, userId, now = new Date()) {
+    try {
+      const open = await this._alerts()
+        .find({ deviceId, type: 'device-offline', resolvedAt: null }, { projection: { firstAt: 1, at: 1 } })
+        .toArray()
+      if (open.length === 0) return false
+      await this.resolveDeviceOfflineAlert(deviceId)
+      const startedAt = open.reduce((min, a) => {
+        const t = new Date(a.firstAt || a.at).getTime()
+        return Number.isFinite(t) && t < min ? t : min
+      }, now.getTime())
+      if (userId) {
+        await this.raise('device-online', {
+          userId,
+          deviceId,
+          now,
+          ctx: { offlineForMs: now.getTime() - startedAt }
+        })
+      }
+      return true
+    } catch (err) {
+      this.log.warn({ err, deviceId }, 'alert: handleDeviceOnline failed')
+      return false
     }
   }
 

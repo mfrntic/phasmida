@@ -90,6 +90,13 @@ async function deviceEnrollRoutes (fastify) {
     let boundNow = false
     if (boundSlug && boundSlug !== slug) {
       request.log.warn({ slug, device_id: device._id, reason: 'mac_mismatch' }, 'device enroll denied')
+      if (fastify.alertService && device.owner_id) {
+        await fastify.alertService.raise('pairing-rejected', {
+          userId: device.owner_id,
+          deviceId: device._id,
+          dedupeKey: `pairing-rejected:${device._id}`
+        })
+      }
       return sendError(reply, 409, 'MAC_MISMATCH', 'This pairing code belongs to another device. If the hardware was replaced, reset the hardware binding in the portal first.')
     }
     if (!boundSlug) {
@@ -133,6 +140,9 @@ async function deviceEnrollRoutes (fastify) {
       actor_user_id: null
     })
     request.log.info({ device_id: device._id, slug, boundNow }, 'device enrolled')
+    if (boundNow && fastify.alertService && device.owner_id) {
+      await fastify.alertService.raise('device-paired', { userId: device.owner_id, deviceId: device._id, now })
+    }
 
     return { deviceId: String(device._id), apiKey: keyDoc.api_key, mqttUsername: slug, boundNow }
   })

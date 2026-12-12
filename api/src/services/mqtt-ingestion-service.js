@@ -10,13 +10,19 @@ const {
   HEATER_WARNING_REASONS,
   sanitizeHeaterState,
   sanitizeAccessoryPort,
-  sanitizeHardwareType,
-  isRoutineHeaterEvent
+  sanitizeHardwareType
 } = require('./heater')
+const { typeForDeviceEvent } = require('./alerts/catalog')
 const { sanitizeFwString } = require('./firmware/constants')
 
 // device_type values that mean "not set": the hardware's own report replaces them.
 const UNSET_DEVICE_TYPES = ['', 'Unknown', 'unknown']
+
+// Mongo field names cannot contain "." or start with "$".
+function probeKey (probe) {
+  const raw = typeof probe === 'string' && probe.trim() ? probe.trim() : 'default'
+  return raw.replace(/[.$]/g, '_').slice(0, 40)
+}
 
 function isUnsetDeviceType (value) {
   return value == null || UNSET_DEVICE_TYPES.includes(value)
@@ -64,6 +70,13 @@ class MqttIngestionService {
     this._firmwareTracker = tracker || null
   }
 
+  /** Call an alert service method if this alert service has it (tests pass partial stubs). */
+  _alert (method, ...args) {
+    const fn = this._alertService?.[method]
+    if (typeof fn !== 'function') return null
+    return fn.apply(this._alertService, args)
+  }
+
   async _trackFirmware (method, deviceDoc, arg) {
     if (!this._firmwareTracker) return
     try {
@@ -96,13 +109,13 @@ class MqttIngestionService {
    * to online. Without this, the scene worker would stop dispatching to the device
    * and the portal would show it as offline while it is actually working.
    */
-  async _markAlive (deviceDoc, at = new Date()) {
+  async _markAlive (deviceDoc, at = new Date(), extraSet = null) {
     try {
       const statusCol = this.db.collection('device_status')
       const current = await statusCol.findOne({ device_id: deviceDoc._id }, { projection: { online: 1 } })
       const recovered = current?.online !== true
 
-      const set = { device_id: deviceDoc._id, mac_address: deviceDoc.mac_address, online: true, last_seen_at: at }
+      const set = { device_id: deviceDoc._id, mac_address: deviceDoc.mac_address, online: true, last_seen_at: at, ...(extraSet || {}) }
       if (recovered) {
         set.updated_at = at
         set.recovered_by = 'uplink'
@@ -117,7 +130,7 @@ class MqttIngestionService {
       if (recovered) {
         this.log.info({ device_id: deviceDoc._id }, 'mqtt device marked online again after uplink message')
         if (this._alertService && deviceDoc.owner_id) {
-          void this._alertService.resolveDeviceOfflineAlert(deviceDoc._id)
+          void this._alert('handleDeviceOnline', deviceDoc._id, deviceDoc.owner_id, at)
           if (this._portalUpdates) {
             this._portalUpdates.notifyAlertResolved(
               String(deviceDoc.owner_id),
@@ -254,7 +267,8 @@ class MqttIngestionService {
       void this._alertService.evaluateTelemetry(deviceDoc._id, deviceDoc.owner_id, measurementValues)
     }
 
-    await this._markAlive(deviceDoc, meta.received_at)
+    // Per-probe freshness for the "no sensor data" alert.
+    await this._markAlive(deviceDoc, meta.received_at, { [`probes_seen.${probeKey(probe)}`]: meta.received_at })
   }
 
   async handleStatus (deviceDoc, payload) {
@@ -302,6 +316,17 @@ class MqttIngestionService {
     // Offline statuses (LWT) never carry them — keep the last known value.
     if (heater) {
       update.$set.heater = { ...heater, reported_at: now }
+      // When the relay switched on, for the "heater on too long" and
+      // "temperature not reached" alerts.
+      if (heater.relayOn) {
+        const prev = await this.db.collection('device_status').findOne(
+          { device_id: deviceDoc._id },
+          { projection: { 'heater.relayOn': 1, heater_on_since: 1 } }
+        )
+        update.$set.heater_on_since = prev?.heater?.relayOn === true && prev?.heater_on_since ? prev.heater_on_since : now
+      } else {
+        update.$set.heater_on_since = null
+      }
     } else if (online && parsed.heater === undefined) {
       update.$unset = { ...(update.$unset || {}), heater: '' }
     }
@@ -323,6 +348,10 @@ class MqttIngestionService {
       if (ip !== undefined) update.$set.ip = ip
     } else {
       update.$set.last_offline_at = ts ? new Date(ts) : now
+      if (reason === 'unexpected') {
+        // Recent drops, for the "unstable connection" alert.
+        update.$push = { recent_offline_at: { $each: [now], $slice: -30 } }
+      }
       if (reason !== undefined) {
         update.$set.offline_reason = reason
         if (reason === 'unexpected' || reason === 'revoked') {
@@ -342,7 +371,7 @@ class MqttIngestionService {
 
     if (this._alertService && deviceDoc.owner_id) {
       if (online) {
-        void this._alertService.resolveDeviceOfflineAlert(deviceDoc._id)
+        void this._alert('handleDeviceOnline', deviceDoc._id, deviceDoc.owner_id, now)
         if (this._portalUpdates) {
           this._portalUpdates.notifyAlertResolved(
             String(deviceDoc.owner_id),
@@ -350,7 +379,7 @@ class MqttIngestionService {
           )
         }
       } else if (reason === 'unexpected') {
-        void this._alertService.createDeviceOfflineAlert(deviceDoc._id, deviceDoc.owner_id)
+        void this._alert('handleDeviceOffline', deviceDoc._id, deviceDoc.owner_id)
       }
     }
 
@@ -522,21 +551,37 @@ class MqttIngestionService {
       }
     }
 
+    // A disconnected probe has its own alert; stop watching it for fresh data.
+    const goneProbes = events
+      .filter((evt) => evt?.type === 'probe-disconnected' && typeof evt?.details?.probe === 'string')
+      .map((evt) => `probes_seen.${probeKey(evt.details.probe)}`)
+    if (goneProbes.length > 0) {
+      await this.db.collection('device_status').updateOne(
+        { device_id: deviceDoc._id },
+        { $unset: Object.fromEntries(goneProbes.map((field) => [field, ''])) }
+      )
+    }
+
+    // Every event is stored above; each maps to one alert type and the user's
+    // rules decide whether it becomes an alert (routine heater cycles,
+    // light strip checks and scene changes are off by default).
     if (this._alertService && deviceDoc.owner_id) {
       for (const evt of events) {
-        // Routine thermostat on/off cycles are recorded as events only.
-        if (isRoutineHeaterEvent(evt)) continue
         // OTA progress is shown live on the device page; only outcomes may alert.
         if (evt?.type === 'ota-progress') continue
+        // Unknown event types only alert when the device itself flags a problem.
+        if (typeForDeviceEvent(evt) === 'device-event' && evt?.severity !== 'warning' && evt?.severity !== 'critical' && evt?.severity !== 'error') continue
         if (evt?.type === 'ota-result') {
           const result = evt?.details?.result
-          if (result !== 'failed' && result !== 'rolled-back') continue
+          const failed = result === 'failed' || result === 'rolled-back'
           void this._alertService.createDeviceEventAlert(deviceDoc._id, deviceDoc.owner_id, {
             ...evt,
-            severity: 'warning',
+            severity: failed ? 'warning' : 'info',
             message: result === 'failed'
               ? 'Firmware update failed — the device kept its previous version'
-              : 'Firmware update rolled back — the new version did not start correctly'
+              : result === 'rolled-back'
+                ? 'Firmware update rolled back — the new version did not start correctly'
+                : 'Firmware updated'
           })
           continue
         }
@@ -595,6 +640,13 @@ class MqttIngestionService {
 
     if (commandType === 'set-light' && ackStatus === 'rejected' && error?.code === 'local_override_active') {
       try {
+        const runtime = await this.db.collection('scene_runtime').findOne(
+          { deviceId: deviceDoc._id },
+          { projection: { blockedByLocalOverride: 1 } }
+        )
+        if (runtime?.blockedByLocalOverride !== true && this._alertService && deviceDoc.owner_id) {
+          void this._alert('raise', 'scene-local-override', { userId: deviceDoc.owner_id, deviceId: deviceDoc._id })
+        }
         await this.db.collection('scene_runtime').updateOne(
           { deviceId: deviceDoc._id },
           { $set: { blockedByLocalOverride: true, blockedAt: ts ? new Date(ts) : new Date() } },
@@ -777,6 +829,15 @@ class MqttIngestionService {
 
     if (ackOk && commandType === 'set-heater') {
       await this._syncHeaterFromAck(deviceDoc, cmdId, result, commandEntry, ts)
+      if (this._alertService) void this._alert('resolve', { dedupeKey: `heater-command-failed:${deviceDoc._id}` })
+    } else if (commandType === 'set-heater' && this._alertService && deviceDoc.owner_id) {
+      const reason = typeof error?.message === 'string' ? error.message.slice(0, 200) : (error?.code || ackStatus || null)
+      void this._alert('raise', 'heater-command-failed', {
+        userId: deviceDoc.owner_id,
+        deviceId: deviceDoc._id,
+        dedupeKey: `heater-command-failed:${deviceDoc._id}`,
+        ctx: { error: reason ? `The device answered: ${reason}` : '' }
+      })
     }
 
     if (ackOk && commandType === 'set-accessory-port') {

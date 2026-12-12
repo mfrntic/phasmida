@@ -460,7 +460,7 @@ describe('cmd/ack sync', () => {
 })
 
 describe('heater events', () => {
-  test('routine heater-on is stored but does not create an alert; hard-max does', async () => {
+  test('heater events reach the alert service; hard-max is forced to warning', async () => {
     const { doc } = await setupOwnedDevice()
     const before = alertCalls.length
 
@@ -471,7 +471,10 @@ describe('heater events', () => {
       message: 'Heater switched on',
       details: { reason: 'below-threshold', mode: 'auto', temperatureC: 19.4 }
     }))
-    assert.equal(alertCalls.length, before, 'routine cycle must not alert')
+    // A routine cycle is passed on as heater-relay, which is off by default
+    // in the alert rules (see alerts-f2 tests).
+    assert.equal(alertCalls.length, before + 1)
+    assert.equal(alertCalls.at(-1).severity, 'info')
 
     await service.handleEvents(doc, JSON.stringify({
       msgId: `evt-off-${Date.now()}`,
@@ -480,7 +483,7 @@ describe('heater events', () => {
       message: 'Heater switched off',
       details: { reason: 'hard-max', mode: 'auto', temperatureC: 42.1 }
     }))
-    assert.equal(alertCalls.length, before + 1)
+    assert.equal(alertCalls.length, before + 2)
     assert.equal(alertCalls.at(-1).type, 'heater-off')
     assert.equal(alertCalls.at(-1).severity, 'warning', 'safety cut-off is forced to warning')
 
