@@ -37,6 +37,7 @@ before(async () => {
   process.env.JWT_SECRET = 'test-super-secret-jwt-key-scenes'
   process.env.MQTT_BACKEND_PASSWORD = 'test-mqtt-backend-password-scenes'
   process.env.MQTT_BROKER_URL = 'mqtt://127.0.0.1:11883'
+  process.env.AZURE_STORAGE_CONNECTION_STRING = 'UseDevelopmentStorage=true'
   process.env.JWT_EXPIRES_IN = '1h'
   process.env.EMAIL_VERIFICATION_TOKEN_TTL_MINUTES = '60'
   process.env.AUTH_EXPOSE_VERIFICATION_TOKEN = 'true'
