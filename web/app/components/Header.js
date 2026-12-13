@@ -146,7 +146,7 @@ export default function Header() {
                 <span>{auth.user?.email}</span>
               </div>
               <Link href="/portal" onClick={closeMobileMenu} className={styles.mobileUserAction}>
-                Smart Cloud Admin
+                Smart Cloud Dashboard
               </Link>
               <button type="button" onClick={onSignOut} className={styles.mobileUserSignOut}>
                 Sign Out

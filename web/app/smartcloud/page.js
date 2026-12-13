@@ -1,26 +1,33 @@
 import Header from '@/app/components/Header';
 import Footer from '@/app/components/Footer';
 import Button from '@/app/components/Button';
-import { getDatabase } from '@/lib/mongo';
-import {
-  dashboardFeatures,
-  plans,
-  pairingSteps as pairingStepsContent,
-} from './content';
-import GadgetRailSlider from './GadgetRailSlider';
-import SmartProductCard from './SmartProductCard';
-import PricingSection from './PricingSection';
-import PairingStepsSection from './PairingStepsSection';
-import DashboardScreenshotLightbox from './DashboardScreenshotLightbox';
 import PageHero from '@/app/components/PageHero';
+import {
+  featureTour,
+  featureCards,
+  alsoIncluded,
+  pairingSteps as pairingStepsContent,
+  pillars,
+  fairUseNote,
+  m5stackPoints,
+  m5stackAnatomy,
+  partGroups,
+  starterKit,
+  hardwarePaths,
+  openPoints,
+  sponsorHref,
+  FIRMWARE_REPO_URL,
+} from './content';
+import PairingStepsSection from './PairingStepsSection';
+import CloudCta from './CloudCta';
+import DashboardScreenshotLightbox from './DashboardScreenshotLightbox';
 import styles from './page.module.css';
 
 export const metadata = {
   title: 'Smart Cloud — Phasmida',
-  description: 'Real-time terrarium monitoring from anywhere. Live sensor data, alerts and camera stream — all in one web dashboard built for serious keepers.',
+  description:
+    'Build your own terrarium monitor from off-the-shelf M5Stack modules, flash the public Phasmida firmware, and use Smart Cloud for free.',
 };
-
-export const dynamic = 'force-dynamic';
 
 // ─── DATA ─────────────────────────────────────────────────────────────────────
 
@@ -110,250 +117,311 @@ const DEFAULT_PAIRING_STEPS = [
   },
 ];
 
-// ─── SUB-COMPONENTS ───────────────────────────────────────────────────────────
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-function mapCoreHub(product) {
-  return {
-    sku: product.sku,
-    name: product.name,
-    tagline: product.tagline || '',
-    desc: product.longDescription || product.description || '',
-    bullets: Array.isArray(product.bullets) ? product.bullets : [],
-    specs: Array.isArray(product.specs) ? product.specs : [],
-    img: product.image,
-    images: Array.isArray(product.images) ? product.images : [],
-    imgs: Array.isArray(product.imgs) ? product.imgs : [],
-    badge: product.badge,
-  };
-}
+const ROLE_LABELS = {
+  required: 'Required',
+  recommended: 'Recommended',
+  alternative: 'Alternative',
+  optional: 'Optional',
+};
 
-function mapGadget(product) {
-  return {
-    sku: product.sku,
-    name: product.name,
-    desc: product.longDescription || product.description || '',
-    bullets: Array.isArray(product.bullets) ? product.bullets : [],
-    specs: Array.isArray(product.specs) ? product.specs : [],
-    img: product.image,
-    images: Array.isArray(product.images) ? product.images : [],
-    imgs: Array.isArray(product.imgs) ? product.imgs : [],
-  };
-}
-
-function mapSmartProduct(product) {
-  return mapGadget(product);
-}
-
-function mapFeaturedProduct(product) {
-  return mapCoreHub(product);
-}
-
-function buildPairingSteps(stepsFromFile) {
-  if (!Array.isArray(stepsFromFile) || stepsFromFile.length === 0) {
-    throw new Error('[SmartCloudPage] Missing pairingSteps in static content');
-  }
-
-  const stepIllustrations = new Map(DEFAULT_PAIRING_STEPS.map((item) => [item.n, item.illustration]));
-
-  return stepsFromFile.map((step, index) => {
-    if (!step?.n || !step?.title || !step?.text) {
-      throw new Error(`[SmartCloudPage] Invalid pairing step at index ${index}. Expected n, title and text from file`);
-    }
-
-    const illustration = stepIllustrations.get(step.n);
+function buildPairingSteps(steps) {
+  const illustrations = new Map(DEFAULT_PAIRING_STEPS.map((item) => [item.n, item.illustration]));
+  return steps.map((step) => {
+    const illustration = illustrations.get(step.n);
     if (!illustration) {
-      throw new Error(`[SmartCloudPage] Missing local pairing illustration for step n=${step.n}`);
+      throw new Error(`[SmartCloudPage] Missing pairing illustration for step n=${step.n}`);
     }
-
-    return {
-      n: step.n,
-      title: step.title,
-      text: step.text,
-      illustration,
-    };
+    return { ...step, illustration };
   });
 }
 
-async function loadSmartCloudData() {
-  try {
-    const db = await getDatabase();
-    const hardware = await db
-      .collection('web.products')
-      .find({
-        locale: 'en',
-        productLine: 'smart-cloud',
-      })
-      .sort({ sortOrder: 1 })
-      .toArray();
+function ExternalLink({ href, className, children }) {
+  return (
+    <a className={className} href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
+  );
+}
 
-    if (!Array.isArray(hardware) || hardware.length === 0) {
-      throw new Error('[SmartCloudPage] Missing smart-cloud products for locale=en');
-    }
-
-    const bundles = hardware.filter((product) => product.productGroup === 'bundle');
-    const componentProducts = hardware.filter((product) => product.productGroup !== 'bundle');
-
-    if (bundles.length === 0) {
-      throw new Error('[SmartCloudPage] Missing bundle products for Smart Cloud featured section');
-    }
-
-    if (componentProducts.length === 0) {
-      throw new Error('[SmartCloudPage] Missing Smart Cloud component products');
-    }
-
-    return {
-      dashboardFeatures,
-      plans,
-      pairingSteps: buildPairingSteps(pairingStepsContent),
-      featuredProducts: bundles.map(mapFeaturedProduct),
-      componentProducts: componentProducts.map(mapSmartProduct),
-    };
-  } catch (error) {
-    console.error('[SmartCloudPage] Failed to load MongoDB data:', error?.message || error);
-    throw error;
-  }
+function PartCard({ part }) {
+  return (
+    <article className={styles.partCard}>
+      {part.image ? (
+        <div className={styles.partImage} style={{ backgroundImage: `url(${part.image})` }} role="img" aria-label={`M5Stack ${part.name}`} />
+      ) : (
+        <div className={`${styles.partImage} ${styles.partImagePlaceholder}`} aria-hidden="true">
+          <span>M5Stack</span>
+          <strong>{part.name}</strong>
+        </div>
+      )}
+      <div className={styles.partBody}>
+        <div className={styles.partMeta}>
+          <span className={`${styles.partRole} ${styles[`partRole_${part.role}`]}`}>
+            {ROLE_LABELS[part.role]}
+            {part.roleNote ? ` · ${part.roleNote}` : ''}
+          </span>
+          {part.sku ? <span className={styles.partSku}>SKU {part.sku}</span> : null}
+        </div>
+        <h4 className={styles.partName}>
+          <span className={styles.partBrand}>M5Stack</span> {part.name}
+        </h4>
+        <p className={styles.partText}>{part.text}</p>
+        <div className={styles.partLinks}>
+          <ExternalLink className={styles.partLink} href={part.shop}>Find in M5Stack shop ↗</ExternalLink>
+          {part.docs ? <ExternalLink className={styles.partLinkMuted} href={part.docs}>Docs ↗</ExternalLink> : null}
+        </div>
+      </div>
+    </article>
+  );
 }
 
 // ─── PAGE ─────────────────────────────────────────────────────────────────────
 
-export default async function SmartCloudPage() {
-  const {
-    dashboardFeatures,
-    plans,
-    pairingSteps,
-    featuredProducts,
-    componentProducts,
-  } = await loadSmartCloudData();
+export default function SmartCloudPage() {
+  const pairingSteps = buildPairingSteps(pairingStepsContent);
 
   return (
     <div className={styles.page}>
       <Header />
 
-      {/* ── PAGE HERO ───────────────────────────────── */}
-      <PageHero 
-        eyebrow="PHASMIDA SMART CLOUD" 
-        title="Your terrarium. From anywhere." 
+      <PageHero
+        eyebrow="PHASMIDA SMART CLOUD · FREE & OPEN"
+        title="Build it yourself. The cloud is on us."
         imageUrl="/assets/images/hero04.jpg"
       />
-      {/* ── CORE MODULE — THE FOUNDATION ────────── */}
+
+      {/* ── THE DEAL ─────────────────────────────── */}
       <section className={`${styles.section} ${styles.sectionDark}`}>
         <div className={styles.container}>
-          <p className={styles.sectionLabel}>START HERE</p>
-          <h2 className={styles.sectionTitle}>Every terrarium starts with a Core Module.</h2>
-          <p className={styles.sectionBody}>
-            Without it, nothing else works. The Core module is the brain of every Phasmida
-            enclosure — it powers the sensors, runs the camera, talks to Smart Cloud over WiFi,
-            and shows live readings on its own touchscreen. One Core per terrarium.
-            Everything else on this page plugs into it.
+          <p className={styles.sectionLabel}>THE DEAL</p>
+          <h2 className={styles.sectionTitle}>Have the hardware? Smart Cloud is free.</h2>
+          <p className={`${styles.sectionBody} ${styles.leadBody}`}>
+            Phasmida is a terrarium monitor anyone can build. It runs on standard M5Stack modules
+            you can buy yourself, the firmware is public, and the cloud dashboard costs nothing.
+            No subscription, no paid tier, no lock-in.
           </p>
 
-          <GadgetRailSlider variant="featured">
-              {featuredProducts.map((product) => (
-                <SmartProductCard
-                  key={product.sku}
-                  product={product}
-                  variant="featured"
-                  defaultBadge="REQUIRED · ONE PER TERRARIUM"
-                />
-              ))}
-          </GadgetRailSlider>
+          <div className={styles.pillars}>
+            {pillars.map((pillar) => (
+              <div className={styles.pillar} key={pillar.n}>
+                <span className={styles.pillarNum}>{pillar.n}</span>
+                <h3 className={styles.pillarTitle}>{pillar.title}</h3>
+                <p className={styles.pillarText}>{pillar.text}</p>
+              </div>
+            ))}
+          </div>
 
-          <p className={styles.sectionLabel} style={{ marginTop: '72px' }}>SENSORS, CAMERA & COMPONENTS</p>
-          <h3 className={styles.subsectionTitle}>Plug in only what you need.</h3>
-          <p className={styles.sectionBody}>
-            Add sensors, camera modules, and support hardware around your core controller.
-            Build a simple starter setup or a more advanced enclosure with targeted components.
-          </p>
-          <GadgetRailSlider>
-              {componentProducts.map((product) => <SmartProductCard key={product.sku} product={product} variant="rail" />)}
-          </GadgetRailSlider>
+          <div className={styles.ctaRowLeft}>
+            <CloudCta showSignIn />
+            <Button variant="ghostLight" size="lg" href="#parts">See the parts list</Button>
+          </div>
+          <p className={styles.fairUse}>{fairUseNote}</p>
         </div>
       </section>
-      {/* ── THE DASHBOARD SHOWCASE ──────────────── */}
-      <section className={`${styles.section} ${styles.sectionAlt}`}>
+
+      {/* ── FEATURE TOUR ─────────────────────────── */}
+      <section id="features" className={`${styles.section} ${styles.sectionAlt}`}>
         <div className={styles.container}>
           <div className={styles.dashboardShowcaseIntro}>
-            <p className={styles.sectionLabel}>SMART CLOUD DASHBOARD</p>
-            <h2 className={styles.dashboardShowcaseTitle}>Data in front of you the moment you need it.</h2>
+            <p className={styles.sectionLabel}>WHAT YOU GET, FREE</p>
+            <h2 className={styles.dashboardShowcaseTitle}>Everything Smart Cloud does.</h2>
             <p className={styles.dashboardShowcaseBody}>
-              One premium view, from top-level status to deep telemetry. Open any screen
-              in full view and move through the flow naturally.
+              Real screens from the live portal. Every account gets all of it. Click any screen to
+              see it full size.
             </p>
           </div>
 
           <div className={styles.dashboardShowcaseRows}>
-            {dashboardFeatures.map((feature, index) => {
-              const reverse = index % 2 === 1;
-
-              return (
-                <div
-                  className={`${styles.split} ${reverse ? styles.splitReverse : ''} ${styles.dashboardShowcaseRow}`}
-                  key={feature.title}
-                >
-                  <div className={styles.dashboardShowcaseCopy}>
-                    <p className={styles.dashboardScreenLabel}>SCREEN {index + 1}</p>
-                    <h3 className={styles.dashboardScreenTitle}>{feature.title}</h3>
-                    <p className={styles.dashboardScreenBody}>{feature.text}</p>
-                  </div>
-
-                  <DashboardScreenshotLightbox
-                    src={feature.image}
-                    alt={`${feature.title} screenshot`}
-                  />
+            {featureTour.map((feature, index) => (
+              <div
+                className={`${styles.split} ${index % 2 === 1 ? styles.splitReverse : ''} ${styles.dashboardShowcaseRow}`}
+                key={feature.label}
+              >
+                <div className={styles.dashboardShowcaseCopy}>
+                  <p className={styles.dashboardScreenLabel}>{feature.label}</p>
+                  <h3 className={styles.dashboardScreenTitle}>{feature.title}</h3>
+                  <p className={styles.dashboardScreenBody}>{feature.text}</p>
                 </div>
-              );
-            })}
+                <DashboardScreenshotLightbox src={feature.image} alt={`Smart Cloud ${feature.label.toLowerCase()} screen`} priority={index === 0} />
+              </div>
+            ))}
+          </div>
+
+          <div className={styles.featureCardGrid}>
+            {featureCards.map((card) => (
+              <article className={styles.featureCard} key={card.title}>
+                <DashboardScreenshotLightbox src={card.image} alt={`Smart Cloud ${card.title.toLowerCase()} screen`} />
+                <h3 className={styles.featureCardTitle}>{card.title}</h3>
+                <p className={styles.featureCardText}>{card.text}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className={styles.alsoBox}>
+            <p className={styles.starterLabel}>Also included</p>
+            <ul className={styles.alsoList}>
+              {alsoIncluded.map((item) => <li key={item}>{item}</li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* ── SIGN-UP CTA ──────────────────────────── */}
+      <section className={styles.signupBand}>
+        <div className={`${styles.container} ${styles.signupInner}`}>
+          <div>
+            <h2 className={styles.signupTitle}>All of this is free. Start now.</h2>
+            <p className={styles.signupText}>
+              Create your account today and explore the portal. Add your first device as soon as
+              the hardware arrives.
+            </p>
+          </div>
+          <div className={styles.signupActions}>
+            <CloudCta primaryClassName={styles.signupPrimary} />
+            <Button variant="ghostLight" size="lg" href="#parts">What hardware do I need?</Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ── WHY M5STACK ──────────────────────────── */}
+      <section className={styles.section}>
+        <div className={styles.container}>
+          <div className={styles.split}>
+            <div>
+              <p className={styles.sectionLabel}>BUILT ON M5STACK</p>
+              <h2 className={styles.sectionTitle}>Premium Arduino, in LEGO bricks.</h2>
+              <p className={styles.sectionBody}>
+                You may know Arduino: the open electronics platform hobbyists use to build their own
+                gadgets. It is brilliant, but it usually means bare circuit boards, breadboards,
+                jumper wires and a soldering iron.
+              </p>
+              <p className={styles.sectionBody} style={{ marginTop: 14 }}>
+                M5Stack takes the same idea and finishes it. Every part is a small, neat module in
+                its own case: a controller with a touchscreen, sensors, cameras, lights, relays.
+                Controllers stack onto bases (hence the name) and everything else clicks in with
+                one kind of cable. It works like LEGO bricks for electronics, which is exactly why
+                we built Phasmida on it: anyone can put a monitor together on the kitchen table.
+              </p>
+
+              <ol className={styles.anatomy}>
+                {m5stackAnatomy.map((item) => (
+                  <li className={styles.anatomyItem} key={item.n}>
+                    <span className={styles.anatomyNum}>{item.n}</span>
+                    <div>
+                      <strong>{item.title}</strong>
+                      <span>{item.text}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <div className={styles.m5Visual} style={{ backgroundImage: "url('/assets/images/core-basic.jpg')" }} role="img" aria-label="M5Stack CoreS3 controller with an ENV sensor unit connected by a Grove cable" />
+              <p className={styles.m5Caption}>A CoreS3 controller and an ENV sensor unit, joined by one Grove cable. That is a working Phasmida monitor.</p>
+            </div>
+          </div>
+
+          <ul className={styles.m5Points}>
+            {m5stackPoints.map((point) => (
+              <li key={point.lead}>
+                <strong>{point.lead}</strong> {point.text}
+              </li>
+            ))}
+          </ul>
+          <p className={styles.smallNote}>
+            Phasmida is an independent project and is not affiliated with M5Stack. We build on
+            their hardware because it works.
+          </p>
+        </div>
+      </section>
+
+      {/* ── PARTS LIST ───────────────────────────── */}
+      <section id="parts" className={`${styles.section} ${styles.sectionAlt}`}>
+        <div className={styles.container}>
+          <p className={styles.sectionLabel}>PARTS LIST</p>
+          <h2 className={styles.sectionTitle}>Everything we use. Buy it anywhere.</h2>
+          <p className={styles.sectionBody}>
+            These are the exact modules the Phasmida firmware supports and we test on. Order them
+            from the M5Stack shop or any distributor near you.
+          </p>
+
+          <div className={styles.starterBox}>
+            <p className={styles.starterLabel}>Smallest working setup</p>
+            <p className={styles.starterText}>
+              {starterKit.join(' + ')}. That gives you live temperature, humidity and pressure in
+              Smart Cloud. Add the rest whenever you like.
+            </p>
+          </div>
+
+          {partGroups.map((group) => (
+            <div className={styles.partGroup} key={group.id}>
+              <div className={styles.partGroupHead}>
+                <h3 className={styles.partGroupTitle}>{group.label}</h3>
+                <p className={styles.partGroupIntro}>{group.intro}</p>
+              </div>
+              <div className={styles.partGrid}>
+                {group.parts.map((part) => <PartCard key={part.name} part={part} />)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── TWO WAYS TO GET HARDWARE ─────────────── */}
+      <section className={styles.section}>
+        <div className={styles.container}>
+          <p className={styles.sectionLabel}>GETTING THE HARDWARE</p>
+          <h2 className={styles.sectionTitle}>Build it, or let us build it for you.</h2>
+          <div className={styles.pathGrid}>
+            {hardwarePaths.map((path) => (
+              <article className={styles.pathCard} key={path.id}>
+                <p className={styles.pathLabel}>{path.label}</p>
+                <h3 className={styles.pathTitle}>{path.title}</h3>
+                <p className={styles.pathText}>{path.text}</p>
+                <div className={styles.pathLinks}>
+                  {path.links.map((link) => (link.external ? (
+                    <ExternalLink key={link.label} className={styles.pathTextLink} href={link.href}>{link.label} ↗</ExternalLink>
+                  ) : (
+                    <Button key={link.label} variant={link.variant || 'ghostDark'} size="md" href={link.href}>{link.label}</Button>
+                  )))}
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       </section>
 
       <PairingStepsSection pairingSteps={pairingSteps} />
 
-      {/* ── ALERTS ───────────────────────────────── */}
-      <section className={`${styles.section} ${styles.sectionAlt}`}>
-        <div className={styles.container}>
-          <div className={styles.split}>
-            <div className={styles.alertScreenshotWrap}>
-              <DashboardScreenshotLightbox
-                src="/assets/images/screenshot05.jpg"
-                alt="Smart Cloud alerts and Quick Care Log screenshot"
-              />
-            </div>
-            <div>
-              <p className={styles.sectionLabel}>ALERTS · QUICK CARE LOG</p>
-              <h2 className={styles.sectionTitle}>Know early. Act fast. Log every intervention.</h2>
-              <p className={styles.sectionBody}>
-                Set a temperature and humidity range per biosystem. The moment a reading leaves your
-                configured window, Smart Cloud raises an alert in your portal.
-              </p>
-              <p className={styles.sectionBody} style={{ marginTop: '16px' }}>
-                Also alerts you when a device goes offline for more than 5 minutes.
-                Then use Quick Care Log to record what you changed, when you changed it,
-                and why. That gives you clean context when you review the telemetry later.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <PricingSection plans={plans} />
-
-      {/* ── FINAL CTA ────────────────────────────── */}
+      {/* ── OPEN DIRECTION + CALL ────────────────── */}
       <section className={styles.ctaFinal}>
         <div className={styles.container}>
-          <p className={styles.sectionLabel} style={{ color: 'rgba(255,255,255,0.4)' }}>GET STARTED</p>
-          <h2 className={styles.sectionTitle}>
-            Create your account.<br />Pair your first gadget. See it live.
-          </h2>
-          <p className={styles.sectionBody} style={{ maxWidth: '560px', margin: '0 auto 8px' }}>
-            Smart Cloud is free for everyone. No card, no subscription, no paid tier.
+          <p className={styles.sectionLabel} style={{ color: 'rgba(255,255,255,0.4)' }}>FREE · OPEN · COMMUNITY-BUILT</p>
+          <h2 className={styles.sectionTitle}>Help us build an open terrarium platform.</h2>
+          <p className={styles.sectionBody} style={{ maxWidth: '640px', margin: '0 auto' }}>
+            Phasmida is a small project with a big idea: monitoring that any keeper can build,
+            understand and own. We are looking for people to join in.
           </p>
+
+          <div className={styles.openGrid}>
+            {openPoints.map((point) => (
+              <div className={styles.openItem} key={point.title}>
+                <p className={styles.openTitle}>{point.title}</p>
+                <p className={styles.openText}>{point.text}</p>
+              </div>
+            ))}
+          </div>
+
           <div className={styles.ctaRow}>
-            <Button variant="primary" size="lg" href="/register">Create free account</Button>
-            <Button variant="ghostLight" size="lg" href="/developers">Build your own setup</Button>
+            <CloudCta />
+            <Button variant="ghostLight" size="lg" href={sponsorHref}>Become a sponsor</Button>
+            <Button variant="ghostLight" size="lg" href="/developers">Build with us</Button>
           </div>
           <p className={styles.ctaNote}>
-            Beta launching Autumn 2026 · EU infrastructure · GDPR compliant · Built in Croatia
+            <ExternalLink className={styles.ctaNoteLink} href={FIRMWARE_REPO_URL}>Firmware on GitHub</ExternalLink>
+            {' '}· EU infrastructure · GDPR compliant · Built in Croatia
           </p>
         </div>
       </section>

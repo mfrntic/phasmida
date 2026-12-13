@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import styles from './page.module.css';
 
-export default function DashboardScreenshotLightbox({ src, alt }) {
+export default function DashboardScreenshotLightbox({ src, alt, priority = false }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -41,7 +41,7 @@ export default function DashboardScreenshotLightbox({ src, alt }) {
           width={1400}
           height={920}
           className={styles.screenshotImage}
-          priority
+          priority={priority}
         />
         <span className={styles.screenshotHint}>Click to enlarge</span>
       </button>

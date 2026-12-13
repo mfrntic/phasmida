@@ -242,6 +242,10 @@
   margin-left: 20px;
 }
 
+.headerDashboardBtn {
+  margin-left: 8px;
+}
+
 .userMenuWrap {
   position: relative;
 }

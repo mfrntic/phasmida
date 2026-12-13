@@ -5,16 +5,16 @@ export default function PairingStepsSection({ pairingSteps }) {
     <section className={styles.section}>
       <div className={styles.container}>
         <p className={styles.sectionLabel}>HOW IT WORKS</p>
-        <h2 className={styles.sectionTitle}>Plug in. Connect. Pair. Live in 60 seconds.</h2>
+        <h2 className={styles.sectionTitle}>Plug in. Flash. Pair. Live.</h2>
         <p className={styles.sectionBody}>
-          No soldering. No config files. Every gadget ships pre-flashed: power it on, connect the
-          Core Module to your WiFi once, then enter the pairing code in Smart Cloud.
+          No soldering and no keys to copy into code. Flash the firmware once, then the device
+          pairs itself with your account using a short code.
         </p>
         <div className={styles.steps}>
-          {pairingSteps.map((step) => (
+          {pairingSteps.map((step, index) => (
             <div className={styles.stepPanel} key={step.n}>
               <div className={styles.stepIllustration}>{step.illustration}</div>
-              <div className={styles.stepNumberBadge}>{step.n}</div>
+              <div className={styles.stepNumberBadge}>{index + 1}</div>
               <div className={styles.stepPanelBody}>
                 <h3 className={styles.stepTitle}>{step.title}</h3>
                 <p className={styles.stepText}>{step.text}</p>

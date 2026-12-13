@@ -31,9 +31,10 @@ export default function FreeCloudNotice({ className = '' }) {
           <div>
             <strong className={styles.disclaimerItemTitle}>Bring your own hardware</strong>
             <p className={styles.disclaimerItemText}>
-              Phasmida is an open source project and all core features are available for free.
-              Get compatible M5Stack hardware, flash firmware from our public GitHub,
-              claim your device, and connect it with your own API keys.
+              All core features are free. Get the M5Stack parts from our{' '}
+              <a href="/smartcloud#parts" style={{ color: 'inherit', textDecoration: 'underline' }}>parts list</a>,
+              flash the public firmware from GitHub (free for personal and hobby use),
+              and claim your device in Smart Cloud.
             </p>
           </div>
         </li>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FiChevronDown, FiLogIn, FiLogOut, FiSettings, FiUser } from 'react-icons/fi';
+import { FiChevronDown, FiGrid, FiLogIn, FiLogOut, FiSettings, FiUser } from 'react-icons/fi';
 import { MdCloudOff } from 'react-icons/md';
 import Button from '@/app/components/Button';
 import styles from '@/app/page.module.css';
@@ -16,6 +16,10 @@ export default function HeaderAuthControls({
 }) {
   if (showSignedInState) {
     return (
+      <>
+      <Button href="/portal" variant="primary" size="sm" icon={FiGrid} className={styles.headerDashboardBtn}>
+        Dashboard
+      </Button>
       <div className={styles.userMenuWrap} data-user-menu>
         <button
           type="button"
@@ -36,7 +40,7 @@ export default function HeaderAuthControls({
           <div className={styles.userDropdown} role="menu" aria-label="User menu">
             <Link href="/portal" role="menuitem" className={styles.userDropdownItem}>
               <FiSettings aria-hidden="true" className={styles.userDropdownIcon} />
-              SC Dashboard
+              Smart Cloud Dashboard
             </Link>
             <div className={styles.userDropdownDivider} role="separator" aria-hidden="true" />
             <button type="button" role="menuitem" className={styles.userDropdownItemButton} onClick={onSignOut}>
@@ -46,6 +50,7 @@ export default function HeaderAuthControls({
           </div>
         ) : null}
       </div>
+      </>
     );
   }
 

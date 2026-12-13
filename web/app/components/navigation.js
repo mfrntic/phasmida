@@ -6,18 +6,19 @@
 export const navigationConfig = [
   { label: 'Home', href: '/' },
   { label: 'Smart Cloud', href: '/smartcloud' },
+  { label: 'For Developers', href: '/developers' },
   { label: 'Blog', href: '/blog' },
   // { label: 'Waitlist', href: '/waitlist' },
   { label: 'About Us', href: '/about' },
-  { label: 'For Developers', href: '/developers' },
 ];
 
 export const footerNavigation = {
   explore: [
     { label: 'Home', href: '/' },
     { label: 'Smart Cloud', href: '/smartcloud' },
+    { label: 'For Developers', href: '/developers' },
     { label: 'Blog', href: '/blog' },
-    ],
+  ],
   company: [
     { label: 'About', href: '/about' },
     { label: 'Contact', href: '/contact' },

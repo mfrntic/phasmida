@@ -34,7 +34,7 @@ const IconTools = () => (
 );
 
 const introPoints = [
-  'Start with supported M5Stack hardware only: CoreS3 and Timer Camera F.',
+  'Start with supported M5Stack hardware: CoreS3, AtomS3 Lite and Timer Camera F.',
   'Use one device API key per physical identity and complete claim in Smart Cloud.',
 ];
 
@@ -45,6 +45,13 @@ const hardwareTargets = [
     title: 'M5Stack CoreS3 + ENV III / ENV PRO',
     body: 'Main firmware target for enclosure monitoring. Includes touchscreen UX, provisioning flow, telemetry publishing, and command handling.',
     points: ['ESP32-S3 + touchscreen', 'Grove I2C probe support', 'Runtime probe hot-plug', 'Smart Cloud claim-ready'],
+  },
+  {
+    icon: <IconBoard />,
+    label: 'COMPACT NODE',
+    title: 'M5Stack AtomS3 Lite (optional Atomic PortABC Base)',
+    body: 'Screenless, low-cost controller running the same firmware. On its own it is a single-job node: sensors on its Grove port, or a dedicated light or heater-relay controller. Add the PortABC base when one Atom should do several jobs.',
+    points: ['ESP32-S3, 24 × 24 mm', 'Standalone: env atoms3_lite', 'With PortABC: env atoms3_lite_portabc', 'Smart Cloud claim-ready'],
   },
   {
     icon: <IconCamera />,
@@ -88,7 +95,7 @@ const contributionSteps = [
   {
     num: '02',
     title: 'Validate on real hardware',
-    body: 'Test your fix on CoreS3 or Timer Camera F and record exact validation steps.',
+    body: 'Test your fix on CoreS3, AtomS3 Lite or Timer Camera F and record exact validation steps.',
   },
   {
     num: '03',
@@ -152,7 +159,7 @@ export default function DevelopersPage() {
                   <p className={s.visualCardLabel}>Public firmware release</p>
                   <h3>Focused scope, clear setup, real hardware only.</h3>
                   <p>
-                    CoreS3 and Timer Camera F are the current path. We are expanding hardware support
+                    CoreS3, AtomS3 Lite and Timer Camera F are the current path. We are expanding hardware support
                     with contributors in public.
                   </p>
                 </div>
@@ -164,10 +171,11 @@ export default function DevelopersPage() {
         <section className={page.section}>
           <div className={page.container}>
             <p className={page.sectionLabel}>SUPPORTED HARDWARE</p>
-            <h2 className={page.sectionTitle}>Supported now: two stable targets.</h2>
+            <h2 className={page.sectionTitle}>Supported now: three hardware targets.</h2>
             <p className={page.sectionBody} style={{ maxWidth: 820, marginBottom: 0 }}>
               We are keeping the first release narrow on purpose so setup is predictable and easier to
-              support.
+              support. The full list of sensors, cables and add-ons, with links to buy them, is on the{' '}
+              <a href="/smartcloud#parts" style={{ color: 'var(--accent-forest)', fontWeight: 600 }}>Smart Cloud parts list</a>.
             </p>
             <div className={s.hardwareGrid}>
               {hardwareTargets.map((item) => (
@@ -212,6 +220,8 @@ export default function DevelopersPage() {
                 <div className={s.codeDivider} />
                 <p className={s.codeLabel}>Starter targets</p>
                 <pre>{`platformio run -e core_s3
+platformio run -e atoms3_lite
+platformio run -e atoms3_lite_portabc
 platformio run -e timer_camera_f`}</pre>
                 <p className={s.codeHint}>
                   Keep secrets in include/secrets.local.h only. Do not commit keys, Wi-Fi
