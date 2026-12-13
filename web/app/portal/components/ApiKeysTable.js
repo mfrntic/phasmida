@@ -3,6 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { FiCheck, FiClock, FiCopy, FiKey, FiLink2, FiMoreHorizontal, FiRefreshCw, FiShieldOff, FiTrash2 } from 'react-icons/fi';
 import styles from '../portal.module.css';
+import { deviceModelLabel } from '../devices/deviceInfo';
+
+/** Model of the key's device as the hardware reports it (stored type as fallback). */
+function keyDeviceModel(item) {
+  return deviceModelLabel({
+    firmware: item.bound_fw_target ? { target: item.bound_fw_target } : null,
+    hardware_type: item.bound_hardware_type,
+    device_type: item.bound_device_type,
+  });
+}
 
 function formatDate(value) {
   if (!value) return '—';
@@ -37,8 +47,16 @@ export default function ApiKeysTable({
   canDelete,
   onGetPairingCode,
   onNewPairingCode,
+  highlightId = null,
 }) {
   const [copiedField, setCopiedField] = useState(null);
+  const highlightRef = useRef(null);
+
+  // Opened from a device ("its API key"): bring that key's row into view.
+  useEffect(() => {
+    if (!highlightId || isLoading) return;
+    highlightRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [highlightId, isLoading]);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const menuRef = useRef(null);
@@ -176,7 +194,7 @@ export default function ApiKeysTable({
         )}
         <span>
           <span title={item.bound_device_id || undefined}>
-            {state.pending ? state.label : `${state.label} · ${item.bound_device_type || item.bound_device_label || 'device'}`}
+            {state.pending ? state.label : `${state.label} · ${keyDeviceModel(item)}`}
           </span>
           {state.detail ? (
             <span style={{ display: 'block', fontSize: '0.85em', color: 'var(--portal-text-dim)' }}>{state.detail}</span>
@@ -225,7 +243,11 @@ export default function ApiKeysTable({
         ) : null}
 
         {!isLoading && items.map((item) => (
-          <tr key={item.id}>
+          <tr
+            key={item.id}
+            ref={item.id === highlightId ? highlightRef : undefined}
+            className={item.id === highlightId ? styles.tableRowHighlight : undefined}
+          >
             <td>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, maxWidth: '100%' }}>
                 <span
@@ -288,7 +310,7 @@ export default function ApiKeysTable({
       {!isLoading && items.length > 0 ? (
         <ul className={`${styles.mobileCardList} ${styles.apiKeyMobileCards}`}>
           {items.map((item) => (
-            <li key={item.id} className={styles.mobileCard}>
+            <li key={item.id} className={`${styles.mobileCard} ${item.id === highlightId ? styles.tableRowHighlight : ''}`}>
               <div className={styles.mobileCardHeader}>
                 <div className={styles.mobileCardTitle}>
                   <span className={styles.mobileCardMono} title={item.api_key || '—'}>

@@ -10,7 +10,6 @@ import ApiKeysTable from '../components/ApiKeysTable';
 import PrimaryActionButton from '../components/PrimaryActionButton';
 import ApiKeysOverviewCard from '../components/ApiKeysOverviewCard';
 import styles from '../portal.module.css';
-import AccountTabs from '../components/AccountTabs';
 import { DEFAULT_API_KEY_LIMIT } from '../components/fairUse';
 
 function parseJsonSafe(response) {
@@ -46,6 +45,13 @@ export default function PortalApiKeysPage() {
   const [isRevoking, setIsRevoking] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  // /portal/api-keys?device=<id>: the device card links to its own key.
+  const [deviceId, setDeviceId] = useState(null);
+
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('device');
+    if (fromUrl) queueMicrotask(() => setDeviceId(fromUrl));
+  }, []);
 
   const load = useCallback(async () => {
     if (!coreApiBaseUrl || !isAuthenticated) return;
@@ -76,6 +82,8 @@ export default function PortalApiKeysPage() {
     const timer = window.setTimeout(() => setNotice(''), 2400);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  const highlightId = deviceId ? (data.items.find((item) => item.bound_device_id === deviceId)?.id ?? null) : null;
 
   const remaining = useMemo(() => Math.max(0, (data.limit ?? 0) - (data.active_count ?? 0)), [data.limit, data.active_count]);
   const atLimit = remaining === 0;
@@ -204,7 +212,6 @@ export default function PortalApiKeysPage() {
 
   return (
     <>
-      <AccountTabs active="/portal/api-keys" />
       <header className={styles.devicesHero}>
         <div>
           <p className={styles.dashEyebrow}>Smart Cloud · API Keys</p>
@@ -240,6 +247,7 @@ export default function PortalApiKeysPage() {
           onDelete={(id) => setDeleteId(id)}
           canDelete={(item) => item.status === 'revoked' && (!item.bound_device_id || !item.bound_mac_address)}
           onGetPairingCode={(id) => { void handleGetPairingCode(id); }}
+          highlightId={highlightId}
         />
       </div>
 

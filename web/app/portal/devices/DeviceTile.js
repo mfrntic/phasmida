@@ -1,12 +1,22 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FiArrowRight, FiCamera, FiCpu, FiHardDrive } from 'react-icons/fi';
 import portalStyles from '../portal.module.css';
 import styles from './DeviceTile.module.css';
-import { deviceKind, deviceModelLabel, firmwareLabel, isAwaitingPairing, isCamera, rgbLabel } from './deviceInfo';
+import { deviceKind, deviceModelLabel, firmwareLabel, isAwaitingPairing, maskedApiKey, outputsLabel } from './deviceInfo';
 
 export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relativeTime }) {
+  const router = useRouter();
+  const keyHref = `/portal/api-keys?device=${encodeURIComponent(device.id)}`;
+  // The whole tile is a link to the device, so the key opens through the router
+  // instead of a nested <a>.
+  const openKey = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    router.push(keyHref);
+  };
   const online = isDeviceOnline(device);
   const awaiting = isAwaitingPairing(device);
   const biosystem = device.biosystem_id ? biosystemMap[device.biosystem_id] : null;
@@ -59,15 +69,26 @@ export default function DeviceTile({ device, biosystemMap, isDeviceOnline, relat
             </span>
           </div>
           <div className={styles.gridItem}>
-            <span className={styles.gridLabel}>Firmware</span>
-            <span className={styles.gridValue}>{firmwareLabel(device)}</span>
+            <span className={styles.gridLabel}>API key</span>
+            <span
+              role="link"
+              tabIndex={0}
+              className={`${styles.gridValue} ${styles.gridValueRaw} ${styles.mac} ${styles.keyLink}`}
+              title="Open this key on the API keys page"
+              onClick={openKey}
+              onKeyDown={(event) => { if (event.key === 'Enter') openKey(event); }}
+            >
+              {maskedApiKey(device)}
+            </span>
           </div>
-          {isCamera(device) ? null : (
-            <div className={styles.gridItem}>
-              <span className={styles.gridLabel}>RGB Status</span>
-              <span className={styles.gridValue}>{rgbLabel(device)}</span>
-            </div>
-          )}
+          <div className={styles.gridItem}>
+            <span className={styles.gridLabel}>Firmware</span>
+            <span className={`${styles.gridValue} ${styles.gridValueRaw}`}>{firmwareLabel(device)}</span>
+          </div>
+          <div className={styles.gridItem}>
+            <span className={styles.gridLabel}>Outputs</span>
+            <span className={`${styles.gridValue} ${styles.gridValueRaw}`}>{outputsLabel(device)}</span>
+          </div>
         </div>
       </div>
 

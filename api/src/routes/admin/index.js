@@ -210,9 +210,9 @@ async function adminRoutes (fastify) {
 
     const statusRows = await deviceStatus().find(
       { device_id: { $in: docs.map((doc) => doc._id) } },
-      { projection: { device_id: 1, fw_target: 1 } }
+      { projection: { device_id: 1, fw_target: 1, hardware_type: 1 } }
     ).toArray()
-    const targetMap = new Map(statusRows.map((row) => [String(row.device_id), row.fw_target || null]))
+    const statusMap = new Map(statusRows.map((row) => [String(row.device_id), row]))
 
     return docs.map(d => ({
       id: d._id,
@@ -232,7 +232,8 @@ async function adminRoutes (fastify) {
       hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at,
-      fw_target: targetMap.get(String(d._id)) || null
+      fw_target: statusMap.get(String(d._id))?.fw_target || null,
+      hardware_type: statusMap.get(String(d._id))?.hardware_type || null
     }))
   })
 
@@ -420,7 +421,7 @@ async function adminRoutes (fastify) {
       { bound_device_id: d._id },
       { projection: { api_key: 1 } }
     )
-    const statusRow = await deviceStatus().findOne({ device_id: d._id }, { projection: { fw_target: 1 } })
+    const statusRow = await deviceStatus().findOne({ device_id: d._id }, { projection: { fw_target: 1, hardware_type: 1 } })
 
     return {
       id: d._id,
@@ -440,7 +441,8 @@ async function adminRoutes (fastify) {
       hide_inactive_units: d.hide_inactive_units ?? true,
       created_at: d.created_at,
       last_seen_at: d.last_seen_at,
-      fw_target: statusRow?.fw_target || null
+      fw_target: statusRow?.fw_target || null,
+      hardware_type: statusRow?.hardware_type || null
     }
   })
 
@@ -1405,6 +1407,8 @@ async function adminRoutes (fastify) {
       bound_device_label: { type: ['string', 'null'] },
       bound_device_status: { type: ['string', 'null'] },
       bound_device_type: { type: ['string', 'null'] },
+      bound_fw_target: { type: ['string', 'null'] },
+      bound_hardware_type: { type: ['string', 'null'] },
       pairing_code: { type: ['string', 'null'] },
       bound_mac_address: { type: ['string', 'null'] },
       enrolled_at: { type: ['string', 'null'], format: 'date-time' },

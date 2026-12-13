@@ -178,9 +178,9 @@ export default function DevicesTable({
               <tr key={device.id}>
                 <td>{device.label || '—'}</td>
                 <td>
-                  {device.fw_target ? (
-                    <span className={styles.tableMonoCell} title={`Firmware target reported by the device${device.device_type ? ` · type: ${device.device_type}` : ''}`}>
-                      {device.fw_target}
+                  {device.fw_target || device.hardware_type ? (
+                    <span className={styles.tableMonoCell} title={`Reported by the device${device.device_type ? ` · stored type: ${device.device_type}` : ''}`}>
+                      {device.fw_target || device.hardware_type}
                     </span>
                   ) : (
                     <span title="Not reported by the device yet">{device.device_type || '—'}</span>

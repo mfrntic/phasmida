@@ -26,6 +26,8 @@ function toUserView (doc) {
     bound_device_label: doc.bound_device_label || null,
     bound_device_status: doc.bound_device_status || null,
     bound_device_type: doc.bound_device_type || null,
+    bound_fw_target: doc.bound_fw_target || null,
+    bound_hardware_type: doc.bound_hardware_type || null,
     pairing_code: doc.pairing_code || null,
     bound_mac_address: doc.bound_mac_address || null,
     enrolled_at: doc.enrolled_at || null,
@@ -41,6 +43,8 @@ function withBoundDevice (doc, boundDevice) {
     bound_device_label: boundDevice?.label || null,
     bound_device_status: boundDevice?.status || null,
     bound_device_type: boundDevice?.device_type || null,
+    bound_fw_target: boundDevice?.fw_target || null,
+    bound_hardware_type: boundDevice?.hardware_type || null,
     pairing_code: boundDevice?.pairing_code || null,
     bound_mac_address: boundDevice?.mac_address || null,
     enrolled_at: boundDevice?.enrolled_at || null,
@@ -80,7 +84,17 @@ function buildApiKeyService (fastify) {
       { projection: { label: 1, status: 1, device_type: 1, pairing_code: 1, mac_address: 1, enrolled_at: 1, last_seen_at: 1 } }
     ).toArray()
 
-    return new Map(rows.map((row) => [String(row._id), row]))
+    // What the hardware itself reports (model), next to the stored type.
+    const statusRows = await fastify.mongo.db.collection('device_status').find(
+      { device_id: { $in: rows.map((row) => row._id) } },
+      { projection: { device_id: 1, fw_target: 1, hardware_type: 1 } }
+    ).toArray()
+    const statusById = new Map(statusRows.map((row) => [String(row.device_id), row]))
+
+    return new Map(rows.map((row) => {
+      const status = statusById.get(String(row._id))
+      return [String(row._id), { ...row, fw_target: status?.fw_target || null, hardware_type: status?.hardware_type || null }]
+    }))
   }
 
   async function countActiveForUser (userId) {

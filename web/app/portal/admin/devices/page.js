@@ -46,6 +46,7 @@ function matchesQuery(device, needle) {
     device.label,
     device.device_type,
     device.fw_target,
+    device.hardware_type,
     device.mac_address,
     device.api_key,
     device.pairing_code,

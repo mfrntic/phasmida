@@ -431,6 +431,8 @@ async function userRoutes (fastify) {
       bound_device_label: { type: ['string', 'null'] },
       bound_device_status: { type: ['string', 'null'] },
       bound_device_type: { type: ['string', 'null'] },
+      bound_fw_target: { type: ['string', 'null'] },
+      bound_hardware_type: { type: ['string', 'null'] },
       pairing_code: { type: ['string', 'null'], description: 'Pairing code of the key\'s device: enter it in the device\'s Wi-Fi setup portal.' },
       bound_mac_address: { type: ['string', 'null'], description: 'MAC of the hardware that enrolled with this key (null until it does).' },
       enrolled_at: { type: ['string', 'null'], format: 'date-time' },

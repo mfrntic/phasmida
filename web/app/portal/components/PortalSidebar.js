@@ -25,8 +25,8 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
     { href: '/portal/biosystems', label: 'Biosystems', icon: FiFeather, alsoActiveFor: ['/portal'] },
     { href: '/portal/devices', label: 'Devices', icon: FiMonitor },
     { href: '/portal/alerts', label: 'Alerts', icon: FiBell },
-    // Profile and API keys are one "Account" area with tabs (AccountTabs).
-    { href: '/portal/profile', label: 'Account', icon: FiUser, alsoActiveFor: ['/portal/api-keys'] },
+    { href: '/portal/api-keys', label: 'API keys', icon: FiKey },
+    { href: '/portal/profile', label: 'Profile', icon: FiUser },
   ];
 
   // Administration, split into sub-groups so the list stays scannable.

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { FiArrowRight } from 'react-icons/fi';
 import styles from '../portal.module.css';
-import { deviceModelLabel, firmwareLabel, isAwaitingPairing, isCamera, rgbLabel } from './deviceInfo';
+import { deviceModelLabel, firmwareLabel, isAwaitingPairing, maskedApiKey, outputsLabel } from './deviceInfo';
 
 export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, relativeTime }) {
   return (
@@ -17,8 +17,9 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
               <th className={styles.th}>Model</th>
               <th className={styles.th}>MAC Address</th>
               <th className={styles.th}>Biosystem</th>
+              <th className={styles.th}>API key</th>
               <th className={styles.th}>Firmware</th>
-              <th className={styles.th}>RGB</th>
+              <th className={styles.th}>Outputs</th>
               <th className={styles.th}>Status</th>
               <th className={styles.th}>Last seen</th>
               <th className={styles.th} />
@@ -58,8 +59,13 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
                       <em style={{ color: 'var(--portal-text-dim)', fontSize: 13 }}>Not assigned</em>
                     )}
                   </td>
+                  <td className={styles.td}>
+                    <Link href={`/portal/api-keys?device=${encodeURIComponent(device.id)}`} className={styles.linkChip} title="Open this key on the API keys page" style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: 12 }}>
+                      {maskedApiKey(device)}
+                    </Link>
+                  </td>
                   <td className={styles.td}>{firmwareLabel(device)}</td>
-                  <td className={styles.td}>{isCamera(device) ? '—' : rgbLabel(device)}</td>
+                  <td className={styles.td}>{outputsLabel(device)}</td>
                   <td className={styles.td}>
                     {awaiting ? (
                       <span className={styles.badge}>Not paired</span>
@@ -126,7 +132,7 @@ export default function DeviceTable({ devices, biosystemMap, isDeviceOnline, rel
                   </span>
                 )}
                 <span className={styles.mobileCardDim}>{firmwareLabel(device)}</span>
-                {isCamera(device) ? null : <span className={styles.mobileCardDim}>RGB: {rgbLabel(device)}</span>}
+                <span className={styles.mobileCardDim}>{outputsLabel(device)}</span>
                 <span className={styles.mobileCardDim}>{relativeTime(device.last_seen_at)}</span>
               </div>
             </li>
