@@ -7,6 +7,11 @@ const { AlertRuleResolver } = require('./alerts/rules')
 // Rules created before alert types existed have no `type`; they are threshold rules.
 const THRESHOLD_RULE_FILTER = { $or: [{ type: 'sensor-threshold' }, { type: { $exists: false } }] }
 
+/** A threshold rule that follows the biosystem targets (systemManaged before alerts v3). */
+function isManagedRule (rule) {
+  return rule?.origin === 'biosystem-target' || rule?.systemManaged === true
+}
+
 // A probe that reconnects and drops again within this window reuses its
 // existing disconnect alert instead of creating a new one.
 const PROBE_FLAP_WINDOW_MS = 24 * 60 * 60 * 1000
@@ -270,6 +275,27 @@ class AlertService {
   }
 
   /**
+   * Delete alerts past the admin's retention: activity events after
+   * infoRetentionDays, closed problems after retentionDays (counted from when
+   * they closed). Open problems are never removed.
+   */
+  async purgeExpiredAlerts (now = new Date()) {
+    const { retentionDays, infoRetentionDays } = await this.rules.globalSettings()
+    const day = 24 * 60 * 60 * 1000
+    const events = await this._alerts().deleteMany({
+      kind: 'event',
+      at: { $lt: new Date(now.getTime() - infoRetentionDays * day) }
+    })
+    const problems = await this._alerts().deleteMany({
+      kind: { $ne: 'event' },
+      resolvedAt: { $ne: null, $lt: new Date(now.getTime() - retentionDays * day) }
+    })
+    const purged = { events: events.deletedCount || 0, problems: problems.deletedCount || 0 }
+    if (purged.events || purged.problems) this.log.info({ purged }, 'alert: purged alerts past retention')
+    return purged
+  }
+
+  /**
    * Close open alerts matching `query` (any of dedupeKey, deviceId, alertType,
    * type, ruleId, userId). Returns the number of alerts closed.
    */
@@ -321,7 +347,7 @@ class AlertService {
       if (typeDefaults && !typeDefaults.adminEnabled) return
 
       const shouldHydrateManagedPrecision = rules.some(rule =>
-        rule.systemManaged === true && normalizePrecision(rule.precision) == null
+        isManagedRule(rule) && normalizePrecision(rule.precision) == null
       )
 
       const managedTargetMeta = shouldHydrateManagedPrecision
@@ -331,7 +357,7 @@ class AlertService {
       const hydratedRules = rules.map((rule) => {
         const metric = normalizeMetric(rule.metric)
         const precision = normalizePrecision(rule.precision)
-        if (rule.systemManaged !== true || precision != null) {
+        if (!isManagedRule(rule) || precision != null) {
           return { ...rule, metric, precision }
         }
 
@@ -362,7 +388,7 @@ class AlertService {
           deviceId,
           metric: target.metric,
           condition: 'outside_range',
-          systemManaged: true
+          origin: 'biosystem-target'
         },
         {
           // Only the range follows the biosystem targets; the user's own
@@ -385,10 +411,8 @@ class AlertService {
             deviceId,
             metric: target.metric,
             condition: 'outside_range',
-            systemManaged: true,
             severity: 'warning',
             cooldownMs: 900000,
-            notifyEmail: false,
             enabled: true,
             channels: { bell: true, email: false }
           }
@@ -399,7 +423,7 @@ class AlertService {
 
     const existingManagedRules = await this._rules()
       .find(
-        { userId, deviceId, condition: 'outside_range', systemManaged: true },
+        { userId, deviceId, condition: 'outside_range', origin: 'biosystem-target' },
         { projection: { metric: 1 } }
       )
       .toArray()
@@ -422,7 +446,7 @@ class AlertService {
       userId,
       deviceId,
       condition: 'outside_range',
-      systemManaged: true
+      origin: 'biosystem-target'
     }
 
     if (normalizedMetrics && normalizedMetrics.length > 0) {
@@ -464,7 +488,7 @@ class AlertService {
       if (now.getTime() - since.getTime() < sustainMinutes * 60000) return
     }
     const { global } = await this.rules._loadSettings()
-    const wantsEmail = rule.channels?.email !== undefined ? Boolean(rule.channels.email) : Boolean(rule.notifyEmail)
+    const wantsEmail = Boolean(rule.channels?.email)
 
     await this.raise('sensor-threshold', {
       userId,

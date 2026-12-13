@@ -119,4 +119,49 @@ function dedupeExpression (alertType) {
   return null
 }
 
-module.exports = { migrateAlertsV2 }
+const LEGACY_MANAGED_INDEX = 'userId_1_deviceId_1_metric_1_condition_1_systemManaged_1'
+const MANAGED_RULE_INDEX = 'managed_target_rule_unique'
+
+/**
+ * Alerts v3: retire the legacy rule fields. `origin` replaces systemManaged
+ * and `channels.email` replaces notifyEmail. Safe to run on every start.
+ */
+async function migrateAlertsV3 (db, log) {
+  const rules = db.collection('alert_rules')
+  const stats = { origin: 0, email: 0, unset: 0, index: false }
+
+  // Rules a v2 deploy wrote without origin (or inserted by hand).
+  const origin = await rules.updateMany(
+    { origin: { $exists: false } },
+    [{ $set: { origin: { $cond: [{ $eq: ['$systemManaged', true] }, 'biosystem-target', 'user'] } } }]
+  )
+  stats.origin = origin.modifiedCount || 0
+
+  const email = await rules.updateMany(
+    { notifyEmail: { $exists: true }, 'channels.email': { $exists: false } },
+    [{ $set: { 'channels.email': { $eq: ['$notifyEmail', true] } } }]
+  )
+  stats.email = email.modifiedCount || 0
+
+  // One managed rule per device, metric and condition, keyed on origin now.
+  await rules.createIndex(
+    { userId: 1, deviceId: 1, metric: 1, condition: 1, origin: 1 },
+    { unique: true, name: MANAGED_RULE_INDEX, partialFilterExpression: { origin: 'biosystem-target' } }
+  )
+  const indexes = await rules.indexes()
+  if (indexes.some((index) => index.name === LEGACY_MANAGED_INDEX)) {
+    await rules.dropIndex(LEGACY_MANAGED_INDEX)
+    stats.index = true
+  }
+
+  const unset = await rules.updateMany(
+    { $or: [{ systemManaged: { $exists: true } }, { notifyEmail: { $exists: true } }] },
+    { $unset: { systemManaged: '', notifyEmail: '' } }
+  )
+  stats.unset = unset.modifiedCount || 0
+
+  if (stats.origin || stats.email || stats.unset || stats.index) log.info({ stats }, 'alerts v3 migration')
+  return stats
+}
+
+module.exports = { migrateAlertsV2, migrateAlertsV3 }

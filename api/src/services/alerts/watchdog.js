@@ -9,6 +9,7 @@
  * therefore does not bring it back every minute; the next episode does.
  */
 
+const PURGE_EVERY_MS = 60 * 60 * 1000
 const DEFAULT_TICK_MS = 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
 // Probe readings older than this are a removed probe, not a stale one.
@@ -41,10 +42,22 @@ class AlertWatchdog {
     this._timer = null
   }
 
+  /** Retention clean-up, at most once an hour. */
+  async _maybePurge (now) {
+    if (this._lastPurgeAt && now.getTime() - this._lastPurgeAt < PURGE_EVERY_MS) return
+    this._lastPurgeAt = now.getTime()
+    try {
+      await this.alertService.purgeExpiredAlerts(now)
+    } catch (err) {
+      this.log.warn({ err }, 'alert watchdog: purge failed')
+    }
+  }
+
   async tick (now = new Date()) {
     if (this._running) return
     this._running = true
     try {
+      await this._maybePurge(now)
       const statuses = await this.db.collection('device_status').find({}, {
         projection: {
           device_id: 1, online: 1, offline_reason: 1, last_offline_at: 1, last_seen_at: 1,

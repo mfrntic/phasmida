@@ -4,7 +4,7 @@ const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const portalUpdates = require('../../services/portal-updates')
 const { CATEGORIES, SEVERITIES, listTypes } = require('../../services/alerts/catalog')
-const { QueryError, buildAlertQuery, groupAlerts, enrich } = require('./query')
+const { QueryError, buildAlertQuery, groupAlerts, enrich, enrichUsers } = require('./query')
 const alertRuleRoutes = require('./rules')
 
 const MAX_SNOOZE_MS = 72 * 60 * 60 * 1000 // 72h
@@ -17,6 +17,7 @@ const ONLINE_STALE_WINDOW_MS = 5 * 60 * 1000
 async function alertRoutes (fastify) {
   const alertsCol = () => fastify.mongo.db.collection('alerts')
   const biosystemsCol = () => fastify.mongo.db.collection('bioactive_systems')
+  const usersCol = () => fastify.mongo.db.collection('users')
   const devicesCol = () => fastify.mongo.db.collection('devices')
   const deviceStatusCol = () => fastify.mongo.db.collection('device_status')
 
@@ -159,7 +160,8 @@ async function alertRoutes (fastify) {
       const offset = Math.max(0, parseInt(request.query.offset, 10) || 0)
       if (openOnly) await autoResolveStaleOfflineAlerts(await alertsCol().find({ ...built.query, type: 'device-offline' }).limit(MAX_LIMIT).toArray())
       const result = await groupAlerts(alertsCol(), built.query, { offset, limit })
-      const groups = await enrich(result.groups, { devicesCol: devicesCol(), biosystemsCol: biosystemsCol(), pick: (g) => g.latest })
+      let groups = await enrich(result.groups, { devicesCol: devicesCol(), biosystemsCol: biosystemsCol(), pick: (g) => g.latest })
+      if (isAdmin(request)) groups = await enrichUsers(groups, { usersCol: usersCol(), pick: (g) => g.latest })
       return { groups, total: result.total, nextOffset: result.nextOffset }
     }
 
@@ -180,6 +182,7 @@ async function alertRoutes (fastify) {
     }
 
     alerts = await enrich(alerts, { devicesCol: devicesCol(), biosystemsCol: biosystemsCol() })
+    if (isAdmin(request)) alerts = await enrichUsers(alerts, { usersCol: usersCol() })
     return { alerts, nextCursor }
   })
 
@@ -386,11 +389,11 @@ async function alertRoutes (fastify) {
     if (alert.type === 'probe-disconnected' && fastify.alertService) {
       await fastify.alertService.muteProbeAlerts(alert)
     }
-    
+
     // Notify portal clients via WebSocket
     const userId = request.authUser._id.toString()
     portalUpdates.notifyAlertDismissed(userId, alert._id.toString())
-    
+
     reply.code(204).send()
   })
 }

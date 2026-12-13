@@ -74,6 +74,9 @@ async function buildAlertQuery (params, { scopeUserId, devicesCol }) {
   }
   if (kinds.length) query.kind = { $in: kinds }
 
+  // Admins (no scopeUserId) can narrow to one user.
+  if (!scopeUserId && params.userId) query.userId = objectIdParam(params.userId, 'INVALID_USER_ID')
+
   const types = listParam(params.type)
   if (types.length) query.alertType = { $in: types }
 
@@ -211,4 +214,21 @@ async function enrich (items, { devicesCol, biosystemsCol, pick = (item) => item
   })
 }
 
-module.exports = { QueryError, STATES, buildAlertQuery, groupAlerts, enrich, listParam }
+/** Admin views: attach { user: { id, email } } to each item. */
+async function enrichUsers (items, { usersCol, pick = (item) => item }) {
+  const ids = new Map()
+  for (const item of items) {
+    const userId = pick(item)?.userId
+    if (userId) ids.set(String(userId), userId)
+  }
+  const users = ids.size
+    ? await usersCol.find({ _id: { $in: [...ids.values()] } }, { projection: { email: 1 } }).toArray()
+    : []
+  const byId = new Map(users.map((u) => [String(u._id), u]))
+  return items.map((item) => {
+    const user = byId.get(String(pick(item)?.userId))
+    return { ...item, user: user ? { id: String(user._id), email: user.email || null } : null }
+  })
+}
+
+module.exports = { enrichUsers, QueryError, STATES, buildAlertQuery, groupAlerts, enrich, listParam }

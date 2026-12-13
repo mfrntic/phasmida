@@ -44,6 +44,7 @@ export default function PortalSidebar({ pathname, isAdmin, isOpen, onClose }) {
         { href: '/portal/admin/devices', label: 'Devices', icon: FiServer },
         { href: '/portal/admin/firmware', label: 'Firmware', icon: FiCpu },
         { href: '/portal/admin/scenes', label: 'RGB Scenes', icon: FiTool },
+        { href: '/portal/admin/alerts', label: 'Alerts', icon: FiBell },
       ],
     },
     {

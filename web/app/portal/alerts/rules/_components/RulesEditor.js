@@ -282,7 +282,7 @@ function ThresholdRules({ type, rules, devices, busy, emailAvailable, onPatch, o
                   <td>
                     <input
                       type="checkbox"
-                      checked={emailAvailable && Boolean(rule.channels?.email ?? rule.notifyEmail)}
+                      checked={emailAvailable && Boolean(rule.channels?.email)}
                       disabled={busy || locked || !enabled || !emailAvailable}
                       onChange={(e) => onPatch(rule, { channels: { email: e.target.checked } })}
                       aria-label="Email"

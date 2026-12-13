@@ -272,7 +272,7 @@ test('POST /biosystem/:id/devices assigns owned active device', async () => {
 
   const rules = await app.mongo.db.collection('alert_rules').find({
     deviceId: new ObjectId(device.id),
-    systemManaged: true
+    origin: 'biosystem-target'
   }).sort({ metric: 1 }).toArray()
 
   assert.equal(rules.length, 3)
@@ -472,7 +472,7 @@ test('PATCH /biosystem/:id updates managed target rules without touching user-ma
 
   const managedRules = await app.mongo.db.collection('alert_rules').find({
     deviceId: new ObjectId(device.id),
-    systemManaged: true
+    origin: 'biosystem-target'
   }).toArray()
   assert.equal(managedRules.length, 2)
   const co2Rule = managedRules.find(rule => rule.metric === 'co2')

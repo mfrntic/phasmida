@@ -208,9 +208,7 @@ async function alertRuleRoutes (fastify) {
       threshold,
       severity,
       cooldownMs: typeof cooldownMs === 'number' ? cooldownMs : 900000,
-      notifyEmail: wantsEmail,
       enabled: enabled !== false,
-      systemManaged: false,
       type: 'sensor-threshold',
       origin: 'user',
       scope: { kind: 'device', id: new ObjectId(deviceId) },
@@ -261,11 +259,10 @@ async function alertRuleRoutes (fastify) {
     const channels = validateChannels(body.channels)
     if (channels.error) return sendError(reply, 400, 'INVALID_CHANNELS', channels.error)
     for (const [key, value] of Object.entries(channels.value || {})) $set[`channels.${key}`] = value
-    if (body.notifyEmail !== undefined) {
-      $set.notifyEmail = Boolean(body.notifyEmail)
+    // Legacy body field: notifyEmail is channels.email.
+    if (body.notifyEmail !== undefined && channels.value?.email === undefined) {
       $set['channels.email'] = Boolean(body.notifyEmail)
     }
-    if (channels.value?.email !== undefined && threshold) $set.notifyEmail = channels.value.email
     if (typeof body.cooldownMs === 'number') {
       const cooldown = validateCooldown(body.cooldownMs)
       if (cooldown.error) return sendError(reply, 400, 'INVALID_COOLDOWN', cooldown.error)
@@ -316,7 +313,7 @@ async function alertRuleRoutes (fastify) {
   }, async (request, reply) => {
     const rule = await resolveRuleOwnership(request.params.id, request)
     if (!rule) return sendError(reply, 404, 'RULE_NOT_FOUND', 'Alert rule not found')
-    if (rule.origin === 'biosystem-target' || rule.systemManaged === true) {
+    if (rule.origin === 'biosystem-target') {
       return sendError(reply, 409, 'MANAGED_BY_BIOSYSTEM', 'This rule follows the biosystem targets; switch it off instead')
     }
     await rulesCol().deleteOne({ _id: rule._id })

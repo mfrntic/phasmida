@@ -134,7 +134,7 @@ describe('Alert Rules CRUD', () => {
     assert.equal(body.threshold, 28)
     assert.equal(body.severity, 'warning')
     assert.equal(body.cooldownMs, 900000)
-    assert.equal(body.notifyEmail, false)
+    assert.equal(body.channels.email, false)
     assert.equal(body.enabled, true)
   })
 
@@ -154,7 +154,7 @@ describe('Alert Rules CRUD', () => {
 
     assert.equal(res.statusCode, 201)
     assert.equal(res.json().metric, 'temperature')
-    assert.equal(res.json().systemManaged, false)
+    assert.equal(res.json().origin, 'user')
   })
 
   test('POST /alerts/rules returns 400 for outside_range with scalar threshold', async () => {
@@ -589,7 +589,7 @@ describe('AlertService threshold evaluation', () => {
       threshold: 28,
       severity: 'warning',
       cooldownMs: 900000,
-      notifyEmail: false,
+      channels: { bell: true, email: false },
       enabled: true,
       createdAt: new Date(),
       updatedAt: new Date()
@@ -617,7 +617,7 @@ describe('AlertService threshold evaluation', () => {
       threshold: 30,
       severity: 'warning',
       cooldownMs: 900000,
-      notifyEmail: false,
+      channels: { bell: true, email: false },
       enabled: true,
       createdAt: new Date(),
       updatedAt: new Date()
@@ -645,7 +645,7 @@ describe('AlertService threshold evaluation', () => {
       threshold: 28,
       severity: 'warning',
       cooldownMs: 0,
-      notifyEmail: false,
+      channels: { bell: true, email: false },
       enabled: true,
       createdAt: new Date(),
       updatedAt: new Date()
@@ -712,7 +712,7 @@ describe('Email tier gating', () => {
     noopLog = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} }
   })
 
-  test('no alert email is sent, even with a notifyEmail rule', async () => {
+  test('no alert email is sent while email is off, even if the rule asks for it', async () => {
     const deviceId = new ObjectId()
     const userId = (await db.collection('users').insertOne({
       email: 'free-tier@example.com',
@@ -732,7 +732,7 @@ describe('Email tier gating', () => {
       threshold: 20,
       severity: 'warning',
       cooldownMs: 0,
-      notifyEmail: true,
+      channels: { bell: true, email: true },
       enabled: true,
       createdAt: new Date(),
       updatedAt: new Date()
@@ -855,7 +855,7 @@ describe('HTTP telemetry alert parity', () => {
     const managedRule = await app.mongo.db.collection('alert_rules').findOne({
       deviceId: deviceDoc._id,
       metric: 'humidity',
-      systemManaged: true
+      origin: 'biosystem-target'
     })
     assert.ok(managedRule)
 

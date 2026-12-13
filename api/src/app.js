@@ -46,6 +46,7 @@ async function buildApp (opts = {}) {
   await fastify.register(require('./routes/telemetry'), { prefix: '/telemetry' })
   await fastify.register(require('./routes/internal'), { prefix: '/internal' })
   await fastify.register(require('./routes/alerts'), { prefix: '/alerts' })
+  await fastify.register(require('./routes/alerts/admin'), { prefix: '/admin/alerts' })
   await fastify.register(require('./routes/scenes'), { prefix: '/scenes' })
 
   return fastify

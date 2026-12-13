@@ -1,6 +1,6 @@
 'use strict'
 
-const { migrateAlertsV2 } = require('../services/alerts/migrate')
+const { migrateAlertsV2, migrateAlertsV3 } = require('../services/alerts/migrate')
 const fp = require('fastify-plugin')
 const { MongoClient, ObjectId } = require('mongodb')
 
@@ -261,10 +261,6 @@ async function ensureCollections (db, log) {
   await ensureCollection(db, log, 'alert_rules')
   await db.collection('alert_rules').createIndex({ userId: 1 })
   await db.collection('alert_rules').createIndex({ deviceId: 1, metric: 1, enabled: 1 })
-  await db.collection('alert_rules').createIndex(
-    { userId: 1, deviceId: 1, metric: 1, condition: 1, systemManaged: 1 },
-    { unique: true, partialFilterExpression: { systemManaged: true } }
-  )
 
   await ensureCollection(db, log, 'alerts')
   await db.collection('alerts').createIndex({ userId: 1, at: -1 })
@@ -302,6 +298,7 @@ async function ensureCollections (db, log) {
   await db.collection('alerts').createIndex({ userId: 1, category: 1, lastAt: -1 })
   await ensureCollection(db, log, 'alert_type_settings')
   await migrateAlertsV2(db, log)
+  await migrateAlertsV3(db, log)
 
   await ensureCollection(db, log, 'care_log')
   await db.collection('care_log').createIndex({ biosystem_id: 1, occurred_at: -1 })

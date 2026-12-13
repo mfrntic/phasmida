@@ -356,7 +356,6 @@ describe('typed rules', () => {
       deviceId: dev,
       type: 'sensor-threshold',
       origin: 'biosystem-target',
-      systemManaged: true,
       metric: 'temperature',
       condition: 'outside_range',
       threshold: { min: 20, max: 28 },
