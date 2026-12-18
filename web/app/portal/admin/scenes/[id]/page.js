@@ -19,8 +19,8 @@ import { parseSolarAt, previewSolarMinutes } from '../_components/solarTimes';
 // Optional `label` names a phase ("Dawn", "Evening"); alerts and the activity
 // feed use it when the scene moves into that phase.
 // mode: mixed lets sun events (dawn, sunrise-30m, sunset+20m, dusk) follow the real
-// sky every day next to fixed HH:mm times. Without `location: { lat, lon }` the
-// timezone's reference city is used.
+// sky every day next to fixed HH:mm times. Each device's own Sun location (set
+// on its light panel) wins; then `location: { lat, lon }`; then the timezone's city.
 const SAMPLE_FIXED_YAML = `version: 1
 name: Sunrise Sunset Demo
 timezone: Europe/Zagreb
@@ -565,7 +565,7 @@ export default function PortalAdminSceneManagePage() {
         const where = plan.location?.source === 'scene'
           ? `${plan.location.lat}, ${plan.location.lon}`
           : `${plan.timezone} reference city`;
-        appendLog('info', `Sun today (${where}): dawn ${minuteToHhMm(plan.sun.dawn)}, sunrise ${minuteToHhMm(plan.sun.sunrise)}, sunset ${minuteToHhMm(plan.sun.sunset)}, dusk ${minuteToHhMm(plan.sun.dusk)}. Sun events move daily.`);
+        appendLog('info', `Sun today (${where}): dawn ${minuteToHhMm(plan.sun.dawn)}, sunrise ${minuteToHhMm(plan.sun.sunrise)}, sunset ${minuteToHhMm(plan.sun.sunset)}, dusk ${minuteToHhMm(plan.sun.dusk)}. Sun events move daily; devices with their own Sun location use it instead.`);
       }
       for (const warning of plan?.warnings || []) {
         appendLog('warn', warning);

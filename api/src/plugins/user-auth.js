@@ -39,7 +39,8 @@ async function userAuthPlugin (fastify) {
       email: user.email,
       role: user.role,
       active: user.active !== false,
-      email_verified: user.email_verified
+      email_verified: user.email_verified,
+      timezone: user.timezone ?? null
     }
   })
 

@@ -253,3 +253,51 @@ test('admin scenes list includes compiled preview points of the latest version',
     { minute: 1260, order: 2, color: '#000000', brightness: 0 }
   ])
 })
+
+test('device lighting location: set, read with today\'s sun times, clear', async () => {
+  await createVerifiedUser('loc-admin@example.com', 'admin')
+  await createVerifiedUser('loc-user@example.com', 'user')
+  const adminToken = await loginAs('loc-admin@example.com')
+  const userToken = await loginAs('loc-user@example.com')
+
+  const device = await issueDevice(adminToken)
+  const claim = await app.inject({
+    method: 'POST',
+    url: '/devices/claim',
+    headers: { authorization: `Bearer ${userToken}` },
+    payload: { pairing_code: device.pairing_code }
+  })
+  assert.equal(claim.statusCode, 200)
+  const deviceId = device.id
+  const url = `/devices/${deviceId}/capabilities/lighting/settings`
+  const headers = { authorization: `Bearer ${userToken}` }
+
+  const initial = await app.inject({ method: 'GET', url, headers })
+  assert.equal(initial.statusCode, 200)
+  assert.equal(initial.json().location, null)
+  assert.equal(initial.json().sunToday, null)
+
+  const set = await app.inject({ method: 'PATCH', url, headers, payload: { location: { lat: 43.508, lon: 16.44, label: 'Split' } } })
+  assert.equal(set.statusCode, 200)
+  assert.deepEqual(set.json().location, { lat: 43.508, lon: 16.44, label: 'Split' })
+  assert.equal(set.json().brightnessMultiplier, 1)
+  assert.match(set.json().sunToday.sunrise, /^\d{2}:\d{2}$/)
+  assert.equal(set.json().sunToday.timezone, 'Europe/Zagreb')
+
+  const read = await app.inject({ method: 'GET', url, headers })
+  assert.deepEqual(read.json().location, { lat: 43.508, lon: 16.44, label: 'Split' })
+
+  // Brightness alone leaves the location alone.
+  const brightness = await app.inject({ method: 'PATCH', url, headers, payload: { brightnessMultiplier: 0.5 } })
+  assert.equal(brightness.statusCode, 200)
+  assert.equal(brightness.json().location.label, 'Split')
+
+  const invalid = await app.inject({ method: 'PATCH', url, headers, payload: { location: { lat: 120, lon: 0 } } })
+  assert.equal(invalid.statusCode, 400)
+  const empty = await app.inject({ method: 'PATCH', url, headers, payload: {} })
+  assert.equal(empty.statusCode, 400)
+
+  const cleared = await app.inject({ method: 'PATCH', url, headers, payload: { location: null } })
+  assert.equal(cleared.statusCode, 200)
+  assert.equal(cleared.json().location, null)
+})

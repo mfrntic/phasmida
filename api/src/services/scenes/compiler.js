@@ -18,8 +18,11 @@ const MAX_SOLAR_OFFSET_MINUTES = 720
  * to the scene timezone). Fixed times resolve directly; sun events (sunrise-30m,
  * sunset+20m, dawn, dusk, noon) resolve to that date's local minute of day, so
  * the plan is recompiled every day.
+ *
+ * Sun events are placed at `deviceLocation` ({ lat, lon }) when given, else at
+ * the scene's `location`, else at the timezone's reference city.
  */
-function compileScene ({ yamlSource, sceneId, sceneVersion, effectiveDate }) {
+function compileScene ({ yamlSource, sceneId, sceneVersion, effectiveDate, deviceLocation = null }) {
   const normalizedSource = normalizeSource(yamlSource)
   const sourceHash = `sha256:${createHash('sha256').update(normalizedSource).digest('hex')}`
 
@@ -40,7 +43,7 @@ function compileScene ({ yamlSource, sceneId, sceneVersion, effectiveDate }) {
   let solar = null
   const warnings = []
   if (usesSolar) {
-    solar = resolveSolarContext({ parsed, timezone, effectiveDate, warnings })
+    solar = resolveSolarContext({ parsed, timezone, effectiveDate, deviceLocation, warnings })
   }
 
   const resolvedEvents = normalizeResolvedEvents(parsed.schedule, { mode, solar, warnings })
@@ -69,16 +72,19 @@ function compileScene ({ yamlSource, sceneId, sceneVersion, effectiveDate }) {
 }
 
 /**
- * Location and sun-event minutes for the date. Location comes from the scene
- * (`location: { lat, lon }`) or, failing that, from the timezone's reference city.
+ * Location and sun-event minutes for the date. Location comes from the device,
+ * then the scene (`location: { lat, lon }`), then the timezone's reference city.
  */
-function resolveSolarContext ({ parsed, timezone, effectiveDate, warnings }) {
+function resolveSolarContext ({ parsed, timezone, effectiveDate, deviceLocation, warnings }) {
   if (typeof effectiveDate !== 'string' || !DATE_RE.test(effectiveDate)) {
     throw createCompileError('INVALID_EFFECTIVE_DATE', 'effectiveDate (YYYY-MM-DD) is required for sun events')
   }
 
   let location
-  if (parsed.location != null) {
+  if (isValidLocation(deviceLocation)) {
+    location = { lat: deviceLocation.lat, lon: deviceLocation.lon, source: 'device' }
+    if (parsed.location != null) validateSceneLocation(parsed.location)
+  } else if (parsed.location != null) {
     const { lat, lon } = parsed.location || {}
     if (typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90) {
       throw createCompileError('INVALID_LOCATION', 'location.lat must be a number -90..90')
@@ -115,6 +121,19 @@ function resolveSolarContext ({ parsed, timezone, effectiveDate, warnings }) {
   fill('sunrise', 'sunset')
 
   return { location, minutes }
+}
+
+function isValidLocation (location) {
+  return Boolean(location) &&
+    typeof location.lat === 'number' && Number.isFinite(location.lat) && location.lat >= -90 && location.lat <= 90 &&
+    typeof location.lon === 'number' && Number.isFinite(location.lon) && location.lon >= -180 && location.lon <= 180
+}
+
+/** A scene `location` must still be valid even when a device location overrides it. */
+function validateSceneLocation (location) {
+  if (!isValidLocation(location)) {
+    throw createCompileError('INVALID_LOCATION', 'location must be { lat: -90..90, lon: -180..180 }')
+  }
 }
 
 /** Northern summer at a northern latitude (or vice versa) means the sun stays up. */

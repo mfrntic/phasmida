@@ -37,6 +37,9 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
   let tickInProgress = false
   let lastTickAt = null
   let lastError = null
+  // Plans of sun-following scenes compiled for a device's own location, kept in
+  // memory: they are cheap to build and change every day anyway.
+  const devicePlanCache = new Map()
 
   async function start () {
     if (running) return
@@ -189,6 +192,11 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
       return
     }
 
+    const device = await db.collection('devices').findOne(
+      { _id: deviceId },
+      { projection: { mac_address: 1, 'capabilities.lighting.brightnessMultiplier': 1, 'capabilities.lighting.location': 1 } }
+    )
+
     const planBundle = await ensurePlan({ sceneId: scene._id, sceneVersion, now })
     if (!planBundle?.plan) {
       await runtimeCol.updateOne(
@@ -199,7 +207,8 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
       return
     }
 
-    const { plan, effectiveDate } = planBundle
+    const { effectiveDate } = planBundle
+    const plan = planForDevice(planBundle, device)
     const desired = evaluateDesiredState(plan, now)
     const prevRuntime = await runtimeCol.findOne(
       { deviceId },
@@ -256,10 +265,6 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
 
     const runtime = await runtimeCol.findOne({ deviceId })
 
-    const device = await db.collection('devices').findOne(
-      { _id: deviceId },
-      { projection: { mac_address: 1, 'capabilities.lighting.brightnessMultiplier': 1 } }
-    )
     const multiplier = normalizeBrightnessMultiplier(device?.capabilities?.lighting?.brightnessMultiplier)
     const desiredEffective = {
       ...desired,
@@ -472,6 +477,15 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
       },
       { upsert: true }
     )
+  }
+
+  function planForDevice (planBundle, device) {
+    try {
+      return resolveDevicePlan(planBundle, device?.capabilities?.lighting?.location, devicePlanCache)
+    } catch (err) {
+      log.warn({ err, deviceId: String(device?._id), sceneId: String(planBundle.plan?.sceneId) }, 'scene worker: device-location compile failed, using scene plan')
+      return planBundle.plan
+    }
   }
 
   async function raiseForDevice (deviceId, type, options) {
@@ -765,7 +779,7 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
     })
 
     if (existing?.compiledPlan) {
-      return { plan: existing.compiledPlan, effectiveDate }
+      return { plan: existing.compiledPlan, effectiveDate, yamlSource: sceneVersionDoc.yamlSource }
     }
 
     try {
@@ -798,7 +812,7 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
         { $set: { compileStatus: 'ok', compileErrors: [] } }
       )
 
-      return { plan: compiled, effectiveDate }
+      return { plan: compiled, effectiveDate, yamlSource: sceneVersionDoc.yamlSource }
     } catch (err) {
       await db.collection('scene_versions').updateOne(
         { _id: sceneVersionDoc._id },
@@ -816,7 +830,7 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
       ).next()
 
       if (fallback?.compiledPlan) {
-        return { plan: fallback.compiledPlan, effectiveDate: fallback.effectiveDate }
+        return { plan: fallback.compiledPlan, effectiveDate: fallback.effectiveDate, yamlSource: sceneVersionDoc.yamlSource }
       }
 
       return null
@@ -829,6 +843,43 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
     trigger,
     getStatus
   }
+}
+
+const DEVICE_PLAN_CACHE_MAX = 2000
+
+/**
+ * The scene plan with sun events placed at a device's own location, when the
+ * scene uses sun events and the device has a location. Otherwise the shared
+ * scene plan. Compiled plans are memoised in `cache` per scene version, date
+ * and location. Throws when the device-location compile fails.
+ */
+function resolveDevicePlan ({ plan, effectiveDate, yamlSource }, location, cache) {
+  if (!plan?.sun || !yamlSource || !location || !Number.isFinite(location.lat) || !Number.isFinite(location.lon)) {
+    return plan
+  }
+  // A fallback plan from an earlier day: don't recompile it for a new date.
+  if (plan.effectiveDate !== effectiveDate) return plan
+
+  const key = `${plan.sceneId}|${plan.sceneVersion}|${effectiveDate}|${plan.sourceHash}|${location.lat},${location.lon}`
+  const cached = cache.get(key)
+  if (cached) return cached
+
+  const devicePlan = compileScene({
+    yamlSource,
+    sceneId: plan.sceneId,
+    sceneVersion: plan.sceneVersion,
+    effectiveDate,
+    deviceLocation: { lat: location.lat, lon: location.lon }
+  })
+
+  if (cache.size >= DEVICE_PLAN_CACHE_MAX) {
+    for (const k of cache.keys()) {
+      if (!k.includes(`|${effectiveDate}|`)) cache.delete(k)
+    }
+    if (cache.size >= DEVICE_PLAN_CACHE_MAX) cache.clear()
+  }
+  cache.set(key, devicePlan)
+  return devicePlan
 }
 
 /** The schedule segment active at `now`, or null (scene off today / outside its hours). */
@@ -1039,6 +1090,7 @@ module.exports = {
   createSceneWorker,
   evaluateDesiredState,
   findActiveSegment,
+  resolveDevicePlan,
   getDateInTimezone,
   getMinuteInTimezone
 }

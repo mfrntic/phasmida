@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiInfo, FiMoreVertical, FiPlus, FiPower, FiTrash2, FiX, FiZap } from 'react-icons/fi';
 import { MdOutlineLightbulb } from 'react-icons/md';
 import Spinner from '../../../components/Spinner';
+import SunLocationCard from './SunLocationCard';
 import { mapPosixToIana } from '../../../../../lib/timezone-mapping';
 import styles from './RgbLightPanel.module.css';
 
@@ -662,6 +663,7 @@ export default function RgbLightPanel({
   const [brightnessMultiplier, setBrightnessMultiplier] = useState(1);
   const [brightnessRange, setBrightnessRange] = useState(LIGHTING_MULTIPLIER_DEFAULT_RANGE);
   const [isBrightnessSaving, setIsBrightnessSaving] = useState(false);
+  const [sunLocation, setSunLocation] = useState({ location: null, sunToday: null });
   const [showInfo, setShowInfo] = useState(false);
   const [isBlockedByLocalOverride, setIsBlockedByLocalOverride] = useState(false);
 
@@ -716,6 +718,10 @@ export default function RgbLightPanel({
           if (Number.isFinite(serverMultiplier)) {
             setBrightnessMultiplier(serverMultiplier);
           }
+          setSunLocation({
+            location: lightingPayload?.location ?? null,
+            sunToday: lightingPayload?.sunToday ?? null,
+          });
 
           // Derive the clock display timezone directly from the device's stored settings.
           const serverPosixTz = typeof lightingPayload?.timezonePosix === 'string'
@@ -1903,6 +1909,15 @@ export default function RgbLightPanel({
             <span className={styles.brightnessMax}>{Math.round(brightnessRange.max * 100)}%</span>
           </div>
         </section>
+
+        <SunLocationCard
+          deviceId={deviceId}
+          coreApiBaseUrl={coreApiBaseUrl}
+          authedFetch={authedFetch}
+          location={sunLocation.location}
+          sunToday={sunLocation.sunToday}
+          onSaved={setSunLocation}
+        />
 
         {children}
       </div>

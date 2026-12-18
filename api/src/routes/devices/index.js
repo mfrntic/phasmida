@@ -5,6 +5,7 @@ const { ObjectId } = require('mongodb')
 const { sendError } = require('../../utils/http-errors')
 const { deviceClaimResponse, deviceListItem, deviceDetailItem } = require('../../schemas/device')
 const portalUpdates = require('../../services/portal-updates')
+const { getSolarMinutes } = require('../../services/scenes/solar')
 const {
   HEATER_MODES,
   HEATER_MIN_C,
@@ -42,6 +43,50 @@ function normalizeMacToSlug (macAddress) {
   return normalized.length === 12 ? normalized : null
 }
 
+const LOCATION_LABEL_MAX_LENGTH = 80
+const SUN_TODAY_SCHEMA = {
+  type: 'object',
+  nullable: true,
+  properties: {
+    date: { type: 'string' },
+    timezone: { type: 'string' },
+    dawn: { type: 'string', nullable: true },
+    sunrise: { type: 'string', nullable: true },
+    sunset: { type: 'string', nullable: true },
+    dusk: { type: 'string', nullable: true }
+  }
+}
+
+function userTimezone (user) {
+  return typeof user?.timezone === 'string' && user.timezone.trim().length > 0 ? user.timezone.trim() : 'Europe/Zagreb'
+}
+
+/** Device location for sun-following scenes: { lat, lon, label } or null. */
+function normalizeDeviceLocation (location) {
+  if (!location || typeof location !== 'object') return null
+  const lat = Number(location.lat)
+  const lon = Number(location.lon)
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) return null
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) return null
+  const label = typeof location.label === 'string' && location.label.trim().length > 0
+    ? location.label.trim().slice(0, LOCATION_LABEL_MAX_LENGTH)
+    : null
+  return { lat: Math.round(lat * 10000) / 10000, lon: Math.round(lon * 10000) / 10000, label }
+}
+
+/** Today's sun times (HH:mm, local to `timezone`) at a location, for settings UI feedback. */
+function sunTodayAt (location, timezone) {
+  if (!location) return null
+  try {
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+    const minutes = getSolarMinutes(date, location.lat, location.lon, timezone)
+    const fmt = (m) => (m == null ? null : `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`)
+    return { date, timezone, dawn: fmt(minutes.dawn), sunrise: fmt(minutes.sunrise), sunset: fmt(minutes.sunset), dusk: fmt(minutes.dusk) }
+  } catch {
+    return null
+  }
+}
+
 function normalizeLightingCapabilities (lighting) {
   const timezonePosix = typeof lighting?.timezonePosix === 'string' && lighting.timezonePosix.trim().length > 0
     ? lighting.timezonePosix.trim()
@@ -51,6 +96,7 @@ function normalizeLightingCapabilities (lighting) {
   return {
     rgbStatus: lighting?.rgbStatus || 'unknown',
     brightnessMultiplier: normalizeBrightnessMultiplier(lighting?.brightnessMultiplier),
+    location: normalizeDeviceLocation(lighting?.location),
     clockMode: timezonePosix ? requestedClockMode : 'utc',
     timezonePosix,
     timezoneUpdatedAt: lighting?.timezoneUpdatedAt ?? null,
@@ -250,6 +296,7 @@ function toListDeviceResponse (device, apiKey = null, online = null, statusRow =
       lighting: {
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
+        location: lighting.location,
         clockMode: lighting.clockMode,
         timezonePosix: lighting.timezonePosix,
         timezoneUpdatedAt: lighting.timezoneUpdatedAt
@@ -273,6 +320,7 @@ function toDetailDeviceResponse (device, apiKey = null, online = null, statusRow
       lighting: {
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
+        location: lighting.location,
         clockMode: lighting.clockMode,
         timezonePosix: lighting.timezonePosix,
         timezoneUpdatedAt: lighting.timezoneUpdatedAt,
@@ -631,7 +679,7 @@ async function deviceRoutes (fastify) {
     schema: {
       tags: ['Devices'],
       summary: 'Get lighting settings',
-      description: 'Returns device-level lighting runtime settings such as global brightness multiplier.',
+      description: 'Returns device-level lighting runtime settings: global brightness multiplier and the location sun-following scenes use (with today\'s sun times there, in the user\'s timezone).',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -646,6 +694,16 @@ async function deviceRoutes (fastify) {
           properties: {
             deviceId: { type: 'string' },
             brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX },
+            location: {
+              type: 'object',
+              nullable: true,
+              properties: {
+                lat: { type: 'number' },
+                lon: { type: 'number' },
+                label: { type: 'string', nullable: true }
+              }
+            },
+            sunToday: SUN_TODAY_SCHEMA,
             clockMode: { type: 'string' },
             timezonePosix: { type: 'string', nullable: true },
             timezoneUpdatedAt: { type: 'string', nullable: true },
@@ -669,6 +727,8 @@ async function deviceRoutes (fastify) {
     return {
       deviceId: device._id,
       brightnessMultiplier: lighting.brightnessMultiplier,
+      location: lighting.location,
+      sunToday: sunTodayAt(lighting.location, userTimezone(request.authUser)),
       clockMode: lighting.clockMode,
       timezonePosix: lighting.timezonePosix,
       timezoneUpdatedAt: lighting.timezoneUpdatedAt
@@ -688,7 +748,7 @@ async function deviceRoutes (fastify) {
     schema: {
       tags: ['Devices'],
       summary: 'Update lighting settings',
-      description: 'Updates device-level lighting runtime settings such as global brightness multiplier.',
+      description: 'Updates device-level lighting settings: global brightness multiplier and/or location. `location` ({ lat, lon, label? }) is where sun events (sunrise, sunset, dawn, dusk) of this device\'s scenes are calculated; null clears it.',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -699,13 +759,24 @@ async function deviceRoutes (fastify) {
       },
       body: {
         type: 'object',
-        required: ['brightnessMultiplier'],
+        minProperties: 1,
         additionalProperties: false,
         properties: {
           brightnessMultiplier: {
             type: 'number',
             minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN,
             maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX
+          },
+          location: {
+            type: 'object',
+            nullable: true,
+            required: ['lat', 'lon'],
+            additionalProperties: false,
+            properties: {
+              lat: { type: 'number', minimum: -90, maximum: 90 },
+              lon: { type: 'number', minimum: -180, maximum: 180 },
+              label: { type: 'string', maxLength: LOCATION_LABEL_MAX_LENGTH, nullable: true }
+            }
           }
         }
       },
@@ -714,7 +785,17 @@ async function deviceRoutes (fastify) {
           type: 'object',
           properties: {
             deviceId: { type: 'string' },
-            brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX }
+            brightnessMultiplier: { type: 'number', minimum: LIGHTING_BRIGHTNESS_MULTIPLIER_MIN, maximum: LIGHTING_BRIGHTNESS_MULTIPLIER_MAX },
+            location: {
+              type: 'object',
+              nullable: true,
+              properties: {
+                lat: { type: 'number' },
+                lon: { type: 'number' },
+                label: { type: 'string', nullable: true }
+              }
+            },
+            sunToday: SUN_TODAY_SCHEMA
           }
         }
       }
@@ -723,22 +804,24 @@ async function deviceRoutes (fastify) {
     const device = await getAccessibleDeviceOrReply(request.params.id, request.authUser, reply)
     if (!device) return
 
-    const normalized = normalizeBrightnessMultiplier(request.body.brightnessMultiplier)
+    const current = normalizeLightingCapabilities(device?.capabilities?.lighting)
+    const $set = {}
+    const changes = {}
 
-    await col().updateOne(
-      { _id: device._id },
-      {
-        $set: {
-          'capabilities.lighting.brightnessMultiplier': normalized
-        }
-      }
-    )
+    if (request.body.brightnessMultiplier !== undefined) {
+      changes.brightnessMultiplier = normalizeBrightnessMultiplier(request.body.brightnessMultiplier)
+      $set['capabilities.lighting.brightnessMultiplier'] = changes.brightnessMultiplier
+    }
+    if (request.body.location !== undefined) {
+      changes.location = normalizeDeviceLocation(request.body.location)
+      $set['capabilities.lighting.location'] = changes.location
+    }
+
+    await col().updateOne({ _id: device._id }, { $set })
 
     broadcastDeviceUpdate(device.owner_id, device._id, {
       capabilities: {
-        lighting: {
-          brightnessMultiplier: normalized
-        }
+        lighting: changes
       }
     })
 
@@ -746,9 +829,12 @@ async function deviceRoutes (fastify) {
       await fastify.sceneWorker.trigger()
     }
 
+    const location = changes.location !== undefined ? changes.location : current.location
     return {
       deviceId: device._id,
-      brightnessMultiplier: normalized
+      brightnessMultiplier: changes.brightnessMultiplier ?? current.brightnessMultiplier,
+      location,
+      sunToday: sunTodayAt(location, userTimezone(request.authUser))
     }
   })
 

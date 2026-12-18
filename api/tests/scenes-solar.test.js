@@ -127,3 +127,38 @@ test('fixed scenes compile exactly as before', () => {
   assert.equal(plan.location, null)
   assert.deepEqual(plan.resolvedEvents[0].origin, { type: 'fixed', raw: '07:00' })
 })
+
+test('device location wins over scene location and timezone city', () => {
+  const withSceneLocation = sceneYaml({
+    mode: 'solar',
+    location: 'location:\n  lat: 45.815\n  lon: 15.982\n',
+    schedule: '  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n  - at: sunset\n    set: { color: "#000000", brightness: 0 }\n'
+  })
+  const osijek = { lat: 45.554, lon: 18.696 }
+  const plan = compileScene({ yamlSource: withSceneLocation, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-12-21', deviceLocation: osijek })
+  assert.equal(plan.location.source, 'device')
+  assert.equal(plan.location.lon, osijek.lon)
+  // Osijek is ~11 minutes east of Zagreb: the sun rises earlier there.
+  const zagreb = getSolarMinutes('2026-12-21', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  assert.ok(zagreb.sunrise - plan.sun.sunrise >= 9)
+})
+
+test('resolveDevicePlan recompiles sun scenes per device location and caches them', () => {
+  const { resolveDevicePlan } = require('../src/services/scenes/worker')
+  const effectiveDate = '2026-12-21'
+  const scenePlan = compileScene({ yamlSource: MIXED, sceneId: 's', sceneVersion: 1, effectiveDate })
+  const cache = new Map()
+  const bundle = { plan: scenePlan, effectiveDate, yamlSource: MIXED }
+
+  assert.equal(resolveDevicePlan(bundle, null, cache), scenePlan, 'no device location: scene plan')
+
+  const split = { lat: 43.508, lon: 16.44 }
+  const devicePlan = resolveDevicePlan(bundle, split, cache)
+  assert.notEqual(devicePlan, scenePlan)
+  assert.equal(devicePlan.location.source, 'device')
+  assert.equal(resolveDevicePlan(bundle, split, cache), devicePlan, 'cached')
+
+  const fixed = sceneYaml({ mode: 'fixed', schedule: '  - at: "07:00"\n    set: { color: "#112233", brightness: 50 }\n' })
+  const fixedPlan = compileScene({ yamlSource: fixed, sceneId: 'f', sceneVersion: 1, effectiveDate })
+  assert.equal(resolveDevicePlan({ plan: fixedPlan, effectiveDate, yamlSource: fixed }, split, cache), fixedPlan, 'fixed scenes ignore location')
+})
