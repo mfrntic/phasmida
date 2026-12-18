@@ -300,4 +300,25 @@ test('device lighting location: set, read with today\'s sun times, clear', async
   const cleared = await app.inject({ method: 'PATCH', url, headers, payload: { location: null } })
   assert.equal(cleared.statusCode, 200)
   assert.equal(cleared.json().location, null)
+
+  assert.equal(read.json().followSun, false)
+  const follow = await app.inject({ method: 'PATCH', url, headers, payload: { followSun: true } })
+  assert.equal(follow.statusCode, 200)
+  assert.equal(follow.json().followSun, true)
+  assert.equal(follow.json().brightnessMultiplier, 0.5)
+
+  // A fixed scene's compiled plan for this device comes back stretched to the sun.
+  const createScene = await app.inject({ method: 'POST', url: '/scenes', headers, payload: { name: 'Fixed Day', timezone: 'Europe/Zagreb' } })
+  const sceneId = createScene.json().id
+  const fixedYaml = SCENE_YAML.replace('timezone: UTC', 'timezone: Europe/Zagreb')
+  await app.inject({ method: 'POST', url: `/scenes/${sceneId}/versions`, headers, payload: { yamlSource: fixedYaml } })
+  const shared = await app.inject({ method: 'GET', url: `/scenes/${sceneId}/compiled?version=1`, headers })
+  assert.equal(shared.statusCode, 200)
+  assert.equal(shared.json().compiledPlan.followSun, undefined)
+  const forDevice = await app.inject({ method: 'GET', url: `/scenes/${sceneId}/compiled?version=1&deviceId=${deviceId}`, headers })
+  assert.equal(forDevice.statusCode, 200)
+  assert.equal(forDevice.json().compiledPlan.followSun.location.source, 'timezone')
+
+  const otherDevice = await app.inject({ method: 'GET', url: `/scenes/${sceneId}/compiled?deviceId=000000000000000000000000`, headers })
+  assert.equal(otherDevice.statusCode, 404)
 })

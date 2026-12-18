@@ -162,3 +162,68 @@ test('resolveDevicePlan recompiles sun scenes per device location and caches the
   const fixedPlan = compileScene({ yamlSource: fixed, sceneId: 'f', sceneVersion: 1, effectiveDate })
   assert.equal(resolveDevicePlan({ plan: fixedPlan, effectiveDate, yamlSource: fixed }, split, cache), fixedPlan, 'fixed scenes ignore location')
 })
+
+const FIXED_DAY = sceneYaml({
+  mode: 'fixed',
+  schedule: `  - at: "06:30"
+    set: { color: "#000000", brightness: 0 }
+  - at: "07:00"
+    set: { color: "#FF8040", brightness: 30 }
+  - at: "12:00"
+    set: { color: "#FFFFFF", brightness: 100 }
+  - at: "18:00"
+    set: { color: "#FF8040", brightness: 40 }
+  - at: "23:00"
+    set: { color: "#000000", brightness: 0 }
+`
+})
+
+test('follow the sun stretches a fixed scene between real sunrise and sunset', () => {
+  const { resolveDevicePlan } = require('../src/services/scenes/worker')
+  const { mapMinute } = require('../src/services/scenes/stretch')
+
+  const winter = '2026-12-18'
+  const plan = compileScene({ yamlSource: FIXED_DAY, sceneId: 'f', sceneVersion: 1, effectiveDate: winter })
+  const bundle = { plan, effectiveDate: winter, yamlSource: FIXED_DAY }
+
+  assert.equal(resolveDevicePlan(bundle, null, new Map()), plan, 'off: unchanged')
+
+  const stretched = resolveDevicePlan(bundle, null, new Map(), { followSun: true })
+  assert.notEqual(stretched, plan)
+  assert.equal(stretched.followSun.location.source, 'timezone')
+  const { reference, today } = stretched.followSun
+  // Zagreb: the year's average day is ~06:25–18:39, Dec 18 is ~07:34–16:14.
+  assertNear(reference.sunrise, 6 * 60 + 25, 5, 'average sunrise')
+  assertNear(reference.sunset, 18 * 60 + 39, 5, 'average sunset')
+
+  // Same number of events, same order, same colours.
+  assert.equal(stretched.resolvedEvents.length, plan.resolvedEvents.length)
+  assert.deepEqual(stretched.resolvedEvents.map((e) => e.set.color), plan.resolvedEvents.map((e) => e.set.color))
+
+  // The reference sunrise and sunset land exactly on today's.
+  assert.equal(Math.round(mapMinute(reference.sunrise, reference, today)), today.sunrise)
+  assert.equal(Math.round(mapMinute(reference.sunset, reference, today)), today.sunset)
+
+  // Winter: the evening phase (18:00) moves before today's sunset; the day phase shrinks.
+  const evening = stretched.resolvedEvents.find((e) => e.origin.stretchedFrom === 18 * 60)
+  assert.ok(evening.resolvedMinute < today.sunset)
+  const noon = stretched.resolvedEvents.find((e) => e.origin.stretchedFrom === 12 * 60)
+  assert.ok(noon.resolvedMinute > today.sunrise && noon.resolvedMinute < today.sunset)
+
+  // Summer stretches the other way.
+  const summer = '2026-06-21'
+  const summerPlan = compileScene({ yamlSource: FIXED_DAY, sceneId: 'f', sceneVersion: 1, effectiveDate: summer })
+  const summerStretched = resolveDevicePlan({ plan: summerPlan, effectiveDate: summer, yamlSource: FIXED_DAY }, { lat: 43.508, lon: 16.44 }, new Map(), { followSun: true })
+  assert.equal(summerStretched.followSun.location.source, 'device')
+  const summerEvening = summerStretched.resolvedEvents.find((e) => e.origin.stretchedFrom === 18 * 60)
+  assert.ok(summerEvening.resolvedMinute > 18 * 60 + 30, 'summer evening later than 18:30')
+})
+
+test('follow the sun leaves scenes with their own sun events alone', () => {
+  const { resolveDevicePlan } = require('../src/services/scenes/worker')
+  const effectiveDate = '2026-12-18'
+  const plan = compileScene({ yamlSource: MIXED, sceneId: 's', sceneVersion: 1, effectiveDate })
+  const result = resolveDevicePlan({ plan, effectiveDate, yamlSource: MIXED }, null, new Map(), { followSun: true })
+  assert.equal(result, plan)
+  assert.equal(result.followSun, undefined)
+})

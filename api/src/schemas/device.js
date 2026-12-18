@@ -144,6 +144,7 @@ const deviceFields = {
               label: { type: 'string', nullable: true }
             }
           },
+          followSun: { type: 'boolean', description: 'Stretch fixed-time scenes to today\'s real daylight.' },
           clockMode: { type: 'string', enum: ['utc', 'local'], nullable: true },
           timezonePosix: { type: 'string', nullable: true },
           timezoneUpdatedAt: { type: 'string', format: 'date-time', nullable: true },

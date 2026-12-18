@@ -97,6 +97,7 @@ function normalizeLightingCapabilities (lighting) {
     rgbStatus: lighting?.rgbStatus || 'unknown',
     brightnessMultiplier: normalizeBrightnessMultiplier(lighting?.brightnessMultiplier),
     location: normalizeDeviceLocation(lighting?.location),
+    followSun: lighting?.followSun === true,
     clockMode: timezonePosix ? requestedClockMode : 'utc',
     timezonePosix,
     timezoneUpdatedAt: lighting?.timezoneUpdatedAt ?? null,
@@ -297,6 +298,7 @@ function toListDeviceResponse (device, apiKey = null, online = null, statusRow =
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
         location: lighting.location,
+        followSun: lighting.followSun,
         clockMode: lighting.clockMode,
         timezonePosix: lighting.timezonePosix,
         timezoneUpdatedAt: lighting.timezoneUpdatedAt
@@ -321,6 +323,7 @@ function toDetailDeviceResponse (device, apiKey = null, online = null, statusRow
         rgbStatus: lighting.rgbStatus,
         brightnessMultiplier: lighting.brightnessMultiplier,
         location: lighting.location,
+        followSun: lighting.followSun,
         clockMode: lighting.clockMode,
         timezonePosix: lighting.timezonePosix,
         timezoneUpdatedAt: lighting.timezoneUpdatedAt,
@@ -704,6 +707,7 @@ async function deviceRoutes (fastify) {
               }
             },
             sunToday: SUN_TODAY_SCHEMA,
+            followSun: { type: 'boolean' },
             clockMode: { type: 'string' },
             timezonePosix: { type: 'string', nullable: true },
             timezoneUpdatedAt: { type: 'string', nullable: true },
@@ -729,6 +733,7 @@ async function deviceRoutes (fastify) {
       brightnessMultiplier: lighting.brightnessMultiplier,
       location: lighting.location,
       sunToday: sunTodayAt(lighting.location, userTimezone(request.authUser)),
+      followSun: lighting.followSun,
       clockMode: lighting.clockMode,
       timezonePosix: lighting.timezonePosix,
       timezoneUpdatedAt: lighting.timezoneUpdatedAt
@@ -748,7 +753,7 @@ async function deviceRoutes (fastify) {
     schema: {
       tags: ['Devices'],
       summary: 'Update lighting settings',
-      description: 'Updates device-level lighting settings: global brightness multiplier and/or location. `location` ({ lat, lon, label? }) is where sun events (sunrise, sunset, dawn, dusk) of this device\'s scenes are calculated; null clears it.',
+      description: 'Updates device-level lighting settings: global brightness multiplier, location and/or followSun. `location` ({ lat, lon, label? }) is where sun events (sunrise, sunset, dawn, dusk) of this device\'s scenes are calculated; null clears it. `followSun` stretches fixed-time scenes proportionally to today\'s real daylight (a scene is treated as designed for the year\'s average day at the location).',
       security: [{ bearerUserAuth: [] }],
       params: {
         type: 'object',
@@ -777,7 +782,8 @@ async function deviceRoutes (fastify) {
               lon: { type: 'number', minimum: -180, maximum: 180 },
               label: { type: 'string', maxLength: LOCATION_LABEL_MAX_LENGTH, nullable: true }
             }
-          }
+          },
+          followSun: { type: 'boolean' }
         }
       },
       response: {
@@ -795,7 +801,8 @@ async function deviceRoutes (fastify) {
                 label: { type: 'string', nullable: true }
               }
             },
-            sunToday: SUN_TODAY_SCHEMA
+            sunToday: SUN_TODAY_SCHEMA,
+            followSun: { type: 'boolean' }
           }
         }
       }
@@ -816,6 +823,10 @@ async function deviceRoutes (fastify) {
       changes.location = normalizeDeviceLocation(request.body.location)
       $set['capabilities.lighting.location'] = changes.location
     }
+    if (request.body.followSun !== undefined) {
+      changes.followSun = request.body.followSun === true
+      $set['capabilities.lighting.followSun'] = changes.followSun
+    }
 
     await col().updateOne({ _id: device._id }, { $set })
 
@@ -834,7 +845,8 @@ async function deviceRoutes (fastify) {
       deviceId: device._id,
       brightnessMultiplier: changes.brightnessMultiplier ?? current.brightnessMultiplier,
       location,
-      sunToday: sunTodayAt(location, userTimezone(request.authUser))
+      sunToday: sunTodayAt(location, userTimezone(request.authUser)),
+      followSun: changes.followSun ?? current.followSun
     }
   })
 

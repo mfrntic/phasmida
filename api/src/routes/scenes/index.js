@@ -2,10 +2,12 @@
 
 const { ObjectId } = require('mongodb')
 const { compileScene } = require('../../services/scenes/compiler')
-const { getDateInTimezone } = require('../../services/scenes/worker')
+const { getDateInTimezone, resolveDevicePlan } = require('../../services/scenes/worker')
 const { sendError } = require('../../utils/http-errors')
 
 async function sceneRoutes (fastify) {
+  // Plans recompiled for a device's own location (see GET /:id/compiled?deviceId=).
+  const devicePlanCache = new Map()
   const scenesCol = () => fastify.mongo.db.collection('scenes')
   const versionsCol = () => fastify.mongo.db.collection('scene_versions')
   const compiledCol = () => fastify.mongo.db.collection('scene_compiled_daily')
@@ -662,7 +664,8 @@ async function sceneRoutes (fastify) {
         type: 'object',
         properties: {
           date: { type: 'string' },
-          version: { type: 'integer', minimum: 1 }
+          version: { type: 'integer', minimum: 1 },
+          deviceId: { type: 'string', description: 'Place sun events at this device\'s own location, as the scene worker does for it.' }
         }
       }
     }
@@ -670,6 +673,20 @@ async function sceneRoutes (fastify) {
     const scene = await getAccessibleScene(request.params.id, request.authUser)
     if (!scene) {
       return sendError(reply, 404, 'SCENE_NOT_FOUND', 'Scene not found')
+    }
+
+    let device = null
+    if (request.query.deviceId) {
+      if (ObjectId.isValid(request.query.deviceId)) {
+        device = await fastify.mongo.db.collection('devices').findOne(
+          { _id: new ObjectId(request.query.deviceId) },
+          { projection: { owner_id: 1, 'capabilities.lighting.location': 1, 'capabilities.lighting.followSun': 1 } }
+        )
+      }
+      const canSee = device && (request.authUser.role === 'admin' || String(device.owner_id) === String(request.authUser._id))
+      if (!canSee) {
+        return sendError(reply, 404, 'DEVICE_NOT_FOUND', 'Device not found')
+      }
     }
 
     let version = request.query.version || scene.activeVersion
@@ -705,11 +722,26 @@ async function sceneRoutes (fastify) {
       return sendError(reply, 404, 'COMPILED_PLAN_NOT_FOUND', 'Compiled plan not found for selected date/version')
     }
 
+    let plan = compiledPlan
+    const lighting = device?.capabilities?.lighting
+    const followSun = lighting?.followSun === true
+    if (device && ((plan.sun && lighting?.location) || (!plan.sun && followSun))) {
+      const versionDoc = plan.sun
+        ? await versionsCol().findOne({ sceneId: scene._id, version }, { projection: { yamlSource: 1 } })
+        : null
+      if (devicePlanCache.size > 500) devicePlanCache.clear()
+      try {
+        plan = resolveDevicePlan({ plan, effectiveDate, yamlSource: versionDoc?.yamlSource }, lighting?.location, devicePlanCache, { followSun })
+      } catch (err) {
+        request.log.warn({ err, sceneId: String(scene._id) }, 'device-location compile failed, returning scene plan')
+      }
+    }
+
     return {
       sceneId: scene._id,
       sceneVersion: version,
       effectiveDate,
-      compiledPlan
+      compiledPlan: plan
     }
   })
 

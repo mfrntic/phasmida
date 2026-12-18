@@ -663,7 +663,7 @@ export default function RgbLightPanel({
   const [brightnessMultiplier, setBrightnessMultiplier] = useState(1);
   const [brightnessRange, setBrightnessRange] = useState(LIGHTING_MULTIPLIER_DEFAULT_RANGE);
   const [isBrightnessSaving, setIsBrightnessSaving] = useState(false);
-  const [sunLocation, setSunLocation] = useState({ location: null, sunToday: null });
+  const [sunLocation, setSunLocation] = useState({ location: null, sunToday: null, followSun: false });
   const [showInfo, setShowInfo] = useState(false);
   const [isBlockedByLocalOverride, setIsBlockedByLocalOverride] = useState(false);
 
@@ -721,6 +721,7 @@ export default function RgbLightPanel({
           setSunLocation({
             location: lightingPayload?.location ?? null,
             sunToday: lightingPayload?.sunToday ?? null,
+            followSun: lightingPayload?.followSun === true,
           });
 
           // Derive the clock display timezone directly from the device's stored settings.
@@ -1138,6 +1139,31 @@ export default function RgbLightPanel({
     scheduleBrightnessSave(next);
   }, [brightnessDraft, brightnessMultiplier, brightnessRange, scheduleBrightnessSave]);
 
+  // Refetch timelines when the device's sun location changes.
+  const sunLocationKey = `${sunLocation.location ? `${sunLocation.location.lat},${sunLocation.location.lon}` : ''}|${sunLocation.followSun ? 'follow' : 'fixed'}`;
+
+  // Which scheduled scenes follow the sun (their plan has sun times) — shown on the Sun location card.
+  const scheduledSunScenes = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const slot of scheduleSlots) {
+      const sceneId = normalizeSceneId(slot.sceneId);
+      if (!sceneId || seen.has(sceneId)) continue;
+      seen.add(sceneId);
+      if (!Object.prototype.hasOwnProperty.call(compiledBySceneId, sceneId)) continue;
+      const plan = compiledBySceneId[sceneId];
+      out.push({
+        sceneId,
+        name: scenes.find((scene) => String(scene.id) === sceneId)?.name || 'Scene',
+        usesSun: Boolean(plan?.sun),
+        locationSource: plan?.location?.source || null,
+        stretch: plan?.followSun || null,
+        timezone: plan?.timezone || null,
+      });
+    }
+    return out;
+  }, [compiledBySceneId, scenes, scheduleSlots]);
+
   // Stable key: sorted scene IDs joined — effect re-runs only when the scene ID set changes
   const scheduleSlotSceneIdsKey = useMemo(() => {
     return Array.from(new Set(
@@ -1159,7 +1185,8 @@ export default function RgbLightPanel({
       const entries = await Promise.all(requestedSceneIds.map(async (sceneId) => {
         const sceneName = sceneNameById.get(String(sceneId)) || 'Scene';
         try {
-          const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/compiled`);
+          // deviceId: sun events placed at this device's own location, as the worker runs them.
+          const response = await authedFetch(`${coreApiBaseUrl}/scenes/${sceneId}/compiled?deviceId=${encodeURIComponent(deviceId)}`);
           const payload = await response.json().catch(() => ({}));
           if (!response.ok) {
             const details = extractApiErrorMessage(payload, `HTTP ${response.status}`);
@@ -1202,7 +1229,7 @@ export default function RgbLightPanel({
     return () => {
       cancelled = true;
     };
-  }, [authedFetch, coreApiBaseUrl, scenes, scheduleSlotSceneIdsKey]);
+  }, [authedFetch, coreApiBaseUrl, deviceId, scenes, scheduleSlotSceneIdsKey, sunLocationKey]);
 
   const persistSlot = useCallback(async (slotId, data) => {
     const response = await authedFetch(
@@ -1916,6 +1943,8 @@ export default function RgbLightPanel({
           authedFetch={authedFetch}
           location={sunLocation.location}
           sunToday={sunLocation.sunToday}
+          followSun={sunLocation.followSun}
+          scheduledScenes={scheduledSunScenes}
           onSaved={setSunLocation}
         />
 

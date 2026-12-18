@@ -2,7 +2,9 @@
 
 const { randomUUID } = require('node:crypto')
 const { ObjectId } = require('mongodb')
-const { compileScene, DAYS } = require('./compiler')
+const { compileScene, buildSegments, DAYS } = require('./compiler')
+const { locationForTimezone } = require('./solar')
+const { stretchPlanToSun } = require('./stretch')
 
 /** True when the device has a shared accessory port that is not set to RGB. */
 function isRgbPortDisabled (statusDoc) {
@@ -194,7 +196,7 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
 
     const device = await db.collection('devices').findOne(
       { _id: deviceId },
-      { projection: { mac_address: 1, 'capabilities.lighting.brightnessMultiplier': 1, 'capabilities.lighting.location': 1 } }
+      { projection: { mac_address: 1, 'capabilities.lighting.brightnessMultiplier': 1, 'capabilities.lighting.location': 1, 'capabilities.lighting.followSun': 1 } }
     )
 
     const planBundle = await ensurePlan({ sceneId: scene._id, sceneVersion, now })
@@ -481,7 +483,8 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
 
   function planForDevice (planBundle, device) {
     try {
-      return resolveDevicePlan(planBundle, device?.capabilities?.lighting?.location, devicePlanCache)
+      const lighting = device?.capabilities?.lighting
+      return resolveDevicePlan(planBundle, lighting?.location, devicePlanCache, { followSun: lighting?.followSun === true })
     } catch (err) {
       log.warn({ err, deviceId: String(device?._id), sceneId: String(planBundle.plan?.sceneId) }, 'scene worker: device-location compile failed, using scene plan')
       return planBundle.plan
@@ -847,18 +850,41 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
 
 const DEVICE_PLAN_CACHE_MAX = 2000
 
+function isUsableLocation (location) {
+  return Boolean(location) && Number.isFinite(location.lat) && Number.isFinite(location.lon)
+}
+
 /**
- * The scene plan with sun events placed at a device's own location, when the
- * scene uses sun events and the device has a location. Otherwise the shared
- * scene plan. Compiled plans are memoised in `cache` per scene version, date
- * and location. Throws when the device-location compile fails.
+ * The plan a device actually runs:
+ * - a scene with sun events: recompiled with sun events at the device's own
+ *   location, when it has one;
+ * - a fixed scene with `followSun` on: stretched to today's daylight at the
+ *   device location (or the scene timezone's reference city);
+ * - otherwise the shared scene plan.
+ * Results are memoised in `cache` per scene version, date and location.
+ * Throws when the device-location compile fails.
  */
-function resolveDevicePlan ({ plan, effectiveDate, yamlSource }, location, cache) {
-  if (!plan?.sun || !yamlSource || !location || !Number.isFinite(location.lat) || !Number.isFinite(location.lon)) {
-    return plan
-  }
-  // A fallback plan from an earlier day: don't recompile it for a new date.
+function resolveDevicePlan ({ plan, effectiveDate, yamlSource }, location, cache, { followSun = false } = {}) {
+  if (!plan) return plan
+  // A fallback plan from an earlier day: don't rework it for a new date.
   if (plan.effectiveDate !== effectiveDate) return plan
+
+  if (!plan.sun) {
+    if (!followSun) return plan
+    const where = isUsableLocation(location)
+      ? { lat: location.lat, lon: location.lon, source: 'device' }
+      : (() => { const city = locationForTimezone(plan.timezone); return city ? { ...city, source: 'timezone' } : null })()
+    if (!where) return plan
+
+    const key = `${plan.sceneId}|${plan.sceneVersion}|${effectiveDate}|${plan.sourceHash}|stretch|${where.lat},${where.lon}`
+    const cached = cache.get(key)
+    if (cached) return cached
+    const stretched = stretchPlanToSun(plan, { location: where, effectiveDate, buildSegments })
+    rememberPlan(cache, key, effectiveDate, stretched)
+    return stretched
+  }
+
+  if (!yamlSource || !isUsableLocation(location)) return plan
 
   const key = `${plan.sceneId}|${plan.sceneVersion}|${effectiveDate}|${plan.sourceHash}|${location.lat},${location.lon}`
   const cached = cache.get(key)
@@ -872,14 +898,18 @@ function resolveDevicePlan ({ plan, effectiveDate, yamlSource }, location, cache
     deviceLocation: { lat: location.lat, lon: location.lon }
   })
 
+  rememberPlan(cache, key, effectiveDate, devicePlan)
+  return devicePlan
+}
+
+function rememberPlan (cache, key, effectiveDate, plan) {
   if (cache.size >= DEVICE_PLAN_CACHE_MAX) {
     for (const k of cache.keys()) {
       if (!k.includes(`|${effectiveDate}|`)) cache.delete(k)
     }
     if (cache.size >= DEVICE_PLAN_CACHE_MAX) cache.clear()
   }
-  cache.set(key, devicePlan)
-  return devicePlan
+  cache.set(key, plan)
 }
 
 /** The schedule segment active at `now`, or null (scene off today / outside its hours). */

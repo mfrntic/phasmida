@@ -369,6 +369,7 @@ module.exports = {
   compileScene,
   // Kept for existing callers; compiles every mode.
   compileFixedScene: compileScene,
+  buildSegments,
   hhmmToMinute,
   parseSolarAt
 }
