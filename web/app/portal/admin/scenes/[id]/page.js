@@ -14,39 +14,44 @@ import SceneEditorToolbar from '../_components/SceneEditorToolbar';
 import SceneCodeEditor from '../_components/SceneCodeEditor';
 import SceneOutputPanel from '../_components/SceneOutputPanel';
 import styles from '../../../portal.module.css';
+import { parseSolarAt, previewSolarMinutes } from '../_components/solarTimes';
 
 // Optional `label` names a phase ("Dawn", "Evening"); alerts and the activity
 // feed use it when the scene moves into that phase.
+// mode: mixed lets sun events (dawn, sunrise-30m, sunset+20m, dusk) follow the real
+// sky every day next to fixed HH:mm times. Without `location: { lat, lon }` the
+// timezone's reference city is used.
 const SAMPLE_FIXED_YAML = `version: 1
 name: Sunrise Sunset Demo
 timezone: Europe/Zagreb
-mode: fixed
+mode: mixed
+# location: { lat: 45.81, lon: 15.98 }
 
 schedule:
-  - at: "06:30"
+  - at: dawn
     label: "Dawn"
     set: { color: "#120B18", brightness: 2 }
-  - at: "06:40"
+  - at: dawn+10m
     set: { color: "#2A1410", brightness: 7 }
-  - at: "06:50"
+  - at: dawn+20m
     set: { color: "#5C2F18", brightness: 16 }
-  - at: "07:00"
+  - at: sunrise
     set: { color: "#A35A1F", brightness: 31 }
-  - at: "07:10"
+  - at: sunrise+10m
     set: { color: "#FFD7A8", brightness: 52 }
-  - at: "07:20"
+  - at: sunrise+20m
     set: { color: "#FFF3D6", brightness: 74 }
-  - at: "09:00"
+  - at: sunrise+2h
     label: "Day"
     set: { color: "#FFF8EC", brightness: 86 }
-  - at: "18:30"
+  - at: sunset-30m
     label: "Evening"
     set: { color: "#FFD39A", brightness: 67 }
-  - at: "18:40"
+  - at: sunset-20m
     set: { color: "#FFB45C", brightness: 47 }
-  - at: "18:50"
+  - at: sunset-10m
     set: { color: "#9B4D1E", brightness: 28 }
-  - at: "19:00"
+  - at: sunset
     set: { color: "#4D2A3A", brightness: 10 }
   - at: "22:30"
     label: "Night"
@@ -135,8 +140,31 @@ function markerPercentForWindow(nowMinute, startMinute, durationMinutes) {
   return Math.max(0, Math.min(100, (elapsed / durationMinutes) * 100));
 }
 
+// Timezone and optional `location: { lat, lon }` read loosely from the YAML text,
+// enough to place sun events (sunrise-30m, dusk…) in the live preview.
+function readSceneSolarContext(yamlText) {
+  const tzMatch = /^timezone:\s*(.+)$/m.exec(yamlText);
+  const timezone = tzMatch ? tzMatch[1].trim().replace(/^["']|["']$/g, '') || 'UTC' : 'UTC';
+  const lat = /\blat:\s*(-?\d+(?:\.\d+)?)/.exec(yamlText);
+  const lon = /\blon:\s*(-?\d+(?:\.\d+)?)/.exec(yamlText);
+  const location = lat && lon ? { lat: Number(lat[1]), lon: Number(lon[1]) } : null;
+  return { timezone, location };
+}
+
+function resolvePreviewMinute(atValue, sunMinutes) {
+  const fixed = minuteFromHhMm(atValue);
+  if (fixed != null) return fixed;
+  const solar = parseSolarAt(atValue);
+  if (!solar || !sunMinutes || sunMinutes[solar.event] == null) return null;
+  return (((sunMinutes[solar.event] + solar.offsetMinutes) % 1440) + 1440) % 1440;
+}
+
 function normalizePreviewEventsFromYaml(yamlText) {
   if (typeof yamlText !== 'string' || yamlText.length === 0) return [];
+
+  const { timezone, location } = readSceneSolarContext(yamlText);
+  const usesSolar = /^\s*-\s*at:\s*["']?(sunrise|sunset|dawn|dusk|noon)/im.test(yamlText);
+  const sunMinutes = usesSolar ? previewSolarMinutes(timezone, location) : null;
 
   const lines = yamlText.split(/\r?\n/);
   const yamlOrdered = [];
@@ -144,13 +172,13 @@ function normalizePreviewEventsFromYaml(yamlText) {
 
   const flushCurrent = () => {
     if (!current?.time || !current?.color) return;
-    const minute = minuteFromHhMm(current.time);
+    const minute = resolvePreviewMinute(current.time, sunMinutes);
     if (minute == null) return;
     yamlOrdered.push({ minute, color: current.color.toUpperCase() });
   };
 
   for (const line of lines) {
-    const atMatch = line.match(/^\s*-\s*at:\s*["']?([0-2]\d:[0-5]\d)["']?/);
+    const atMatch = line.match(/^\s*-\s*at:\s*["']?([0-2]\d:[0-5]\d|(?:sunrise|sunset|dawn|dusk|noon)(?:\s*[+-]\s*(?:\d{1,2}h)?\s*(?:\d{1,3}m)?)?)["']?/i);
     if (atMatch) {
       flushCurrent();
       current = { time: atMatch[1], color: null };
@@ -532,12 +560,22 @@ export default function PortalAdminSceneManagePage() {
 
     if (payload?.compileStatus === 'ok') {
       appendLog('ok', `Build ok — v${payload.version} compiled.`);
+      const plan = payload.compiledPlan;
+      if (plan?.sun) {
+        const where = plan.location?.source === 'scene'
+          ? `${plan.location.lat}, ${plan.location.lon}`
+          : `${plan.timezone} reference city`;
+        appendLog('info', `Sun today (${where}): dawn ${minuteToHhMm(plan.sun.dawn)}, sunrise ${minuteToHhMm(plan.sun.sunrise)}, sunset ${minuteToHhMm(plan.sun.sunset)}, dusk ${minuteToHhMm(plan.sun.dusk)}. Sun events move daily.`);
+      }
+      for (const warning of plan?.warnings || []) {
+        appendLog('warn', warning);
+      }
     } else {
       const firstError = payload?.compileErrors?.[0];
       const errorMessage = firstError?.message || 'unknown error';
       appendLog('error', `Compile failed v${payload?.version}: ${errorMessage}`);
 
-      const invalidAtMatch = /^schedule\[(\d+)\]\.at must be HH:mm$/.exec(errorMessage);
+      const invalidAtMatch = /^schedule\[(\d+)\]\.at\b/.exec(errorMessage);
       if (invalidAtMatch) {
         const eventIndex = Number.parseInt(invalidAtMatch[1], 10);
         const atValues = collectScheduleAtValues(yamlSource);

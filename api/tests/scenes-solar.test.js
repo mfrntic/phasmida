@@ -1,0 +1,129 @@
+'use strict'
+
+const { test } = require('node:test')
+const assert = require('node:assert/strict')
+const { getSolarMinutes } = require('../src/services/scenes/solar')
+const { compileScene, parseSolarAt } = require('../src/services/scenes/compiler')
+
+const ZAGREB = { lat: 45.815, lon: 15.982 }
+
+function hhmm (minute) {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+}
+
+function assertNear (actual, expected, toleranceMinutes, message) {
+  assert.ok(Math.abs(actual - expected) <= toleranceMinutes, `${message}: got ${hhmm(actual)}, expected ~${hhmm(expected)}`)
+}
+
+test('sun times for Zagreb match published values within 2 minutes', () => {
+  // Summer solstice (CEST): sunrise 05:07, sunset 20:51
+  const june = getSolarMinutes('2026-06-21', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  assertNear(june.sunrise, 5 * 60 + 7, 2, 'June sunrise')
+  assertNear(june.sunset, 20 * 60 + 51, 2, 'June sunset')
+  assert.ok(june.dawn < june.sunrise && june.dusk > june.sunset)
+
+  // Winter solstice (CET): sunrise 07:35, sunset 16:15
+  const december = getSolarMinutes('2026-12-21', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  assertNear(december.sunrise, 7 * 60 + 35, 2, 'December sunrise')
+  assertNear(december.sunset, 16 * 60 + 15, 2, 'December sunset')
+})
+
+test('sun times follow the DST switch', () => {
+  const before = getSolarMinutes('2026-03-28', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  const after = getSolarMinutes('2026-03-29', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  // Clocks go forward an hour; the sun itself moves about 2 minutes.
+  assertNear(after.sunrise - before.sunrise, 58, 3, 'sunrise jump over DST')
+})
+
+test('parseSolarAt reads tokens and offsets', () => {
+  assert.deepEqual(parseSolarAt('sunrise'), { event: 'sunrise', offsetMinutes: 0 })
+  assert.deepEqual(parseSolarAt('sunrise-45m'), { event: 'sunrise', offsetMinutes: -45 })
+  assert.deepEqual(parseSolarAt('sunset + 1h30m'), { event: 'sunset', offsetMinutes: 90 })
+  assert.deepEqual(parseSolarAt('DUSK+2h'), { event: 'dusk', offsetMinutes: 120 })
+  assert.equal(parseSolarAt('sunset+'), null)
+  assert.equal(parseSolarAt('moonrise'), null)
+})
+
+function sceneYaml ({ mode, location = '', schedule }) {
+  return `version: 1
+name: Solar Test
+timezone: Europe/Zagreb
+mode: ${mode}
+${location}schedule:
+${schedule}`
+}
+
+const MIXED = sceneYaml({
+  mode: 'mixed',
+  schedule: `  - at: sunrise-30m
+    set: { color: "#2A1B10", brightness: 10 }
+  - at: "12:00"
+    set: { color: "#FFFFFF", brightness: 100 }
+  - at: sunset+20m
+    set: { color: "#000000", brightness: 0 }
+`
+})
+
+test('mixed scene resolves sun events per date', () => {
+  const june = compileScene({ yamlSource: MIXED, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' })
+  const december = compileScene({ yamlSource: MIXED, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-12-21' })
+
+  assert.equal(june.mode, 'mixed')
+  assert.equal(june.location.source, 'timezone')
+  assert.equal(june.resolvedEvents[0].resolvedMinute, june.sun.sunrise - 30)
+  assert.equal(june.resolvedEvents[1].resolvedMinute, 720)
+  assert.equal(june.resolvedEvents[2].resolvedMinute, june.sun.sunset + 20)
+  assert.deepEqual(june.resolvedEvents[0].origin, { type: 'solar', raw: 'sunrise-30m', resolvedFrom: 'sunrise', offsetMinutes: -30 })
+
+  // Winter morning starts much later than summer morning.
+  assert.ok(december.resolvedEvents[0].resolvedMinute - june.resolvedEvents[0].resolvedMinute > 120)
+  assert.equal(june.segments.length, 3)
+})
+
+test('scene location overrides the timezone reference city', () => {
+  const split = compileScene({
+    yamlSource: sceneYaml({
+      mode: 'solar',
+      location: 'location:\n  lat: 43.508\n  lon: 16.440\n',
+      schedule: '  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n  - at: sunset\n    set: { color: "#000000", brightness: 0 }\n'
+    }),
+    sceneId: 's',
+    sceneVersion: 1,
+    effectiveDate: '2026-12-21'
+  })
+  assert.equal(split.location.source, 'scene')
+  const zagreb = getSolarMinutes('2026-12-21', ZAGREB.lat, ZAGREB.lon, 'Europe/Zagreb')
+  // Split is further south: later sunset than Zagreb in winter.
+  assert.ok(split.sun.sunset > zagreb.sunset)
+})
+
+test('mode rules are enforced', () => {
+  const fixedWithSun = sceneYaml({ mode: 'fixed', schedule: '  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n' })
+  assert.throws(() => compileScene({ yamlSource: fixedWithSun, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' }), { code: 'INVALID_EVENT_AT' })
+
+  const solarWithFixed = sceneYaml({ mode: 'solar', schedule: '  - at: "07:00"\n    set: { color: "#FFFFFF", brightness: 100 }\n' })
+  assert.throws(() => compileScene({ yamlSource: solarWithFixed, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' }), { code: 'INVALID_EVENT_AT' })
+
+  const badLocation = sceneYaml({ mode: 'solar', location: 'location:\n  lat: 123\n  lon: 0\n', schedule: '  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n' })
+  assert.throws(() => compileScene({ yamlSource: badLocation, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' }), { code: 'INVALID_LOCATION' })
+
+  const unknownZone = 'version: 1\nname: X\ntimezone: Pacific/Fiji\nmode: solar\nschedule:\n  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n'
+  assert.throws(() => compileScene({ yamlSource: unknownZone, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' }), { code: 'LOCATION_REQUIRED' })
+})
+
+test('polar day keeps the scene running with a warning', () => {
+  const tromso = 'version: 1\nname: North\ntimezone: Europe/Oslo\nmode: solar\nlocation:\n  lat: 69.65\n  lon: 18.96\nschedule:\n  - at: sunrise\n    set: { color: "#FFFFFF", brightness: 100 }\n  - at: sunset\n    set: { color: "#000000", brightness: 0 }\n'
+  const plan = compileScene({ yamlSource: tromso, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' })
+  assert.equal(plan.sun.sunrise, 0)
+  assert.equal(plan.sun.sunset, 1439)
+  assert.ok(plan.warnings.some((w) => w.includes('polar day')))
+})
+
+test('fixed scenes compile exactly as before', () => {
+  const fixed = sceneYaml({ mode: 'fixed', schedule: '  - at: "07:00"\n    set: { color: "#112233", brightness: 50 }\n' })
+  const plan = compileScene({ yamlSource: fixed, sceneId: 's', sceneVersion: 1, effectiveDate: '2026-06-21' })
+  assert.equal(plan.mode, 'fixed')
+  assert.equal(plan.sun, null)
+  assert.equal(plan.location, null)
+  assert.deepEqual(plan.resolvedEvents[0].origin, { type: 'fixed', raw: '07:00' })
+})

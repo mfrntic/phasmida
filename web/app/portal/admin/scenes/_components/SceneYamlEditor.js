@@ -25,7 +25,7 @@ export default function SceneYamlEditor({ yamlSource, isSubmitting, onChange, on
             rows={16}
             required
           />
-          <p className={styles.bsHint}>MVP currently supports fixed mode only.</p>
+          <p className={styles.bsHint}>mode: fixed uses HH:mm times; solar uses sun events (dawn, sunrise-30m, noon, sunset+20m, dusk+1h); mixed allows both. Sun events follow the real sky every day; add location: { lat, lon } for precision, otherwise the timezone&apos;s city is used.</p>
         </div>
       </div>
 

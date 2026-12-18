@@ -398,9 +398,9 @@ MVP assumes **one API replica**. If you scale to multiple instances:
 ## 🔮 Future Work (Faza B+)
 
 ### Faza B: Solar Mode + Multi-Replica
-- [ ] Solar mode: sunrise/sunset tokens in YAML
-- [ ] Mixed mode: combine fixed + solar segments
-- [ ] Daily auto-recompile for solar scenarios
+- [x] Solar mode: sunrise/sunset/dawn/dusk/noon tokens in YAML (location or timezone reference city)
+- [x] Mixed mode: combine fixed + solar segments
+- [x] Daily auto-recompile for solar scenarios (per effectiveDate)
 - [ ] Distributed lock for multi-replica support
 - [ ] Enhanced diagnostics endpoint
 

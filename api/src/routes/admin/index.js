@@ -11,7 +11,7 @@ const { buildAuthService } = require('../../services/auth-service')
 const { buildEmailVerificationService } = require('../../services/email-verification-service')
 const { buildApiKeyService } = require('../../services/api-key-service')
 const { getMaxApiKeys } = require('../../services/plan-catalog')
-const { compileFixedScene } = require('../../services/scenes/compiler')
+const { compileScene } = require('../../services/scenes/compiler')
 
 async function adminRoutes (fastify) {
   const devices = () => fastify.mongo.db.collection('devices')
@@ -363,7 +363,7 @@ async function adminRoutes (fastify) {
         continue
       }
       try {
-        const plan = compileFixedScene({ yamlSource: chosen.yamlSource, sceneId: doc._id, sceneVersion: chosen.version, effectiveDate: today })
+        const plan = compileScene({ yamlSource: chosen.yamlSource, sceneId: doc._id, sceneVersion: chosen.version, effectiveDate: today })
         result.set(key, {
           previewVersion: chosen.version,
           preview: plan.resolvedEvents.map((event) => ({

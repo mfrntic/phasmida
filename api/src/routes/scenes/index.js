@@ -1,7 +1,7 @@
 'use strict'
 
 const { ObjectId } = require('mongodb')
-const { compileFixedScene } = require('../../services/scenes/compiler')
+const { compileScene } = require('../../services/scenes/compiler')
 const { getDateInTimezone } = require('../../services/scenes/worker')
 const { sendError } = require('../../utils/http-errors')
 
@@ -63,7 +63,7 @@ async function sceneRoutes (fastify) {
 
     try {
       const effectiveDate = getDateInTimezone(now, scene.timezone || 'UTC')
-      compiledPlan = compileFixedScene({
+      compiledPlan = compileScene({
         yamlSource,
         sceneId: scene._id,
         sceneVersion: version,
@@ -115,7 +115,7 @@ async function sceneRoutes (fastify) {
     }
 
     try {
-      const compiledPlan = compileFixedScene({
+      const compiledPlan = compileScene({
         yamlSource: versionDoc.yamlSource,
         sceneId: scene._id,
         sceneVersion: version,
@@ -230,7 +230,7 @@ async function sceneRoutes (fastify) {
     preHandler: fastify.verifyUserJwt,
     schema: {
       tags: ['Scenes'],
-      summary: 'Create a new scene (MVP fixed-only)',
+      summary: 'Create a new scene',
       body: {
         type: 'object',
         required: ['name'],
@@ -413,7 +413,7 @@ async function sceneRoutes (fastify) {
 
     try {
       const effectiveDate = getDateInTimezone(now, scene.timezone || 'UTC')
-      compiledPlan = compileFixedScene({
+      compiledPlan = compileScene({
         yamlSource: request.body.yamlSource,
         sceneId: scene._id,
         sceneVersion: nextVersion,
@@ -453,7 +453,7 @@ async function sceneRoutes (fastify) {
       compileStatus,
       compileErrors,
       normalizedMeta: {
-        mode: 'fixed',
+        mode: compiledPlan?.mode || 'fixed',
         timezone: scene.timezone || 'UTC'
       },
       createdAt: now
@@ -579,7 +579,7 @@ async function sceneRoutes (fastify) {
     let compileErrors = []
 
     try {
-      compiledPlan = compileFixedScene({
+      compiledPlan = compileScene({
         yamlSource: versionDoc.yamlSource,
         sceneId: scene._id,
         sceneVersion,
@@ -847,7 +847,7 @@ async function sceneRoutes (fastify) {
       compileStatus,
       compileErrors,
       normalizedMeta: {
-        mode: 'fixed',
+        mode: compiledPlan?.mode || 'fixed',
         timezone: scene.timezone || 'UTC'
       },
       createdAt: existing?.createdAt || now,

@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('node:crypto')
 const { ObjectId } = require('mongodb')
-const { compileFixedScene, DAYS } = require('./compiler')
+const { compileScene, DAYS } = require('./compiler')
 
 /** True when the device has a shared accessory port that is not set to RGB. */
 function isRgbPortDisabled (statusDoc) {
@@ -769,7 +769,7 @@ function createSceneWorker ({ db, mqttClient, log, alertService = null, tickMs =
     }
 
     try {
-      const compiled = compileFixedScene({
+      const compiled = compileScene({
         yamlSource: sceneVersionDoc.yamlSource,
         sceneId,
         sceneVersion,
